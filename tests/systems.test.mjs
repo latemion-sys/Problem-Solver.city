@@ -299,12 +299,15 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
   assert.match(game,/else if\(sel.length < partyMax\(q\)\)/);
 });
 
-test('운영에 미리보기 전투 및 수색 규칙을 함께 배포한다',()=>{
+test('동료 루트는 미리보기에만 있고 전투와 수색 게임은 양쪽에서 같다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
-  const removeEnvironmentKeys=source=>source.replaceAll(/(const (?:SAVE_KEY|FORMER_KEY|CITY_KEY|CODEX_KEY|ACH_LT_KEY|ACH_KEY) = "[^"]+)-preview";/g,'$1";')
-    .replaceAll(/^\/\* 미리보기 사이트에서만 보이는.*\n|^const IS_PROD = .*\n/gm,'')
-    .replace('if(IS_PROD || document.getElementById("pvbtn"))','if(document.getElementById("pvbtn"))');
-  assert.equal(removeEnvironmentKeys(game),removeEnvironmentKeys(previewGame));
+  for(const [first,last] of [['function mgCombat(ctx)','function mgTrack(ctx)'],['function mgSearch(ctx)','const WORK_GAIN']]){
+    const expected=section(first,last);
+    assert.ok(previewGame.includes(expected),first);
+  }
+  assert.match(preview,/const VERSION = "v.a7.1.0";/);
+  assert.match(preview,/<script src="\/story-preview\/companions.js"><\/script>/);
+  assert.doesNotMatch(production,/story-preview\/companions.js|createCompanionRoute/);
 });
 
 test('공격 손패와 고유 기술 고정 칸이 분리되고 기존 장착은 안전하게 이관된다',()=>{
