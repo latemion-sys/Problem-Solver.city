@@ -1678,7 +1678,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a5.1.6";
+const VERSION = "v.a5.1.7";
 const CHANGELOG = [
   ["v.a5.1.3", ["웰치어스에서 보라색 캔을 마실 시 전용 이벤트 및 관련 업적이 추가됩니다."]],
   ["v.a4.8.3", [
@@ -3714,11 +3714,11 @@ const DIST_P = 0.14;
    · 도시 악몽: 드물게 나타나는 강한 뒤틀림 — 같은 등급 상대보다 확실히 세다
    · 도시의 별: 피아니스트처럼 구역 하나를 삼키는 극소수 — 가장 세다 */
 const DIST_TIER = {
-  "도시 질병": {lvl:1, hp:1.7, req:3, pay:1.45, coins:4, fixedHit:3, col:"#e2bf5c", cards:[{n:"꺾여 자란 팔",a:4,b:9},{n:"찢어지는 비명",a:5,b:8},{n:"살점 방패",a:4,b:7,def:true}],
+  "도시 질병": {lvl:1, hp:1.7, req:3, pay:1.45, coins:4, clashCoinBonus:1, fixedHit:3, col:"#e2bf5c", cards:[{n:"꺾여 자란 팔",a:4,b:9},{n:"찢어지는 비명",a:5,b:8},{n:"살점 방패",a:4,b:7,def:true}],
     note:"한때 사람이던 무언가다. 팔다리가 제멋대로 꺾인 채 자라 있다."},
-  "도시 악몽": {lvl:2, hp:2.2, req:4, pay:1.55, coins:5, fixedHit:4, col:"#c47ae0", cards:[{n:"뒤엉킨 사지 연타",a:5,b:11},{n:"목소리의 메아리",a:5,b:10},{n:"갈라진 껍질",a:4,b:9,def:true}],
+  "도시 악몽": {lvl:2, hp:2.2, req:4, pay:1.55, coins:5, clashCoinBonus:2, fixedHit:4, col:"#c47ae0", cards:[{n:"뒤엉킨 사지 연타",a:5,b:11},{n:"목소리의 메아리",a:5,b:10},{n:"갈라진 껍질",a:4,b:9,def:true}],
     note:"여러 겹의 목소리가 한꺼번에 운다. 칠 때마다 몸이 다른 모양으로 일그러진다."},
-  "도시의 별": {lvl:3, hp:2.8, req:5, pay:1.7, coins:6, fixedHit:5, col:"#ff6a5e", cards:[{n:"형체 없는 포식",a:6,b:12},{n:"구역을 삼키는 울음",a:6,b:11},{n:"끝없이 다시 자라는 살",a:5,b:10,def:true}],
+  "도시의 별": {lvl:3, hp:2.8, req:5, pay:1.7, coins:6, clashCoinBonus:2, fixedHit:5, col:"#ff6a5e", cards:[{n:"형체 없는 포식",a:6,b:12},{n:"구역을 삼키는 울음",a:6,b:11},{n:"끝없이 다시 자라는 살",a:5,b:10,def:true}],
     note:"구역 하나를 통째로 삼킬 만한 것. 형체를 가늠하기도 전에 사방에서 공격이 날아든다."}};
 const DIST_PLACES = ["날개 둥지 한가운데","뒷골목 시장 골목","지하철 환승역 승강장","하나 협회 지부 앞 광장","공방 거리 한복판","둥지 경계의 검문소","폐공장 지대","재개발 구역의 빈 아파트","강변 화물 부두","야시장 천막 사이"];
 const DIST_CLIENT = ["하나 협회 긴급 공고","구역 관리청","날개 경비 하청 업체","인근 상인 연합","익명의 제보자"];
@@ -7133,7 +7133,8 @@ function mgCombat(ctx){
       // 기존 앞면 확률을 유지하고, 새 의뢰 보정은 실제 합 수치에만 반영한다.
       const normalized=Boolean(ABNO_CLASH_LIMITS[AB?.risk]);
       foeOddsReference=lateFoe&&!foeSkill.def&&!normalized?{...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+2}:foeSkill;
-      if(!normalized) foeSkill=missionEnemySkill(foeSkill,g0);
+      if(DF) foeSkill={...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+DIST_TIER[DF.th].clashCoinBonus};
+      else if(!normalized) foeSkill=missionEnemySkill(foeSkill,g0);
     }
     const foeLivePow = () => foe.shinMax ? (foe.shinLive ? SHIN_POW : 0) + foe.mangLive : 0;
     function foeShinStep(){ if(!foe.shinMax || foe.hp<=0 || outcome) return "";
@@ -7655,9 +7656,10 @@ function mgCombat(ctx){
       else { foe.hp = abPenalty(AB,Math.round(foe.max*0.25)); const p = party[act]; if(p && p.hp > 0) p.hp = Math.max(0, p.hp - abPenalty(AB,25)); foe.reviveNote = `<b style="color:#ff8a7a">죽은 듯 떠 있던 고래가 되살아나 꼬리로 내리쳤다${p ? `(${esc(p.name)} -${abPenalty(AB,25)})` : ""}</b>`; }
       return true; }
     function next(){
-      if(aleph){
+      if(aleph || DF?.th==="도시의 별"){
         for(const p of party) if(p.hp>0) p.sp=Math.max(-45,p.sp-1);
-        tick=[tick,"ALEPH 압박 — 턴 종료마다 아군 정신력 -1"].filter(Boolean).join(" · ");
+        const pressure=aleph?"ALEPH":"도시의 별급 뒤틀림";
+        tick=[tick,`${pressure} 압박 — 턴 종료마다 아군 정신력 -1`].filter(Boolean).join(" · ");
       }
       party.forEach(p=>{if(p.hp>0&&p.mangLive){const cost=3*p.mangLive;p.sp=clamp(p.sp-cost,-45,45);tick=[tick,`${esc(p.name)}: 망 ${p.mangLive}겹 — 턴 종료 정신력 -${cost}`].filter(Boolean).join(" · ");}});
       if(foe.hp<=0 && !revive()) return finishMenu();
@@ -13496,7 +13498,7 @@ function combatRuleRecordHtml(){
   <p><b>한 번의 합 위력 = 기본 위력 + 앞면 코인 수 × 코인 위력.</b> 뒷면은 0을 더한다. 예: 기본 4, 코인 2개·위력 2, 근력 30·재주 45, 의뢰 전력 보정 0이라면 기본 6, 코인 위력 5, 합 위력 6~16 (앞면 0/1/2개: 6/11/16).</p>
   <p>양쪽 코인을 던져 위력이 낮은 쪽의 코인 1개를 제거하고 다시 던진다. 동률이면 그대로 다시 던진다. 한쪽 코인이 모두 사라지면 패배한다. 최대 24회 굴림 제한에서 코인이 더 많이 남은 쪽이 승리하며, 같으면 양측 50% 확률로 승리한다.</p>
   <p>해결사의 앞면 확률은 전투 정신력 -45에서 27.5%, 0에서 50%, +15에서 62%, +45에서 85%. 재주 10당 기존 앞면 확률 +0.25%p도 유지한다. 기술 등 추가 보정 후 5~95%로 제한한다. 적은 기본 50%이며 일부 기술은 예외다.</p>
-  <p>전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림의 3턴 주기 강공은 기본 위력 +1이다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
+  <p>전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림은 등급 전용 보정을 받는다. 기본 위력 +1, 코인 위력은 도시 질병 +1·도시 악몽과 도시의 별 +2다. 3턴 주기 강공은 기본 위력이 1 더 높다. 도시의 별급 뒤틀림과 싸우면 턴 종료마다 전투 가능한 아군의 정신력이 1 감소한다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
   <p><b>정신력 회복:</b> 합에서 이기면 기본 4에 파괴한 적 코인 하나당 2를 더해 회복한다.</p>
   <p><b>환상체:</b> ZAYIN 10~12(1~2코인), TETH 12~15(1~2코인), HE 16~20(1~3코인), WAW 20~25(2~3코인), ALEPH 20~28(2~4코인). 첫 두 턴에는 가장 약한 공격을 쓰고 이후에는 기술을 무작위로 고른다. ALEPH 전투는 턴 종료 시 전투 가능한 아군의 정신력이 1 감소한다.</p>
   <p><b>가드와 투지:</b> 공격 합에서 두 번 연속 밀리면 다음 공격 합에서 기본 위력 +2와 음수 정신력에 따른 앞면 확률 불이익 완화를 얻는다. 혼신의 일격이나 사즉생과 함께 쓸 때 기본 위력 보정은 큰 쪽이 적용된다. 가드는 합 없이 보호막 8을 얻고 정신력 3을 회복한다. 상대의 공격을 막고 생존하면 정신력 7을 회복한다. 정신력이 -8 이하일 때 호흡 정리를 쓰면 전투당 한 번, 투지 소모 없이 정신력 12를 회복한다. 보호막 상한은 30이며 턴 종료 시 남은 보호막의 절반을 올림해 감소시킨다. 합 승리 투지 5, 패배 15, 가드 7, 적 방어 3. 기존 투지 행동은 유지한다.</p><p><b>진탕:</b> 다음 실제 합에서 기본 위력 -${STAGGER_CLASH_CUT}. 중복으로 쌓이지 않으며 합을 한 번 진행하면 소멸한다. 코인 위력 감소는 별개이며 해당 합의 각 앞면 코인에 적용된다. 기본 방어·재장전 등 합이 없는 행동으로는 소모하지 않는다. 예: 기본 6, 코인 위력 5, 앞면 2개일 때 진탕만 받으면 14, 코인 위력 -2까지 받으면 10.</p>
@@ -21548,9 +21550,10 @@ function drawRelicArmor(c, id, R, h, back, S1, S2, t){
    몸 깊이로 가려서 몸 뒤로 간 부분은 보이지 않는다. 길이 · 폭은 모형의 '늘림 · 넓힘' 방향으로 슬라이더 값 그대로.
    준비가 안 됐거나 WebGL2가 없으면 false → 예전 그림. 저장 데이터는 쓰지 않는다. */
 const RTW = (()=>{
-  const BASE = "spr/";
+  const BASE = "/spr/";
   let gl = null, cv = null, PM = null, PB = null, ok = null, IDX = null, idxState = 0, quad = null;
-  const meshes = {}, texs = {}, ULm = {}, ULb = {};
+  let meshes = {}, texs = {}, packs = {}, retryContextAt = 0, retryIndexAt = 0;
+  const ULm = {}, ULb = {};
   const VS = `#version 300 es
     in vec3 p0; in vec3 dl; in vec3 dw; in vec3 nn; in vec3 hn; in float mt;
     uniform mat4 M; uniform mat4 V; uniform mat4 P; uniform vec2 LW; uniform float ext; uniform float tm; uniform vec3 sr; uniform float act;
@@ -21686,9 +21689,23 @@ const RTW = (()=>{
   function sh(t, s){ const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if(!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
   function prog(vs, fs){ const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
   function init(){
-    if(ok!==null) return ok;
+    if(ok===true || (ok===false && performance.now()<retryContextAt)) return ok;
     try{
-      cv = document.createElement("canvas"); cv.width = 4; cv.height = 4;
+      if(!cv || ok===false){
+        const canvas = cv = document.createElement("canvas");
+        cv.width = cv.height = 4;
+        canvas.addEventListener("webglcontextlost", e=>{
+          e.preventDefault();
+          if(cv!==canvas) return;
+          meshes={}; texs={}; packs={}; RING=null;
+          ok=false;
+          retryContextAt=performance.now()+3000;
+        });
+        canvas.addEventListener("webglcontextrestored", ()=>{
+          if(cv===canvas) ok=null;
+        });
+      }
+      retryContextAt=performance.now()+3000;
       gl = cv.getContext("webgl2", {antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true, alpha:true});
       if(!gl) return ok = false;
       PM = prog(VS, FS); PB = prog(VSB, FSB);
@@ -21697,13 +21714,19 @@ const RTW = (()=>{
       quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 1,1]), gl.STATIC_DRAW);
       const ql = gl.getAttribLocation(PB, "q"); gl.enableVertexAttribArray(ql); gl.vertexAttribPointer(ql, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
-      cv.addEventListener("webglcontextlost", e=>{ e.preventDefault(); ok = false; });
       ok = true;
     }catch(e){ console.warn("RTW", e); ok = false; }
     return ok;
   }
-  function loadIdx(){ if(idxState) return; idxState = 1;
-    fetch(BASE + "rt.json").then(r=>r.ok ? r.json() : null).then(j=>{ IDX = j; idxState = j ? 2 : 3; }).catch(()=>{ idxState = 3; }); }
+  function loadIdx(){
+    if(idxState===1 || idxState===2 || performance.now()<retryIndexAt) return;
+    const wasFailed=idxState===3;
+    idxState=1;
+    fetch(BASE+"rt.json",{cache:wasFailed?"reload":"default"})
+      .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
+      .then(j=>{ if(!j?.styles || !j.mesh) throw Error("Invalid sprite index"); IDX=j; idxState=2; })
+      .catch(()=>{ idxState=3; retryIndexAt=performance.now()+3000; });
+  }
   // 모형(양자화된 bin) → GPU
   function decodeMesh(buf){
     const dv = new DataView(buf), hl = dv.getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
@@ -21786,18 +21809,22 @@ const RTW = (()=>{
         c.beginPath(); c.arc(px, py, Math.max(0.7, h*0.006), 0, 7); c.fill(); } }
     c.restore(); }
   // 모형 묶음: PNG 한 장(RGB 바이트) → GPU로 읽어 바이트 배열로(색 변환 없이)
-  const packs = {};
+  function retrySprite(entry){
+    entry.retryAt=performance.now()+3000;
+  }
   function pack(g){ let e = packs[g];
+    if(e?.retryAt && performance.now()>=e.retryAt) e=null;
     if(!e){ e = packs[g] = {st:0}; const im = new Image();
-      im.onload = ()=>{ try{ const [W, H] = IDX.packs[g], t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      im.onload = ()=>{ if(packs[g]!==e || !ok || gl.isContextLost()) return;
+        try{ const [W, H] = IDX.packs[g], t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
           gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
           const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
           const px = new Uint8Array(W*H*4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
           gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(t);
           const out = new Uint8Array(W*H*3); for(let i=0, j=0; i<W*H; i++){ out[j++] = px[i*4]; out[j++] = px[i*4+1]; out[j++] = px[i*4+2]; }
-          e.b = out; e.st = 2; }catch(err){ console.warn("RTW pack", err); e.st = 3; } };
-      im.onerror = ()=>{ e.st = 3; }; im.src = BASE + "m/" + g + ".png"; }
+          e.b = out; e.st = 2; }catch(err){ console.warn("RTW pack", err); retrySprite(e); } };
+      im.onerror = ()=>retrySprite(e); im.src = BASE + "m/" + g + ".png"; }
     return e.st===2 ? e.b : e.st===3 ? false : null; }
   function mesh(key){ let e = meshes[key];
     if(e && e.st===2) return e.m; if(e && e.st===3) return false;
@@ -21805,15 +21832,16 @@ const RTW = (()=>{
     const P = pack(R[0]); if(P===null) return null; if(!P){ meshes[key] = {st:3}; return false; }
     try{ const D = decodeMesh(P.slice(R[1], R[1]+R[2]).buffer), m = upload(D); m.prof = profOf(D); meshes[key] = {st:2, m}; return m; }catch(err){ console.warn("RTW mesh", key, err); meshes[key] = {st:3}; return false; } }
   function tex(path){ let e = texs[path];
+    if(e?.retryAt && performance.now()>=e.retryAt) e=null;
     if(!e){ e = texs[path] = {st:0}; const im = new Image(); im.decoding = "async";
-      im.onload = ()=>{ if(!ok) return; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      im.onload = ()=>{ if(texs[path]!==e || !ok || gl.isContextLost()) return; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
         const f = path.startsWith("d/") ? gl.NEAREST : gl.LINEAR;
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         e.t = t; e.st = 2; };
-      im.onerror = ()=>{ e.st = 3; }; im.src = BASE + path; }
+      im.onerror = ()=>retrySprite(e); im.src = BASE + path; }
     return e.st===2 ? e.t : e.st===3 ? false : null; }
   const lin = h => { const n = parseInt(String(h||"#aab5b1").replace("#","").slice(0,6),16); return [n>>16&255, n>>8&255, n&255].map(x=>{ x/=255; return x>0.04045 ? Math.pow((x+0.055)/1.055,2.4) : x/12.92; }); };
   const s01 = h => { const n = parseInt(String(h||"#888888").replace("#","").slice(0,6),16); return [(n>>16&255)/255, (n>>8&255)/255, (n&255)/255]; };
@@ -22034,11 +22062,10 @@ const RTW = (()=>{
   return {init, draw, item, bbox, get ok(){ return ok; }, get ready(){ return idxState===2; }, get idx(){ return IDX; }};
 })();
 
-/* 3D 인물 그림 켜기 · 끄기(이 기기에만 기억) — 그리기는 RTW가 한다 */
+/* 3D 인물은 사이트 설정으로 끄지 않는다. */
 const SPR = (()=>{
-  let on = true; try{ on = localStorage.getItem("spr3d")!=="0"; }catch(_){ }
-  function draw(c, x, gy, h, o){ if(!on) return false; try{ return RTW.draw(c, x, gy, h, o); }catch(e){ console.warn("RTW", e); return false; } }
-  return {draw, preload(){}, get on(){ return on; }, set on(v){ on = !!v; try{ localStorage.setItem("spr3d", on ? "1" : "0"); }catch(_){ } }, get idx(){ return RTW.idx; }};
+  function draw(c, x, gy, h, o){ try{ return RTW.draw(c, x, gy, h, o); }catch(e){ console.warn("RTW", e); return false; } }
+  return {draw, preload(){}, get idx(){ return RTW.idx; }};
 })();
 
 /* 시험: 3D 인물 그림 보기 — 무기 · 공격 방식 · 아군/적/평상 · 방어구 · 색을 골라 반복 재생 */
@@ -22076,7 +22103,7 @@ async function openSprViewer(){
       else o = Object.assign(o, {face:1, state: role});
       const ok = SPR.draw(c, W/2, 318, role==="foe" ? 220 : 250, o);
       if(!ok) drawFixer(c, W/2, 318, role==="foe" ? 220 : 250, Object.assign({}, o, {spr:false}));
-      root.querySelector("#sprn").textContent = ok ? "3D 그림" : (SPR.on ? "불러오는 중 · 기존 그림" : "3D 그림 꺼짐 · 기존 그림");
+      root.querySelector("#sprn").textContent = ok ? "3D 그림" : "3D 그림 준비 중";
       requestAnimationFrame(loop); };
     loop();
   });
@@ -23361,8 +23388,8 @@ function fxTestPanel(){
     Object.assign(q,{foe:"동네 양아치",distFoe:null});
     await mgCombat({q,team:[f],idx:1,total:1});
   });
-  el.insertAdjacentHTML("beforeend",`<h4>3D 인물 그림</h4><div class="g"><button data-spr3="toggle">3D 그림 켜기/끄기</button><button data-spr3="view">무기 · 공격 방식 보기</button></div>`);
-  el.addEventListener("click", e=>{ const k = e.target.closest("[data-spr3]")?.dataset.spr3; if(!k) return; if(k==="toggle"){ SPR.on = !SPR.on; toast(`3D 인물 그림 ${SPR.on ? "켜짐" : "꺼짐"}`); } else openSprViewer(); });
+  el.insertAdjacentHTML("beforeend",`<h4>3D 인물 그림</h4><div class="g"><button data-spr3="view">무기 · 공격 방식 보기</button></div>`);
+  el.addEventListener("click", e=>{ const k = e.target.closest("[data-spr3]")?.dataset.spr3; if(k==="view") openSprViewer(); });
   el.insertAdjacentHTML("beforeend",`<h4>V.a1.2.6.3 전용 시험</h4><div class="g">
     <button data-newtest="trustplus">선택 동료 신뢰 +4</button><button data-newtest="trustminus">선택 동료 신뢰 -3</button>
     <button data-newtest="sur">주변 상황 보기</button>
