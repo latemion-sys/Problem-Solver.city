@@ -3289,10 +3289,9 @@ const officeStoryModule = (function buildOfficeStoryModule(){
   }
   async function finishDueStory(){
     if(busy || !S || S.over) return;
-    const d=state(), story=companionRoute.state(d);
+    const d=state();
     if(d.lastStoryDay===S.day || d.afterDay===S.day) return;
-    const event=commonChapter(d) ||
-      (story.route==="companions" && S.day>=100 && !story.ended ? {kind:"companionEnding"} : null);
+    const event=commonChapter(d) || companionRoute.next(d);
     if(!event) return;
     busy=true;
     try { await show(event); }
@@ -3329,7 +3328,8 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     if(event.kind==="companionBranch"){ beginStory(d); return companionRoute.branch(d); }
     if(event.kind==="companionCase") return companionRoute.startCase(d,event.actor);
     if(event.kind==="companionOutcome") return companionRoute.outcome(d,event.arc);
-    if(event.kind==="companionRevisit") return companionRoute.revisit(d,event.arc);
+    if(event.kind==="companionDevelopment") return companionRoute.development(d,event.arc,event.actor);
+    if(event.kind==="companionClimax") return companionRoute.climax(d,event.arc,event.actor);
     if(event.kind==="companionLease") return companionRoute.lease(d);
     if(event.kind==="companionEnding") return companionRoute.ending(d);
     if(event.kind==="companionEcho") return companionRoute.echo(d,event.arc);
@@ -3495,7 +3495,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     d.results.crossingCover=withRecords?"success":"refused";
     d.lastStoryDay=0;
     d.namelessSeen=true;
-    d.companions={route:"nameless",rumor:"ask",arcs:{},nextCase:S.day};
+    d.companions={route:"nameless",rumor:"ask",arcs:{},nextCase:S.day,sequence:1};
     d.seen.intro=true;
     d.namelessRollDay=S.day;
     d.namelessRoll=false;

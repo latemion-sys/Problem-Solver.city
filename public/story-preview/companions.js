@@ -202,6 +202,24 @@ const companionProfiles = {
   탐욕:["coin","ledger"], 다정함:["coat","medicine"], 무심함:["keys","coat"], 광기:["bell","booth"]
 };
 
+const companionIncidents = {
+  gate:["출입구에 빨간 셔터 사진이 붙은 전단이 돌았다.","오늘은 셔터가 완전히 올라가 있다. 아이 아버지는 그 밑에서 그을린 못을 하나씩 뽑았다."],
+  stamp:["분리수거함을 비우다가 운송장 한 장이 떨어졌다. 맨 아래 도장이 거꾸로 찍혀 있다.","야적장 사무실에서 지게차 열쇠를 반납하러 온 사람들이 원본 장부 앞을 지나간다."],
+  medicine:["약 봉투를 들고 들어왔다. 밑이 쳐질 만큼 무거웠는데 테이블에 쏟으니 동전만 나왔다.","약국 창문에 이번 달 말까지 외상을 갚으라는 종이가 붙었다. 환자 이름은 종이 맨 아래에 있다."],
+  wage:["근무표에는 열여덟 명이 있었다. 가운데 한 칸은 물을 먹은 듯 숫자만 남아 있다.","반장이 창고 바닥에 동전 상자를 내려놓았다. 일하는 사람들은 아직 안 돌아갔다."],
+  bridge:["다리 밑에 걸어 두었다는 자전거 열쇠를 난로 옆에서 말리고 있다.","교각에 묶인 자전거는 앞바퀴가 없다. 난간 너머에서 누가 먼저 발을 떼는 소리가 난다."],
+  clock:["어제 창고 시계를 그려 왔다며 전차 표 뒤를 보여 준다. 표에 찍힌 시간과 칠 분 차이다.","정류장에서 야간 전차가 들어왔다. 근무표에는 그 시간에도 창고에 있었다는 이름들이 여럿 적혔다."],
+  locker:["동료가 작업복 안쪽의 솔기를 뜯었다. 그 안에서 납작한 열쇠가 나왔다.","전에 사물함을 나눠 썼던 사람들이 합숙소 앞에서 자기 짐을 가져갈 차례를 기다린다."],
+  booth:["책상 사이를 지나다 구겨진 전차 표 두 장을 떨어뜨렸다.","작업자가 매표소 유리를 빼냈다. 철거반장은 다음 트럭이 오면 창구 밑도 치울 참이다."],
+  room:["벽을 보고 서서 청구서에 적힌 주소를 소리 내어 두 번 읽었다.","옛집 문에 새 주인이 붙인 우편물 반환 봉투가 걸려 있다. 덜 마른 잉크가 테이프에 묻었다."],
+  credit:["시연 전단에 그려진 손 모양을 보더니 동료가 수강료부터 확인했다.","관람객을 들이기 시작했다. 도용한 해결사는 맨 앞에 자기 이름을 크게 써 붙였다."],
+  ticket:["검표장 양쪽에 붙은 종이표 수가 다르다. 한 쪽을 세던 동료가 손에 든 종이를 접었다.","운수 사무실에서 그 자리만 물어본 사람이 두 번째로 온다. 오늘은 돈도 들고 왔다."],
+  ledger:["보호료 통지서를 하나 내밀었다. 알림을 받은 사람이 자기 이름을 검게 지워 놓았다.","수금원 한 명이 저녁 장이 접히기 전에 도착했다. 골목에서 사람들보다 셔터가 먼저 움직였다."],
+  coin:["접수대 유리 위로 아이 손이 올라왔다. 연습장 쪽에서 거슬러 받은 돈이라며 동전 하나를 폈다.","훈련장에 새 반을 받는다는 간판이 걸렸다. 먼저 받은 돈은 이번 장부에 옮겨 적지 않았다."],
+  coat:["코트 소매를 뒤집어 사라진 가게 주소가 꿰매진 자리를 보여 주었다.","집주인이 수선집 문에 사다리를 기댔다. 아직 찾아가지 않은 코트들이 바로 뒤에 걸려 있다."],
+  keys:["헌 열쇠 하나가 접수대 서랍 손잡이에 매여 있었다. 자기 것이라며 동료가 실을 풀었다.","새 경비가 대합실 둘째 문에서 열쇠꾸러미를 떨어뜨렸다. 셋 중에 맞는 열쇠가 하나도 없다."],
+  bell:["전당포가 문 닫은 뒤 처음으로 벨이 두 번 울렸다. 가던 동료가 발을 멈췄다.","계단 입구에 끊어진 벨 줄이 놓여 있다. 그런데 아래층에서 조금 전과 같은 소리가 난다."]
+};
 const companionRevisits = {
   gate:"셔터 안쪽을 지나가 봤어요. 이제는 문 내릴 때 밖에서도 소리가 나게 고리를 달았더라고요.",
   stamp:"빈 컨테이너라는 말이 또 나왔어요. 이번 접수원은 도장을 찍기 전에 직접 문을 열었습니다.",
@@ -242,7 +260,16 @@ const companionRumorVoices = {
 function createCompanionRoute({beginStory, addStoryLog}){
   const living = () => S.fixers.filter(f=>!f.isLeader && f.hp>0);
   function state(d){
-    return d.companions ||= {arcs:{}, nextCase:10};
+    const story=d.companions ||= {arcs:{},nextCase:8,sequence:1};
+    if(!story.sequence){
+      story.sequence=1;
+      const completed=Object.values(story.arcs).some(arc=>arc.echo);
+      if(!completed) story.nextCase=8;
+      for(const arc of Object.values(story.arcs)){
+        if(arc.status==="closed" && !arc.echo) arc.due=Math.min(arc.due||S.day,S.day);
+      }
+    }
+    return story;
   }
   function historyOf(f){
     if(f.ego) return "already";
@@ -324,7 +351,7 @@ function createCompanionRoute({beginStory, addStoryLog}){
     ]);
     if(S!==game || !choice) return;
     story.route=choice.k;
-    story.nextCase=Math.max(10,S.day+1);
+    story.nextCase=Math.max(8,S.day+1);
     addStoryLog("두 장의 주소",choice.t);
     save(); render();
   }
@@ -333,29 +360,31 @@ function createCompanionRoute({beginStory, addStoryLog}){
     const story=state(d);
     if(story.route!=="companions") return null;
     if(S.day>=100 && !story.ended) return {kind:"companionEnding"};
-    for(const arc of Object.values(story.arcs)){
-      if(arc.status==="field" && !S.requests.some(q=>q.companionCase===arc.actor)){
-        closeField(arc,"expired");
+    const founderIds=d.founderIds||[];
+    const order=id=>{ const i=founderIds.indexOf(id); return i<0?founderIds.length:i; };
+    const arc=Object.values(story.arcs).filter(a=>!a.echo)
+      .sort((a,b)=>order(a.actor)-order(b.actor) || a.started-b.started)[0];
+    if(arc){
+      const f=living().find(f=>f.id===arc.actor);
+      if(arc.status==="field"){
+        if(f && S.requests.some(q=>q.companionCase===arc.actor)) return null;
+        S.requests=S.requests.filter(q=>q.companionCase!==arc.actor);
+        closeField(arc,f?"expired":"decline");
+      }else if(!f && ["development","climax"].includes(arc.status)){
+        closeField(arc,"decline");
       }
+      if(S.day<arc.due) return null;
+      const kind={
+        development:"companionDevelopment",climax:"companionClimax",outcome:"companionOutcome",closed:"companionEcho"
+      }[arc.status];
+      return kind ? {kind,arc,actor:f} : null;
     }
-    const due=Object.values(story.arcs).find(a=>a.status==="outcome" && a.due<=S.day);
-    if(due) return {kind:"companionOutcome",arc:due};
-    if(story.ended){
-      const echo=Object.values(story.arcs).find(a=>a.status==="closed" && !a.echo && a.due<=S.day);
-      if(echo) return {kind:"companionEcho",arc:echo};
-    }
-    if(!story.ended){
-      const revisiting=Object.values(story.arcs).find(a=>a.status==="closed" && !a.revisited &&
-        !["lost","gone"].includes(a.ending) && S.day>=a.started+22 && living().some(f=>f.id===a.actor));
-      if(revisiting) return {kind:"companionRevisit",arc:revisiting};
-      const strained=Object.values(story.arcs).find(a=>a.revisited && a.ending==="success" && !a.bloomTalk &&
-        bloomReady(a,living().find(f=>f.id===a.actor)));
-      if(strained) return {kind:"companionRevisit",arc:strained};
-      if(S.day>=64 && !story.secondLease && Object.keys(story.arcs).length) return {kind:"companionLease"};
-    }
+    if(!story.ended && S.day>=64 && !story.secondLease && Object.keys(story.arcs).length) return {kind:"companionLease"};
     if(S.day<story.nextCase) return null;
-    const actor=living().find(f=>!story.arcs[f.id] && S.day>=Math.max(10,(f.hiredDay||1)+3));
-    return actor ? {kind:"companionCase",actor} : null;
+    const roster=living().sort((a,b)=>order(a.id)-order(b.id) || (a.hiredDay||1)-(b.hiredDay||1) || a.id-b.id);
+    const actor=roster.find(f=>!story.arcs[f.id]);
+    if(!actor || S.day<Math.max(8,(actor.hiredDay||1)+3)) return null;
+    return {kind:"companionCase",actor};
   }
   function closeField(arc,result,f){
     arc.status="outcome";
@@ -380,14 +409,36 @@ function createCompanionRoute({beginStory, addStoryLog}){
       ordinary:[f.name,"대표님, 접수 끝났으면 잠깐 뵐 수 있을까요?"]
     }[history];
     beginStory(d);
-    const choice=await vnPlay(c.title,[context,[f.name,c.opening]],
+    await vnPlay(c.title+" · 발단",[["",companionIncidents[caseKey][0]],context],null,null);
+    if(S!==game || !S.fixers.includes(f)) return;
+    story.arcs[f.id]={actor:f.id,name:f.name,caseKey,started:S.day,status:"development",due:S.day+1};
+    addStoryLog(c.title+" · 발단");
+    save(); render();
+  }
+  async function development(d,arc,f){
+    const game=S, c=companionCasebook[arc.caseKey];
+    beginStory(d);
+    const choice=await vnPlay(c.title+" · 전개",[[f.name,c.opening]],
       c.fatal ? `${jo(f.name,"이")} 현장에 함께 가야 한다. 실패해 크게 다치면 목숨을 잃을 수 있다.` : `${jo(f.name,"이")} 접수대 앞에서 대답을 기다린다.`,[
       {k:"aid",t:c.help}, {k:"decline",t:c.decline}, {k:"other",t:c.other}
     ]);
-    if(S!==game || !choice || !S.fixers.includes(f)) return;
-    const arc=story.arcs[f.id]={actor:f.id,name:f.name,caseKey,choice:choice.k,started:S.day};
-    story.nextCase=S.day+4;
-    if(choice.k==="aid"){
+    if(S!==game || !choice) return;
+    arc.choice=choice.k;
+    arc.status="climax";
+    arc.due=S.day+2;
+    addStoryLog(c.title+" · 전개",choice.t);
+    save(); render();
+  }
+  async function climax(d,arc,f){
+    const game=S, c=companionCasebook[arc.caseKey];
+    const lines=[["",companionIncidents[arc.caseKey][1]]];
+    if(arc.choice==="aid") lines.push([f.name,"얘기했던 자리가 여기예요. 나머진 제가 안내할게요."]);
+    if(arc.choice==="other") lines.push([f.name,"말씀하신 쪽에 연락은 닿았어요. 답이 오면 접수대로 전해 달라고 했습니다."]);
+    if(arc.choice==="decline") lines.push(["","그 소식은 접수대로 들어오지 않았다. 저녁에 옆 가게 사람이 이야기하는 것을 들었다."]);
+    beginStory(d);
+    await vnPlay(c.title+" · 절정",lines,null,null);
+    if(S!==game) return;
+    if(arc.choice==="aid" && living().includes(f)){
       const grade=Math.min(9,Math.max(1,S.officeGrade+1));
       const q=makeRequest(grade,{kind:c.foe?"일반":"수색",attrs:c.foe?["str"]:["tec","agi"],goal:c.foe?"제압":undefined,noRelic:true});
       Object.assign(q,{companionCase:f.id,companionTitle:c.title,client:f.name,text:c.request,
@@ -395,12 +446,8 @@ function createCompanionRoute({beginStory, addStoryLog}){
         story:[c.request,`${jo(f.name,"이")} 동행한다.`],storyAuth:true});
       arc.status="field";
       S.requests.unshift(q);
-    }else{
-      arc.status="outcome";
-      arc.result=choice.k;
-      arc.due=S.day+(choice.k==="other"?2:3);
-    }
-    addStoryLog(c.title,choice.t);
+    }else closeField(arc,arc.choice==="other"?"other":"decline");
+    addStoryLog(c.title+" · 절정");
     save(); render();
   }
 
@@ -411,7 +458,7 @@ function createCompanionRoute({beginStory, addStoryLog}){
     if(arc.status==="closed") arc.ending="lost";
   }
   function bloomReady(arc,f){
-    return Boolean(f && !f.ego && arc.result==="success" && S.day>=35 && f.grade<=3 &&
+    return Boolean(f && !f.ego && arc.result==="success" && f.grade<=3 &&
       fixerTrust(f)>=75 && f.mp<=f.mpMax*.4 && (f.done||0)>=18);
   }
   async function applyStoryBloom(game,arc,f){
@@ -437,11 +484,10 @@ function createCompanionRoute({beginStory, addStoryLog}){
       {k:"rest",t:"오늘은 여기까지 하자. 의자는 내가 갖다 놓을게.",after:[["","의자에 앉아 있는 동안은 장부도 덮어 두었다."]]},
       {k:"clinic",t:"진료소에 연락부터 해볼게. 원하면 나도 가고.",after:[[f.name,"그럼 지금 가죠. 문 열려 있을 때."]]}
     ]:null;
-    const reply=await vnPlay(c.title+" · 돌아온 날",lines,null,options);
+    const reply=await vnPlay(c.title+" · 결말",lines,null,options);
     if(S!==game) return;
     arc.status="closed";
-    arc.due=Math.max(101,S.day+5);
-    if(canBloom) arc.bloomTalk=true;
+    arc.due=S.day+2;
     if(loss){
       arc.ending="lost";
       if(arc.fatal && f){ f.hp=0; removeFixer(f,"사망",`「${c.title}」 의뢰에서 입은 부상으로 숨을 거두었다`); }
@@ -451,35 +497,12 @@ function createCompanionRoute({beginStory, addStoryLog}){
       arc.ending=arc.result;
       if(reply?.k==="clinic") f.mp=Math.min(f.mpMax,f.mp+Math.round(f.mpMax*.12));
     }else arc.ending="gone";
-    addStoryLog(c.title+" · 돌아온 날",loss?`${arc.name} · ${arc.departure||"사망"}`:null);
+    addStoryLog(c.title+" · 결말",loss?`${arc.name} · ${arc.departure||"사망"}`:null);
     save();
     if(canBloom && reply?.k==="listen") await applyStoryBloom(game,arc,f);
     if(S===game) render();
   }
 
-  async function revisit(d,arc){
-    const game=S, f=living().find(f=>f.id===arc.actor), c=companionCasebook[arc.caseKey];
-    if(!f) return;
-    const ready=!arc.bloomTalk && bloomReady(arc,f);
-    beginStory(d);
-    const choice=await vnPlay(c.title+" · 다시 들른 곳",[
-      [f.name,companionRevisits[arc.caseKey]],
-      ...(ready?[[f.name,"오는 길에 또 뭐라고 했어요. 다음에 같은 일이 생기면 아예 모른 척하고 가래요. 그 편이 훨씬 쉽다고요."]]:[])
-    ],"사무소에 돌아와서야 그날 일을 다시 꺼냈다.",[
-      {k:"hear",t:"이번에는 네가 어떻게 하고 싶어?",after:ready?[[f.name,"다음엔 제가 먼저 문을 열고 싶어요. 누가 시킬 때까지 기다리는 일은 그만 하고."]]:[[f.name,"제가 먼저 가서 얘기해 보려고요. 저번에 못 한 말이 하나 있거든요."]]},
-      {k:"book",t:"다음 당번도 알게 장부에 적어 두자.",after:[["","장부에서 그날 페이지를 찾아 빈칸에 새 날짜를 하나 적었다."]]},
-      {k:"wait",t:"지금 대답할 건 없어. 일을 더 벌이기 전에 밥부터 먹자.",after:[["","전화기 옆에 놓였던 저녁 도시락을 둘 앞으로 밀었다."]]}
-    ]);
-    if(S!==game || !choice) return;
-    arc.revisited=choice.k;
-    if(ready) arc.bloomTalk=true;
-    if(choice.k==="hear") changeFixerTrust(f,2,c.title);
-    if(choice.k==="book") changeOfficeTrust(1,c.title);
-    addStoryLog(c.title+" · 다시 들른 곳",choice.t);
-    save();
-    if(ready && choice.k==="hear") await applyStoryBloom(game,arc,f);
-    if(S===game) render();
-  }
   async function lease(d){
     const game=S, story=state(d), f=pick(living());
     beginStory(d);
@@ -526,7 +549,7 @@ function createCompanionRoute({beginStory, addStoryLog}){
     save(); render();
   }
   async function echo(d,arc){
-    const game=S, c=companionCasebook[arc.caseKey];
+    const game=S, story=state(d), c=companionCasebook[arc.caseKey], f=living().find(f=>f.id===arc.actor);
     const after={
       lost:"돌아오지 못한 사람 앞으로 온 편지를 반송했다. 발신지에는 사무소에서 가 본 적 없는 동네 이름이 적혀 있었다.",
       gone:"이 주소로는 이제 편지를 보내지 말라는 연락이 왔다. 주소가 다시 바뀌면 먼저 알려 주겠다고 했다.",
@@ -537,12 +560,14 @@ function createCompanionRoute({beginStory, addStoryLog}){
     beginStory(d);
     await vnPlay(c.title+" · 후일담",[
       ["",after[arc.ending] || c.echo],
+      ...(f && !after[arc.ending] ? [[f.name,companionRevisits[arc.caseKey]]] : []),
       ...(arc.ending==="ego"?[["",`${jo(arc.name,"이")} 평소 장비를 보관함에 들여놓고 거기에 새 이름을 적어 붙였다.`]]:[])
     ],null,null);
     if(S!==game) return;
     arc.echo=true;
+    story.nextCase=S.day+3;
     addStoryLog(c.title+" · 후일담");
     save(); render();
   }
-  return {state,intro,rumor,branch,next,settle,departure,startCase,outcome,revisit,lease,ending,echo};
+  return {state,intro,rumor,branch,next,settle,departure,startCase,development,climax,outcome,lease,ending,echo};
 }
