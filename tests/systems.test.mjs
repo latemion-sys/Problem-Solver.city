@@ -451,6 +451,7 @@ test('고유 특수 키워드 12종의 발동·소멸·상한',()=>{
 test('공방 무기는 구형 저장에서도 공격력이 적용되고 탄약 가격은 기존 가격의 90%다',()=>{
   const cx=vm.createContext({SHOP:[],Math});
   vm.runInContext(section('const WORKSHOP_ATTACK_CLASS=','const A_ ='),cx);
+  vm.runInContext(section('const isUniqueWeapon','function combatFixedDamage'),cx);
   vm.runInContext(section('const AMMO_RULES =','const ammoCap ='),cx);
   const actual=vm.runInContext(`(()=>{
     const near={id:"m13",slot:"weapon",wtype:"great",power:13,tier:1,attack:workshopWeaponAttack(1,"great",13)};
@@ -460,6 +461,32 @@ test('공방 무기는 구형 저장에서도 공격력이 적용되고 탄약 �
       ammoUnitPrice(gun,"normal"),ammoUnitPrice(gun,"logic"),workshopWeaponAttack(2,"great",24),workshopWeaponAttack(1,"fist",13)];
   })()`,cx);
   assert.deepEqual(Array.from(actual),[15,0,5,10,720,7200,24,13]);
+});
+
+test('고유 무기의 공격력·합 위력·고정 피해가 개화 무기형과 상급 공방 무기 사이에 있다',()=>{
+  const cx=vm.createContext({SHOP:[],wGear:f=>f.gear.weapon,clamp:(n,lo,hi)=>Math.min(hi,Math.max(lo,n))});
+  vm.runInContext(section('const egoHasWeapon','function egoStatBonus')+
+    section('const egoExtraDamage','const egoShieldBase')+
+    section('const AMMO_RULES =','const ammoKey =')+
+    section('function weaponTierBonus','function normalAttackCards'),cx);
+  const actual=vm.runInContext(`(()=>{
+    const old={slot:"weapon",id:"m12",wtype:"blade",unique:true,power:10};
+    const gun={slot:"weapon",id:"s4",wtype:"gun",unique:true,power:20};
+    const workshop={slot:"weapon",wtype:"great",tier:2,attack:24};
+    const relic={slot:"weapon",wtype:"blade",power:27,relic:true};
+    const f={gear:{weapon:old}};
+    const e=EGO_WEAPON_REFERENCE;
+    return {
+      attack:[weaponAttack(workshop),weaponAttack(old),egoWeaponPower(e)+egoExtraDamage(e)],
+      clash:[weaponTierBonus(2),weaponTierBonus(weaponClashTier(f))+weaponAttackClashPlus(f),weaponTierBonus(EGO_WORKSHOP_TIER)+EGO_CLASH_PLUS],
+      fixed:[combatFixedDamage(f),egoFixedDamage(e)],
+      gun:[weaponAttack(gun),weaponAttack(gun,AMMO_BY.normal),weaponAttack(gun,AMMO_BY.logic)],
+      relic:weaponAttack(relic)
+    };
+  })()`,cx);
+  assert.deepEqual(JSON.parse(JSON.stringify(actual)),{
+    attack:[24,30,35],clash:[4,7,8],fixed:[5,6],gun:[0,30,35],relic:27
+  });
 });
 
 test('의뢰 급수 보정은 공격에만 적용되며 다코인 감소는 3급부터다',()=>{
