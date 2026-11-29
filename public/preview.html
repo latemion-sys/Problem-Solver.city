@@ -1944,22 +1944,56 @@ const EGO_TWIST_P = e => e && e.unstable ? 0.2 : 0.01;    // 정신력이 바닥
    해결사는 사람(인간관계) · 동료(사무소의 누군가) · 물건 · 목표 중 하나를, 대표는 개업 때 직접 정한다(정하지 않으면 "소중한 것") */
 const PRECIOUS_POOL = {
   사람:["여동생","늙은 어머니","옛 스승","뒷골목에서 길러 준 할머니","소꿉친구","약혼자","어린 조카","같은 둥지에서 자란 친구","목숨을 빚진 은인","함께 떠돌던 형"],
-  물건:["아버지의 낡은 회중시계","처음 받은 해결사 자격증","먼저 간 동료의 장갑","귀퉁이가 닳은 가족사진","어머니의 머리핀","첫 의뢰비로 산 만년필","둥지 이주 허가증 사본","부러진 첫 칼날","녹음된 목소리가 든 재생기","손때 묻은 수첩"],
-  목표:["1급 해결사가 되는 것","둥지에 집 한 칸을 얻는 것","잃어버린 동생을 찾는 것","빚 없이 하루를 사는 것","특색 칭호를 받는 것","아무도 잃지 않는 사무소","협회에 들어가는 것","고향 뒷골목으로 돌아가지 않는 것","원수를 찾아내는 것","언젠가 작은 빵집을 여는 것"]
+  물건:["아버지가 쓰던 의수용 골무","처음 받은 해결사 자격증","먼저 간 동료의 장갑","귀퉁이가 닳은 가족사진","어머니의 머리핀","첫 의뢰비로 산 만년필","둥지 이주 허가증 사본","부러진 첫 칼날","녹음된 목소리가 든 재생기","손때 묻은 수첩"],
+  목표:["1급 해결사가 되는 것","둥지에 집 한 칸을 얻는 것","잃어버린 동생을 찾는 것","빚 없이 하루를 사는 것","특색 칭호를 받는 것","아무도 잃지 않는 사무소","협회에 들어가는 것","고향 뒷골목으로 돌아가지 않는 것","원수를 찾아내는 것","언젠가 작은 빵집을 여는 것"],
+  약속:["쉬는 날마다 동생의 의수를 닦아 주기","첫 주급으로 재봉반 막내에게 외투 사 주기"],
+  솜씨:["진동만 듣고 선저판 두께 맞히기","전신의체의 발음을 고향 말씨로 맞추기"],
+  단골자리:["21구 부두에서 생선 등을 맡기는 좌판","야근 뒤 국물 한 술 얻던 뒷골목 노점"]
 };
 function rollPrecious(f){
   const others = S ? S.fixers.filter(x=>x.id!==f.id && !x.isLeader) : [];
   const r = Math.random();
   if(r < 0.2 && others.length){ const o = pick(others); return {kind:"동료", text:`동료 ${o.name}`, ref:o.id}; }
-  const kind = r < 0.5 ? "사람" : r < 0.75 ? "물건" : "목표";
+  const kind = pick(Object.keys(PRECIOUS_POOL));
   return {kind, text: pick(PRECIOUS_POOL[kind])};
+}
+const keepsakeMemories = {
+  "쉬는 날마다 동생의 의수를 닦아 주기":["동생이 오늘은 새끼손가락도 해 달라며 손을 쫙 폈다. 맨 먼저 고장 난 데가 거기였는데, 이젠 간지럽다는 시늉도 제법 한다.","기름 묻은 헝겊을 빨았다. 다 말라서 개키고 보니 손가락 다섯 개가 닿던 데만 천이 얇았다."],
+  "첫 주급으로 재봉반 막내에게 외투 사 주기":["막내가 소맷자락을 두 번 접어 봤다. 클수록 오래 입는다면서, 지금 거울에 비친 자기 모습도 꽤 맘에 드는 눈치였다.","외투를 걸쳐 본 날 벽에 연필로 그어 둔 키가 남았다. 그 위에 새 금을 그을 일은 없어졌다."],
+  "진동만 듣고 선저판 두께 맞히기":["딱, 딱. 동료가 내 손에서 망치를 받아 끝을 살짝 기울였다. 이번엔 나도 들었다. 저 밑에 물이 고인 소리였다.","망치를 건네자 이번에는 내 손에 자기 손을 얹었다. ‘어느 쪽이 울려요?’ 예전에 내가 하던 질문이었다."],
+  "전신의체의 발음을 고향 말씨로 맞추기":["손님이 ‘됐어요’라고 할 때마다 음정을 조금씩 내렸다. 세 번째 ‘됐어야’에서 둘 다 같은 동네 사람처럼 웃었다.","손님이 예전 목소리를 들려줬다. 어디를 고치면 되느냐고 묻는데 따라 웃기만 했다. 이번엔 손을 대지 못했다."],
+  "21구 부두에서 생선 등을 맡기는 좌판":["생선 장수가 등을 도려내 따로 구웠다. 부두에서 일하는 애들은 배보다 여길 좋아한다며 굵은 소금을 탁 털었다.","다른 데서 같은 생선을 샀다. 아까워서 등을 안 떼고 구웠다가, 제일 먹고 싶었던 데를 태웠다."],
+  "야근 뒤 국물 한 술 얻던 뒷골목 노점":["남은 국물을 달랬더니 주인이 밑바닥에 가라앉은 무까지 긁어 줬다. 다음에 고기 건져 먹는 손님 있으면 자기 편 좀 들란다.","그 자릴 지나며 나도 모르게 빈 그릇을 내밀었다. 그제야 사무소에서 들고 나온 걸 알았다."],
+  사람:["퇴근길에 전화를 걸었다. 아픈 데 없느냐는 말에 밥 얘기만 돌아왔다. 내일도 같은 대답을 들으려고 알람을 맞췄다.","알람이 울렸다. 습관대로 수화기를 들었다가, 저녁에 먹은 걸 이야기해 줄 사람이 사라졌다는 게 그제야 실감 났다."],
+  동료:["한솥밥이라도 좋아하는 건 달랐다. 서로 접시에서 싫은 것만 집어 바꿨더니 둘 다 그릇을 깨끗이 비웠다.","건너편 접시로 젓가락이 먼저 갔다. 옆에 앉은 사람이 말없이 자기 접시를 그 자리에 밀어 줬다."],
+  물건:["출동 복장을 입고 제자리에서 한 번 뛰었다. 품속에서 달각 소리가 나야 안심하고 나가는 버릇이었다.","다시 출동하는 아침, 아무 소리도 안 나서 주머니를 두 번이나 뒤집었다. 빈 안감만 나온 걸 제 손으로 밀어 넣었다."],
+  목표:["다 이루면 제일 먼저 누구한테 자랑할 거냐고 했다. 한 명만 고르라니까 밤이 다 가도록 못 골랐다.","그때 고른 사람한테 연락이 왔다. 말하기 어려우면 밥이나 먹자길래, 처음으로 빈손으로 만나러 갔다."],
+  약속:["상대가 잊어도 괜찮게 자기 몫은 먼저 해 두었다. 그걸 들키면 멋쩍으니까 오늘도 혼자 일찍 일어났다.","먼저 일어나는 버릇만 남았다. 첫날엔 다시 누웠고 다음 날엔 늦번 동료의 밥을 안쳐 놓았다."],
+  솜씨:["어떻게 하느냐고 묻자 손부터 이리 줘 보랬다. 말로는 영 못 가르치겠다고, 내 손을 잡은 채 두 번 더 해 보였다.","이번엔 내 손이 먼저 움직였다. 예전에 배운 걸 기억한다고 하자 한 번만 더 보여 달랬다."],
+  단골자리:["주인은 주문을 안 받아도 자리를 내줬다. 살짝 기우는 쪽으로 앉아야 편하다는 걸 처음 온 사람은 잘 몰랐다.","다른 데 앉아 몸을 기울였더니 의자가 넘어갈 뻔했다. 원래 자리가 얼마나 비뚤어졌었는지 이제야 알았다."],
+  마음:["하루 일을 접고 나서야 그 얘기를 꺼냈다. 한 번 입을 떼니 식은 밥에 물까지 말아 가며 오래도 이야기했다.","지난번 얘기를 기억하는 사람이 있었다. 마저 듣고 싶다기에 끝이 달라졌다고 했다. 그래도 듣겠다고 했다."]
+};
+function keepsakeLine(f,after){
+  const p=f.precious;
+  return (Object.hasOwn(keepsakeMemories,p.text)?keepsakeMemories[p.text]:Object.hasOwn(keepsakeMemories,p.kind)?keepsakeMemories[p.kind]:keepsakeMemories.마음)[after?1:0];
+}
+function rememberKeepsake(f,after){
+  const p=f.precious, key=after?"afterEntry":"beforeEntry";
+  if(!p || p[key]) return;
+  p[key]=true;
+  f.diary=[...(f.diary||[]),`${S.day}일차 · ${p.text} — ${keepsakeLine(f,after)}`].slice(-20);
+}
+async function keepsakeScene(f,after){
+  await vnPlay(f.precious.text+(after?" · 잃은 뒤":" · 간직하던 날"),[[f.name,keepsakeLine(f,after)]],null,null);
 }
 const preciousText = f => !f.precious ? "—" : `${f.precious.text}${f.precious.kind==="마음" ? "" : ` (${f.precious.kind})`}${f.precious.lost ? ` — 잃음(${f.precious.lost}일차): ${f.precious.why}` : ""}`;
 // 잃는 순간(동기): 표시만 해 두고, 안내는 flushLoss()가 알맞은 때에 띄운다
 function markLost(f, why){
   if(!f || !f.precious || f.precious.lost) return;
+  rememberKeepsake(f,false);
   f.precious.lost = S.day; f.precious.why = why;
   f.diary = (f.diary||[]).concat([`${S.day}일차 간직하던 ${jo(f.precious.text,"을")} 잃었다 — ${why}`]).slice(-20);
+  rememberKeepsake(f,true);
   f.mp = Math.max(1, f.mp - Math.round(f.mpMax*0.15));
   addLog(`${f.name}: 간직하던 것을 잃었다 — ${f.precious.text}`, "omenlog");
   (S.lossQ = S.lossQ || []).push(f.id);
@@ -1977,6 +2011,7 @@ function lossFromRequest(f, w, success){
   if(!f.precious || f.precious.lost) return;
   const k = f.precious.kind;
   if(k==="물건" && w>=3 && Math.random()<0.2) markLost(f, "의뢰 중에 쓰러졌을 때 어디선가 흘린 모양이다. 다시는 찾지 못했다.");
+  else if(k==="솜씨" && w>=3 && Math.random()<0.15) markLost(f,"상처가 아문 뒤에도 예전 감각이 돌아오지 않았다.");
   else if(k==="목표" && !success && w>=2 && Math.random()<0.125) markLost(f, "부서진 몸으로 돌아오던 길에, 그것이 이제 닿지 않는 곳에 있다는 걸 알았다.");
 }
 const LOSS_WORDS = ["항쟁","납치","부상","실종","사고","뒷골목의 밤","청소부","장기 매매","빚","병"];
@@ -1986,6 +2021,8 @@ function lossByDay(f){
   const k = f.precious.kind, r = Math.random();
   if(k==="사람" && r < 0.01) markLost(f, pick(LOSS_WORDS));   // 어떻게 죽거나 사라졌는지는 단어로만
   else if(k==="물건" && r < 0.002) markLost(f, "숙소에 도둑이 들었다. 다른 건 손도 안 대고, 그것만 가져갔다.");
+  else if(k==="약속" && r<0.002) markLost(f,"더는 약속을 지킬 수 없다는 전갈을 받았다.");
+  else if(k==="단골자리" && r<0.002) markLost(f,"골목을 비우라는 통보가 왔다. 다음날 찾아가니 좌판도 의자도 없었다.");
   else if(k==="목표" && r < 0.002) markLost(f, "어느 아침 문득, 그것이 더는 자신을 붙잡아 주지 않는다는 걸 알았다.");
 }
 const SURNAMES = ["김","이","박","최","정","강","조","윤","장","임","한","오","서","신","권","황","안","송","류","홍"];
@@ -3015,7 +3052,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
   }
   function titleOf(id){
     if(id==="crossingSearch") return "빈 당번 칸";
-    if(id==="nightLedger") return "야간반의 장부";
+    if(id==="nightLedger") return "야간반의 콧노래";
     if(cityCases[id]) return cityCases[id].title;
     return {intro:"우리 사무소",week1:"첫 단골손님",week2:"아는 사람",week3:"두 번째 동료의 부탁",month1:"한 달의 장부",month2:"우리 사무소의 일",month3:"세 달을 버틴 간판"}[id]||"사무소에서 생긴 일";
   }
@@ -3091,46 +3128,39 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     return d.namelessRoll;
   }
   const rescueVoices=[
-    "문 안으로 먼저 들어가요. 그쪽에서 따라오면 제가 나갈 테니까.",
-    "출동표에는 돌아온 사람 셋이라고 적었어요. 이분은 누구 이름으로 올리죠?",
-    "지나가면서 봤는데 몰랐어요. 숨 쉬는 소리 듣고서야 멈췄고요.",
-    "길에 있으면 청소부가 보고, 안으로 들이면 채권자가 와요. 고르란 말은 참 쉽게 하네요."
+    "맡겨요. 옷값 물어 줄 테니까 팔 좀 빼 봐요.",
+    "저 사람 왼발만 보고 걸어요. 오른발은 감각이 없나 봐요.",
+    "분명히 아까 부축했는데 어느 쪽 팔을 잡았더라. 내 손엔 아직 피가 있는데.",
+    "얼굴값으로 먹고사는 장사는 평생 못 하시겠네. 잠깐만요, 거즈 좀 가져오고."
   ];
   async function offerNamelessRescue(d){
     const visitor=d.namelessRevealed?"이름없는 특색":"이름없는 해결사";
     const returning=Boolean(d.namelessRescued);
     const colleague=pick(S.fixers.filter(f=>!f.isLeader&&f.hp>0));
     const dialogue=returning
-      ? [["","거주구역 문에 낡은 공방 보증서가 꽂혀 있다. 처음 그를 들였던 주소가 뒷면에 적혔다."],
-        [visitor,"오늘은 채권자도 청소부도 안 데려왔소. 열어 줘도 되겠소?"]]
-      : [["","뒷골목의 밤을 앞두고 맞은편 셔터들이 닫힌다. 사무소 문턱 밖에 낯선 사람이 앉아 있는데 발목 밑으로 먼저 피가 흘러 들어왔다."],
-        [visitor,"문을 넘겠다는 말은 안 했소. 여기서도 사람 하나 지나갈 수 있지 않소."],
-        ["","고개를 돌렸다 다시 보니 외투의 빛깔이 다른 것 같았다. 얼굴을 본 사람이 이랬다 저랬다 하던 얘기가 그제야 떠올랐다."],
+      ? [["","붕대를 빨아서 돌려주는 손님도 있구나. 삶아 온 걸 반듯하게 개켜 들고 섰는데 이번에도 얼굴이 눈에 안 남았다."],
+        [visitor,"이걸 또 쓰게 됐소. 내 솜씨로는 오른쪽만 영 헐렁해서."]]
+      : [["","생선 난전에서 사람이 쓰러졌다. 다들 방금 전까지 누굴 부축하고 있었는데 그게 누구였더라, 하면서 자기 손바닥을 들여다봤다. 내 손에도 비린내 대신 피 냄새가 났다."],
+        [visitor,"거기 내 다리 좀 잡아 주시오. 내 건데 아무래도 나보다 먼저 집에 가려는 모양이오."],
+        ["","농담을 따라 웃은 사람이 나밖에 없었다. 좌판 아주머니는 벌써 빈 바닥에 소금을 뿌리고 있었다. 내 무릎에 얹힌 이만큼 무거운 사람을 그새 잊고."],
         [colleague?.name||"대표",rescueVoices[cityVoiceFor[colleague?.personality]??1]]];
     const game=S;
     const lesson=[
-      ["","돌아온 그가 공방제 칼집을 접수대 위에 올려 두었다. 칼을 넣어 둔 채 칼집 입구에 감긴 끈을 풀어 달라고 했다."],
-      [visitor,"한 분은 끈을 보느라 제 손을 못 보고, 한 분은 손을 보느라 제 발을 못 보는군. 그러니 연습할 것도 다르지."],
-      ["","그가 의자를 반 걸음 밀었다. 의자 끄는 소리에 눈이 돌아간 사이, 풀어 달라던 매듭은 벌써 바닥으로 떨어졌다."],
-      [visitor,"보였으면 들은 대로 해 보고, 안 보였으면 잘 아는 데부터 하시오. 이걸 해 보고도 내 것하고 같으면 내 설명이 잘못된 거요."],
-      ["","연습하던 사람이 바뀔 때마다 그는 칼집을 다른 곳에 놓았다. 맨 마지막에는 아무것도 들지 않고 문 옆에 섰다."]
+      ["","그가 몸을 일으킨 건 내가 마지막 매듭을 지을 때였다. 무릎에 놓았던 칼집이 벌써 내 팔 아래 들어와 있었다. 다친 사람이 내 체중까지 받쳐 주고 있었다."],
+      [visitor,"넘어질 때마다 칼부터 찾는 버릇이 있구려. 그래 주니 내가 한 손으로도 당신을 일으켰지."],
+      ["","그는 사람마다 다른 걸 잡아 보게 했다. 칼자루를 쥐여 준 친구도 있었고, 내내 빈손으로 제 어깨만 떠받치게 한 친구도 있었다."],
+      [visitor,"자, 내가 다시 넘어지면 이번엔 어떡할 거요?"],
+      ["","첫 번째에는 다들 선생을 받았다. 세 번째에는 동료 하나가 선생의 발뒤꿈치를 걸었다. 낯선 이가 그제야 아픈 다리를 뻗고 소리 내 웃었다."]
     ];
     const choices=[
-      {k:"treat",t:"우리가 문 열었어요. 허락받고 들어온 거니까 일단 들어와요.",after:[
-        ["","닫기로 한 문을 다시 열었다. 우리 쪽에 다친 사람 한 명이 들어왔다고 당번표를 고쳤다."],
-        [visitor,"그 이름 적는 칸을 비워 뒀으면 좋겠소. 나까지 찾으러 오면 이번에는 밖에서 만날 테니."],
-        ["","날이 밝은 뒤 그는 뒷문으로 나갔다. 다음에 왔을 때는 이름부터 묻지 않는 데만 두 번 들어갔다고 했다."],
-        ...lesson
-      ]},
-      {k:"rescue",t:"치료할 수 있는 데가 있어요. 아직 뒷골목의 밤이 오기 전이니 같이 나가죠.",after:[
-        ["","뒷골목 진료소는 회복 앰플도, 싼 방도 다 떨어졌다고 했다. 의자를 빌려 수술값이 나올 때까지 기다렸다."],
-        ["","발주처 쪽에서 대리인을 보내고서야 보수가 들어왔다. 다음 날 빈 진료비 칸에 우리 사무소 이름이 적힌 종이를 그가 가져왔다."],
-        ...lesson
-      ]},
-      {k:"pass",t:"우리 문은 오늘 닫을 겁니다. 아직 열려 있는 진료소 주소만 알려 드릴게요.",after:[
-        [visitor,"송구하게 됐소. 주소를 한 번 더 말해 주시오. 통증이 있으면 자꾸 비슷하게 들려서."],
-        ["","그는 주소를 작은 종이에 받아 적고 길을 건넜다. 문턱에 먼저 들어왔던 피만 걸레로 닦았다."]
-      ]}
+      {k:"treat",t:"내 다리 붙들어도 돼요. 여기서 감고 일어나 봅시다.",after:[
+        ["","붕대를 감는 동안 그는 내 어깨에 이마를 대고 욕을 했다. 끝나고 누구한테 한 거냐니까 자기 다리한테랬다."],...lesson]},
+      {k:"rescue",t:"나보다 생선 장수가 손이 야무져요. 같이 들어요, 아주머니.",after:[
+        ["","아주머니가 생선 상자를 비웠다. 진료소까지 옮기는 동안 들것에서 가장 참기 힘든 게 비린내라는 소리가 계속 났다."],
+        ["","다음 장날, 들것을 씻어 돌려주러 온 사람이 내게 붕대 감은 자리를 보여 줬다. 이번엔 제 발로 서 있었다."],...lesson]},
+      {k:"pass",t:"내가 당신까지 업을 순 없어요. 진료소 사람은 불러 줄게요.",after:[
+        [visitor,"그것이면 충분하오. 그 사람이 내가 안 보인다고 하면 생선 냄새부터 따라오라고 하시오."],
+        ["","진료소 조수가 소매를 걷고 달려왔다. 나는 자리를 비켜 주면서도 한동안 피가 밴 손을 펴지 못했다."]]}
     ];
     d.namelessPending=true;
     beginStory(d);
@@ -3175,7 +3205,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     const choice=await vnPlay("칭호를 적는 칸",[
       ["","하나 협회의 연락원이 봉투를 건넨다. 찾는 사람의 칭호란에는 도장만 찍혀 있다."],
       [colleague?.name||"대표","이 주소 맞아요? 저희가 그 사람 이름도 모르는데요."],
-      ["","문 옆에 기대 있던 해결사가 봉투를 받는다. 연락원이 한 발 물러서 인사한다."],
+      ["","해결사가 먹다 만 꼬치를 내게 맡기고 봉투를 받는다. 연락원이 한 발 물러서 인사한다."],
       ["이름없는 특색","그냥 그렇게들 부르오. 처음 왔을 때 배지부터 꺼냈으면, 붕대를 감기 전에 의뢰서부터 내밀었겠지."]
     ],"봉투를 받아 든 그가 처마 밑에 서 있다.",[
       {k:"stay",t:"비가 그칠 때까지 들어와 있으라고 한다",after:[["이름없는 특색","지난번 그 의자면 되오. 오늘은 피 안 묻힐 테니."]]},
@@ -3191,54 +3221,54 @@ const officeStoryModule = (function buildOfficeStoryModule(){
   async function offerNightLedger(d){
     const colleague=pick(S.fixers.filter(f=>!f.isLeader&&f.hp>0));
     const reply=[
-      "장부 찾으러 가는 김에 창고 문을 누가 잠갔는지도 봅시다.",
-      "교대 도장부터 봐야겠어요. 같은 날 두 사람이 같은 문을 썼을 테니까요.",
+      "교대할 때 노래를 불렀다면서요. 어제 마지막 소절은 누가 받았대요?",
+      "교대조 노래, 뒤에서 들으면 누가 빠졌는지 안대요.",
       "이렇게 두면 밤에 나간 사람들은 번 돈도 못 받겠네요.",
-      "또 종이가 사라졌군요. 종이에 적힌 돈은 안 사라졌을 텐데."
+      "노래 부른 건 짐 들어 올린 사람이죠. 반장이 혼자 열 소절을 다 불렀겠어요?"
     ][cityVoiceFor[colleague?.personality]??1];
     beginStory(d);
-    const choice=await vnPlay("야간반의 장부",[
-      ["","맞은편 운반소에서 접은 장부 표지를 들고 왔다. 철심에 물린 속지가 한 장도 없다."],
-      ["야간반 반장","어제 교대 때까진 있었어요. 일당을 못 준다고 하니까 애들이 새벽에 다 나가 버렸습니다."],
+    const choice=await vnPlay("야간반의 콧노래",[
+      ["","맞은편 운반소 반장이 허리로 박자를 탔다. 짐꾼들이 다 같이 부르는 메김소리였다. 받는 소리를 할 사람은 데려오지 않았다."],
+      ["야간반 반장","어젯밤 짐을 옮긴 게 누구누군지 몰라요. 다 그 돈 받으러 온 사람인데 못 들은 척할 수도 없고."],
       [colleague?.name||"대표",reply]
-    ],"운반소의 교대 기록을 찾아줄까?",[
-      {k:"accept",t:"야간 출입구부터 찾아보기로 한다",after:[["야간반 반장","짐수레 세워 두는 데 보조문이 있습니다. 제가 먼저 열어 둘게요."]]},
-      {k:"decline",t:"장부를 마지막으로 본 사람을 다시 만나 보라고 한다",after:[["야간반 반장","그 친구 번호부터 찾아봐야겠네요. 적어 뒀던 것도 이 장부라서."]]}
+    ],"받는 소리를 기억하는 사람부터 만나 볼까?",[
+      {k:"accept",t:"어제 짐을 받은 사람에게 노래를 들려준다",after:[["야간반 반장","마지막 짐은 생선 장수가 받았어요. 그 양반도 후렴은 알아요."]]},
+      {k:"decline",t:"반장한테 사람마다 아는 소절을 불러 보라고 한다",after:[["야간반 반장","내가 먼저 한 소절 뽑아야 대답들이 나오겠네요. 가 볼게요."]]}
     ]);
     if(!choice) return;
     d.seen.nightLedger=true;
     if(choice.k==="accept"){
-      postRequest("nightLedger","수색",["tec","agi"],"야간 운반반","운반소의 야간 교대 장부를 찾고 사람들의 근무 기록을 대조해 달라.",null,["보조문을 지나 수레 보관소에서 어제 밤 출입을 목격한 사람들을 찾는다."],{special:true,loot:null});
+      postRequest("nightLedger","수색",["tec","agi"],"야간 운반반","어젯밤 짐을 받은 상인들에게 운반반의 노래를 들려주고 품삯 받을 사람들을 찾아 달라.",null,["마지막 소절을 받아 부른 사람부터 거슬러 올라간다."],{special:true,loot:null});
       return;
     }
     d.results.nightLedger="refused";
-    addStoryLog("야간반의 장부",choice.t);
+    addStoryLog("야간반의 콧노래",choice.t);
     save(); render();
   }
   async function offerEmptyDrawer(d){
     const colleague=pick(S.fixers.filter(f=>!f.isLeader&&f.hp>0));
     const reply=[
-      "손잡이만 달아 주세요. 열 일 있으면 제가 열 테니까.",
-      "누가 언제 교대하는지 적어 두면, 다음 사람이 찾기 편하겠어요.",
-      "새로 들어오는 사람한테는 열쇠가 어디 있는지 첫날에 알려줘요.",
-      "쓸데없는 영수증만 안 넣으면, 내 책상 밑에 들어갑니다."
+      "오늘은 저한테 전화 붙여 주세요. 목 다 상해서 뭘 더 받아요.",
+      "이거 우리 쪽만 통화료 내는 거였어요?",
+      "이 목소리로 전화하면 사기꾼인 줄 알고 먼저 끊어요.",
+      "안 아픈 사람이 대신 받으면 될 일을 아파서 못 받는 사람이 사과하네요."
     ][cityVoiceFor[colleague?.personality]??1];
     beginStory(d);
-    const choice=await vnPlay("맨 위 서랍",[
-      ["","접수대 서랍이 걸려 열리지 않는다. 손잡이를 빼고 보니 예전에 쓴 종이 한 장이 레일에 물려 있다."],
-      ["","개업 첫 주에 적은 비상 연락처다. 번호 두 개에는 이미 줄이 그어져 있다."],
+    const choice=await vnPlay("쉰 목소리",[
+      ["","접수 담당이 여보세요, 한 마디를 못 했다. 어제 구조 의뢰 내내 잔해 아래 대고 소리를 질렀단다."],
+      ["","옆 사무소가 먼저 전화했다. 반나절쯤 대신 받아 줄 수 있단다. 다만 누가 누구 가족인지까지는 모른다고 했다."],
       [colleague?.name||"대표",reply]
-    ],"서랍을 비우고 무엇을 넣을까?",[
+    ],"오늘 남은 전화는 누가 받을까?",[
       {k:"rest",t:"오늘은 접수대를 닫고 동료들과 비상 절차를 맞춘다",after:[["","창구에 휴무 종이를 걸었다. 누구한테 먼저 전화할지만 정했는데도 차가 두 번 식었다."]]},
-      {k:"share",t:"이웃 사무소와 긴급 연락처를 교환한다",after:[["","새 연락망은 복사해 장갑과 호루라기 옆에 넣어 두었다. 앞집이 휴무일에 여는 뒷문도 함께 적었다."]]}
+      {k:"share",t:"이웃 사무소와 긴급 연락처를 교환한다",after:[["","새 연락망은 복사해 장갑과 호루라기 옆에 넣어 두었다. 새벽에도 전화 받아 줄 사람들한테는 따로 밥을 사기로 했다."]]}
     ]);
     if(!choice) return;
     d.seen.emptyDrawer=true;
     if(choice.k==="rest"){
       for(const f of S.fixers) if(f.hp>0) f.mp=Math.min(f.mpMax,f.mp+Math.ceil(f.mpMax*.1));
-      if(colleague) changeFixerTrust(colleague,2,"맨 위 서랍");
-    }else changeOfficeTrust(3,"맨 위 서랍");
-    addStoryLog("맨 위 서랍",choice.t);
+      if(colleague) changeFixerTrust(colleague,2,"쉰 목소리");
+    }else changeOfficeTrust(3,"쉰 목소리");
+    addStoryLog("쉰 목소리",choice.t);
     save(); render();
   }
   function next(){
@@ -3270,6 +3300,8 @@ const officeStoryModule = (function buildOfficeStoryModule(){
       const office=initSurroundings().offices.find(o=>o.id===d.sharedOffice && !o.closed);
       if(office) return {kind:"crossing",office};
     }
+    const owner=S.fixers.find(f=>f.hp>0 && f.precious && (f.precious.lost?!f.precious.afterSeen:!f.precious.beforeSeen));
+    if(owner) return {kind:"keepsake",actor:owner,after:Boolean(owner.precious.lost)};
     if(S.day<=90||d.afterDay===S.day) return null;
     if(d.starWins>=1&&!d.seen["star1"]) return {kind:"after",id:"star1"};
     if(d.starWins>=5&&!d.seen["star5"]) return {kind:"after",id:"star5"};
@@ -3327,6 +3359,15 @@ const officeStoryModule = (function buildOfficeStoryModule(){
   async function show(event){
     if(!S||S.over) return;
     const d=state(), id=event.id;
+    if(event.kind==="keepsake"){
+      beginStory(d);
+      const f=event.actor;
+      await keepsakeScene(f,event.after);
+      f.precious[event.after?"afterSeen":"beforeSeen"]=true;
+      rememberKeepsake(f,event.after);
+      addStoryLog(f.precious.text,event.after?"잃은 뒤":"간직하던 날");
+      save(); render(); return;
+    }
     if(event.kind==="companionIntro") return companionRoute.intro(d,founders());
     if(event.kind==="companionRumor") return companionRoute.rumor(d);
     if(event.kind==="companionBranch"){ beginStory(d); return companionRoute.branch(d); }
@@ -3349,11 +3390,11 @@ const officeStoryModule = (function buildOfficeStoryModule(){
       if(f.id==="nightLedger"){
         d.followups.splice(d.followups.indexOf(f),1);
         const success=f.result==="success";
-        if(success) changeOfficeTrust(3,"야간반의 장부");
-        addStoryLog("야간반의 장부",success?"밀린 일당을 정산했다.":"근무 기록을 복구하지 못했다.");
+        if(success) changeOfficeTrust(3,"야간반의 콧노래");
+        addStoryLog("야간반의 콧노래",success?"밀린 일당을 정산했다.":"근무 기록을 복구하지 못했다.");
         beginStory(d);
-        await vnPlay("야간반의 장부 · 일당",[
-          ["야간반 반장",success?"오래 기다리게 했네요. 오늘은 교대 끝나는 대로 일당부터 돌렸습니다.":"집집이 찾아가서 어제 어디 있었는지부터 적고 있습니다. 종이 한 장이 아쉽긴 하네요."]
+        await vnPlay("야간반의 콧노래 · 일당",[
+          ["야간반 반장",success?"오래 기다리게 했네요. 오늘은 교대 끝나는 대로 일당부터 돌렸습니다.":"뱃사람들 노래까지 듣고 왔는데 마지막 목소리는 못 찾았어요. 품삯은 며칠 더 맡아 둘게요."]
         ],null,null);
         return;
       }
@@ -3524,6 +3565,11 @@ const officeStoryModule = (function buildOfficeStoryModule(){
       const actor=S.fixers.find(f=>f.id===actorId && !f.isLeader);
       if(!actor) return toast("이야기를 볼 동료를 골라 주세요.");
       actor.hp=actor.hpMax;
+      if(chapter==="kept" || chapter==="lost"){
+        actor.precious ||= rollPrecious(actor);
+        await keepsakeScene(actor,chapter==="lost");
+        return;
+      }
       const story=companionRoute.state(d);
       delete story.arcs[actor.id];
       S.day=8;
@@ -12260,6 +12306,7 @@ async function useRewind(f){ const dev = accFx(f,"rewind"); if(!dev || !f.rw || 
 function startDay(first){
   if(S.debt>0){ const week=Math.floor((S.day-1)/7);
     if(!S.scarWeekDue||S.scarWeekDue.week!==week) S.scarWeekDue={week,amount:Math.min(S.debt,Math.max(Math.floor(S.money*0.35),10000))}; }
+  for(const f of S.fixers) if(f.precious && !f.precious.lost) rememberKeepsake(f,false);
   rwSnap();
   surroundingsTick(); genRequests(); assocWeekly(); arcSpawn(); hanaStarSpawn(); bossSpawn();forgottenTick();
   genRecruits();
@@ -12793,7 +12840,7 @@ async function openRecruit(){
       const hadKeyword=validKeywordPlan(f.keywordPlan);if(!await chooseKeywordPlan(f))return;
       if(!S.recruitPool.includes(f) || S.money<f.cost || officeCompanionCount()>=officeCompanionMax()) { if(!hadKeyword)delete f.keywordPlan;toast("그사이 고용 한도 또는 자금이 달라졌습니다."); return; }
       f.name = nm || f.name; S.money -= f.cost; f.hiredDay=S.day; delete f.cost;
-      S.fixers.push(f); S.recruitPool = S.recruitPool.filter(x=>x!==f); ac("hire"); f.hiredGrade = f.grade; syncGradeWage(f); S.records.push({day:S.day, name:f.name, what:"영입", note:gName(f.grade)});
+      S.fixers.push(f); rememberKeepsake(f,false); S.recruitPool = S.recruitPool.filter(x=>x!==f); ac("hire"); f.hiredGrade = f.grade; syncGradeWage(f); S.records.push({day:S.day, name:f.name, what:"영입", note:gName(f.grade)});
       addLog(`${jo(f.name,"을")} 고용했다(${gName(f.grade)}).`);
       root.querySelector("#rlist").innerHTML = draw(); const cap=root.querySelector("#recruit-cap"); if(cap) cap.textContent=`동료 ${officeCompanionCount()}/${officeCompanionMax()}명 (대표 제외) · 한도를 늘리려면 공방 → 사무소 확장에서 비용을 지불하세요.`; save(); render();
     });
@@ -19931,7 +19978,7 @@ function renderStart(){
         <h4 class="np-sub">전투 키워드 (최초 확정 후 변경 불가)</h4><p class="muted">대표와 동료 두 명의 키워드를 지정합니다. 약공부터 순차 활성화됩니다. 현재는 1칸만 활성화되며 승급에 따라 자동 해금됩니다.</p>${["대표","첫 번째 동료","두 번째 동료"].map((n,i)=>`<details ${i===0?"open":""}><summary>${n}</summary>${keywordPlanFields("start"+i)}</details>`).join("")}
          <h4 class="np-sub">대표의 생김새와 성격</h4><div id="lkbox">${lookFields(NEWLEAD.look, NEWLEAD.pers)}</div>
         <h4 class="np-sub">마음속에 간직한 것 <span class="muted" style="font-weight:400;font-size:11px">— 이것을 잃은 채 정신력이 바닥나면 목소리가 들어온다</span></h4>
-        <div class="field"><label>종류</label><select id="pk"><option value="마음">정하지 않음</option><option>사람</option><option>물건</option><option>목표</option></select></div>
+        <div class="field"><label>종류</label><select id="pk"><option value="마음">정하지 않음</option><option>사람</option><option>물건</option><option>목표</option><option>약속</option><option>솜씨</option><option>단골자리</option></select></div>
         <div class="field"><label>무엇을</label><input id="pt" maxlength="24" placeholder="비워 두면 &quot;소중한 것&quot;"><button data-r="pt">예시</button></div>
         ${hasSave?`<p class="warn">새로 개업하면 지금 진행 중인 사무소 기록은 사라진다.</p>`:""}
       </div>
@@ -23528,6 +23575,7 @@ function fxTestPanel(){
           <optgroup label="동료 이야기">
             <option value="full" selected>발단부터 후일담까지</option><option value="opening">발단</option>
             <option value="development">전개</option><option value="climax">절정</option>
+            <option value="kept">간직한 것 · 잃기 전</option><option value="lost">간직한 것 · 잃은 뒤</option>
             <option value="outcome">결말</option><option value="echo">후일담</option>
           </optgroup>
           <option value="ending">100일차 · 사무소 결말</option>
@@ -23535,14 +23583,15 @@ function fxTestPanel(){
         <div class="field" data-fxstory-field><label for="fx-actor">동료</label><select id="fx-actor">${members.map(f=>`<option value="${f.id}">${esc(f.name)} · ${esc(f.personality)}</option>`).join("")}</select></div>
         <div class="field" data-fxstory-field><label for="fx-case">사연</label><select id="fx-case"><option value="">동료의 성격과 이력으로 고르기</option>${Object.entries(companionCasebook).map(([key,c])=>`<option value="${key}">${esc(c.title)}</option>`).join("")}</select></div>
         <div class="field" data-fxstory-field><label for="fx-ending">의뢰 결과</label><select id="fx-ending"><option value="success">성공</option><option value="failure">실패</option><option value="death">사망</option><option value="ego">E.G.O. 개화</option><option value="other">다른 방법으로 해결</option><option value="decline">사무소에서 거절</option></select></div>
-        <p class="muted"><span data-fxstory-full>전체 이야기에서 의뢰를 맡으면 선택한 결과로 이어집니다.<br></span>미리보기에서 내린 선택은 저장되지 않습니다.</p>`,
+        <p class="muted"><span data-fxstory-full>게시판 의뢰는 지정한 결과로 넘어갑니다. 현장 조사는 직접 풀 수 있습니다.<br></span>미리보기에서 내린 선택은 저장되지 않습니다.</p>`,
         [{t:"닫기",v:false},{t:"이야기 보기",v:true,primary:true}],false,root=>{
           const value=id=>root.querySelector("#fx-"+id).value;
           const fields=root.querySelectorAll("[data-fxstory-field]");
           const update=()=>{
             const chapter=value("chapter"), common=["intro","rumor","rescue","branch","ending"].includes(chapter);
             fields.forEach(field=>{field.hidden=common;});
-            fields[2].hidden=common||chapter==="opening"||chapter==="development";
+            fields[1].hidden=common||chapter==="kept"||chapter==="lost";
+            fields[2].hidden=fields[1].hidden||chapter==="opening"||chapter==="development";
             root.querySelector("[data-fxstory-full]").hidden=chapter!=="full";
             const result=root.querySelector("#fx-ending");
             for(const option of result.options) option.disabled=chapter==="full" && ["other","decline"].includes(option.value);
