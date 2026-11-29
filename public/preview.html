@@ -116,7 +116,7 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .stage.day .cap .s{color:#f1ebdf}
 .fxtest{position:fixed;right:10px;bottom:10px;z-index:60;background:rgba(15,14,18,.95);border:1px solid var(--accent);border-radius:8px;padding:10px;width:250px;font-size:12px}
 .pvbtn{position:fixed;left:10px;bottom:10px;z-index:61;padding:6px 12px;font-size:12px;border:1px solid var(--accent);color:var(--accent);background:rgba(15,14,18,.92);border-radius:8px}
-.fxtest{max-height:calc(100vh - 20px);overflow:auto}.fxtest.hide{display:none}
+.fxtest{max-height:calc(100dvh - 82px);overflow:auto}.fxtest.hide,body.story-test-active .fxtest,body.story-test-active .pvbtn{display:none}
 .fxtest h4{margin:0 0 6px}.fxtest .g{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}.fxtest button{padding:4px 7px;font-size:12px}
 /* layout */
 .main{display:grid;grid-template-columns:1fr 360px;gap:10px;margin-top:10px}
@@ -242,6 +242,8 @@ footer{margin:18px 0 8px;text-align:center;font-size:12px;color:var(--muted);lin
 .field{display:flex;gap:6px;margin-bottom:8px;align-items:center}
 .field label{width:90px;color:var(--muted)}
 .field input{flex:1}
+[data-fxstory-field][hidden]{display:none}
+[data-fxstory-field] select,#fx-chapter{min-width:0;max-width:100%}
 .muted{color:var(--muted)}
 .big{font-size:22px;font-weight:700}
 .start{max-width:560px;margin:40px auto}
@@ -2791,7 +2793,7 @@ function newGame(leaderName, officeName, partnerName, lead){
 
 /* ================= 사무소 이야기 ================= */
 const officeStoryModule = (function buildOfficeStoryModule(){
-  let timer = null, busy = false;
+  let timer = null, busy = false, testAuto = false;
   const calendar = [
     [9,"week1"],
     [30,"month1"],[60,"month2"],[90,"month3"]
@@ -3302,7 +3304,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     return d.lastStoryDay===S.day || Boolean(commonChapter(d) || companionRoute.next(d));
   }
   function schedule(){
-    if(timer!==null||busy||!S||S.over) return;
+    if(timer!==null||busy||!S||S.over||(FXTEST&&!testAuto)) return;
     const event=next();
     if(!event) return;
     const delay=event.kind==="calendar"?1800:650;
@@ -3326,7 +3328,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     if(event.kind==="companionIntro") return companionRoute.intro(d,founders());
     if(event.kind==="companionRumor") return companionRoute.rumor(d);
     if(event.kind==="companionBranch"){ beginStory(d); return companionRoute.branch(d); }
-    if(event.kind==="companionCase") return companionRoute.startCase(d,event.actor);
+    if(event.kind==="companionCase") return companionRoute.startCase(d,event.actor,event.caseKey);
     if(event.kind==="companionOutcome") return companionRoute.outcome(d,event.arc);
     if(event.kind==="companionDevelopment") return companionRoute.development(d,event.arc,event.actor);
     if(event.kind==="companionClimax") return companionRoute.climax(d,event.arc,event.actor);
@@ -3484,10 +3486,98 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     if(["crossingSearch","nightLedger"].includes(q.officeStoryId)){ expire(q); return; }
     if(q.officeStoryId && cityCases[q.officeStoryId]) cityCaseResult(q.officeStoryId,"refused");
   }
+  async function testStory(chapter,actorId,caseKey,ending){
+    if(!FXTEST || !S || busy || S.ending ||
+      document.querySelector(".vn:not(.out), .modal-bg, .mg-bg, .relic-fx, .cls, .endcard")) return;
+    const common={
+      intro:["companionIntro",1],rumor:["companionRumor",3],rescue:["rescue",7],
+      branch:["companionBranch",7],ending:["companionEnding",100]
+    };
+    const game=S, snapshot=structuredClone(S), achievementTotals=ACH_LT, openRequest=openQ;
+    clearTimeout(timer);
+    timer=null;
+    busy=true;
+    S=snapshot;
+    ACH_LT=structuredClone(ACH_LT);
+    const wasCheckingAchievements=achBusy;
+    achBusy=true;
+    S.vnQ=[];
+    try{
+      const d=state();
+      if(Object.hasOwn(common,chapter)){
+        const [kind,day]=common[chapter];
+        S.day=day;
+        if(chapter==="rescue"){
+          d.namelessSeen=d.namelessRescued=d.namelessRevealed=false;
+          companionRoute.state(d).route=null;
+          for(const f of S.fixers){
+            if(knownSignature(f)) f.tech=null;
+            lockKeywordPlan(f,{keys:["bleed","burn","charge"],order:[0,1,2]});
+          }
+        }
+        if(chapter==="branch") companionRoute.state(d).route=null;
+        await show({kind});
+        return;
+      }
+      const actor=S.fixers.find(f=>f.id===actorId && !f.isLeader);
+      if(!actor) return toast("이야기를 볼 동료를 골라 주세요.");
+      actor.hp=actor.hpMax;
+      const story=companionRoute.state(d);
+      delete story.arcs[actor.id];
+      S.day=8;
+      if(chapter==="opening" || chapter==="full"){
+        await show({kind:"companionCase",actor,caseKey});
+        if(chapter==="opening") return;
+      }
+      const arc=story.arcs[actor.id] ||= companionRoute.sampleArc(actor,story.arcs,caseKey);
+      if(chapter==="development" || chapter==="full"){
+        S.day=9;
+        await show({kind:"companionDevelopment",actor,arc});
+        if(chapter==="development") return;
+      }
+      if(chapter==="climax" || chapter==="full"){
+        S.day=11;
+        arc.choice ||= {success:"aid",failure:"aid",death:"aid",ego:"aid",other:"other",decline:"decline"}[ending]||"aid";
+        await show({kind:"companionClimax",actor,arc});
+        if(chapter==="climax") return;
+      }
+      const result=ending==="death"?"failure":ending==="ego"?"success":ending;
+      if(chapter==="full" && arc.status==="field"){
+        const q=S.requests.find(q=>q.companionCase===actor.id);
+        S.requests=S.requests.filter(x=>x!==q);
+        companionRoute.settle(d,q,result==="failure"?"failure":"success",[actor]);
+      }
+      if(chapter==="outcome" || chapter==="full"){
+        S.day=12;
+        if(chapter==="outcome") arc.result=result;
+        if(ending==="death" && arc.result==="failure") arc.fatal=true;
+        if(ending==="ego" && arc.result==="success"){
+          actor.ego=null;
+          actor.grade=Math.min(actor.grade,3);
+          actor.trust=85;
+          actor.mp=Math.floor(actor.mpMax*.3);
+          actor.done=Math.max(actor.done||0,18);
+        }
+        await show({kind:"companionOutcome",actor,arc});
+        if(chapter==="outcome") return;
+      }
+      if(chapter==="echo") arc.ending=ending==="death"?"lost":ending;
+      S.day=14;
+      await show({kind:"companionEcho",actor,arc});
+    }finally{
+      S=game;
+      ACH_LT=achievementTotals;
+      achBusy=wasCheckingAchievements;
+      openQ=openRequest;
+      busy=false;
+      render();
+    }
+  }
   function testCrossing(withRecords){
     if(!FXTEST || !S || busy) return;
     const office=initSurroundings().offices.find(o=>!o.closed);
     if(!office) return toast("교대할 이웃 사무소가 없다.");
+    testAuto=true;
     const d=state();
     S.day=Math.max(100,S.day);
     if(S.officeGrade>4) S.officeGrade=4;
@@ -3509,7 +3599,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     S.requests=S.requests.filter(q=>q.officeStoryId!=="crossingSearch");
     render(); schedule();
   }
-  return {testCrossing,schedule,finishDueStory,hasMainStory,after,departure,starAfter,expire,refuse,restoreDialogueCases,cityCaseTitle:id=>["crossingSearch","nightLedger"].includes(id)?titleOf(id):cityCases[id]?.title};
+  return {testCrossing,testStory,schedule,finishDueStory,hasMainStory,after,departure,starAfter,expire,refuse,restoreDialogueCases,cityCaseTitle:id=>["crossingSearch","nightLedger"].includes(id)?titleOf(id):cityCases[id]?.title};
 })();
 
 /* ================= 의뢰 생성 ================= */
@@ -23420,6 +23510,53 @@ function fxTestPanel(){
     <button data-fxproposal="records">100일차 · 당번표 있음</button>
     <button data-fxproposal="direct">100일차 · 당번표 없음</button>
   </div>`);
+  el.insertAdjacentHTML("afterbegin",'<div class="g"><button type="button" data-fxstories>동료 이야기 보기</button></div>');
+  el.querySelector("[data-fxstories]").onclick=async ()=>{
+    if(!S || document.querySelector(".vn:not(.out), .mg-bg, .modal-bg")) return;
+    document.body.classList.add("story-test-active");
+    try{
+      const members=S.fixers.filter(f=>!f.isLeader);
+      let settings;
+      const go=await modal("동료 이야기 미리보기",`<div class="field"><label for="fx-chapter">장면</label>
+        <select id="fx-chapter">
+          <optgroup label="공통 이야기">
+            <option value="intro">1일차 · 개업 신고서</option><option value="rumor">3일차 · 해결사 소문</option>
+            <option value="rescue">7일차 · 이름없는 해결사</option><option value="branch">7일차 · 루트 선택</option>
+          </optgroup>
+          <optgroup label="동료 이야기">
+            <option value="full" selected>발단부터 후일담까지</option><option value="opening">발단</option>
+            <option value="development">전개</option><option value="climax">절정</option>
+            <option value="outcome">결말</option><option value="echo">후일담</option>
+          </optgroup>
+          <option value="ending">100일차 · 사무소 결말</option>
+        </select></div>
+        <div class="field" data-fxstory-field><label for="fx-actor">동료</label><select id="fx-actor">${members.map(f=>`<option value="${f.id}">${esc(f.name)} · ${esc(f.personality)}</option>`).join("")}</select></div>
+        <div class="field" data-fxstory-field><label for="fx-case">사연</label><select id="fx-case"><option value="">동료의 성격과 이력으로 고르기</option>${Object.entries(companionCasebook).map(([key,c])=>`<option value="${key}">${esc(c.title)}</option>`).join("")}</select></div>
+        <div class="field" data-fxstory-field><label for="fx-ending">의뢰 결과</label><select id="fx-ending"><option value="success">성공</option><option value="failure">실패</option><option value="death">사망</option><option value="ego">E.G.O. 개화</option><option value="other">다른 방법으로 해결</option><option value="decline">사무소에서 거절</option></select></div>
+        <p class="muted"><span data-fxstory-full>전체 이야기에서 의뢰를 맡으면 선택한 결과로 이어집니다.<br></span>미리보기에서 내린 선택은 저장되지 않습니다.</p>`,
+        [{t:"닫기",v:false},{t:"이야기 보기",v:true,primary:true}],false,root=>{
+          const value=id=>root.querySelector("#fx-"+id).value;
+          const fields=root.querySelectorAll("[data-fxstory-field]");
+          const update=()=>{
+            const chapter=value("chapter"), common=["intro","rumor","rescue","branch","ending"].includes(chapter);
+            fields.forEach(field=>{field.hidden=common;});
+            fields[2].hidden=common||chapter==="opening"||chapter==="development";
+            root.querySelector("[data-fxstory-full]").hidden=chapter!=="full";
+            const result=root.querySelector("#fx-ending");
+            for(const option of result.options) option.disabled=chapter==="full" && ["other","decline"].includes(option.value);
+            if(result.selectedOptions[0]?.disabled) result.value="success";
+            settings={chapter,actor:Number(value("actor")),caseKey:value("case"),ending:result.value};
+          };
+          root.addEventListener("change",update);
+          update();
+        });
+      if(go && settings){
+        const {chapter,actor,caseKey,ending}=settings;
+        await officeStoryModule.testStory(chapter,actor,caseKey,ending);
+      }
+    }catch(err){ console.error("동료 이야기 미리보기:",err); toast("이야기를 열지 못했습니다."); }
+    finally{ document.body.classList.remove("story-test-active"); }
+  };
   el.addEventListener("click",async e=>{
     const key=e.target.closest("[data-fxproposal]")?.dataset.fxproposal;
     if(!key || !S) return;

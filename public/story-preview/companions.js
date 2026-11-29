@@ -398,8 +398,12 @@ function createCompanionRoute({beginStory, addStoryLog}){
     if(arc?.status!=="field") return;
     closeField(arc,result,team?.find(f=>f.id===arc.actor));
   }
-  async function startCase(d,f){
-    const game=S, story=state(d), caseKey=chooseCase(f,story.arcs), c=companionCasebook[caseKey];
+  function sampleArc(f,arcs,caseOverride){
+    const caseKey=caseOverride || chooseCase(f,arcs);
+    return {actor:f.id,name:f.name,caseKey,started:S.day,status:"development",due:S.day+1};
+  }
+  async function startCase(d,f,caseOverride){
+    const game=S, story=state(d), arc=sampleArc(f,story.arcs,caseOverride), c=companionCasebook[arc.caseKey];
     const history=historyOf(f);
     const context={
       hurt:["","상처를 닦아 줄 때마다 팔을 빼던 사람이 이번에는 소매를 걷고 앉았다."],
@@ -409,9 +413,9 @@ function createCompanionRoute({beginStory, addStoryLog}){
       ordinary:[f.name,"대표님, 접수 끝났으면 잠깐 뵐 수 있을까요?"]
     }[history];
     beginStory(d);
-    await vnPlay(c.title+" · 발단",[["",companionIncidents[caseKey][0]],context],null,null);
+    await vnPlay(c.title+" · 발단",[["",companionIncidents[arc.caseKey][0]],context],null,null);
     if(S!==game || !S.fixers.includes(f)) return;
-    story.arcs[f.id]={actor:f.id,name:f.name,caseKey,started:S.day,status:"development",due:S.day+1};
+    story.arcs[f.id]=arc;
     addStoryLog(c.title+" · 발단");
     save(); render();
   }
@@ -569,5 +573,5 @@ function createCompanionRoute({beginStory, addStoryLog}){
     addStoryLog(c.title+" · 후일담");
     save(); render();
   }
-  return {state,intro,rumor,branch,next,settle,departure,startCase,development,climax,outcome,lease,ending,echo};
+  return {state,intro,rumor,branch,next,settle,departure,sampleArc,startCase,development,climax,outcome,lease,ending,echo};
 }
