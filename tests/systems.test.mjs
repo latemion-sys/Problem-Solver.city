@@ -301,10 +301,10 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
 
 test('운영에 미리보기 전투 및 수색 규칙을 함께 배포한다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
-  for(const [first,last] of [['function mgCombat(ctx){','/* ---- 추적 의뢰'],['const SEARCH_LOCATIONS =','const ABNO_RCOL =']]){
-    const shared=section(first,last);
-    assert.ok(previewGame.includes(shared),first);
-  }
+  const removeEnvironmentKeys=source=>source.replaceAll(/(const (?:SAVE_KEY|FORMER_KEY|CITY_KEY|CODEX_KEY|ACH_LT_KEY|ACH_KEY) = "[^"]+)-preview";/g,'$1";')
+    .replaceAll(/^\/\* 미리보기 사이트에서만 보이는.*\n|^const IS_PROD = .*\n/gm,'')
+    .replace('if(IS_PROD || document.getElementById("pvbtn"))','if(document.getElementById("pvbtn"))');
+  assert.equal(removeEnvironmentKeys(game),removeEnvironmentKeys(previewGame));
 });
 
 test('공격 손패와 고유 기술 고정 칸이 분리되고 기존 장착은 안전하게 이관된다',()=>{

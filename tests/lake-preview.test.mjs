@@ -18,11 +18,13 @@ function loadLake(){
   return window.OfficeLake;
 }
 
-test('대호수는 미리보기에서만 연결하고 그 업데이트 내역에 기록한다',()=>{
-  assert.match(preview,/const VERSION = "v\.a5\.1\.3";/);
-  assert.match(preview,/웰치어스에서 보라색 캔을 마실 시 전용 이벤트 및 관련 업적이 추가됩니다\./);
-  assert.match(preview,/src="\/lake-preview\/voyage\.js"/);
-  assert.doesNotMatch(production,/OfficeLake|lake-preview|v\.a5\.1\.3/);
+test('운영과 미리보기에서 대호수 항해, 업데이트 내역, 시험 버튼을 연결한다',()=>{
+  for(const html of [production,preview]){
+    assert.match(html,/const VERSION = "v\.a5\.1\.3";/);
+    assert.match(html,/웰치어스에서 보라색 캔을 마실 시 전용 이벤트 및 관련 업적이 추가됩니다\./);
+    assert.match(html,/src="\/lake-preview\/voyage\.js"/);
+    assert.match(html,/data-ab="purple-can">보라색 캔 받아 마시기/);
+  }
 });
 
 test('한 항해에는 다른 호수 세 곳을 배치하고 50곳 모두에서 장면과 규칙을 읽을 수 있다',()=>{
