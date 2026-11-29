@@ -17462,10 +17462,10 @@ const arcState = () => { const X = (S.arcs = S.arcs || {i:0, ch:0, done:[], v2:1
   return X; };
 const arcStageOf = ci => ARC_STAGE[ci] || `${ci+1}장`;
 /* 사건 빌드업 — 사건 의뢰는 갑자기 오지 않는다.
-   ① 일반 의뢰를 해내고 돌아오는 길에 그 사건과 얽힌 목격담·소문을 하나씩 주워 듣는다(성공한 일반 의뢰마다 50%).
+   ① 일반 의뢰 성공 시 50% 확률로 목격담을 듣는다. 한 번 들으면 게임 내 이틀이 지나야 다시 들을 수 있다.
    ② 이야기가 셋 쌓이면 다음 날 그 사건 의뢰가 게시판에 오른다. 모아 둔 이야기는 의뢰서 앞머리에 붙는다.
    ③ 사건 의뢰를 해내면 최소 7일 동안은 다음 이야기가 들려오지 않는다. 실패하거나 기한을 넘기면 이야기를 처음부터 다시 모아야 한다. */
-const ARC_CLUE_NEED = 3, ARC_CLUE_P = 0.5, ARC_COOL = 7;
+const ARC_CLUE_NEED = 3, ARC_CLUE_P = 0.5, ARC_CLUE_GAP = 2, ARC_COOL = 7;
 // 전개를 해내면 절정까지는 짧게: 목격담 2개, 최소 3일
 const ARC_CLUE_MID = 2, ARC_COOL_MID = 3;
 const arcNeed = X => X.ch > 0 ? ARC_CLUE_MID : ARC_CLUE_NEED;
@@ -17618,8 +17618,11 @@ const ARC_CLUES = {
 function arcClueTick(q, team, success, lines){
   const X = arcState(), A = ARCS[X.i]; if(!A || S.over || !success || !q || isSpecialReq(q) || q.arc) return;
   if(S.officeGrade > A.grade + (X.i===0 ? 0 : 1) || S.day < (X.cool||0) || S.requests.some(x=>x.arc) || (X.clue||0) >= arcNeed(X)) return;
+  const lastClueDay = X.lastClueDay ?? S.log?.find(entry=>entry.t?.startsWith("목격담 — "))?.d;
+  if(lastClueDay != null && S.day - lastClueDay < ARC_CLUE_GAP) return;
   if(Math.random() >= ARC_CLUE_P) return;
   const pool = (ARC_CLUES[A.id]||[])[X.ch] || [], t = pool[(X.clue||0) % Math.max(1,pool.length)]; if(!t) return;
+  X.lastClueDay = S.day;
   X.clue = (X.clue||0) + 1; X.clueLog = (X.clueLog||[]).concat([t]).slice(-arcNeed(X));
   lines.push(`<span style="color:#d8c08a">목격담 — ${esc(t)}</span>${X.clue >= arcNeed(X) ? `<br><b style="color:#e8c98a">흩어진 이야기가 하나로 이어진다. 곧 누군가 이 일로 사무소를 찾아올 것 같다.</b>` : ""}`);
   addLog(`목격담 — ${t}`); }

@@ -26,6 +26,42 @@ test('기존 저장 키와 저장 파일 호환',()=>{
   assert.match(game,/const SAVE_KEY = "problem-solver-office-save-v1"/);
   for(const word of ['problem-solver-backup','data-x="download"','data-x="file"','S.rentArrears','S.scarWeekDue'])assert.ok(game.includes(word),word);
 });
+test('사건 목격담은 획득일에서 이틀 후 다시 나올 수 있고 기존 저장은 일지 날짜를 따른다',()=>{
+  const S={day:10,officeGrade:9,requests:[],log:[],arcs:{i:0,ch:0}};
+  let roll=0;
+  const lines=[];
+  const ctx={S, ARCS:[{id:'gloves',grade:9}], arcState:()=>S.arcs, esc:x=>x,
+    isSpecialReq:q=>q.special, addLog:t=>S.log.unshift({t,d:S.day}), Math:{random:()=>roll,max:Math.max}};
+  const run=vm.runInNewContext(section('const ARC_CLUE_NEED =','function arcReq(A, ci)')+'\narcClueTick',ctx);
+  const succeed=()=>run({},[],true,lines);
+  succeed();
+  succeed();
+  S.day=11;
+  succeed();
+  assert.equal(S.arcs.clue,1);
+  assert.equal(S.arcs.lastClueDay,10);
+  S.day=12;
+  roll=0.9;
+  succeed();
+  assert.equal(S.arcs.lastClueDay,10);
+  roll=0;
+  succeed();
+  assert.equal(S.arcs.clue,2);
+  assert.equal(S.arcs.lastClueDay,12);
+  S.arcs=JSON.parse(JSON.stringify(S.arcs));
+  S.log=[];
+  S.day=13;
+  succeed();
+  assert.equal(S.arcs.clue,2);
+  delete S.arcs.lastClueDay;
+  S.log=[{d:13,t:'일반 의뢰 성공'},{d:12,t:'목격담 — 기존 저장 기록'}];
+  succeed();
+  assert.equal(S.arcs.clue,2);
+  S.day=14;
+  succeed();
+  assert.equal(S.arcs.clue,3);
+  assert.match(lines.at(-1),/곧 누군가/);
+});
 test('전기톱 기본 길이와 공방에서 조절한 길이가 실제 3D 메시에 연결된다',()=>{
   const IDX=JSON.parse(readFileSync(new URL('../public/spr/rt.json',import.meta.url),'utf8'));
   const modelKey=vm.runInNewContext(section('function modelKey(s){','function frameOf(ph)')+'\nmodelKey',{IDX});
