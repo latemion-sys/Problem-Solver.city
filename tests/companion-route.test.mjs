@@ -46,7 +46,7 @@ test('동료 한 명의 발단부터 후일담까지 끝낸 뒤 창립 순서와
   S.day=8;
   assert.equal(route.next(d).actor,member);
   await reachClimax(ctx);
-  assert.deepEqual(scenes.map(s=>s.title),['빨간 셔터 · 발단','빨간 셔터 · 전개','빨간 셔터 · 절정']);
+  assert.deepEqual(scenes.map(s=>s.title),['문을 열 사람 · 발단','문을 열 사람 · 전개','문을 열 사람 · 절정']);
   assert.equal(scenes[1].options.length,3);
   assert.match(scenes[1].ask,/목숨/);
   assert.equal(S.requests[0].companionDirect,true);
@@ -63,7 +63,7 @@ test('동료 한 명의 발단부터 후일담까지 끝낸 뒤 창립 순서와
   assert.equal(route.next(d),null);
   S.day=14;
   await route.echo(d,route.next(d).arc);
-  assert.deepEqual(scenes.slice(-2).map(s=>s.title),['빨간 셔터 · 결말','빨간 셔터 · 후일담']);
+  assert.deepEqual(scenes.slice(-2).map(s=>s.title),['문을 열 사람 · 결말','문을 열 사람 · 후일담']);
   S.day=16;
   assert.equal(route.next(d),null);
   S.day=17;
@@ -111,4 +111,16 @@ test('이전 미리보기에서 결말까지 본 동료의 후일담부터 이�
   d.companions.arcs[member.id]={actor:member.id,caseKey:'gate',status:'closed',due:101,started:10};
   assert.equal(route.next(d).kind,'companionEcho');
   assert.equal(d.companions.arcs[member.id].status,'closed');
+});
+
+test('진행 중인 동료 의뢰는 보상과 날짜를 유지한 채 개정된 사연을 표시한다',()=>{
+  const {S,member,d,route}=setup();
+  d.companions.arcs[member.id]={actor:member.id,name:member.name,caseKey:'gate',status:'field',started:8};
+  const q={companionCase:member.id,companionTitle:'빨간 셔터',text:'옛 설명',reward:7200,deadline:4};
+  S.requests.push(q);
+  assert.equal(route.next(d),null);
+  assert.equal(q.companionTitle,'문을 열 사람');
+  assert.match(q.text,/뒷골목의 밤/);
+  assert.equal(q.reward,7200);
+  assert.equal(q.deadline,4);
 });
