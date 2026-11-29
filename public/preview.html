@@ -1678,7 +1678,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a5.1.4";
+const VERSION = "v.a5.1.6";
 const CHANGELOG = [
   ["v.a5.1.3", ["웰치어스에서 보라색 캔을 마실 시 전용 이벤트 및 관련 업적이 추가됩니다."]],
   ["v.a4.8.3", [
@@ -5475,7 +5475,7 @@ const gamesFor = q => { if(q.crossingRoute) return q.crossingRoute==="direct"?["
   const base = gamesFor0(q); if(!storyMG(q)) return base;
   if(directOnly(q)) return ["story"].concat(base);
   return q.arc ? ["story"].concat(base.includes("str") || q.goal ? ["str"] : []) : ["story"].concat(base); };
-const gamesFor0 = q => q.ruins ? ["ruins"] : q.abnoFoe ? ["str"] : isAbnoContract(q) ? ["abno"] : isDistContract(q) || q.boss ? ["str"] : q.kind==="호위" ? ["escort"] : q.kind==="수색" ? ["search"] : (q.attrs||[]).filter(a=>a!=="wil");
+const gamesFor0 = q => q.ruins ? ["ruins"] : q.abnoFoe ? (abnoOf(q)?.noFight || q.abnoFoe.noFight ? ["abno"] : ["str"]) : isAbnoContract(q) ? ["abno"] : isDistContract(q) || q.boss ? ["str"] : q.kind==="호위" ? ["escort"] : q.kind==="수색" ? ["search"] : (q.attrs||[]).filter(a=>a!=="wil");
 const directGoal = q => q.abnoFoe ? (q.abnoFoe.kill?"사살":"제압") : isDistContract(q) ? "사살" : q.goal || "제압";
 // 승패가 있는 게임의 명시적인 결과만 의뢰 성패에 사용한다. 점수는 승패를 뒤집지 않는다.
 function directStageResult(results){
@@ -6730,6 +6730,15 @@ function missionEnemySkill(skill,grade){
   const high=grade<=3;
   return {...skill,base:skill.base+(high?2:1),cp:skill.cp+1,coins:skill.coins-(high&&skill.coins>=4?1:0)};
 }
+const ABNO_CLASH_LIMITS = {ZAYIN:[10,12,0,1,2],TETH:[12,15,1,1,2],HE:[16,20,1,1,3],WAW:[20,25,1,2,3],ALEPH:[20,28,2,2,4]};
+function abnormalityClashSkill(skill, card, risk){
+  const limit=ABNO_CLASH_LIMITS[risk];
+  if(!limit) return skill;
+  const [base,max,bonus,minCoins,maxCoins]=limit, span=card.b-card.a;
+  const coins=clamp(skill.def?minCoins:skill.coins+Number(span>=9)+Number(span>=12),minCoins,maxCoins);
+  const cp=Math.min(skill.cp+bonus,Math.floor((max-base)/coins));
+  return {...skill,base,coins,cp};
+}
 function coinDamage(base,remaining,original,heads,mul=1){
   const survival=0.55+0.45*remaining/Math.max(1,original), facing=0.9+0.2*(heads.filter(Boolean).length/Math.max(1,heads.length));
   return Math.max(1,Math.round(base*mul*survival*facing));
@@ -6798,6 +6807,10 @@ function dangerousFoeSkill(skill){
 function mgCombat(ctx){
   return new Promise(resolve=>{
     const q = ctx.q, goal = q.goal || "제압";
+    if(q.abnoFoe?.noFight || (q.abnoFoe && abnoOf(q)?.noFight)){
+      mgAbno(ctx).then(resolve);
+      return;
+    }
     const m = mgOpen(`정면 돌파 · ${goal} 의뢰`, `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380);
     const party = ctx.team.slice(0,5).map(f=>({f, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && f.ego.special || null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
     if(FXTEST){ const w = document.querySelector("#fxw"); if(w && w.value && !wGear(party[0].f)) party.forEach(p=>{ p.wt = w.value; p.spec = defaultSpec(w.value); }); }
@@ -6818,7 +6831,7 @@ function mgCombat(ctx){
        기본 방어: 합을 진행하지 않고 상대의 공격을 직접 받아 피해를 절반으로 줄인다.
        대표 행동자가 싸우고 동료는 무기별 효과로 지원한다. 적은 등급에 따라 동료를 견제한다. 대표 행동자가 쓰러지면 다음 사람이 나선다. */
     const skillOf = clashCardSkill;
-    foe.skills = foe.cards.map(c=>skillOf(c));
+    foe.skills = foe.cards.map(c=>abnormalityClashSkill(skillOf(c),c,AB?.risk));
     // 인간 적의 무기 등급 및 환상체·뒤틀림·죄종의 고유 카드에 권장 인원 기반 기본 위력을 중복 가산하지 않는다.
     const fg = q.grade!=null ? q.grade : 9, augMul = foe.aug ? Object.values(foe.aug.mul).reduce((a,b)=>a+b,0)/Object.values(foe.aug.mul).length : 1;
     // 전투 길이: 상대가 쓰러지기까지 맞아야 하는 횟수(명중)를 정하고, 우리 대표가 한 번 칠 때의 평균 위력을 곱해 체력으로 삼는다
@@ -7064,7 +7077,13 @@ function mgCombat(ctx){
       const attacks=foe.skills.filter(c=>!c.def), guards=foe.skills.filter(c=>c.def);
       if(!attacks.length) return pick(guards);
       if(AB?.kill) return pick(attacks);
-      if(t%3===0 && (DF || abPressure)){
+      if(AB){
+        const power=skill=>skill.base+skill.coins*skill.cp;
+        if(t<=2) return attacks.reduce((weak,skill)=>power(skill)<power(weak)?skill:weak);
+        const skill=pick(foe.skills);
+        return abPressure && !skill.def && attacks.every(other=>power(other)<=power(skill)) ? {...skill,heavy:true} : skill;
+      }
+      if(t%3===0 && DF){
         const peak=attacks.reduce((a,b)=>a.base+a.coins*a.cp>=b.base+b.coins*b.cp?a:b);
         return {...peak,n:`${peak.n}(강공)`,base:peak.base+1,heavy:true};
       }
@@ -7111,9 +7130,9 @@ function mgCombat(ctx){
       const fb=foeLivePow();
       if(fb) foeSkill={...foeSkill,base:foeSkill.base+fb};
       // 기존 앞면 확률을 유지하고, 새 의뢰 보정은 실제 합 수치에만 반영한다.
-      foeOddsReference=lateFoe&&!foeSkill.def?{...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+2}:foeSkill;
-      foeSkill=missionEnemySkill(foeSkill,g0);
-      if(aleph) foeSkill={...foeSkill,base:foeSkill.base+3,cp:foeSkill.cp+1,coins:foeSkill.coins+1};
+      const normalized=Boolean(ABNO_CLASH_LIMITS[AB?.risk]);
+      foeOddsReference=lateFoe&&!foeSkill.def&&!normalized?{...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+2}:foeSkill;
+      if(!normalized) foeSkill=missionEnemySkill(foeSkill,g0);
     }
     const foeLivePow = () => foe.shinMax ? (foe.shinLive ? SHIN_POW : 0) + foe.mangLive : 0;
     function foeShinStep(){ if(!foe.shinMax || foe.hp<=0 || outcome) return "";
@@ -7398,9 +7417,10 @@ function mgCombat(ctx){
         me.lastOffensiveLost=!won;
       }
       // 합이 진행된 경우에만 승패로 정신력이 변한다.
-      if(guarding || foeGuarding || T?.def){ /* 방어 정신력은 따로 정산한다. */ }
-      else if(won){ me.sp = clamp(me.sp + Math.min(7,3+Math.max(0,R.count-1)), -45, 45); }
-      else { if(me.sp2!=="mind") me.sp = clamp(me.sp - Math.max(0, Math.ceil((accFx(me.f,"buffer") && me.f.body && (me.f.body.nerve || me.f.body.full) ? 2 : 5)*(relicFx(me.f,"bell") ? 0.5 : 1)) - (fullBody(me.f) ? 1 : 0)), -45, 45); else me.sp = Math.max(0, me.sp);  }
+      if(won && R.ex.length){
+        const coins=R.ex.filter(e=>e.loser==="foe").length;
+        me.sp=clamp(me.sp+4+2*coins,-45,45);
+      } else if(!won && R.ex.length && !T?.def){ if(me.sp2!=="mind") me.sp = clamp(me.sp - Math.max(0, Math.ceil((accFx(me.f,"buffer") && me.f.body && (me.f.body.nerve || me.f.body.full) ? 2 : 5)*(relicFx(me.f,"bell") ? 0.5 : 1)) - (fullBody(me.f) ? 1 : 0)), -45, 45); else me.sp = Math.max(0, me.sp);  }
       lines.push(reloading && fk.def ? `합을 진행하지 않았다. ${foe.name}도 방어 중이라 공격하지 않는다.` : guarding ? `합을 진행하지 않았다. ${foe.name}의 공격에 ${guardModes[mode]}로 대응한다.` : foeGuarding ? `${jo(foe.name,"이")} 합 없이 방어한다. 공격 피해가 절반으로 줄어든다.` : flash ? "일섬 — 합을 건너뛰고 공격이 적중했다." : won ? `합을 이겼다(${R.count}합). 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}` : T?.signature && fk.def ? `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 공격을 막아 냈다.` : `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}`);
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       // 피해: 남은 코인 재굴림의 잔존율과 앞면 비율을 무기 피해 기준에 곱한다. 합 위력과 피해는 별개다.
@@ -7522,7 +7542,7 @@ function mgCombat(ctx){
         foe.hp = Math.max(0, foe.hp - dmg); total = dmg; st.crit = foe.hp<=0 || crit>0; attack("me", dmg, c);
         if(AB && AB.fx==="pair" && !foe.mate && foe.hp > 0 && foe.hp < foe.max*0.5){ foe.mate = true; const h = abPenalty(AB,Math.round(foe.max*0.25)); foe.hp = Math.min(foe.max, foe.hp + h); abNote.push(`<b style="color:#ff8a7a">반쪽이 다치자 다른 반쪽이 날아와 상처를 메웠다(+${h})</b>`); }
         if(AB && AB.enrage && !foe.enraged && foe.hp > 0 && dmg > 0){ foe.enraged = true; const add = 0;
-          foe.cards = [{n:"큰 부리로 물기",a:6,b:14},{n:"집어삼키기",a:7,b:12},{n:"붉은 깃 세우기",a:5,b:9,def:true}]; foe.skills = foe.cards.map(c=>skillOf(c));
+          foe.cards = [{n:"큰 부리로 물기",a:6,b:14},{n:"집어삼키기",a:7,b:12},{n:"붉은 깃 세우기",a:5,b:9,def:true}]; foe.skills = foe.cards.map(c=>abnormalityClashSkill(skillOf(c),c,AB?.risk));
           abNote.push(`<b style="color:#ff8a7a">맞은 새가 붉게 변했다. 가슴의 커다란 부리가 열렸다. 이제 물리면 쓰러진다</b>`); } }
       else if(reloading && fk.def){
         // 서로 공격하지 않는다. 최소 피해 보정, 출혈·화상·피격 효과, 공격 연출도 발생하지 않는다.
@@ -8975,6 +8995,13 @@ ABNOS.forEach(a=>{
 });
 
 const ABNO_BY = Object.fromEntries(ABNOS.map(a=>[a.id, a]));
+// 비탈출형 원종의 관측 규칙을 원종 기반 아종에도 적용한다.
+for(const a of ABNOS){
+  if(a.base && ABNO_BY[a.base]?.noFight && !a.noFight){
+    a.noFight=true;
+    a.escape="격리 구역 밖으로 나오지 않는다. 통제에 실패하면 현장에서 철수한다.";
+  }
+}
 /* ================= 환상체 고유 기믹(징후) =================
    배회: 실제 작업 종류·담당자·이전 행동·개체 상태에 따라 징후를 판정한다.
    날뜀: 기존 공격/가드/기술의 결과로 징후를 판정한다. 별도 무소모 대응 버튼은 없다.
@@ -9243,7 +9270,7 @@ const AB_BATTLE_ACTION = Object.freeze({
 const signOf = a => a && ABNO_SIGN[String(a.id||"").split("~")[0]] || null;
 /* 전투 분류: 사살(죄종) · 전투형 · 조건부 전투 · 기믹형(전투 없음 — 그 자리에 머물고, 실패하면 재앙) · 전투 불가(손대면 즉사·중상 기믹, 맞서 싸울 수 없음) */
 const ABNO_UNFIGHTABLE = ["wall","spiderbud","armor","headlessmantis"];   // ALEPH는 모두 싸울 수 있다
-const fightType = a => a.kill ? "kill" : a.rule2==="ranged" ? "cond" : !a.noFight ? "battle" : ABNO_UNFIGHTABLE.includes(a.id) ? "none" : a.gentle ? "gentle" : "gimmick";
+const fightType = a => a.kill ? "kill" : !a.noFight ? (a.rule2==="ranged" ? "cond" : "battle") : ABNO_UNFIGHTABLE.includes(a.id) ? "none" : a.gentle ? "gentle" : "gimmick";
 const FIGHT_TXT = {kill:["사살 전투","#ff8a7a","알로 되돌릴 수 없는 개체이므로 사살이 필요하다"], battle:["전투형","#8fd6a0","폭주하거나 날뛰는 경우에는 전투를 통해 알로 되돌릴 수 있다"],
   cond:["조건부 전투","#e0c64a","총기를 사용하는 해결사가 있어야 교전할 수 있다. 해당 인원이 없으면 재앙을 피할 수 없다"],
   gentle:["전투 없음","#8fd6a0","직접적인 전투는 발생하지 않으며, 통제에 실패하더라도 큰 부상 없이 철수할 수 있다"],
@@ -9273,7 +9300,7 @@ function pickAbno(g, anyGrade=false){
 // 실제로 만나는 모습(아종이면 이름과 선호가 바뀐다)
 /* 의뢰지에는 환상체인지 죄종인지 적지 않는다 — 의뢰인은 생김새와 피해만 안다 */
 const requestDisplayKind = q => q && q.boss && BOSS_DEF[q.boss] ? BOSS_DEF[q.boss].kindLabel : q && (q.kind==="환상체" || q.abno) ? "정체불명" : q.kind;
-const abnoOf = q => { const a = ABNO_BY[q.abno && q.abno.id]; if(!a) return null; return q.abno.variant ? Object.assign({}, a, {n:`${a.n} (아종: ${a.variant.n})`, pref:a.variant.pref, vid:a.id+"~v"}) : Object.assign({}, a, {vid:a.id}); };
+const abnoOf = q => { const a = ABNO_BY[q.abno?.id || q.abnoFoe?.id]; if(!a) return null; return q.abno?.variant ? Object.assign({}, a, {n:`${a.n} (아종: ${a.variant.n})`, pref:a.variant.pref, vid:a.id+"~v"}) : Object.assign({}, a, {vid:a.id}); };
 const ABNO_FIELD_CHOICES = {
   onesin:["wil","해골 앞에서 숨겨 둔 잘못을 고백한다","묵례하고 물러난다"],
   wellcheers:["tec","새우 일꾼이 건넨 캔의 봉인을 살핀다","캔을 내려놓는다"],
@@ -9342,7 +9369,14 @@ const CHOICE_GIFTS = {
   jade:{n:"꿈 밖의 옥가루",mpRed:0.06},
   orchestra:{n:"침묵의 박자",mpRed:0.08}
 };
-const choiceGiftFor = id => CHOICE_GIFTS[String(id).split("~")[0]];
+function choiceGiftsFor(id){
+  const key=String(id).split("~")[0], a=ABNO_BY[key];
+  return [CHOICE_GIFTS[key],a?.noFight ? a.gifts?.b : null].filter(Boolean);
+}
+function pendingChoiceGifts(a){
+  const recorded=abRec().choiceGifts || {};
+  return choiceGiftsFor(a.id).filter(g=>!recorded[a.id+"/"+g.n] && !(recorded[a.id] && g===CHOICE_GIFTS[a.id]));
+}
 function abnoChoiceChance(stat, req){
   return clamp(Math.round(45 * Math.max(0,stat) / Math.max(1,req) + 20), 5, 95);
 }
@@ -9350,7 +9384,7 @@ function abnoChoiceChance(stat, req){
 /* 도감: 같은 환상체를 만날수록 정보가 열린다(이름 → 위험 등급 → 선호 행동 → 폭주·전투 조건 → 이야기). 업적처럼 이 브라우저에 남는다. */
 const CODEX_KEY = "problem-solver-codex-v1-preview";
 // 저장 파일에서 지금 목록에 없는 예전 기프트를 지운다(보관함 · 착용 중인 장신구 모두)
-function giftOk(g){ if(!g || !g.gift) return true; const A = ABNO_BY[String(g.gift.abno).split("~")[0]]; return g.gift.kind==="선택 기프트" ? choiceGiftFor(g.gift.abno)?.n===g.name : !!(A && A.gifts && [A.gifts.a, A.gifts.b].some(x=>x && x.n===g.name)); }
+function giftOk(g){ if(!g || !g.gift) return true; const A = ABNO_BY[String(g.gift.abno).split("~")[0]]; return g.gift.kind==="선택 기프트" ? choiceGiftsFor(g.gift.abno).some(x=>x.n===g.name) : !!(A && A.gifts && [A.gifts.a, A.gifts.b].some(x=>x && x.n===g.name)); }
 /* 기프트 상향 — 원래 수치에 위험 등급별 배율을 곱한다(ZAYIN ×2, TETH ×2.25, HE·WAW ×2.5, ALEPH ×2.75). 모두 소수점 올림(피해 감소는 % 단위).
    이로운 수치만 키우고, 대가로 붙은 마이너스 수치는 그대로 둔다. 가장 낮은 ZAYIN 기프트도 일반 의뢰 특수 전리품보다 낫게. */
 const GIFT_BOOST = {ZAYIN:2, TETH:2.25, HE:2.5, WAW:2.5, ALEPH:2.75}, GIFT_V = 3;
@@ -9361,13 +9395,27 @@ function giftStats(a, G){ const k = GIFT_BOOST[a && a.risk] || 2, up = v => v > 
 function boostOldGift(g){ if(!g || !g.gift || g.giftV2===GIFT_V) return; const A = ABNO_BY[String(g.gift.abno).split("~")[0]]; if(!A || !A.gifts) return;
   const G = [A.gifts.a, A.gifts.b].find(x=>x && x.n===g.name); if(!G) return;
   delete g.bonus; delete g.mpRed; delete g.hpRed; delete g.selfUp; Object.assign(g, giftStats(A, G)); g.giftV2 = GIFT_V; }
-function pruneOldGifts(d){ d.inventory = (d.inventory||[]).filter(giftOk); d.fixers.concat(d.recruitPool||[]).forEach(f=>{ if(f.gear && f.gear.acc && !giftOk(f.gear.acc)) f.gear.acc = null; });
-  d.inventory.forEach(boostOldGift); d.fixers.concat(d.recruitPool||[]).forEach(f=>{ if(f.gear) boostOldGift(f.gear.acc); }); }
+function pruneOldGifts(d){
+  d.inventory=(d.inventory||[]).filter(giftOk);
+  function update(g){
+    if(!g?.gift) return;
+    const id=String(g.gift.abno).split("~")[0], a=ABNO_BY[id];
+    if(a?.noFight && a.gifts?.b?.n===g.name){
+      g.gift.kind="선택 기프트";
+      ((d.abrec ||= {}).choiceGifts ||= {})[id+"/"+g.name]=true;
+    }
+    boostOldGift(g);
+  }
+  d.inventory.forEach(update);
+  for(const f of d.fixers.concat(d.recruitPool||[])) if(f.gear?.acc){
+    if(giftOk(f.gear.acc)) update(f.gear.acc); else f.gear.acc=null;
+  }
+}
 // 도감의 기프트 칸에는 지금 그 환상체가 주는 두 기프트만 남긴다(예전 이름은 지운다)
 let CODEX_TEST=null;
 function codexLoad(){ if(FXTEST) return CODEX_TEST||(CODEX_TEST={}); let d; try{ d = JSON.parse(localStorage.getItem(CODEX_KEY))||{}; }catch(_){ return {}; }
   Object.keys(d).forEach(v=>{ const e = d[v]; if(!e || !Array.isArray(e.gifts)) return; const A = typeof ABNO_BY!=="undefined" && ABNO_BY[String(v).split("~")[0]];
-    const ok = A ? [A.gifts?.a, A.gifts?.b, choiceGiftFor(v)].filter(Boolean).map(g=>g.n) : []; e.gifts = e.gifts.filter(n=>ok.includes(n)); });
+    const ok = A ? [A.gifts?.a, A.gifts?.b, ...choiceGiftsFor(v)].filter(Boolean).map(g=>g.n) : []; e.gifts = e.gifts.filter(n=>ok.includes(n)); });
   return d; }
 function codexSave(d){ if(FXTEST){ CODEX_TEST=d; return; } try{ localStorage.setItem(CODEX_KEY, JSON.stringify(d)); }catch(_){} }
 /* 사무소별 환상체 기록(예외 — 새 사무소면 처음부터): 환상체가 주는 기프트 쪽, 환상체 제압 수, 마탄을 의뢰한 수. 도감(만난 횟수)은 브라우저에 남아 이어진다. */
@@ -9388,9 +9436,9 @@ const CODEX_STEPS = ["이름","위험 등급","선호 행동","폭주 · 전투 
 // 환상체 기프트: 통제(작업 한 번 · 통제 완료) / 제압(직접 싸운 대표 · 참가 전원). 각각 +2%p 상향
 const AB_GIFT_RATE = Object.freeze({action:0.04, control:0.10, fighter:0.10, suppression:0.04});
 function makeGift(a, how, grade){ if(!a.gifts) return null; const id = String(a.vid||a.id).split("~")[0];
-  // 비탈출·전투 불가 개체는 두 기프트 모두 통제로 획득하며, 사무소별 고정 선택을 적용하지 않는다.
+  // 비탈출형의 두 번째 기프트는 현장 선택 성공으로 얻는다.
   let k;
-  if(a.noFight){ if(how!=="ctrl") return null; k = Math.random() < 0.5 ? "a" : "b"; }
+  if(a.noFight){ if(how!=="ctrl") return null; k="a"; }
   else { const RC = abRec(); k = RC.giftPick[id]; if(!k){ k = Math.random() < 0.5 ? "a" : "b"; if(!window.__peekGift){ RC.giftPick[id] = k; abRecSave(RC); } } }
   const G = a.gifts[k]; if(!G) return null;
   return Object.assign({slot:"acc", name:G.n, gift:{abno:a.vid, from:a.n, kind: how==="ctrl" ? "통제" : "제압", grade}, giftV2:GIFT_V}, giftStats(a, G));  }
@@ -9410,16 +9458,17 @@ function grantAbnoGift(a, how, q, f, chance, emit){
   return true;
 }
 function grantChoiceGift(a,q,f,emit){
-  const definition = choiceGiftFor(a.id), rec = abRec();
-  if(!definition || rec.choiceGifts?.[a.id]) return;
-  const {n, ...stats} = definition;
-  const item = {...stats, slot:"acc", name:n, giftV2:GIFT_V,
-    gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
-  (S.inventory ||= []).push(item);
-  (rec.choiceGifts ||= {})[a.id] = true;
-  codexNote(a.vid,null,n);
-  addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
-  emit(`<b style="color:#e8d27a">선택 기프트</b> · ${esc(n)} — 기프트 보관함에 넣었다.`);
+  const rec=abRec();
+  for(const definition of pendingChoiceGifts(a)){
+    const {n,...stats}=definition;
+    const item = {...(definition===a.gifts?.b ? giftStats(a,definition) : stats), slot:"acc", name:n, giftV2:GIFT_V,
+      gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
+    (S.inventory ||= []).push(item);
+    (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
+    codexNote(a.vid,null,n);
+    addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
+    emit(`<b style="color:#e8d27a">선택 기프트</b> · ${esc(n)} — 기프트 보관함에 넣었다.`);
+  }
 }
 function awardAbnoCompletion(a, q, team, r, emit){
   if(!r || !r.win || !a || a.risk==="죄종" || a.kill) return;
@@ -9931,7 +9980,7 @@ function mgAbno(ctx){
     const m = mgOpen(`${a.risk==="죄종"?"죄종 조우":"환상체 의뢰"} · 관측`, a.risk==="죄종" ? "죄종은 환상체처럼 알로 되돌릴 수 없으므로 발견 즉시 사살해야 한다." : "현장에 도착하면 먼저 환상체의 상태를 확인한다. 배회 중인 개체는 적절한 행동으로 진정시켜 알로 되돌릴 수 있지만, 이미 날뛰고 있거나 폭주한 개체는 전투를 통해 제압해야 한다.", ctx, 300);
     // ALEPH는 배회 상태에서 만나 통제할 기회를 준다. 통제 도중 카운터가 바닥나면 폭주한다.
     const rampP = a.noFight || aleph ? 0 : abRate(a,({죄종:0.25, ZAYIN:0.2, TETH:0.4, HE:0.5, WAW:0.6}[a.risk] || 0.25));
-    const G = {mood:20, ctr:a.ctr, max:a.ctr, state: q.__state || (Math.random() < rampP ? "rage" : "calm"), log:[], mpLoss:{}, hurt:{}, turn:0, done:false, shake:0, flash:0, pick:null, last:null, blessed:null, embers:0, tongue:0, sac:0, dead:[], gaze:{},
+    const G = {mood:20, ctr:a.ctr, max:a.ctr, state: a.noFight ? "calm" : q.__state || (Math.random() < rampP ? "rage" : "calm"), log:[], mpLoss:{}, hurt:{}, turn:0, done:false, shake:0, flash:0, pick:null, last:null, blessed:null, embers:0, tongue:0, sac:0, dead:[], gaze:{},
       bench:[], out:{}, heat:{}, coatAsked:{}, frost:{}, flowers:[], lure:0, dream:0, floor:0, babel:null, nailSeq:null, nailPos:0, order:null};
     const ctrStep=abHigh(a)?0.7:1, ctrDown=(n=1)=>{G.ctr=Math.round((G.ctr-n*ctrStep)*10)/10;};
     const NAILS = ["엄지","검지","중지","약지","새끼"];
@@ -10045,11 +10094,11 @@ function mgAbno(ctx){
       if(!f || benched(f) || blessedF(f) || f.hp<=0) return false;
       const chance = abnoChoiceChance(power(f,[stat]),q.req);
       const hp = Math.floor(f.hpMax*0.05), mp = Math.floor(f.mpMax*0.05);
-      const reward = !abRec().choiceGifts?.[a.id] && choiceGiftFor(a.id);
-      const scene = `<div class="aleph-scene"><b>${esc(shown)}</b><p>${esc(G.sign.txt)}</p><p>${esc(f.name)} · ${ATTR_NAME[stat]} ${power(f,[stat])} · 성공 ${chance}%</p></div>`;
+      const rewards=pendingChoiceGifts(a);
+      const scene = `<div class="aleph-scene"><b>${esc(shown)}</b><p>${esc(G.sign?.txt || a.look)}</p><p>${esc(f.name)} · ${ATTR_NAME[stat]} ${power(f,[stat])} · 성공 ${chance}%</p></div>`;
       G.choiceShown = true;
       offer([
-        {v:"try",t:action,warn:true,d:`성공하면 기분이 최대 12 오른다${reward?` · 선택 기프트 [${esc(reward.n)}] 획득`:""}. 실패하면 ${esc(f.name)}의 최대 체력과 최대 정신력의 5%를 잃는다(체력 -${hp} · 정신력 -${mp}).`},
+        {v:"try",t:action,warn:true,d:`성공하면 기분이 최대 12 오른다${rewards.length?` · 선택 기프트 [${rewards.map(g=>esc(g.n)).join(", ")}] 획득`:""}. 실패하면 ${esc(f.name)}의 최대 체력과 최대 정신력의 5%를 잃는다(체력 -${hp} · 정신력 -${mp}).`},
         {v:"pass",t:pass,d:"판정 없이 넘긴다. 추가 피해와 보상은 없다."}
       ], value=>{
         if(value==="try"){
@@ -10057,7 +10106,7 @@ function mgAbno(ctx){
             const gain = Math.max(0,Math.min(12,(a.fx==="bari"?88:99)-G.mood));
             G.mood += gain;
             say(`<b style="color:#8fd6a0">선택 성공</b> · ${esc(action)} · 기분 +${gain}`);
-            if(reward) grantChoiceGift(a,q,f,say);
+            if(rewards.length) grantChoiceGift(a,q,f,say);
           }else{
             const actualMp = Math.min(f.mp,mp);
             const actualHp = Math.min(f.hp,hp);
@@ -10075,7 +10124,7 @@ function mgAbno(ctx){
       return true;
     }
     function menu(){ if(G.signDue || (q.__signNow && !G.signForced)){ const fc = q.__signNow && !G.signForced; G.signDue = false; G.signForced = true; signSpawn(fc); }
-      if(G.sign && !G.choiceShown && fieldChoice()) return;
+      if(!G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
       menuBase();
       if(aleph) m.ctrl.insertAdjacentHTML("beforeend", '<button data-aleph-retreat="1">철수한다</button>');
       if(G.sign)m.ctrl.insertAdjacentHTML('afterbegin', '<div class="muted" style="flex:1 1 100%;color:#ffb35a">징후: '+esc(G.sign.txt)+'</div>'); }
@@ -13446,8 +13495,9 @@ function combatRuleRecordHtml(){
   <p><b>한 번의 합 위력 = 기본 위력 + 앞면 코인 수 × 코인 위력.</b> 뒷면은 0을 더한다. 예: 기본 4, 코인 2개·위력 2, 근력 30·재주 45, 의뢰 전력 보정 0이라면 기본 6, 코인 위력 5, 합 위력 6~16 (앞면 0/1/2개: 6/11/16).</p>
   <p>양쪽 코인을 던져 위력이 낮은 쪽의 코인 1개를 제거하고 다시 던진다. 동률이면 그대로 다시 던진다. 한쪽 코인이 모두 사라지면 패배한다. 최대 24회 굴림 제한에서 코인이 더 많이 남은 쪽이 승리하며, 같으면 양측 50% 확률로 승리한다.</p>
   <p>해결사의 앞면 확률은 전투 정신력 -45에서 27.5%, 0에서 50%, +15에서 62%, +45에서 85%. 재주 10당 기존 앞면 확률 +0.25%p도 유지한다. 기술 등 추가 보정 후 5~95%로 제한한다. 적은 기본 50%이며 일부 기술은 예외다.</p>
-  <p>전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 환상체·뒤틀림의 3턴 주기 강공은 기본 위력 +1이며 죄종은 적용하지 않는다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
-  <p><b>ALEPH:</b> 공격과 방어 기술 모두 기본 위력 +3, 코인 위력 +1, 코인 1개 추가. 턴이 끝날 때마다 전투 가능한 아군의 정신력이 1 감소한다.</p>
+  <p>전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림의 3턴 주기 강공은 기본 위력 +1이다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
+  <p><b>정신력 회복:</b> 합에서 이기면 기본 4에 파괴한 적 코인 하나당 2를 더해 회복한다.</p>
+  <p><b>환상체:</b> ZAYIN 10~12(1~2코인), TETH 12~15(1~2코인), HE 16~20(1~3코인), WAW 20~25(2~3코인), ALEPH 20~28(2~4코인). 첫 두 턴에는 가장 약한 공격을 쓰고 이후에는 기술을 무작위로 고른다. ALEPH 전투는 턴 종료 시 전투 가능한 아군의 정신력이 1 감소한다.</p>
   <p><b>가드와 투지:</b> 공격 합에서 두 번 연속 밀리면 다음 공격 합에서 기본 위력 +2와 음수 정신력에 따른 앞면 확률 불이익 완화를 얻는다. 혼신의 일격이나 사즉생과 함께 쓸 때 기본 위력 보정은 큰 쪽이 적용된다. 가드는 합 없이 보호막 8을 얻고 정신력 3을 회복한다. 상대의 공격을 막고 생존하면 정신력 7을 회복한다. 정신력이 -8 이하일 때 호흡 정리를 쓰면 전투당 한 번, 투지 소모 없이 정신력 12를 회복한다. 보호막 상한은 30이며 턴 종료 시 남은 보호막의 절반을 올림해 감소시킨다. 합 승리 투지 5, 패배 15, 가드 7, 적 방어 3. 기존 투지 행동은 유지한다.</p><p><b>진탕:</b> 다음 실제 합에서 기본 위력 -${STAGGER_CLASH_CUT}. 중복으로 쌓이지 않으며 합을 한 번 진행하면 소멸한다. 코인 위력 감소는 별개이며 해당 합의 각 앞면 코인에 적용된다. 기본 방어·재장전 등 합이 없는 행동으로는 소모하지 않는다. 예: 기본 6, 코인 위력 5, 앞면 2개일 때 진탕만 받으면 14, 코인 위력 -2까지 받으면 10.</p>
   </div></details><details class="cdx on"><summary class="cdx-h"><b>피해량 계산</b></summary><div style="padding:10px;line-height:1.7">
   ${damageRuleSteps()}
@@ -17924,7 +17974,7 @@ function ruinsEnemy(q,kind){
   const isAbno=kind==="abno"||(kind==="boss"&&floor>=3&&Math.random()<.65);
   if(isAbno){
     const risk=({1:["죄종","ZAYIN"],2:["TETH"],3:["HE"],4:["WAW"],5:["ALEPH"]})[floor]||["TETH"];
-    const pool=ABNOS.filter(a=>risk.includes(a.risk)&&a.cards&&a.cards.length);
+    const pool=ABNOS.filter(a=>risk.includes(a.risk)&&!a.noFight&&a.cards?.length);
     const A=pool.length?pool[Math.floor(Math.random()*pool.length)]:null;
     if(A)return {kind:"환상체",grade:q.grade,attrs:["str","wil"],goal:A.kill?"사살":"제압",client:q.client,
       req:Math.max(5,q.req+(kind==="boss"?2:0)),text:`폐지부 ${floor}층에서 ${A.n}와 조우했다.`,
@@ -19666,7 +19716,7 @@ function codexRecordHtml(){
   const {cx,met}=codexRecordData();
   const row = e => { const c = cx[e.vid] || {seen:0, gifts:[]}, n = c.seen, lock = k => `<span class="muted">— ${k-n}번 더 만나면 열린다</span>`;
     const L = k => n >= k; const M = L(4) ? codexMechanicText(e) : null;
-    const choiceGift = choiceGiftFor(e.id), regularGifts = (c.gifts||[]).filter(n=>n!==choiceGift?.n);
+    const choiceGifts=choiceGiftsFor(e.id).filter(g=>(c.gifts||[]).includes(g.n)), regularGifts=(c.gifts||[]).filter(n=>!choiceGifts.some(g=>g.n===n));
     return `<div class="cdx ${n?"on":""}"><div class="cdx-h"><b>${L(1) ? esc(e.n) : "???"}</b>${L(2) ? `<span class="badge" style="border-color:${RISK_COL[e.risk]};color:${RISK_COL[e.risk]}">${e.risk}${e.sin ? " · "+e.sin : ""}</span>` : ""}${L(1) ? (e.canon ? `<span class="muted" style="font-size:11px">${e.code ? esc(e.code)+" · " : ""}원작${e.base && ABNO_BY[e.base] ? ` 아종(${esc(ABNO_BY[e.base].n)})` : ""} · ${e.canon==="LCB" ? "림버스 컴퍼니" : "로보토미 코퍼레이션"}</span>` : (e.base && ABNO_BY[e.base]) || e.baseName ? `<span class="muted" style="font-size:11px">${e.code ? esc(e.code)+" · " : ""}창작 아종 · 바탕: ${esc(e.baseName || ABNO_BY[e.base].n)}</span>` : `<span class="muted" style="font-size:11px">${e.code ? esc(e.code)+" · " : ""}창작</span>`) : ""}<span class="muted" style="margin-left:auto;font-size:11px">만남 ${n} · 통제 ${c.ctrl||0} · 제압 ${c.sup||0}</span></div>
       <div class="cdx-g"><span>외형</span><div>${n && e.form ? esc(e.form) : lock(1)}</div><span>위험 등급</span><div>${L(2) ? `${e.risk}${e.sin ? ` — 작은 ${e.sin} 죄종` : ""}` : lock(2)}</div>
         <span>선호 행동</span><div>${e.kill && L(3) ? `<span style="color:#ff8a7a">관리 불가</span> · 발견 즉시 사살 대상` : L(3) ? WORKS.map(w=>`${w.n} <b style="color:${WORK_COLOR[e.pref[w.k]]||"#8a8490"}">${e.pref[w.k]} (${WORK_PCT[e.pref[w.k]]}%)</b>`).join(" · ") : lock(3)}</div>
@@ -19674,7 +19724,7 @@ function codexRecordHtml(){
         <span>전투 조건</span><div>${L(4) ? (T=>`<b style="color:${T[1]}">${T[0]}</b> — ${T[2]}`)(FIGHT_TXT[fightType(e)]) : lock(4)}</div>
         ${e.kill ? "" : `<span>배회 징후 대응</span><div>${L(4) ? esc(M.work) : lock(4)}</div><span>전투 징후 대응</span><div>${L(4) ? esc(M.combat) : lock(4)}</div>`}
         <span>이야기</span><div style="white-space:pre-line">${L(5) ? esc(e.story) : lock(5)}</div>
-        ${e.kill ? "" : `<span>기프트</span><div>${regularGifts.length ? regularGifts.map(esc).join(", ") : `<span class="muted">아직 얻지 못했다</span>`}</div>${choiceGift && (c.gifts||[]).includes(choiceGift.n)?`<span>선택 기프트</span><div>${esc(choiceGift.n)}</div>`:""}`}</div></div>`; };
+        ${e.kill ? "" : `<span>기프트</span><div>${regularGifts.length ? regularGifts.map(esc).join(", ") : `<span class="muted">아직 얻지 못했다</span>`}</div>${choiceGifts.length?`<span>선택 기프트</span><div>${choiceGifts.map(g=>esc(g.n)).join(", ")}</div>`:""}`}</div></div>`; };
   const cdxBody = met.length ? `<p class="muted" style="margin:0 0 8px">도시에서 마주친 환상체와 죄종의 정보를 확인할 수 있다. 조우 횟수에 따라 이름, 위험 등급, 선호 행동, 폭주·전투 조건 및 징후 대응법, 관련 이야기가 차례로 공개되며, 확인한 정보는 현재 브라우저에 저장된다. 일부 환상체의 선택 기프트는 현장 선택을 통해 얻을 수 있다.</p>${met.map(row).join("")}`
     : `<div class="ach-empty"><div class="ach-empty-ic">◇</div><b>아직 마주친 환상체가 없다</b><div class="d">환상체 의뢰에서 만난 환상체가 여기에 기록된다.</div></div>`;
   return cdxBody;
