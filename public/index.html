@@ -5512,11 +5512,11 @@ function chooseMode(q, team){
       <span>자동 진행</span><b>팀 전력으로 판정 · 성공률 ${autoRate(team,q)}% · <span style="color:var(--yellow)">보수 80%</span><br><span class="muted">성공하면 모두 안정, 실패하면 등급에 따라 부상</span></b></div>`,
     [{t:"취소", v:null}, {t:"자동 진행", v:"auto"}, {t:"직접 수행", v:"play", primary:true}]);
 }
-async function runMinigames(q, team){
+async function runMinigames(q, team, giftRecipients=new Set()){
   const games = gamesFor(q), scoreGoal=games.some(g=>DIRECT_WIN_GAMES.includes(g))?null:DIRECT_SCORE_GOAL;
   let sum = 0, combat = null, abno = null; const dec = []; let invalid=false;
   for(let i=0;i<games.length;i++){
-    const a = games[i], ctx = {q, team, idx:i+1, total:games.length, scoreGoal};
+    const a = games[i], ctx = {q, team, idx:i+1, total:games.length, scoreGoal, giftRecipients};
     if(a==="story"){ const r = await mgStory(ctx); sum += r; q.__edge = r; }
     else if(a==="ruins"){ const r=await mgRuins(ctx);sum+=r.score;dec.push(r); }
     else if(a==="str"){ const fightCtx={...ctx,q:{...q,goal:directGoal(q)}}; combat = await mgCombat(fightCtx); sum += combat?.score||0; dec.push(combat); }
@@ -9494,8 +9494,8 @@ function makeGift(a, how, grade){ if(!a.gifts) return null; const id = String(a.
   const G = a.gifts[k]; if(!G) return null;
   return Object.assign({slot:"acc", name:G.n, gift:{abno:a.vid, from:a.n, kind: how==="ctrl" ? "통제" : "제압", grade}, giftV2:GIFT_V}, giftStats(a, G));  }
 // 도감 개방과 무관하게 실제 수행자에게 각각 독립 판정한다.
-function grantAbnoGift(a, how, q, f, chance, emit){
-  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f)) return false;
+function grantAbnoGift(a, how, q, f, chance, giftRecipients, emit){
+  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || giftRecipients.has(f.id)) return false;
   if(!(Math.random() < chance || window.__forceGift)) return false;
   const g = makeGift(a, how, q.grade); if(!g) return false;
   g.gift.recipientId = f.id; g.gift.recipientName = f.name;
@@ -9503,41 +9503,41 @@ function grantAbnoGift(a, how, q, f, chance, emit){
   const equipped = !!f.gear && !f.gear.acc && !relicLocked(f,"acc");
   if(equipped) f.gear.acc = g;
   else { S.inventory = S.inventory||[]; S.inventory.push(g); }
+  giftRecipients.add(f.id);
   ac("gift"); codexNote(a.vid, null, g.name);
   const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${g.gift.kind} · ${threatOf(q)}) 획득${equipped ? " · 장착" : " · E.G.O. 기프트 보관함"}`;
   if(emit) emit(msg); addLog(`${f.name}: ${g.name}(${g.gift.kind}) 기프트 획득`);
   return true;
 }
-function grantChoiceGift(a,q,f,emit){
+function grantChoiceGift(a,q,f,giftRecipients,emit){
+  if(giftRecipients.has(f.id)) return;
   const rewards=pendingChoiceGifts(a);
   if(!rewards.length) return;
   if(Math.random()>=AB_GIFT_RATE.choice){
     emit("선택 기프트를 얻지 못했다.");
     return;
   }
-  const rec=abRec();
-  for(const definition of rewards){
-    const n=definition.n;
-    const item = {...giftStats(a,definition), slot:"acc", name:n, giftV2:GIFT_V,
-      gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
-    (S.inventory ||= []).push(item);
-    (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
-    codexNote(a.vid,null,n);
-    addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
-    emit(`<b style="color:#e8d27a">선택 기프트</b> · ${esc(n)} — 기프트 보관함에 넣었다.`);
-  }
+  const definition=pick(rewards), n=definition.n, rec=abRec();
+  const item = {...giftStats(a,definition), slot:"acc", name:n, giftV2:GIFT_V,
+    gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
+  (S.inventory ||= []).push(item);
+  giftRecipients.add(f.id);
+  (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
+  codexNote(a.vid,null,n);
+  addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
+  emit(`<b style="color:#e8d27a">선택 기프트</b> · ${esc(n)} — 기프트 보관함에 넣었다.`);
 }
-function awardAbnoCompletion(a, q, team, r, emit){
+function awardAbnoCompletion(a, q, team, r, giftRecipients, emit){
   if(!r || !r.win || !a || a.risk==="죄종" || a.kill) return;
   if(r.how==="ctrl"){
-    team.forEach(f=>grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.control,emit));
+    team.forEach(f=>grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.control,giftRecipients,emit));
   } else if(r.how==="sup"){
-    // 날뜀으로 시작한 전투에서 직접 싸운 대표자만 10%. 전원 4%는 별개다.
+    // 날뜀으로 시작한 전투의 직접 전투원은 먼저 판정한다. 받은 사람은 전원 판정에서 제외한다.
     if(r.rage) {
       const fighters = new Set((r.battle||[]).filter(b=>b.fought && b.f).map(b=>b.f.id));
-      team.filter(f=>fighters.has(f.id)).forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.fighter,emit));
+      team.filter(f=>fighters.has(f.id)).forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.fighter,giftRecipients,emit));
     }
-    team.forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.suppression,emit));
+    team.forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.suppression,giftRecipients,emit));
   }
 }
 const overGift = f => { const g = f.gear && f.gear.acc; return g && g.gift && g.gift.grade < f.grade ? g.gift : null; };
@@ -9670,7 +9670,7 @@ async function skinVisit(ended){ const V = S.skinVisit; if(!V || ended + 1 < V.d
     const q = {kind:"환상체", goal:"제압", grade:1, attrs:["str"], req:(REQ_BASE[1]||[0,40])[1], client:"사무소", foe:nm, text:"사무소 습격", abnoFoe:Object.assign({}, A, {n:nm})};
     const r = await mgCombat({q, team, idx:1, total:1}); const L = [];
     (r.battle||[]).forEach(b=>{ const v = Math.floor(b.f.hpMax*(100-b.hp)/100*0.6); b.f.hp = Math.max(0, b.f.hp - v); if(v) L.push(`${esc(b.f.name)}: 체력 -${v}`); });
-    if(r.win){ L.unshift(`<span style="color:#8fd6a0">그것을 알로 되돌려 사무소 밖으로 내던졌다.</span>`); codexNote(A.vid, "sup"); awardAbnoCompletion(A,q,team,Object.assign({},r,{how:"sup",rage:false}),msg=>L.push(msg)); }
+    if(r.win){ L.unshift(`<span style="color:#8fd6a0">그것을 알로 되돌려 사무소 밖으로 내던졌다.</span>`); codexNote(A.vid, "sup"); awardAbnoCompletion(A,q,team,Object.assign({},r,{how:"sup",rage:false}),new Set(),msg=>L.push(msg)); }
     else { const v = pick(team.filter(f=>S.fixers.includes(f))); L.unshift(`<b style="color:#ff8a7a">그것은 ${v ? esc(jo(v.name,"을")) : "누군가를"} 끌고 어둠 속으로 사라졌다.</b>`);
       await modal("습격의 끝", L.join("<br>"), [{t:"확인"}]); if(v) await abnoLose(v, "사망", `${V.name}의 얼굴을 한 것에게 끌려가 가죽을 빼앗겼다`); for(const f of S.fixers.slice()){ if(!S || S.over) return; await checkCollapse(f); } addLog(`${V.name}의 얼굴을 한 것이 사무소를 덮쳤다`, "omenlog"); return; }
     await modal("습격의 끝", L.join("<br>"), [{t:"확인"}]); for(const f of S.fixers.slice()){ if(!S || S.over) return; await checkCollapse(f); }
@@ -10029,7 +10029,7 @@ async function wellcheersVoyage(f){
 
 function mgAbno(ctx){
   return new Promise(resolve=>{
-    const q = ctx.q, a = abnoOf(q); if(!a){ resolve({win:false, score:0}); return; }
+    const {q, giftRecipients=new Set()} = ctx, a = abnoOf(q); if(!a){ resolve({win:false, score:0}); return; }
     const seen = codexMeet(a.vid), know = n => seen >= n;
     const shown = know(1) ? a.n : "정체불명의 환상체", riskTxt = know(2) ? a.risk + (a.sin ? ` · ${a.sin}` : "") : "???";
     const aleph = a.risk==="ALEPH";
@@ -10151,11 +10151,11 @@ function mgAbno(ctx){
       if(!f || benched(f) || blessedF(f) || f.hp<=0) return false;
       const chance = abnoChoiceChance(power(f,[stat]),q.req);
       const hp = Math.floor(f.hpMax*0.05), mp = Math.floor(f.mpMax*0.05);
-      const rewards=pendingChoiceGifts(a);
+      const rewards=giftRecipients.has(f.id)?[]:pendingChoiceGifts(a);
       const scene = `<div class="aleph-scene"><b>${esc(shown)}</b><p>${esc(G.sign?.txt || a.look)}</p><p>${esc(f.name)} · ${ATTR_NAME[stat]} ${power(f,[stat])} · 성공 ${chance}%</p></div>`;
       G.choiceShown = true;
       offer([
-        {v:"try",t:action,warn:true,d:`성공하면 기분이 최대 12 오른다${rewards.length?` · ${Math.round(AB_GIFT_RATE.choice*100)}% 확률로 선택 기프트 [${rewards.map(g=>esc(g.n)).join(", ")}] 획득`:""}. 실패하면 ${esc(f.name)}의 최대 체력과 최대 정신력의 5%를 잃는다(체력 -${hp} · 정신력 -${mp}).`},
+        {v:"try",t:action,warn:true,d:`성공하면 기분이 최대 12 오른다${rewards.length?` · ${Math.round(AB_GIFT_RATE.choice*100)}% 확률로 선택 기프트 [${rewards.map(g=>esc(g.n)).join(", ")}] 중 1개 획득`:""}. 실패하면 ${esc(f.name)}의 최대 체력과 최대 정신력의 5%를 잃는다(체력 -${hp} · 정신력 -${mp}).`},
         {v:"pass",t:pass,d:"판정 없이 넘긴다. 추가 피해와 보상은 없다."}
       ], value=>{
         if(value==="try"){
@@ -10163,7 +10163,7 @@ function mgAbno(ctx){
             const gain = Math.max(0,Math.min(12,(a.fx==="bari"?88:99)-G.mood));
             G.mood += gain;
             say(`<b style="color:#8fd6a0">선택 성공</b> · ${esc(action)} · 기분 +${gain}`);
-            grantChoiceGift(a,q,f,say);
+            grantChoiceGift(a,q,f,giftRecipients,say);
           }else{
             const actualMp = Math.min(f.mp,mp);
             const actualHp = Math.min(f.hp,hp);
@@ -10209,7 +10209,7 @@ function mgAbno(ctx){
     // 만지지 마: 지켜볼수록 충동이 커진다
     function watch(){ if(G.done) return; G.signDue = true; G.turn++; const f = workerFor("wil"), ratio = power(f,["wil"]) / Math.max(1, q.req), p = clamp(0.12 - 0.25*(ratio - 1), 0.03, 0.35);
       let line = `${G.turn}회차 · ${esc(jo(f.name,"이"))} 버튼을 지켜본다 — `; G.last = f.id;
-      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
+      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
       if(Math.random() < p){ say(line + `<span style="color:#ff8a7a">손가락이 저도 모르게 버튼을 눌렀다</span>`); return doom(f); }
       if(signAct("watch",f,true,G.last))return;
       const gain = Math.round(24 * clamp(0.6 + 0.4*ratio, 0.6, 1.2)); G.mood = Math.min(100, G.mood + gain); line += `<span style="color:#8fd6a0">${esc(a.like)}</span> (기분 +${gain})`;
@@ -10254,7 +10254,7 @@ function mgAbno(ctx){
       if(blessedF(f)){ G.turn--; say(`${esc(jo(f.name,"은"))} 기사의 축복을 받았다 — 축복받은 이는 행동할 수 없다.`); return menu(); }
       const prev = G.last; G.last = f.id;
       const sp = prefP(k,f,lv);
-      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
+      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
       let line = `${G.turn}회차 · ${esc(f.name)}의 ${w.n} 행동 — `;
       const nailNow = a.fx==="nails" ? G.nail : null, orderNow = G.order, wasBabel = G.babel!=null; G.babel = null;
       if(wasBabel) line = `<span style="color:#b9c4d8">말이 갈라져 ${esc(jo(f.name,"이"))} 대신 나섰다.</span> ` + line;
@@ -10634,7 +10634,8 @@ async function dispatch(qid, fids, modeArg){
   const namedSent = personalNomMatch(q,team);
   const base = rate(team,q); let pr = base, payMul = 1, mgLine = "", combat = null;
   let decisive = null, abnoR = null, mgScore = null;
-  if(mode==="play"){ const r = await runMinigames(q, team); combat = r.combat; abnoR = r.abno; if(combat && (abnoR?.fought || isDistContract(q))) mental = false;
+  const giftRecipients = new Set();
+  if(mode==="play"){ const r = await runMinigames(q, team, giftRecipients); combat = r.combat; abnoR = r.abno; if(combat && (abnoR?.fought || isDistContract(q))) mental = false;
     // 결과 전달 오류를 자동 판정으로 대체하지 않는다. 의뢰·보수·신뢰도 정산을 보류하고 재출동 가능하게 한다.
     if(r.invalid || (mustPlay && typeof r.decisive!=="boolean")){ for(const x of dispatchBefore){x.f.lastDispatch=x.lastDispatch;x.f.marchDay=x.marchDay;} addLog("직접 수행 결과 확인 실패 — 의뢰 정산 보류"); save();render();toast("직접 수행 결과가 누락됐습니다. 자동 판정 없이 의뢰를 유지합니다.");return; }
     if(abnoR && abnoR.erased && abnoR.erased.length){ for(const id of abnoR.erased){ const f = S.fixers.find(x=>x.id===id); if(!f) continue; eraseFixer(f); if(!S || S.over) return; const i = team.indexOf(f); if(i>=0) team.splice(i,1); }
@@ -10765,7 +10766,7 @@ async function dispatch(qid, fids, modeArg){
       await abnoReward(q, team, abnoR, lines); }
     if(q.kind==="환상체" && abnoOf(q)){ const A = abnoOf(q), how = abnoR && abnoR.how ? abnoR.how : (A.kill ? "sup" : "ctrl");
       ac(how); ac(how+"_"+A.risk); acSet(how, A.id); if(A.kill) ac("sinKill");
-      awardAbnoCompletion(A,q,team,abnoR,msg=>lines.push(msg)); }
+      awardAbnoCompletion(A,q,team,abnoR,giftRecipients,msg=>lines.push(msg)); }
     if(q.kind==="특색 심사") await passColor(team[0]);
   } else {
     lines.push(q.kind==="뒤틀림 토벌" ? "토벌에 실패했다. 뒤틀림은 아직 남아 있다." : "의뢰는 다른 곳으로 넘어갔다.");
