@@ -20,7 +20,7 @@ function loadLake(){
 
 test('운영과 미리보기에서 대호수 항해, 업데이트 내역, 시험 버튼을 연결한다',()=>{
   for(const html of [production,preview]){
-    assert.match(html,/const VERSION = "v\.a5\.1\.3";/);
+    assert.match(html,/\["v\.a5\.1\.3",/);
     assert.match(html,/웰치어스에서 보라색 캔을 마실 시 전용 이벤트 및 관련 업적이 추가됩니다\./);
     assert.match(html,/src="\/lake-preview\/voyage\.js"/);
     assert.match(html,/data-ab="purple-can">보라색 캔 받아 마시기/);
