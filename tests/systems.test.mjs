@@ -463,7 +463,7 @@ test('공방 무기는 구형 저장에서도 공격력이 적용되고 탄약 �
   assert.deepEqual(Array.from(actual),[15,0,5,10,720,7200,24,13]);
 });
 
-test('고유 무기의 공격력·합 위력·고정 피해가 개화 무기형과 상급 공방 무기 사이에 있다',()=>{
+test('고유 무기와 개화 무기형·일체형의 공격력·합 위력·고정 피해를 적용한다',()=>{
   const cx=vm.createContext({SHOP:[],wGear:f=>f.gear.weapon,clamp:(n,lo,hi)=>Math.min(hi,Math.max(lo,n))});
   vm.runInContext(section('const egoHasWeapon','function egoStatBonus')+
     section('const egoExtraDamage','const egoShieldBase')+
@@ -475,17 +475,21 @@ test('고유 무기의 공격력·합 위력·고정 피해가 개화 무기형�
     const workshop={slot:"weapon",wtype:"great",tier:2,attack:24};
     const relic={slot:"weapon",wtype:"blade",power:27,relic:true};
     const f={gear:{weapon:old}};
-    const e=EGO_WEAPON_REFERENCE;
+    const egos=["weapon","both"].map(type=>{
+      const e={type};
+      const w={ego:true,egoType:type,power:egoWeaponPower(e),tier:EGO_WORKSHOP_TIER};
+      return [weaponAttack(w),weaponClashBonus(w),combatFixedDamage({ego:e,gear:{weapon:w}})];
+    });
     return {
-      attack:[weaponAttack(workshop),weaponAttack(old),egoWeaponPower(e)+egoExtraDamage(e)],
-      clash:[weaponTierBonus(2),weaponTierBonus(weaponClashTier(f))+weaponAttackClashPlus(f),weaponTierBonus(EGO_WORKSHOP_TIER)+EGO_CLASH_PLUS],
-      fixed:[combatFixedDamage(f),egoFixedDamage(e)],
+      unique:[weaponAttack(old),weaponClashBonus(old),combatFixedDamage(f)],
+      egos,
+      workshop:[weaponAttack(workshop),weaponClashBonus(workshop)],
       gun:[weaponAttack(gun),weaponAttack(gun,AMMO_BY.normal),weaponAttack(gun,AMMO_BY.logic)],
       relic:weaponAttack(relic)
     };
   })()`,cx);
   assert.deepEqual(JSON.parse(JSON.stringify(actual)),{
-    attack:[24,30,35],clash:[4,7,8],fixed:[5,6],gun:[0,30,35],relic:27
+    unique:[25,5,3],egos:[[30,6,6],[27,4,4]],workshop:[24,4],gun:[0,25,30],relic:27
   });
 });
 
