@@ -6,7 +6,7 @@ import vm from 'node:vm';
 for (const file of ['index.html','preview.html']) {
   test(file+' 환상체 기프트 개인별 지급',()=>{
     const html=readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
-    const start=html.indexOf('const GIFT_BOOST'), end=html.indexOf('const overGift',start);
+    const start=html.indexOf('const CHOICE_GIFTS'), end=html.indexOf('const overGift',start);
     assert.ok(start>=0&&end>start);
     const f1={id:1,name:'A',gear:{}}, f2={id:2,name:'B',gear:{acc:{name:'old'}}};
     const S={fixers:[f1,f2],inventory:[],abrec:{giftPick:{a:'a'}}};
@@ -25,5 +25,51 @@ for (const file of ['index.html','preview.html']) {
     assert.match(html,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,say\)/);
     assert.match(html,/awardAbnoCompletion\(A,q,team,abnoR/);
     assert.doesNotMatch(html,/const GIFT_P =/);
+  });
+}
+
+for (const file of ['index.html','preview.html']) {
+  test(file+' 선택 기프트 50% 판정과 상위 등급 기프트 이전',()=>{
+    const html=readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
+    const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+    const f={id:1,name:'시험',gear:{}};
+    const S={fixers:[f],inventory:[]};
+    let roll=.50;
+    const lines=[];
+    const cx=vm.createContext({S, PF:()=>({}), FXTEST:true, Math:Object.assign(Object.create(Math),{random:()=>roll}), esc:x=>x, addLog:()=>{}});
+    vm.runInContext(
+      slice('const ABNOS = [','\n];')+'\n];\nconst ABNO_BY=Object.fromEntries(ABNOS.map(a=>[a.id,a]));\n'+
+      slice('const CHOICE_GIFTS','const overGift'),cx
+    );
+    const jade=vm.runInContext('({...ABNO_BY.jade,vid:"jade~v"})',cx);
+    const q={grade:2};
+    cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
+    assert.equal(S.inventory.length,0);
+    assert.match(lines.at(-1),/얻지 못했다/);
+    roll=.4999;
+    cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
+    assert.equal(S.inventory.length,cx.choiceGiftsFor(jade.id).length);
+    assert.ok(S.inventory.every(g=>g.gift.kind==='선택 기프트' && g.hpRed>0 && g.mpRed>0));
+    const count=S.inventory.length;
+    cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
+    assert.equal(S.inventory.length,count);
+    f.gear.acc={slot:'acc',name:'침묵의 박자',mpRed:.08,giftV2:3,gift:{abno:'orchestra',kind:'선택 기프트'}};
+    cx.pruneOldGifts(S);
+    assert.equal(f.gear.acc.hpRed,.14);
+    assert.ok(f.gear.acc.mpRed>.08);
+    const migrated=JSON.stringify(f.gear.acc);
+    cx.pruneOldGifts(S);
+    assert.equal(JSON.stringify(f.gear.acc),migrated);
+    const high=vm.runInContext('ABNOS.filter(a=>["WAW","ALEPH"].includes(a.risk))',cx);
+    for(const a of high) for(const definition of [a.gifts?.a,a.gifts?.b,...cx.choiceGiftsFor(a.id)].filter(Boolean)){
+      const stats=cx.giftStats(a,definition);
+      const floor=a.risk==='WAW' ? .10 : .14;
+      assert.ok(stats.hpRed>=floor && stats.mpRed>=floor,definition.n);
+    }
+    vm.runInContext(slice('function abHigh','function abRate'),cx);
+    for(const risk of ['WAW','ALEPH']) assert.equal(cx.abDamage({risk},50),42);
+    assert.equal(cx.abDamage({risk:'HE'},50),35);
+    assert.equal(cx.abDamage({risk:'TETH'},50),50);
+    assert.equal(cx.abDamage(null,50),50);
   });
 }
