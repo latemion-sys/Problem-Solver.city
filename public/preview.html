@@ -5573,7 +5573,7 @@ function mgStory(ctx){
   const sp = storyMG(ctx.q); if(!sp) return Promise.resolve(0.5);
   return new Promise(resolve=>{
     const m = mgOpen(`사건 · ${sp.t}`, sp.d, ctx), k = powK(ctx, sp.attr||"tec"), c = m.c, G = {done:false, msg:"", msgT:0}, st = {};
-    let raf, last = performance.now();
+    let raf, last = performance.now(), lastInfo = "";
     const bg = () => { const g = c.createLinearGradient(0,0,0,300); g.addColorStop(0, sp.bg[0]); g.addColorStop(1, sp.bg[1]); c.fillStyle = g; c.fillRect(0,0,720,300);
       c.fillStyle = "rgba(255,255,255,0.03)"; for(let x=0;x<720;x+=36) c.fillRect(x,0,1,300); };
     const label = (x,y,t,col,sz) => { c.save(); c.font = `${sz||13}px sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = col||"#e8e2d6"; c.fillText(t,x,y); c.restore(); };
@@ -5671,7 +5671,11 @@ function mgStory(ctx){
     function loop(){ const now = performance.now(), dt = Math.min(0.05, (now-last)/1000); last = now;
       if(!G.done) step(now, dt); bg(); draw(now); drawParts(c, st, dt);
       if(G.msg && now - G.msgT < 1600) label(360, 282, G.msg, "#ffe6a8", 13);
-      if(!G.done) m.info.innerHTML = info(); raf = requestAnimationFrame(loop); }
+      if(!G.done){
+        const nextInfo = info();
+        if(nextInfo !== lastInfo){ m.info.textContent = nextInfo; lastInfo = nextInfo; }
+      }
+      raf = requestAnimationFrame(loop); }
     loop();
   });
 }
@@ -7712,14 +7716,15 @@ function mgCombat(ctx){
         if(b.dataset.lamp==="out"){ party.splice(party.indexOf(mk), 1); act = 0; tick = `${esc(jo(mk.name,"을"))} 어둠 밖으로 빼냈다. 남은 이들이 싸운다.`; }
         else { foe.lampMark = mk; tick = `${esc(jo(mk.name,"을"))} 그대로 두었다 — 3턴 안에 쓰러뜨려야 한다.`; }
         skillMenu(); } };
-    m.quit.onclick = ()=>{ if(done) return; done=true; cancelAnimationFrame(raf); m.close(); resolve({win:false, score:0, outcome:null, battle: battleResults()}); };
+    m.quit.onclick = ()=>{ if(done) return; done=true; m.close(); resolve({win:false, score:0, outcome:null, battle: battleResults()}); };
     /* ---- 연출: 포켓몬식 구도(적은 오른쪽 위 먼 발판, 우리는 왼쪽 아래 가까운 발판) ---- */
     const W = 720, H = 380;
     const POS = { foe:{x:528, gy:182, h:116, face:-1, z:0.62}, me:{x:178, gy:352, h:176, face:1, z:0.3} };
     const PLATS = [[530,184,112,19],[190,354,168,30]];
     m.bg.querySelector(".mg").classList.add("mg-fixed");
     // 선택지 칸이 더 커진 적이 있으면 그 높이를 유지한다(창이 위아래로 흔들리지 않게)
-    new ResizeObserver(()=>{ const h = m.ctrl.scrollHeight; if(h > (parseFloat(m.ctrl.style.minHeight)||0)) m.ctrl.style.minHeight = h+"px"; }).observe(m.ctrl);
+    const ctrlSize = new ResizeObserver(()=>{ const h = m.ctrl.scrollHeight; if(h > (parseFloat(m.ctrl.style.minHeight)||0)) m.ctrl.style.minHeight = h+"px"; });
+    ctrlSize.observe(m.ctrl);
     const stage = m.bg.querySelector(".mg-stage"), glc = document.createElement("canvas");
     const forecast=document.createElement("div");
     forecast.className="combat-forecast";
@@ -7728,9 +7733,8 @@ function mgCombat(ctx){
     if(BOSS){ bossFx.bind(stage); bossFx.cut(BOSS.B); }
     const gd = Math.min(PERF.low ? 1 : 1.5, devicePixelRatio||1); glc.width = Math.round(W*gd); glc.height = Math.round(H*gd); glc.className = "mg-gl"; glc.style.aspectRatio = `720/${H}`;
     stage.insertBefore(glc, m.cvs); m.cvs.classList.add("mg-over");
-    // 그래픽 카드 없이 CPU로 셰이더를 흉내 내는 환경(소프트웨어 렌더러)이면 처음부터 2D로 그린다. 그 밖에도 처음 몇 프레임이 너무 느리면 2D로 내려간다.
+    // 소프트웨어 렌더러에서는 기존 2D 경로를 사용한다.
     let G = null; if(!softGL()){ try { G = CombatGL.make(glc, W, H); } catch(e){ console.warn(e); G = null; } }
-    const glProbe = {n:0, sum:0};
     let SFX = null; try { SFX = SlashFX.make(W, H); } catch(e){ SFX = null; }
     if(!G){ glc.remove(); m.cvs.classList.remove("mg-over"); }
     const FX_COL = { blade:[0.8,0.9,1], great:[0.85,0.9,1], spear:[0.8,0.92,1], blunt:[1,0.72,0.42], drill:[1,0.66,0.3], gun:[1,0.85,0.5], tool:[0.95,0.85,0.7], twin:[0.8,0.92,1], fist:[1,0.78,0.5], none:[1,0.85,0.7] };
@@ -7875,23 +7879,27 @@ function mgCombat(ctx){
       st.pop.forEach(p=>{ const k = (clock-p.t0)/900; c.globalAlpha = 1-k*k; c.fillStyle = p.col; c.font = `800 ${18+6*(1-k)}px "Noto Sans KR",sans-serif`; c.fillText(p.txt, p.x, p.y - 26*ease(k)); c.globalAlpha = 1; });
     }
     let raf, nextDrawAt = 0; const fcv = document.createElement("canvas"); fcv.width = glc.width; fcv.height = glc.height; const fctx = fcv.getContext("2d");
-    function draw(){
-      if(!document.body.contains(m.bg)){ if(G) G.dispose(); return; }
-      const now = performance.now(), dt = Math.min(50, now-last); last = now;
+    const closeCombat = m.close;
+    function stopDrawing(){
+      cancelAnimationFrame(raf);
+      ctrlSize.disconnect();
+      if(G){ G.dispose(); G = null; }
+    }
+    m.close = ()=>{ stopDrawing(); closeCombat(); };
+    function draw(now){
+      if(!m.bg.isConnected){ stopDrawing(); return; }
+      const dt = clamp(now-last, 0, 100); last = now;
       if(!(st.stopUntil > clock)) clock += dt; else clock += dt*0.08;
       if(st.lastAct !== act){ st.enterAt = st.lastAct==null ? -9999 : clock; st.lastAct = act; }
       if(outcome && st.koAt==null) st.koAt = clock+300;
       st.shake = (st.shake||0)*0.86; st.aberr = (st.aberr||0)*0.9; st.flash = (st.flash||0)*0.88;
       if(outcome==="사살" && st.koAt!=null && !st.ember && clock-st.koAt>650){ st.ember = 1; const [x,y] = chestOf("foe"); addFx({kind:"pt", x:x+20, y:y+30, n:90, spd:40, dx:0, dy:-1, col:[1,0.55,0.25], seed:7}, 1600); }
       // 전투와 연출의 시간은 매 프레임 진행하고, 무거운 장면에서만 그리기 횟수를 줄인다.
-      if(DF || (phase==="anim" && st.techAnimating)){
+      if(PERF.low || DF || (phase==="anim" && st.techAnimating)){
         if(now+1<nextDrawAt){ raf = requestAnimationFrame(draw); return; }
         const frameInterval = 1000/30;
         nextDrawAt = Math.max(nextDrawAt+frameInterval, now+frameInterval-1);
       } else nextDrawAt = now;
-      // 성능 확인: 처음 몇십 프레임은 셰이더·메시 준비로 원래 느리다. 그 뒤 60프레임을 재서, 정말 버거울 때(평균 80ms 넘게)만 전투 연출을 끈다.
-      if(G && glProbe.n >= 0){ glProbe.n++; if(glProbe.n > 40) glProbe.sum += dt;
-        if(glProbe.n === 100){ if(glProbe.sum/60 > 80){ try{ G.dispose(); }catch(_){ } G = null; glc.remove(); m.cvs.classList.remove("mg-over"); } glProbe.n = -1; } }
       if(G){
         const gd = fcv.width/W; fctx.setTransform(1,0,0,1,0,0); fctx.clearRect(0,0,fcv.width,fcv.height); fctx.setTransform(gd,0,0,gd,0,0);
         drawFighters(fctx, now);
@@ -12636,23 +12644,29 @@ function gearDesc(g){
 }
 
 /* ================= 공방 ================= */
-// 미리보기: 캔버스 하나에 해결사 실루엣을 계속 그린다(캔버스가 화면에서 사라지면 멈춘다)
+// 관리·공방의 작은 미리보기에는 초당 최대 30회만 그린다.
 function animPreview(cv, getOpts){
-  const c = cv.getContext("2d");
-  const loop = ()=>{
+  const c = cv.getContext("2d"), modal = cv.closest(".modal-bg");
+  const frameInterval = 1000/30;
+  let nextDrawAt = 0;
+  const loop = now=>{
     if(!cv.isConnected) return;
-    const d = devicePixelRatio||1, W = cv.clientWidth||300, H = cv.clientHeight||200;
-    if(cv.width !== Math.round(W*d)){ cv.width = Math.round(W*d); cv.height = Math.round(H*d); }
+    requestAnimationFrame(loop);
+    if(now+1<nextDrawAt || modal?.nextElementSibling) return;
+    nextDrawAt = Math.max(nextDrawAt+frameInterval, now+frameInterval-1);
+    const d = Math.min(2, devicePixelRatio||1), W = cv.clientWidth, H = cv.clientHeight;
+    if(!W || !H) return;
+    const w = Math.round(W*d), h = Math.round(H*d);
+    if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
     c.setTransform(d,0,0,d,0,0);
     const g = c.createLinearGradient(0,0,0,H); g.addColorStop(0,"#15131c"); g.addColorStop(1,"#0a090d"); c.fillStyle = g; c.fillRect(0,0,W,H);
-    const o = getOpts(), t = performance.now()/1000, gy = H*0.9;
+    const o = getOpts(), t = now/1000, gy = H*0.9;
     c.fillStyle = "rgba(255,255,255,0.05)"; c.beginPath(); c.ellipse(W/2, gy, W*0.3, H*0.05, 0, 0, 7); c.fill();
     let atk = null;
     if(o.state==="combat"){ const kd = o.weapon ? o.weapon.kind : "none", cat = (WEAPON_KINDS[kd]||{}).cat;
       const pool = kd==="gun" ? ["aim"] : kd==="staff" ? ["spin","smash"] : kd==="fist" || kd==="none" ? ["jab","upper"] : cat==="pierce" ? ["thrust"] : cat==="impact" ? ["smash","swing","upper"] : ["down","up","horiz","diag"];
       const cyc = Math.floor(t/1.8); atk = {style: pool[cyc % pool.length], ph: Math.min(3, atkPhase((t % 1.8) - 0.3, kd==="rapier" ? 3 : 1, timingOf(kd)))}; }
     drawFixer(c, W/2 - (o.state==="combat" ? H*0.08 : 0), gy, H*0.82, {face:1, spr:true, col:SIDE_COL.ally.fill, state:o.state, weapon:o.weapon, armor:o.armor, atk, acc:o.acc});
-    requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 }
@@ -19993,6 +20007,7 @@ function loop(now){
   if(PERF.last){ const dt = now - PERF.last; if(dt < 250){ PERF.ft = PERF.ft*0.95 + dt*0.05; PERF.low = PERF.ft > 26; } } PERF.last = now;
   if(window.__hvBusy){ requestAnimationFrame(loop); return; }   // 개화·뒤틀림 화면이 떠 있는 동안 뒤 화면은 쉰다
   if(scene && drawScene(now)){ requestAnimationFrame(loop); return; }
+  if(document.querySelector(".mg-bg")){ requestAnimationFrame(loop); return; }
   const W=cv.width,H=cv.height; const age=(now-fx.t)/1000;
   drawWeather(now, W, H, "sky");
   const bday = drawWeather(now, W, H, "building"), NIGHT = !bday;
@@ -21591,7 +21606,13 @@ const RTW = (()=>{
     if(s.id && IDX.basic.includes(s.id)) return s.id;
     const k = `${s.kind}_v${s.v||0}`, M = IDX.models[k];
     if(!M) return IDX.models[`${s.kind}_v0`] ? `${s.kind}_v0` : null;
-    if(M.Ls){ const L = s.len||1; let b = M.Ls[0]; M.Ls.forEach(x=>{ if(Math.abs(x-L) < Math.abs(b-L)) b = x; }); return `${k}@${b}`; }
+    if(M.Ls){
+      const L = s.len||1;
+      const length = M.Ls.reduce((best, candidate)=>Math.abs(candidate-L)<Math.abs(best-L) ? candidate : best);
+      const key = `${k}@${length}`;
+      // 메시 파일에는 1 같은 정수 길이가 1.0으로 기록되기도 한다.
+      return IDX.mesh[key] || !Number.isInteger(length) ? key : `${k}@${length.toFixed(1)}`;
+    }
     return k; }
   function frameOf(ph){ if(ph==null) return 0; if(ph>=2.75) return 0; const P = IDX.phs; let b = 0, d = 9; P.forEach((p,i)=>{ const dd = Math.abs(p - ph); if(dd<d){ d = dd; b = i; } }); return b; }
   const ARM_VB = [340, 440, 526, 440];
@@ -21603,6 +21624,7 @@ const RTW = (()=>{
     const kk = s ? kindKey(s) : "fist"; if(!kk) return false;
     let role, R, bodyP, depP, fi = 0, nf = 8, mats = [], bones = null, acc = [];
     const mk = s && s.kind!=="none" ? modelKey(s) : null;
+    if(s && s.kind!=="none" && !mk) return false;
     if(st==="combat"){
       role = foe ? "foe" : "ally"; R = IDX.roles[role];
       const sts = IDX.styles[kk]; const style = o.atk && sts.includes(o.atk.style) ? o.atk.style : sts[0];
@@ -21630,7 +21652,9 @@ const RTW = (()=>{
       if(pad) ["L","R"].forEach(sd=>parts.push([`arm_pad_${pad===2?"l":"s"}_${sd}`, bm(`clav.${sd}`), [0,0], "#7c838c"]));
       if(A.type===3) parts.push(["arm_cuirass", bm("chest"), [0,0], "#7c838c"]);
       if(A.collar) parts.push(["arm_collar", bm("chest"), [0,0], null]); }
-    const mainM = mk ? mesh(mk) : null, mangN = s && s.mang && mainM ? Math.min(5, s.mang|0) : 0;
+    const mainM = mk ? mesh(mk) : null;
+    if(mk && !mainM) return false;
+    const mangN = s && s.mang && mainM ? Math.min(5, s.mang|0) : 0;
     const GM = []; for(const p of parts){ const m = mesh(p[0]); if(m===null) return false; if(!m) continue;
       if(p[2]==="sty") p[2] = [L - (m.H.L0||1), Wd - (m.H.W0||1)];
       GM.push([m, ...p.slice(1)]); }

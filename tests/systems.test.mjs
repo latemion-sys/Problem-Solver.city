@@ -26,6 +26,15 @@ test('기존 저장 키와 저장 파일 호환',()=>{
   assert.match(game,/const SAVE_KEY = "problem-solver-office-save-v1"/);
   for(const word of ['problem-solver-backup','data-x="download"','data-x="file"','S.rentArrears','S.scarWeekDue'])assert.ok(game.includes(word),word);
 });
+test('전기톱 기본 길이와 공방에서 조절한 길이가 실제 3D 메시에 연결된다',()=>{
+  const IDX=JSON.parse(readFileSync(new URL('../public/spr/rt.json',import.meta.url),'utf8'));
+  const modelKey=vm.runInNewContext(section('function modelKey(s){','function frameOf(ph)')+'\nmodelKey',{IDX});
+  for(const [len,key] of [[undefined,'1.0'],[0.8,'0.75'],[1.28,'1.25'],[1.5,'1.5']]){
+    const model=modelKey({id:'m10',kind:'tool',v:1,len});
+    assert.equal(model,'tool_v1@'+key);
+    assert.ok(IDX.mesh[model]);
+  }
+});
 test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바뀐다',async()=>{
   const timers=[], scenes=[];
   const members=[
