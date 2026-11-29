@@ -3996,11 +3996,38 @@ const BOSS_DEF = {
     gim:"12가지 과업 대행"}};
 BOSS_DEF.forgotten={open:"하나 협회에서 아무 이름도 적히지 않은 의뢰서를 보냈다.",name:"이름이 잊혀진 자",title:"이름 없는 귀환자",tier:"도시의 별",pow:1,rec:0,officeMax:9,wt:"great",goal:"제압",pay:3,hpK:1.25,dmgK:1.05,kindLabel:"강제 보스 의뢰",bgm:"warn3",client:"하나 협회",reqTitle:"이름이 잊혀진 자",text:"그 자가 다시 나타났다. 의뢰가 끝날 때까지 다른 의뢰를 수행할 수 없다. 실패하면 기회를 하나 잃는다.",rumor:"누구도 그 이름을 기억하지 못한다.",atk:["잊힌 검격","이름 없는 일격"],sig:"기억의 종언",gim:"귀환할 때마다 코인 위력 +1"};
 const FORGOTTEN_END="이름 없이 베인 사무소";
+const FORGOTTEN_FIRST_DAY=100, FORGOTTEN_INTERVAL=14, FORGOTTEN_LEGACY_INTERVAL=140;
 function forgottenPending(){return S&&S.requests.find(q=>q.boss==="forgotten");}
 function forgottenFailures(){return clamp(Math.floor(Number(S?.forgotten?.failures)||0),0,3);}
 function forgottenChances(){return 3-forgottenFailures();}
 function forgottenAllowed(q){return !forgottenPending()||q?.boss==="forgotten";}
-function forgottenTick(){if(!S||S.over||forgottenFailures()>=3||!(S.endings||[]).length)return;const first=S.firstContinuedEndDay||Math.min(...(S.records||[]).filter(r=>r.what==="엔딩"&&Number.isFinite(r.day)).map(r=>r.day),S.lastEndDay||S.day);const state=S.forgotten||(S.forgotten={next:first+140,count:0});if(forgottenPending()||S.day<state.next)return;state.count++;const q=bossReq("forgotten");q.forgottenCount=state.count;q.deadline=null;q.accepted=true;q.text+=` (남은 기회 ${forgottenChances()}/3)`;S.requests.unshift(q);state.next=S.day+140;addLog(`강제 보스 의뢰 — 이름이 잊혀진 자 (${state.count}번째 등장 · 코인 위력 +${state.count})`);save();}
+function forgottenState(encounters=0){
+  const state=S.forgotten ||= {count:0};
+  state.count=Math.max(state.count||0,encounters);
+  if(state.interval!==FORGOTTEN_INTERVAL){
+    // 기존 저장의 다음 등장일에서 마지막 주기의 시작일을 복원한다.
+    state.next=state.count && Number.isFinite(state.next)
+      ? Math.max(FORGOTTEN_FIRST_DAY,state.next-FORGOTTEN_LEGACY_INTERVAL+FORGOTTEN_INTERVAL)
+      : state.count ? Math.max(FORGOTTEN_FIRST_DAY,S.day+FORGOTTEN_INTERVAL) : FORGOTTEN_FIRST_DAY;
+    state.interval=FORGOTTEN_INTERVAL;
+  }
+  return state;
+}
+function forgottenTick(){
+  if(!S || S.over || S.day<FORGOTTEN_FIRST_DAY || forgottenFailures()>=3) return;
+  const pending=forgottenPending();
+  const state=forgottenState(pending ? pending.forgottenCount||1 : 0);
+  if(pending || S.day<state.next) return;
+  const q=bossReq("forgotten");
+  q.forgottenCount=++state.count;
+  q.deadline=null;
+  q.accepted=true;
+  q.text+=` (남은 기회 ${forgottenChances()}/3)`;
+  S.requests.unshift(q);
+  state.next=S.day+FORGOTTEN_INTERVAL;
+  addLog(`강제 보스 의뢰 — 이름이 잊혀진 자 (${state.count}번째 등장 · 코인 위력 +${state.count})`);
+  save();
+}
 const BOSS_ORDER = ["rat","bark","theyer","deal99","six","twelve"];
 const BOSS_SPAWN_P = 0.25, BOSS_RETRY = 7;
 const BOSS_LABOR = [["사자의 가죽","합에서 이긴다"],["불사의 머리","3턴 동안 버틴다"],["황금 뿔","해결사의 기술을 합에서 이긴다"],["멧돼지의 돌진","한 번에 피해 15 이상을 준다"],
@@ -4023,7 +4050,19 @@ function bossSpawn(){ if(!S || S.over) return; S.boss = S.boss || {}; if(S.reque
 function bsRepost(id){ const st = S.boss[id] || (S.boss[id] = {}), f = st.story && BSTORY[id] ? bsFixer(st.story.fid) : null;
   bsPost(id, f, null); if(f) vnQueue({title:`${BOSS_DEF[id].tier} · ${BOSS_DEF[id].name} — 다시`, lines:bsLines(BSTORY[id].retry, f)}); }
 function bossAfter(q, success, lines){ if(!q || !q.boss) return; const B = BOSS_DEF[q.boss]; S.boss = S.boss || {}; const st = S.boss[q.boss] || (S.boss[q.boss] = {});
-  if(q.boss==="forgotten"){if(success){st.clear=S.day;S.records.push({day:S.day,name:S.officeName,what:"보스 의뢰",note:`이름이 잊혀진 자 ${q.forgottenCount||1}번째 제압`});if(S.forgotten&&S.forgotten.next<=S.day)S.forgotten.next=S.day+140;lines.push("이름이 잊혀진 자 제압 — 다른 의뢰 수행 제한 해제");}else{const state=S.forgotten||(S.forgotten={next:S.day+140,count:q.forgottenCount||1});state.failures=Math.min(3,forgottenFailures()+1);if(state.next<=S.day)state.next=S.day+140;lines.push("이름이 잊혀진 자 의뢰 소멸 — 남은 기회 "+forgottenChances()+"/3"+(forgottenChances()?" · 일반 의뢰 수행 제한 해제":" · 모든 기회 소진"));}return;}
+  if(q.boss==="forgotten"){
+    const state=forgottenState(q.forgottenCount||1);
+    if(state.next<=S.day) state.next=S.day+FORGOTTEN_INTERVAL;
+    if(success){
+      st.clear=S.day;
+      S.records.push({day:S.day,name:S.officeName,what:"보스 의뢰",note:`이름이 잊혀진 자 ${q.forgottenCount||1}번째 제압`});
+      lines.push("이름이 잊혀진 자 제압 — 다른 의뢰 수행 제한 해제");
+    }else{
+      state.failures=Math.min(3,forgottenFailures()+1);
+      lines.push("이름이 잊혀진 자 의뢰 소멸 — 남은 기회 "+forgottenChances()+"/3"+(forgottenChances()?" · 일반 의뢰 수행 제한 해제":" · 모든 기회 소진"));
+    }
+    return;
+  }
   if(success){ st.clear = S.day; S.records.push({day:S.day, name:S.officeName, what:"보스 의뢰", note:`${B.tier} — ${B.name} 처리`});
     lines.push(`<b style="color:${THREAT_COL[B.tier]||"#e8c98a"}">보스 의뢰 — 「${esc(B.name)}」${josa(B.name,"을","를").slice(B.name.length)} 꺾었다</b>`);
     try{ rememberCityRumor("office", `${S.officeName} 사람들이 ${jo(`「${B.name}」`,"을")} 꺾었다는 얘기가 돈다.`); }catch(_){} }

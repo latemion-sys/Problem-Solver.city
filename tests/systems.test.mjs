@@ -597,3 +597,62 @@ test('미리보기의 인간형 키워드, 환상체 압박, 죄종 및 뒤틀�
     assert.ok(cx.combatDistortion({kind:'뒤틀림 토벌',threat:th}).cards.every(card=>card.normalCoins===coins));
   }
 });
+
+for(const [file,html] of [['index.html',production],['preview.html',preview]]){
+  test(file+' 이름이 잊혀진 자는 100일차부터 14일마다 등장하고 기존 기록을 유지한다',()=>{
+    const source=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
+    const state=(day,forgotten)=>({day,forgotten,requests:[],records:[]});
+    const cx=vm.createContext({
+      S:state(99), BOSS_DEF:{}, clamp:(n,lo,hi)=>Math.min(hi,Math.max(lo,n)),
+      addLog:()=>{}, save:()=>{}, makeRequest:()=>({reward:1})
+    });
+    vm.runInContext(source('BOSS_DEF.forgotten=','const BOSS_ORDER')+
+      source('function bossReq(','function bossSpawn(')+
+      source('function bossAfter(','/* ================= 보스 이야기'),cx);
+    const resolve=(success)=>{
+      cx.bossAfter(cx.S.requests.shift(),success,[]);
+    };
+    cx.forgottenTick();
+    assert.equal(cx.S.requests.length,0);
+    cx.S.day=100;
+    cx.forgottenTick();
+    cx.forgottenTick();
+    assert.equal(cx.S.requests.length,1);
+    assert.equal(cx.S.requests[0].forgottenCount,1);
+    assert.equal(cx.S.requests[0].deadline,null);
+    assert.equal(cx.S.requests[0].accepted,true);
+    assert.equal(cx.forgottenAllowed({boss:'rat'}),false);
+    resolve(true);
+    assert.equal(cx.forgottenAllowed({boss:'rat'}),true);
+    assert.equal(cx.S.forgotten.next,114);
+    cx.S.day=113;
+    cx.forgottenTick();
+    assert.equal(cx.S.requests.length,0);
+    cx.S.day=114;
+    cx.forgottenTick();
+    assert.equal(cx.S.requests[0].forgottenCount,2);
+    cx.S.day=140;
+    cx.forgottenTick();
+    assert.equal(cx.S.requests.length,1);
+    resolve(false);
+    assert.equal(cx.S.forgotten.next,154);
+    assert.equal(cx.forgottenChances(),2);
+
+    cx.S=state(170,{next:290,count:0});
+    cx.forgottenTick();
+    assert.equal(cx.S.requests[0].forgottenCount,1);
+    assert.equal(cx.S.forgotten.next,184);
+    cx.S=state(225,{next:360,count:2,failures:2});
+    cx.forgottenTick();
+    assert.equal(cx.S.requests.length,0);
+    assert.equal(cx.S.forgotten.next,234);
+    cx.S.day=234;
+    cx.forgottenTick();
+    assert.equal(cx.S.requests[0].forgottenCount,3);
+    resolve(false);
+    cx.S.day=255;
+    cx.forgottenTick();
+    assert.equal(cx.forgottenChances(),0);
+    assert.equal(cx.S.requests.length,0);
+  });
+}
