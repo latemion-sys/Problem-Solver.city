@@ -1677,11 +1677,17 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 </script>
 <script src="/founder-stories/scripts.js?v=field-check"></script>
 <script src="/founder-stories/route.js?v=field-check"></script>
+<script src="/leader-stories/grade8.js?v=a5.11.6.8"></script>
+<script src="/leader-stories/grade7.js?v=a5.11.6.8"></script>
+<script src="/leader-stories/grade6-a.js?v=a5.11.6.8"></script>
+<script src="/leader-stories/grade6-b.js?v=a5.11.6.8"></script>
+<script src="/leader-stories/route.js?v=a5.11.6.8"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a5.4.1.9";
+const VERSION = "v.a5.11.6.8";
 const CHANGELOG = [
+  ["v.a5.11.6.8", ["대표의 개인 이야기 추가: 8급에서 15개 중 하나가 무작위로 시작되며 선택에 따라 7급·6급의 서로 다른 후속 의뢰로 이어집니다.", "대표의 이야기는 의뢰 게시판에서 수행하며, 근력·민첩·재주·의지에 따른 능력치 판정의 성공률은 최소 60%입니다. 실패는 후일담에 반영되며 선택한 분기는 유지됩니다."]],
   ["v.a5.4.1.9", ["창립 동료 두 명은 성격에 따라 서로 다른 개인 사연을 받습니다. 사연은 사무소 운영 중 며칠 간격으로 이어지며, 현장 상황에 맞춰 두 조건을 동시에 맞추는 전용 미니게임이 등장합니다."]],
   ["v.a5.1.8.4", [
     "새 사무소를 열 때 대표와 첫 동료의 능력치 배치가 각각 무작위로 정해집니다.",
@@ -3316,6 +3322,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     save(); render();
   }
   const founderStories=createFounderStories({beginStory,addStoryLog});
+  const leaderStories=createLeaderStories({beginStory,addStoryLog});
   function next(){
     if(!S||S.over||S.ending) return null;
     const d=state(), ff=founders();
@@ -3327,6 +3334,8 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     if(founderChapter) return founderChapter;
     const due = d.followups.find(item=>!item.dueDay || item.dueDay<=S.day);
     if(due) return {kind:"followup",item:due};
+    const leaderChapter=leaderStories.next(d);
+    if(leaderChapter) return leaderChapter;
     if(S.day>=100 && d.namelessRescued && !d.namelessRevealed && S.day>d.namelessRescueDay) return {kind:"reveal"};
     if(S.day>=104 && !d.seen.nightLedger) return {kind:"lateLedger"};
     if(S.day>=116 && !d.seen.emptyDrawer) return {kind:"lateDrawer"};
@@ -3399,6 +3408,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     if(!S||S.over) return;
     const d=state(), ff=founders(), id=event.id;
     if(event.kind==="founderStory") return founderStories.show(d,event.story);
+    if(event.kind==="leaderStory") return leaderStories.show(d);
     if(event.kind==="rescue") return offerNamelessRescue(d);
     if(event.kind==="reveal") return offerNamelessReveal(d);
     if(event.kind==="lateLedger") return offerNightLedger(d);
@@ -3527,6 +3537,9 @@ const officeStoryModule = (function buildOfficeStoryModule(){
   function after(q,team,success,lines){
     if(!S||!q) return;
     const d=state();
+    if(q.leaderStory && leaderStories.finish(d,q,success?"success":"failure",team)){
+      lines.push(`<span style="color:#d8c9a0">대표 이야기 · ${esc(q.leaderStory.title)}의 후일담이 생겼습니다.</span>`);
+    }
     if(q.officeStoryId){
       const id=q.officeStoryId;
       d.results[id]=success?"success":"failure";
@@ -3548,6 +3561,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     })) d.starWins++;
   }
   function expire(q){
+    if(S&&q?.leaderStory){ leaderStories.finish(state(),q,"failure",[]); return; }
     if(!S||!q||!q.officeStoryId) return;
     const d=state(),id=q.officeStoryId;
     d.results[id]="expired";
@@ -3555,6 +3569,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     addLog(`[사무소 이야기] ${titleOf(id)} 의뢰의 기한이 지났다.`);
   }
   function refuse(q){
+    if(q?.leaderStory){ expire(q); return; }
     if(["crossingSearch","nightLedger"].includes(q.officeStoryId)){ expire(q); return; }
     if(q.officeStoryId && cityCases[q.officeStoryId]) cityCaseResult(q.officeStoryId,"refused");
   }
@@ -5249,6 +5264,7 @@ function requestSpeech(text){
   }).join(" ");
 }
 function requestNarrative(q, story){
+  if(q.leaderStory) return (story||[q.text]).filter(v=>typeof v==="string"&&v.trim());
   const lines=(story||[]).filter(v=>typeof v==="string"&&v.trim()).map(v=>v.trim());
   const raw=String(q.text||"").trim().replace(/^의뢰 내용:\s*/,"");
   if(!raw) return lines;
@@ -5465,7 +5481,7 @@ function specialty(f,q){
   return {name:rule[0],bonus:rule[1]};
 }
 function specialtyRate(team,q){ return Math.max(-4,Math.min(9,Math.round(team.reduce((t,f,i)=>t+specialty(f,q).bonus*(i===0?1:0.5),0)))); }
-function rate(team, q){ const P = teamPower(team,q.attrs); return Math.min(100, clamp(Math.round(75 + (P-q.req)*4*15/Math.max(15,q.req)) - tiredPen(team) + specialtyRate(team,q), 5, 97) + shinRate(team)); }
+function rate(team, q){ const P = teamPower(team,q.attrs); if(q.leaderStory) return leaderStoryChance(P,q.req); return Math.min(100, clamp(Math.round(75 + (P-q.req)*4*15/Math.max(15,q.req)) - tiredPen(team) + specialtyRate(team,q), 5, 97) + shinRate(team)); }
 function isMental(q){ return q.attrs.includes("wil") && (q.kind==="환상체"||q.kind==="뒤틀림 토벌"||q.attrs[0]==="wil"); }
 function dmgFactor(team,q){ const P = teamPower(team,q.attrs); return clamp(1 + (q.req-P)/Math.max(10,q.req)*2, 0.5, 2.5); }
 const shareMul = n => n<=1 ? 1 : 1/(0.7*n);
@@ -5559,7 +5575,7 @@ const isAbnoContract = q => !!(q && (q.kind==="환상체" || /죄종/.test(q.kin
 const isDistContract = q => !!(q && (q.distFoe || q.distorted || /뒤틀림/.test(q.kind||"")));
 const directOnly = q => !!(q && (q.boss || q.ruins || q.crossingRoute || isAbnoContract(q) || isDistContract(q)));
 const MG_NAME = {story:"사건 전용 미니게임", ruins:"폐지부 갈림길 탐험",abno:"관측과 대응", str:"합 전투", agi:"추격", tec:"단서 찾기", shield:"방벽 막기", escort:"길 위의 경계", search:"목격자 문답"};
-const gamesFor = q => { if(q.crossingRoute) return q.crossingRoute==="direct"?["str","search"]:["search"];
+const gamesFor = q => { if(q.leaderStory) return []; if(q.crossingRoute) return q.crossingRoute==="direct"?["str","search"]:["search"];
   const base = gamesFor0(q); if(!storyMG(q)) return base;
   if(directOnly(q)) return ["story"].concat(base);
   return q.arc ? ["story"].concat(base.includes("str") || q.goal ? ["str"] : []) : ["story"].concat(base); };
@@ -10677,6 +10693,7 @@ async function dispatch(qid, fids, modeArg){
   if(fids.some(id=>S.fixers.some(f=>f.id===id && !bodyServiceReady(f)))){ toast("전신 의체 정비비를 내지 못한 해결사는 출동할 수 없습니다. 공방 → 의체에서 먼저 납부해 주세요."); return; }
   const team = fids.map(id=>S.fixers.find(x=>x.id===id)).filter(f=>f && canSend(f));
   if(!q || !team.length || team.length>partyMax(q)) return;
+  if(q.leaderStory && !team.some(f=>f.isLeader)){ toast("대표 이야기 의뢰에는 대표가 반드시 동행해야 합니다."); return; }
   if(q.boss && q.boss!=="forgotten" && team.length < 2){ toast("보스 의뢰는 2명 이상 출동해야 한다"); return; }
   if(!q.accepted){ toast('계약을 수락한 뒤 출동할 수 있습니다.'); return; }
   let mental = isMental(q);
@@ -10806,7 +10823,7 @@ async function dispatch(qid, fids, modeArg){
   { const cl = contractResult(q, success); if(cl) lines.push(cl); }
   if(q.distFoe && success) team.forEach(f=>{ const e0 = distExp(f); f.dk = (f.dk||0) + 1; const e1 = distExp(f);
     if(e1 && (!e0 || e0.n!==e1.n)) lines.push(`<span style="color:#c9b0ff">${esc(f.name)}: 뒤틀림 경험 — <b>${e1.n}</b>(처치 ${f.dk}) · 이제 뒤틀림을 상대로 기본 위력 +${e1.base}${e1.cp ? `, 코인 위력 +${e1.cp}` : ""}</span>`); });
-  idxOnDispatch(q, team, success); synAfter(q, team, success, lines); distAfter(q, success, lines); assocAfter(q, team, success, lines); assocObsTick(q, team, success); prescriptAfter(q, success, lines); arcAfter(q, success, lines); arcClueTick(q, team, success, lines); storyPost(q, success); hanaStarAfter(q, success, lines); bossAfter(q, success, lines); if(q.boss) bsAfter(q, success, team); officeStoryModule.after(q, team, success, lines);
+  idxOnDispatch(q, team, success); synAfter(q, team, success, lines); distAfter(q, success, lines); assocAfter(q, team, success, lines); assocObsTick(q, team, success); prescriptAfter(q, success, lines); arcAfter(q, success, lines); arcClueTick(q, team, success, lines); if(!q.leaderStory) storyPost(q, success); hanaStarAfter(q, success, lines); bossAfter(q, success, lines); if(q.boss) bsAfter(q, success, team); officeStoryModule.after(q, team, success, lines);
   if(success){
     recordPromotionMerit(q, team, lines);
     if(q.ruins) ruinsReward(q,lines);
@@ -12118,6 +12135,7 @@ const FIELD_EVENTS = [
          {t:"돌아간다", d:"출동한 사람 모두 체력 -4%(먼 길)", run:(c)=>{ c.team.forEach(f=>{ f.hp = Math.max(1, f.hp - Math.floor(f.hpMax*0.04)); }); return "먼 길을 돌아서 왔다. 발바닥이 욱신거린다."; }}]},
 ];
 async function fieldEvent(q, team, success, pay){
+  if(q.leaderStory) return null;
   if(q.ruins || isAbnoContract(q) || q.trio || isDistContract(q) || q.kind==="지명" || q.kind==="특색 심사") return null;
   if(!window.__forceField && Math.random() >= FIELD_P) return null;
   const retryAllowed = !q.fieldRetried && !q.boss && !q.officeStoryId && !isSpecialReq(q) && !specialKind(q);
@@ -19101,6 +19119,7 @@ const REQ_DETAIL_123 = {
   ]
 };
 function reqStory(q){
+  if(q.leaderStory) return q.story || [q.text];
   // 1.2.3의 수작업 의뢰 사연: 개별 사건의 의뢰인, 단서, 수행 조건이 다르다.
   // 이 목록은 기존 작가 작성 사연이 없던 일반·호위·수색 의뢰만 대상으로 한다.
   const custom = REQ_DETAIL_123[q.sourceText] || REQ_DETAIL_123[q.text];
@@ -19164,6 +19183,7 @@ function specialRequestAction(q){
   return "조사";
 }
 function specialRequestTitle(q){
+  if(q.leaderStory) return "대표 이야기 · "+q.leaderStory.title;
   if(q.prescript) return "검지 지령";
   if(q.hanaStar) return "하나 협회 지정 재해 토벌";
   if(q.boss && BOSS_DEF[q.boss]) return BOSS_DEF[q.boss].reqTitle;
@@ -19330,7 +19350,7 @@ const modePref = () => (S && S.modePref) || "play";
 function autoPick(q){
   const used = new Set(Object.entries(teamSel).filter(([k])=>+k!==q.id).flatMap(([,v])=>v));
   const pool = S.fixers.filter(f=>canGo(f) && !used.has(f.id) && (q.kind!=="특색 심사" || f.id===q.target) && level(f.hp,f.hpMax)[1]!=="d");
-  pool.sort((a,b)=>(q.personalNom ? Number(b.id===q.personalNom.id)-Number(a.id===q.personalNom.id) : 0) || (a.tired - b.tired) || (power(b,q.attrs) - power(a,q.attrs)));
+  pool.sort((a,b)=>(q.leaderStory ? Number(!!b.isLeader)-Number(!!a.isLeader) : 0) || (q.personalNom ? Number(b.id===q.personalNom.id)-Number(a.id===q.personalNom.id) : 0) || (a.tired - b.tired) || (power(b,q.attrs) - power(a,q.attrs)));
   teamSel[q.id] = pool.slice(0, Math.max(1, Math.min(partyRec(q), partyMax(q)))).map(f=>f.id); }
 function openCard(qid, scroll){ const q = S.requests.find(x=>x.id===qid); openQ = q ? qid : null; if(q && !(teamSel[qid]||[]).length) autoPick(q); render();
   if(q && scroll){ const el = document.querySelector(`.req[data-q="${qid}"]`); if(el && el.scrollIntoView) el.scrollIntoView({block:"nearest", behavior:"smooth"}); } }
@@ -19374,7 +19394,8 @@ function updateCard(qid){
     <div style="margin-top:5px">${m.profiles.map(p=>`<div>${esc(p.name)}${p.status?` (${p.status})`:""}: 예상 ${m.stat} 손실 <b>성공 ${p.success}</b> / 실패 ${p.fail[0]}~${p.fail[1]}</div>`).join("")}</div>
     ${spec.length?`<div class="muted">전문 분야: ${spec.join(" · ")} (팀 합산 최대 +9%p)</div>`:""}
     <div class="muted">실제 부상 단계·현장에서 겪는 일·전투 중 정신력 손실에 따라 추가 손실이 발생할 수 있다.</div>`;
-  go.disabled=!q.accepted||!forgottenAllowed(q);
+  if(q.leaderStory) est.innerHTML+=`<div class="muted">대표 필수 동행 · 능력치 판정 · 최소 성공률 60%</div>`;
+  go.disabled=!q.accepted||!forgottenAllowed(q)||!!(q.leaderStory&&!team.some(f=>f.isLeader));
 }
 let shellBound=false;
 const colorBtn = f => f.grade!==1 || (colorHeld() >= COLOR_MAX && !f.colorMail) ? "" : f.colorMail ? `<button class="primary hana-btn" data-color="${f.id}">하나 협회 출석 — 특색 심사</button>`
