@@ -709,7 +709,7 @@ function createCompanionRoute({beginStory, addStoryLog}){
     if(arc.status==="closed") arc.ending="lost";
   }
   function bloomReady(arc,f){
-    return Boolean(f && !f.ego && arc.result==="success" && f.grade<=3 &&
+    return Boolean(f && !f.ego && !f.riftDone && (f.rift||0)>=RIFT_BREAK && arc.result==="success" && f.grade<=3 &&
       fixerTrust(f)>=75 && f.mp<=f.mpMax*.4 && (f.done||0)>=18);
   }
   async function applyStoryBloom(game,arc,f){

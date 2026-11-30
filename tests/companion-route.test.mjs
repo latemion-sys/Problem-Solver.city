@@ -17,7 +17,7 @@ function setup(){
     makeRequest:(grade,options)=>({id:nextId++,grade,...options}), save:()=>{}, render:()=>{},
     changeFixerTrust:(f,delta)=>{f.trust+=delta;}, changeOfficeTrust:()=>{},
     removeFixer:f=>{S.fixers=S.fixers.filter(x=>x!==f);},
-    bloomEgo:async f=>{f.ego={type:'weapon'};}, beginStory:()=>{}, addStoryLog:()=>{}
+    RIFT_BREAK:80, bloomEgo:async f=>{f.ego={type:'weapon'};}, beginStory:()=>{}, addStoryLog:()=>{}
   });
   vm.runInContext(script,cx);
   const route=vm.runInContext('createCompanionRoute({beginStory,addStoryLog})',cx);
@@ -83,7 +83,7 @@ test('동료 한 명의 발단부터 후일담까지 끝낸 뒤 창립 순서와
 test('성격과 전적에 따라 사연이 바뀌며 개인 결말에서 개화할 수 있다',async()=>{
   const ctx=setup();
   const {S,member,d,route,answer}=ctx;
-  Object.assign(member,{grade:3,done:18,mp:32});
+  Object.assign(member,{grade:3,done:18,mp:32,rift:80});
   await reachClimax(ctx);
   const arc=d.companions.arcs[member.id];
   assert.equal(arc.caseKey,'credit');
@@ -144,4 +144,17 @@ test('접견자는 사무소와 대표 중 높은 급수로 정하고 검지만 
       }
     }
   }
+});
+
+test('징조 누적이 목소리 판정 기준에 못 미치면 개화 직전 대사가 나오지 않는다',async()=>{
+  const ctx=setup();
+  const {S,member,d,route,scenes}=ctx;
+  Object.assign(member,{grade:3,done:18,mp:32,rift:79,omenFirst:5});
+  await reachClimax(ctx);
+  const arc=d.companions.arcs[member.id];
+  route.settle(d,S.requests.shift(),'success',[member]);
+  S.day=12;
+  await route.outcome(d,arc);
+  assert.equal(scenes.at(-1).options,null);
+  assert.equal(scenes.at(-1).lines.some(([speaker])=>speaker===member.name),false);
 });
