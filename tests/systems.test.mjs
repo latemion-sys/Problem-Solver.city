@@ -81,7 +81,7 @@ test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바
   ];
   let pickIndex=0;
   const cx={
-    S:{day:60,fixers:members,requests:[],records:[],officeStory:{dialoguePending:['emptyRoster','tollReceipt']}},
+    S:{day:60,fixers:members,requests:[],records:[],officeStory:{leaderStory:{phase:'done'},dialoguePending:['emptyRoster','tollReceipt']}},
     save(){}, render(){}, addLog(){}, changeFixerTrust(){}, signatureStudents:()=>[], modalStack:[],
     document:{querySelector:()=>null,body:{classList:{contains:()=>false}}},
     setTimeout(fn){ return timers.push(fn); },
@@ -91,6 +91,7 @@ test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바
   vm.createContext(cx);
   const schedule=()=>vm.runInContext('officeStoryModule.schedule()',cx);
   for(const file of ['scripts.js','route.js']) vm.runInContext(readFileSync(new URL('../public/founder-stories/'+file,import.meta.url),'utf8'),cx);
+  for(const file of ["grade8.js","grade7.js","grade6-a.js","grade6-b.js","route.js"]) vm.runInContext(readFileSync(new URL("../public/leader-stories/"+file,import.meta.url),"utf8"),cx);
   vm.runInContext(section('const officeStoryModule =','/* ================= 의뢰 생성'),cx);
   schedule();
   schedule();
