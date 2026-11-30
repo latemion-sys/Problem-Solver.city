@@ -9,12 +9,12 @@ const founderStoryPreferences = {
   광기:["ring","duel"]
 };
 
-const founderFieldSteps = {
-  duel:["공증본을 주심에게 전달한다","심판석 앞에서 흥행꾼을 막는다","첫 상처가 나면 주심에게 알린다"],
-  ring:["출품자에게 조각상을 돌려준다","조각상의 안쪽을 드러낸다","심사위원에게 이빨 자국을 보여 준다"],
-  lake:["떼어 낸 선저판의 번호를 적는다","같은 번호를 쓴 배를 찾아간다","부식된 선저판을 확인하고 선주에게 알린다"],
-  middle:["다친 아우에게 당시 상황을 듣는다","맞은편에 앉았던 손님을 찾는다","두 사람의 말을 맞춰 장부 담당자에게 전한다"],
-  thumb:["재단대 아래에서 남은 원단을 찾는다","재단사에게 원단을 건네 소매를 맞춘다","흑운회 조직원에게 수선한 옷을 건넨다"]
+const founderFieldChecks = {
+  duel:{controls:["차단선 위치","주심 시야 틈"], checks:["흥행꾼 차단","두 선수의 손이 보임"], target:[2,1]},
+  ring:{controls:["받침 기울기","조명 높이"], checks:["조각상이 흔들리지 않음","안쪽 이빨 자국이 보임"], target:[1,2]},
+  lake:{controls:["지지대 높이","점검등 각도"], checks:["선저판이 받침에 고정됨","번호와 부식이 보임"], target:[2,2]},
+  middle:{controls:["의자 위치","거울 각도"], checks:["팔걸이가 제자리에 있음","손님의 자리에서 팔이 보임"], target:[1,1]},
+  thumb:{controls:["안감 여유","접는 폭"], checks:["양쪽 소매 길이가 같음","겉에서 수선 자국이 보이지 않음"], target:[2,1]}
 };
 
 function founderStoryText(line,name){
@@ -35,31 +35,33 @@ function founderStoryMeeting(lines,game,name){
 }
 
 async function founderFieldGame(id,script,name){
-  const steps=founderFieldSteps[id];
+  const {controls,checks,target}=founderFieldChecks[id];
   const hint=founderStoryText(script.question,name)+" "+founderStoryText(script.answers[0],name);
-  const order=[1,2,0];
-  if(Math.random()<0.5) order.reverse();
+  const settings=[0,0];
+  const readings=()=>[settings[0]-target[0],settings[0]+settings[1]-target[0]-target[1]];
   for(let attempt=0;attempt<2;attempt++){
-    let chosen=[];
-    const submitted=await modal(esc(script.title)+" · 현장 순서",
-      `<p>${esc(script.request)}</p><p>${attempt?"순서가 맞지 않았습니다. 단서를 보고 한 번 더 맞춰 보세요.":"할 일을 먼저 해야 하는 순서대로 눌러 주세요. 순서를 잘못 고르면 다시 놓을 수 있습니다."}</p>
-      <details${attempt?" open":""}><summary>현장 단서</summary><p>${esc(hint)}</p><p>${esc(steps[0])}부터 시작합니다.</p></details>
-      <div data-steps style="display:grid;gap:6px;margin:12px 0">${order.map(i=>`<button type="button" data-step="${i}">${esc(steps[i])}</button>`).join("")}</div>
-      <p aria-live="polite" data-order></p><button type="button" data-reset>다시 놓기</button>`,
-      [{t:"나중에",v:false},{t:"이 순서로 진행",primary:true}],false,root=>{
-        const buttons=[...root.querySelectorAll("[data-step]")];
-        const submit=root.querySelector(".mf .primary");
+    const submitted=await modal(esc(script.title)+" · 현장 점검",
+      `<p>${esc(script.request)}</p>
+      <p>${attempt?"두 조건이 맞는지 다시 확인하세요.":"두 조절값을 바꿔 아래 조건 두 가지를 동시에 충족시키세요. 첫 번째 조절값은 두 번째 조건에도 영향을 줍니다."}</p>
+      <div data-field-controls style="display:grid;gap:10px;margin:12px 0">${controls.map((label,i)=>`
+        <label>${esc(label)} <output data-level="${i}"></output><input aria-label="${esc(label)}" data-field-setting="${i}" type="range" min="0" max="3" step="1" value="${settings[i]}" style="width:100%"></label>`).join("")}</div>
+      <ul aria-live="polite">${checks.map((label,i)=>`<li>${esc(label)} · <strong data-field-reading="${i}"></strong></li>`).join("")}</ul>
+      <details${attempt?" open":""}><summary>현장 단서</summary><p>${esc(hint)}</p><p>첫 번째 조건을 맞춘 뒤, 두 번째 조절값으로 남은 조건을 맞추세요.</p></details>`,
+      [{t:"나중에",v:false},{t:"점검 완료",primary:true}],false,root=>{
         const draw=()=>{
-          submit.disabled=chosen.length!==steps.length;
-          buttons.forEach(button=>{button.disabled=chosen.includes(Number(button.dataset.step));});
-          root.querySelector("[data-order]").textContent=chosen.map(i=>steps[i]).join(" → ");
+          readings().forEach((value,i)=>{
+            root.querySelector(`[data-field-reading="${i}"]`).textContent=value===0?"충족":value<0?"부족":"과함";
+            root.querySelector(`[data-level="${i}"]`).textContent=settings[i];
+          });
         };
-        buttons.forEach(button=>button.onclick=()=>{chosen.push(Number(button.dataset.step));draw();});
-        root.querySelector("[data-reset]").onclick=()=>{chosen=[];draw();};
+        root.querySelectorAll("[data-field-setting]").forEach((input,i)=>input.oninput=()=>{
+          settings[i]=Number(input.value);
+          draw();
+        });
         draw();
       });
     if(!submitted) return null;
-    if(chosen.every((value,index)=>value===index)) return true;
+    if(readings().every(value=>value===0)) return true;
   }
   return false;
 }
@@ -89,7 +91,7 @@ function createFounderStories({beginStory,addStoryLog}){
     const line=text=>founderStoryText(text,name);
     const chapter=["발단","전개","절정","결말","후일담"][story.stage];
     if(!actor && story.stage<3){
-      story.result=2;
+      story.result=story.id==="thumb"?1:2;
       story.stage=3;
       story.due=game.day+1;
       save();
@@ -100,14 +102,14 @@ function createFounderStories({beginStory,addStoryLog}){
     if(story.stage===0){
       await vnPlay(title,[["",line(script.lead)],[name,line(script.opening)]]);
     }else if(story.stage===1){
-      const choices=script.choices.map((text,i)=>({t:line(text),k:i}));
+      const choices=script.choices.flatMap((text,i)=>text?[{t:line(text),k:i}]:[]);
       const choice=await vnPlay(title,founderStoryMeeting(script.development,game,name),"어떻게 할까?",choices);
       if(!choice || S!==game) return;
       story.choice=choice.k;
     }else if(story.stage===2){
       await vnPlay(title,[["",line(script.climax)]]);
       if(S!==game) return;
-      if(story.choice===1){
+      if(story.choice===1 && script.choices[1]){
         const options=script.inquiryAnswers.map((text,i)=>({t:line(text),v:i}));
         options.push(options.shift());
         const reply=await modal(esc(title),`<p>${esc(line(script.inquiry))}</p>`,options);
