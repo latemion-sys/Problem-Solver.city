@@ -4332,7 +4332,7 @@ function bossFight(id, E){
       if(dmg > 0){
         if(id==="rat" && k.bossSig==="rat"){ keywordAdd(m,"bleed",2); note.push(`쥐의 발악 — 출혈 ${m.bleed}`); }
         if(id==="bark"){ m.rupture = Math.min(9, (m.rupture||0) + 1 + (k.bossSig==="bark" ? 3 : 0)); note.push(`철쇄 — 파열 ${m.rupture}`); if(k.bossSig==="bark"){ dmg += 5; note.push("철쇄 난타 — 고정 피해 5"); } }
-        if(id==="deal99" && k.n==="클라이언트 클레임"){ m.sp = clamp(m.sp - 10, -45, 45); note.push("클라이언트 클레임 — 고정 정신력 피해 10"); }
+        if(id==="deal99" && k.n==="클라이언트 클레임"){ m.sp = clamp(m.sp - shinDamage(m,10), -45, 45); note.push("클라이언트 클레임 — 고정 정신력 피해 10"); }
         if(id==="six"){ if(s.open >= 4){ keywordAdd(m,"bleed",3); note.push(`약지 — 출혈 ${m.bleed}`); }
           if(k.n==="여섯 번째 덕목"){ const st = pick([["bleed","출혈"],["rupture","파열"],["sink","침잠"],["burn","화상"]]); if(st[0]==="rupture")m.rupture=Math.min(9,(m.rupture||0)+3);else keywordAdd(m,st[0],3); note.push(`여섯 번째 덕목 — ${st[1]} ${m[st[0]]}`); } }
         if(id==="twelve" && k.n==="뱀머리 던지기"){ keywordAdd(m,"bleed",3); m.rupture = Math.min(9,(m.rupture||0)+3); keywordAdd(m,"burn",3); note.push("뱀머리 — 출혈·파열·화상 3"); } }
@@ -5458,14 +5458,23 @@ function redMP(f){ let r=0; gearList(f).forEach(g=>r+=g.mpRed||0); if(f.ego) r +
 // 요구치와 같으면 75%, 넘을수록 높아짐(요구치가 클수록 1점의 무게는 작아짐)
 const tiredPen = team => team.some(f=>f.tired) ? TIRED_RATE : 0;   // 피로한 사람이 끼면 성공률 -7.5%p
 /* 신은 깨우친 해결사가 경상에 이르면 전투에서 자동으로 두른다. 망의 사용 비용은 별도다. */
-const SHIN_RATE = 1, SHIN_POW = 2, SHIN_CUT = 12, MANG_MAX = 5, MANG_MP = [8, 15, 21, 26, 50], MANG_STEP = 5, MANG_CHANCE = 0.10, SHIN_PERIOD = 14;
+const SHIN_RATE = 1, SHIN_POW = 2, SHIN_CUT = 12, SHIN_SP_MIN = 15, MANG_MAX = 5, MANG_MP = [8, 15, 21, 26, 50], MANG_STEP = 5, MANG_CHANCE = 0.10, SHIN_PERIOD = 14;
 const shinOn = f => !!(f?.shin && f.hp>0 && f.hp<=f.hpMax*.75);
 const shinAwakeDamage = f => f && f.shin ? 5 : 0;
 const shinAwakeClash = f => f && f.shin ? 1 : 0;
+function trackBattleSpirit(member){
+  let spirit=member.sp;
+  Object.defineProperty(member,"sp",{
+    enumerable:true,
+    get:()=>spirit,
+    set:value=>{spirit=member.shinLive?Math.max(SHIN_SP_MIN,value):value;}
+  });
+}
 function activateBattleShin(member){
   if(!member.f?.shin || member.hp<=0 || member.shinLive ||
       (member.hp>member.max*.75 && !shinOn(member.f))) return false;
   member.shinUsed=member.shinLive=true;
+  if(Number.isFinite(member.sp)) member.sp=Math.max(SHIN_SP_MIN,member.sp);
   return true;
 }
 function shinDamage(member, damage){
@@ -6988,7 +6997,7 @@ function mgCombat(ctx){
     // 우리 쪽은 전투 중 체력 숫자 대신 부상 단계로만 본다: 안정 → 경상 → 중상 → 치명상 → 쓰러짐(안에서는 버틸 수 있는 양을 깎는다)
     const WOUND = ["안정","경상","중상","치명상"], WOUND_COL = ["#7fd08a","#e0d27f","#e0a35f","#d65a4f"];
     const woundOf = (hp,max=100) => hp/max>0.75 ? 0 : hp/max>0.45 ? 1 : hp/max>0.18 ? 2 : 3;
-    party.forEach(p=>{ p.sp = clamp(Math.round((p.f.mp/Math.max(1,p.f.mpMax) - 0.5)*30), -15, 15); if(p.sp2==="mind") p.sp = Math.max(0, p.sp); p.spStart = p.sp; p.shield = egoShieldMax(p.f.ego); });
+    party.forEach(p=>{ p.sp = clamp(Math.round((p.f.mp/Math.max(1,p.f.mpMax) - 0.5)*30), -15, 15); if(p.sp2==="mind") p.sp = Math.max(0, p.sp); p.spStart = p.sp; trackBattleSpirit(p); p.shield = egoShieldMax(p.f.ego); });
     foe.burn = 0; foe.bleed = 0; foe.rupture = 0; foe.tremor = 0; stagger(foe).clash=false; foe.brand = false; let tick = "";
     foe.shieldMax=!AB&&!DF&&!q.boss&&g0<=7&&Math.random()<(g0<=3?0.45:g0<=5?0.35:0.25)?Math.min(24,8+2*(7-g0)):0;foe.shield=foe.shieldMax;
     if(foe.shieldMax){const d=foe.skills.find(c=>c.def);if(d)foe.barrierSkill={...d,n:"보호막 전개",barrier:true};}
@@ -7280,8 +7289,8 @@ function mgCombat(ctx){
     function shinBtn(me){ const f=me.f; if(!f.shin) return "";
       const used=me.extraTurn===turn, cap=mangCap(f);
       if(!me.shinLive || me.mangLive>=cap) return `<button data-sk="4" class="pk-shin" disabled><b>무기에 망(望)을 감는다</b><small>${!me.shinLive?"경상 이상에서 신이 발동하면 사용할 수 있다":cap?"익힌 망을 모두 감았다":"사용할 수 있는 망이 없다"}</small></button>`;
-      const c = MANG_MP[me.mangLive], no = used || f.mp <= c;
-      return `<button data-sk="4" class="pk-shin" ${no?"disabled":""}><b>무기에 망(望)을 감는다</b><small>추가 행동 — 턴을 쓰지 않는다 · 망 ${me.mangLive} → ${me.mangLive+1} · 위력 +1 · 고정 피해 +1 · 매 턴 정신력 추가 -3 · 사용 정신력 -${c}${used?"<br>이번 턴에는 이미 썼다":f.mp<=c?"<br>정신력이 모자라다":""}</small></button>`; }
+      const c = MANG_MP[me.mangLive], no = used || f.mp-c<SHIN_SP_MIN;
+      return `<button data-sk="4" class="pk-shin" ${no?"disabled":""}><b>무기에 망(望)을 감는다</b><small>추가 행동 — 턴을 쓰지 않는다 · 망 ${me.mangLive} → ${me.mangLive+1} · 위력 +1 · 고정 피해 +1 · 매 턴 정신력 추가 -3 · 사용 정신력 -${c}${used?"<br>이번 턴에는 이미 썼다":f.mp-c<SHIN_SP_MIN?"<br>망을 감으면 정신력이 15 미만이 된다":""}</small></button>`; }
     // 환상체 고유 기믹: 현재 전투원의 행동으로 대응 · 놓치면 턴 종료 시 피해
     const FSG = AB && !AB.kill && (!AB.possessed || AB.id==="redshoes") ? ((signOf(AB)||{}).rage || null) : null; const BGMK=FSG&&AB_BATTLE_ACTION[AB.id]; foe.signLast = 0; let lastAbMove=null;
     const orchestra = AB?.id==="orchestra", aleph = AB?.risk==="ALEPH";
@@ -7338,7 +7347,7 @@ function mgCombat(ctx){
     function shinAct(){ const me=party[act], f=me.f;
       if(!me.shinLive || me.extraTurn===turn || me.mangLive>=mangCap(f)) return;
       const cost=MANG_MP[me.mangLive];
-      if(f.mp<=cost) return;
+      if(f.mp-cost<SHIN_SP_MIN) return;
       f.mp-=cost;
       me.sp=clamp(me.sp-Math.max(1,Math.round(cost/Math.max(1,f.mpMax)*30)),-45,45);
       me.extraTurn=turn;
@@ -7352,7 +7361,7 @@ function mgCombat(ctx){
       if(foe.clock != null) a.push(`징벌 새의 시간 ${Math.max(0, foe.clock - turn + 1)}턴`);
       if(AB&&AB.movement)a.push(foe.allow===4?"피날레":(foe.allow+1)+"악장");
       if(AB?.fuse&&turn===AB.fuse-1)a.push("불씨가 커진다. 제한 턴 안에 적의 체력을 0으로 만들어야 한다.");
-      if(me.shinLive)b.push(`신 발동 · 기본 위력 +${SHIN_POW} · 받는 피해 -${SHIN_CUT}`);
+      if(me.shinLive)b.push(`신 발동 · 기본 위력 +${SHIN_POW} · 받는 피해 -${SHIN_CUT} · 정신력 최소 ${SHIN_SP_MIN}`);
       if(me.tremor)b.push(`진동 ${me.tremor}`);if(staggerLabel(me))b.push(staggerLabel(me));if(foe.shieldMax)a.push(`보호막 ${foe.shield}/${foe.shieldMax}`);if(foe.sink)a.push(`침잠 ${foe.sink}`);if(me.bleed) b.push(`<span style="color:#ff8a7a">출혈 ${me.bleed}</span>`); if(me.rupture) b.push(`<span style="color:#ff8a7a">파열 ${me.rupture}</span>`); if(me.sink) b.push(`<span style="color:#8ab0ff">침잠 ${me.sink}</span>`); if(me.burn) b.push(`<span style="color:#ffb35a">화상 ${me.burn}</span>`); if(me.cpDown) b.push(`<span style="color:#ffb35a">손이 무뎌짐(다음 합 코인 위력 -${me.cpDown})</span>`);
       if(me.ember) b.push(`불씨 ${me.ember}`); if(me.gaze) b.push(`시선 ${me.gaze}${me.contempt ? " · 경멸" : ""}`); { const gp = party.find(p=>p.grasp); if(gp) a.push(`${esc(gp.name)}를 움켜쥐고 있다(${gp.grasp})`); }
       if(AB && AB.fuse && foe.fuseMark) a.push(`성냥불 ${Math.max(0, AB.fuse - turn + 1)}턴 남음 → ${esc(foe.fuseMark.name)}`); if(foe.lampMark) a.push(`등불에 홀림: ${esc(foe.lampMark.name)} (${Math.max(0, 3 - turn + 1)}턴 남음)`);
@@ -10826,7 +10835,7 @@ async function dispatch(qid, fids, modeArg){
     const bl = f.ab && f.ab.bless && S.day <= f.ab.bless.until; if(bl){ dH = Math.floor(dH/2); dM = Math.floor(dM/2); }
     if(!realBattle && !march && shinOn(f)){ dH=Math.max(0,dH-SHIN_CUT); dM=Math.max(0,dM-SHIN_CUT); }
     if(dH > 0 && f.hp <= f.hpMax*0.2 && accFx(f,"bandage")){ dH = 0; f.gear.acc = null; lines.push(`<span style="color:#9fe8b0">${esc(f.name)}: 간이 보존 붕대가 상처를 붙잡았다 — 체력이 깎이지 않았다(붕대는 삭아 없어졌다)</span>`); }
-    f.hp = clamp(f.hp-dH, 0, f.hpMax); f.mp = clamp(f.mp-dM, 0, f.mpMax); f._w = w;
+    f.hp = clamp(f.hp-dH, 0, f.hpMax); f.mp = clamp(f.mp-dM, (b?.shinUsed || shinOn(f)) ? Math.min(SHIN_SP_MIN,f.mpMax) : 0, f.mpMax); f._w = w;
     lines.push(`${esc(f.name)}: ${march ? `<b style="color:#e8b07a">강행군</b> — ` : ""}${W_NAME[w]} — ${mental?"정신력":"체력"} -${pct}%(${main})${spPct?` · 정신력 -${spPct}%`:""} → 체력 -${dH}, 정신력 -${dM}${bl ? " (기사의 축복 — 절반)" : ""}${b && (realBattle ? b.frontline : b.fought) ? " (직접 싸움)" : combat ? " (거듦)" : ""}`);
   });
   team.forEach(f=>{ const k = weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1; });
@@ -10835,7 +10844,7 @@ async function dispatch(qid, fids, modeArg){
     if(cb && f.shin){   // 직접 싸운 전투: 신 · 망은 전투 안에서 두르고 감았고, 정신력도 그때 썼다
       if(cb.shinUsed){ lines.push(`<span style="color:#ffd27a">${esc(f.name)}: 전투에서 신(心)을 둘렀다${cb.mangPeak ? ` · 망(望) ${cb.mangPeak}겹` : ""}</span>`); countShinUse(f,lines); }
       return; }
-    if(mode==="play" || !shinOn(f)) return; const c = shinCost(f), m = mangN(f); if(c) f.mp = Math.max(1, f.mp - c);
+    if(mode==="play" || !shinOn(f)) return; const c = shinCost(f), m = mangN(f); if(c) f.mp = Math.max(Math.min(SHIN_SP_MIN,f.mpMax), f.mp - c);
     lines.push(`<span style="color:#ffd27a">${esc(f.name)}: 신(心)${m ? ` · 망(望) ${m} — 정신력 -${c}` : ""}</span>`); countShinUse(f,lines); });
   // 환상체 기믹: 쇳물에 녹는 무기 · 따라붙은 요정 · 고양이의 회수
   if(abnoR && abnoR.fought && abnoOf(q) && abnoOf(q).fx==="molten") team.forEach(f=>{ const b = combat?.battle?.find(x=>x.f===f), g = f.gear.weapon; if(b && b.fought && isWornable(g) && g.durMax){ g.dur = Math.max(0, g.dur-1); lines.push(`${esc(f.name)}의 ${esc(g.name)}: 쇳물에 날이 녹았다 — 내구도 -1`); } });
@@ -12894,7 +12903,7 @@ async function openManage(){
       <span>머리</span><b>${esc(hairText(f.look))}${f.isLeader?` <button data-relook="1" style="padding:2px 8px">외형 변경</button>`:""}</b>
       <span>눈</span><b>${esc(eyeText(f.look))}</b>
       ${f.shin?`<span>신(心)</span><b style="color:#ffd27a">${esc(shinLabel(f.shin.name ? f.shin : Object.assign({name:givenName(f.name)}, f.shin)))} — “${esc(f.shin.wish)}” <span class="muted" style="font-weight:400">· 돌아본 죄: ${esc(f.shin.sin)}</span>
-        <br><span style="font-weight:400;font-size:12px">깨우침: 기본 피해 +${shinAwakeDamage(f)} · 합 기본 위력 +${shinAwakeClash(f)} (상시)<br>신: 성공률 +${SHIN_RATE}% · 경상부터 자동 발동 · 합 기본 위력 +${SHIN_POW} · 받는 체력·정신력 피해 -${SHIN_CUT} · 나선 횟수 ${f.shinUses||0}${(f.mang||0) ? ` · <b style="color:#ffd27a">망(望) ${f.mang}</b>(위력 +${f.mang} · 고정 피해 +${f.mang} · 턴 종료 정신력 -${3*f.mang} · 쓸 때 정신력 -${MANG_MP[f.mang-1]})` : ""}${(f.mang||0) < MANG_MAX ? (mangPending(f)?` · 감을 수 있는 망 ${mangPending(f)}겹`:"") : " · 망을 모두 감았다"}</span>
+        <br><span style="font-weight:400;font-size:12px">깨우침: 기본 피해 +${shinAwakeDamage(f)} · 합 기본 위력 +${shinAwakeClash(f)} (상시)<br>신: 성공률 +${SHIN_RATE}% · 경상부터 자동 발동 · 합 기본 위력 +${SHIN_POW} · 받는 체력·정신력 피해 -${SHIN_CUT} · 정신력 최소 ${SHIN_SP_MIN} · 나선 횟수 ${f.shinUses||0}${(f.mang||0) ? ` · <b style="color:#ffd27a">망(望) ${f.mang}</b>(위력 +${f.mang} · 고정 피해 +${f.mang} · 턴 종료 정신력 -${3*f.mang} · 쓸 때 정신력 -${MANG_MP[f.mang-1]})` : ""}${(f.mang||0) < MANG_MAX ? (mangPending(f)?` · 감을 수 있는 망 ${mangPending(f)}겹`:"") : " · 망을 모두 감았다"}</span>
         <br>${(f.mang||0) ? ` <button data-mangtog="1" style="padding:2px 8px">${f.mangOff ? "망 켜기" : "망 끄기"}</button>` : ""}${mangReady(f) ? ` <button class="primary" data-mangwind="1" style="padding:2px 8px">무기에 망(望)을 감는다</button>` : ""}</b>`:""}
       <span>능력치</span><b>${displayedStatsLine(f,true)}</b>
       <span>성장</span><b class="muted">${(growOf(f), ATTRS.map(a=>`${ATTR_NAME[a]} ${f.grade>1&&growDone(f,a)>=GROW_PER ? "✓" : `${Math.min(f.gc[a]||0, growNeed(f))}/${growNeed(f)}${f.grade>1 && growDone(f,a) ? ` (${growDone(f,a)}/${GROW_PER})` : ""}`}`).join(" · "))}</b>
