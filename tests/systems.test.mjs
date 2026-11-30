@@ -679,3 +679,20 @@ test('개업 능력치의 총합을 유지하면서 네 능력치 모두 주 능
     assert.equal(leaders.size,4);
   }
 });
+
+test('4코인 이상인 공격은 3코인으로 줄고 경상부터 신이 피해 12를 막는다',()=>{
+  const cx=vm.createContext({});
+  vm.runInContext(section('function capAttackCoins','function clashCardSkill')+
+    section('const SHIN_RATE','const shinRate'),cx);
+  const results=vm.runInContext(`(()=>{
+    const f={shin:true,hp:100,hpMax:100,mp:37,shinOff:true};
+    const p={f,hp:76,max:100};
+    const before=shinDamage(p,19);
+    p.hp=75;
+    const after=shinDamage(p,19);
+    const attack=capAttackCoins({coins:5,cp:2,def:false});
+    const defense=capAttackCoins({coins:4,cp:2,def:true});
+    return [before,after,shinDamage(p,8),p.shinUsed,f.mp,attack.coins,attack.cp,defense.coins];
+  })()`,cx);
+  assert.deepEqual(Array.from(results),[19,7,0,true,37,3,3,4]);
+});
