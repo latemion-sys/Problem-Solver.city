@@ -2010,10 +2010,13 @@ const FOREIGN = ["올리비에","레오나르","미셸","카를로","이자벨",
 const OFFICE_WORDS = ["새벽","잔돌","등대","모퉁이","회색 우산","녹슨 열쇠","작은 불","늦은 종","외길","빈 상자","철길","가로등","북향","굽은 못"];
 /* 특색 칭호: [○○빛 ○○] 또는 [푸른/붉은/보라/주홍/옥빛/하얀/검은 ○○]. 원작 특색과 같은 이름은 쓸 수 없고,
    원작 특색의 뒷말(안개·침묵·눈물·잔향·흉터·십자·시선 …)도 피한다 */
-const COLOR_PREFIX = ["푸른","붉은","보라","주홍","옥빛","하얀","검은"];
 const COLOR_HUES = {"푸른":"#6aa2ff","붉은":"#ff5a52","보라":"#b07cff","주홍":"#ff8a3d","옥빛":"#5fd3a6","하얀":"#f4f1ea","검은":"#a7a7b8",
   "잿빛":"#b3b0aa","새벽빛":"#a9c3ef","구릿빛":"#d48c56","은빛":"#d9dfe8","쪽빛":"#5c7fe0","황금빛":"#f2c94c","달빛":"#efe7c2","먹빛":"#8a8a98","핏빛":"#e0414c","별빛":"#f6eaa8","노을빛":"#ff9a66","물빛":"#82cdea","쇳빛":"#a3aab3","꽃빛":"#ff9ec4","풀빛":"#8fd27a","잉크빛":"#7a8ad0","호박빛":"#f0a640","재빛":"#b3b0aa"};
-const COLOR_WORDS = COLOR_PREFIX.concat(Object.keys(COLOR_HUES).filter(k=>/빛$/.test(k) && !COLOR_PREFIX.includes(k) && k!=="재빛"));
+const COLOR_FAMILIES = ["연지색","산호색","자두색","자주색","복숭아색","살구색","귤색","겨자색","레몬색","밀짚색",
+  "올리브색","연두색","비취색","녹청색","청록색","민트색","하늘색","남색","군청색","라벤더색",
+  "모래색","상아색","크림색","밤색","고동색","초콜릿색","황토색","회갈색","청회색","자회색"];
+const RANDOM_COLOR_NAMES = [...Object.keys(COLOR_HUES), ...COLOR_FAMILIES,
+  ...COLOR_FAMILIES.flatMap(color=>["옅은","짙은","탁한","선명한"].map(tone=>tone+" "+color))];
 // 기본, 호위, 수색, 추격, 환상체, 뒤틀림 실적 순서
 const COLOR_TITLE_NOUNS = {
   "공격적":["쇄도","성벽","돌파구","질주","격돌","분쇄"],
@@ -2036,13 +2039,16 @@ const COLOR_TITLE_NOUNS = {
 const COLOR_CANON_NOUNS = ["안개","침묵","눈물","잔향","흉터","상흔","십자","십자가","시선","노인"];
 const COLOR_BANNED = ["붉은 안개","검은 침묵","보라 눈물","보랏빛 눈물","푸른 잔향","진홍빛 흉터","진홍 흉터","진홍빛 상흔","주홍 십자","주홍빛 십자가","붉은 시선","쪽빛 노인"];
 function colorTitleCheck(t){ t = String(t||"").trim().replace(/^\[|\]$/g,"").replace(/\s+/g," "); const w = t.split(" ");
-  if(w.length !== 2) return {ok:false, why:"두 낱말로 짓는다. 예: 검은 갈고리, 새벽빛 여명"};
-  const [c, n] = w; if(!(COLOR_PREFIX.includes(c) || (/빛$/.test(c) && c.length >= 2 && c.length <= 4))) return {ok:false, why:"앞말은 '○○빛'이거나 푸른·붉은·보라·주홍·옥빛·하얀·검은 가운데 하나여야 한다"};
+  if(w.length<2) return {ok:false, why:"색 이름 뒤에 칭호를 적는다. 예: 짙은 청록색 등대"};
+  const n=w.pop(), c=w.join(" ");
+  if(!/^[\p{L}\p{M}\p{N} #\-]+$/u.test(c)) return {ok:false, why:"색 이름은 글자, 숫자, 공백, #, 붙임표로 적는다"};
   if(!/^[가-힣]{1,6}$/.test(n)) return {ok:false, why:"뒷말은 한글 1~6자로 짓는다"};
   if(COLOR_BANNED.includes(t) || COLOR_CANON_NOUNS.includes(n)) return {ok:false, why:`'${n}'${jo(n,"은").slice(n.length)} 원작 특색의 이름과 겹친다`};
   if(S && S.fixers.some(f=>f.title===t)) return {ok:false, why:"이미 같은 칭호를 쓰는 해결사가 있다"};
   return {ok:true, t}; }
-function colorOfTitle(t){ const c = String(t||"").split(" ")[0]; if(COLOR_HUES[c]) return COLOR_HUES[c];
+function colorOfTitle(t){ const c = String(t||"").trim().split(/\s+/).slice(0,-1).join(" ");
+  if(/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(c)) return c;
+  if(Object.hasOwn(COLOR_HUES,c)) return COLOR_HUES[c];
   let h = 0; for(const ch of c) h = (h*31 + ch.charCodeAt(0)) % 360; return `hsl(${h},70%,72%)`; }
 const nameCol = f => f.grade===0 && f.title ? (f.tcol || colorOfTitle(f.title)) : null;
 
@@ -12181,14 +12187,14 @@ function randomColorTitle(f){
     .filter(record=>record.count>0)
     .sort((a,b)=>b.count-a.count);
   const noun = records[0]?.noun || nouns[0];
-  const titles = COLOR_WORDS.map(color=>color+" "+noun).filter(title=>colorTitleCheck(title).ok);
+  const titles = RANDOM_COLOR_NAMES.map(color=>color+" "+noun).filter(title=>colorTitleCheck(title).ok);
   return pick(titles);
 }
 async function chooseColorTitle(f){
   const title = randomColorTitle(f);
   if(!f.isLeader) return title;
   for(let k=0; k<4; k++){
-    const input = await promptBox("특색 칭호", "하나 협회가 칭호를 묻는다. 직접 정할 수 있다.", title);
+    const input = await promptBox("특색 칭호", "색 이름을 직접 적고 마지막에 칭호를 붙인다. 예: 옅은 청록색 등대", title);
     if(!input) break;
     const result = colorTitleCheck(input);
     if(result.ok) return result.t;
