@@ -2105,7 +2105,7 @@ const WORKSHOP_ATTACK_MAX=[8,15,24];
 function workshopWeaponAttack(tier,kind,level,look){
   if(kind==="gun") return 0;
   const offset=kind==="blade"&&look?.v===3?-1:(WORKSHOP_ATTACK_CLASS[kind]||0);
-  return Math.max(1,Math.min(WORKSHOP_ATTACK_MAX[tier]??24,level+1+offset));
+  return Math.max(1,Math.min(WORKSHOP_ATTACK_MAX[tier]??24,level+1+offset-([2,1,0][tier]??0)));
 }
 const W_ = (id,tier,maker,name,kind,look,b,price)=>({
   id,tier,slot:"weapon",maker,name,wtype:kind,look:{kind,...look},power:b,
@@ -2253,7 +2253,7 @@ const AMMO_TYPES = Object.freeze([
 const AMMO_BY = Object.fromEntries(AMMO_TYPES.map(a=>[a.id,a]));
 const GUN_KIND_BY_ID = Object.freeze({n7:"pistol",n8:"shotgun",s3:"pistol",s4:"shotgun"});
 const gunKind = g => g && g.wtype==="gun" ? (GUN_KIND_BY_ID[g.id]||null) : null;
-const AMMO_ATTACK_BY_GUN=Object.freeze({n7:3,n8:5,s3:15,s4:18});
+const AMMO_ATTACK_BY_GUN=Object.freeze({n7:2,n8:3,s3:15,s4:18});
 function ammoAttack(g,round){
   if(!gunKind(g)||!round) return 0;
   const base=isUniqueWeapon(g)?UNIQUE_WEAPON_STATS.attack-AMMO_BY.normal.attack:(AMMO_ATTACK_BY_GUN[g.id]||0);
@@ -2767,14 +2767,18 @@ function formerCandidate(officeGrade, leaderGrade){
   return f;
 }
 
+function founderStats(values){
+  const remaining=values.slice();
+  return Object.fromEntries(ATTRS.map(attr=>[attr,remaining.splice(rnd(0,remaining.length-1),1)[0]]));
+}
 function newGame(leaderName, officeName, partnerName, lead){
   S = { v:VERSION, day:1, money:20000, debt:START_DEBT, scars:0, officeName, officeGrade:8,
         runKey:`사무소-${Date.now()}-${Math.random().toString(36).slice(2,9)}`, runIndex:(ltLoad().n.runs||0)+1, formerFixers:[],
         fixers:[], requests:[], records:[], log:[], reviewSuccess:0, recruitPool:[], ammo:{}, nextId:1,
         todayIncome:0, over:false, inventory:[], paidThisWeek:0, officeTrust:50, weather: rollWeather(), district: (lead && lead.district) || rollDistrict() };
-  const L = newFixer(leaderName, 8, {str:15,agi:13,tec:12,wil:11}, Object.assign({isLeader:true, renamed:true}, lead && lead.gender ? {gender: lead.gender} : {}, lead ? {look: Object.assign({}, lead.look), personality: lead.pers || pick(PERSONALITIES)[0]} : {}));
+  const L = newFixer(leaderName, 8, founderStats([15,13,12,11]), Object.assign({isLeader:true, renamed:true}, lead && lead.gender ? {gender: lead.gender} : {}, lead ? {look: Object.assign({}, lead.look), personality: lead.pers || pick(PERSONALITIES)[0]} : {}));
   L.precious = lead && lead.precious && lead.precious.text ? {kind: lead.precious.kind || "마음", text: lead.precious.text} : {kind:"마음", text:"소중한 것"};
-  const P = newFixer(partnerName, 9, {str:8,agi:11,tec:9,wil:7}, {renamed:true});   // 개업 신고서에서 이름을 정했다
+  const P = newFixer(partnerName, 9, founderStats([11,9,8,7]), {renamed:true});   // 개업 신고서에서 이름을 정했다
   syncStatVitals(L); syncStatVitals(P); S.fixers.push(L,P);
   // 두 번째 9급 동료의 이름·능력치·성격·외형은 무작위로 정한다.
   const P2 = newFixer(randomName(), 9, genStats(9));
@@ -5353,7 +5357,18 @@ function partyRec(q){
   const standard = (PARTY[q.grade]||[1])[0];
   return Math.min(partyMax(q),large ? Math.max(3,standard) : q.boss ? 2 : Math.min(2,standard));
 }
-function gearList(f){ return bodyItems(f).concat(augItems(f), [needsRepair(f.gear.weapon) ? null : f.gear.weapon, f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc].filter(Boolean)); }
+function workshopBenefits(g){
+  if(!g || g.unique || g.relic || g.ego || g.gift) return g;
+  const tier=SHOP.find(item=>item.id===g.id && item.slot===g.slot)?.tier;
+  const factor=[0.75,0.9][tier];
+  if(!factor) return g;
+  const scale=(value, precision)=>value>0 ? Math.floor(value*factor*precision+1e-9)/precision : value;
+  return {...g,
+    bonus:g.bonus && Object.fromEntries(Object.entries(g.bonus).map(([attr,value])=>[attr,scale(value,1)])),
+    hpRed:scale(g.hpRed,100), mpRed:scale(g.mpRed,100)
+  };
+}
+function gearList(f){ return bodyItems(f).concat(augItems(f), [needsRepair(f.gear.weapon) ? null : f.gear.weapon, f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc].filter(Boolean).map(workshopBenefits)); }
 // 표시 전용: 기존 의뢰 판정에 적용되는 장비별 능력치 보정만 합산한다.
 function equipmentStatBonus(f){
   const bonus=Object.fromEntries(ATTRS.map(a=>[a,0]));
@@ -9453,16 +9468,17 @@ function abnoChoiceChance(stat, req){
 const CODEX_KEY = "problem-solver-codex-v1";
 // 저장 파일에서 지금 목록에 없는 예전 기프트를 지운다(보관함 · 착용 중인 장신구 모두)
 function giftOk(g){ if(!g || !g.gift) return true; const A = ABNO_BY[String(g.gift.abno).split("~")[0]]; return g.gift.kind==="선택 기프트" ? choiceGiftsFor(g.gift.abno).some(x=>x.n===g.name) : !!(A && A.gifts && [A.gifts.a, A.gifts.b].some(x=>x && x.n===g.name)); }
-const GIFT_BOOST = {ZAYIN:2, TETH:2.25, HE:2.5, WAW:3, ALEPH:3.25}, GIFT_V = 4;
+const GIFT_BOOST = {ZAYIN:1.25, TETH:1.6, HE:2.1, WAW:3, ALEPH:3.25}, GIFT_V = 5;
+function giftRisk(g){
+  return ABNO_BY[String(g.gift.abno).split("~")[0]]?.risk || RISK(g.gift.grade);
+}
 const GIFT_DUAL_RED = {WAW:0.10, ALEPH:0.14};
 function giftStats(a, G){
   const dualRed=GIFT_DUAL_RED[a.risk];
-  if(!dualRed && G===CHOICE_GIFTS[a.id]){
-    const {n,...stats}=G;
-    return stats;
-  }
-  const k=GIFT_BOOST[a.risk] || 2;
-  const up=v=>v>0 ? Math.ceil(Math.round(v*k*1000)/1000) : v;
+  const k=!dualRed && G===CHOICE_GIFTS[a.id]
+    ? ({ZAYIN:0.65,TETH:0.75,HE:0.9}[a.risk] ?? 1)
+    : GIFT_BOOST[a.risk] || 1.25;
+  const up=v=>v>0 ? Math.max(1,k<1 ? Math.floor(v*k) : Math.ceil(Math.round(v*k*1000)/1000)) : v;
   const upR=v=>v>0 ? Math.ceil(Math.round(v*k*10000)/100)/100 : v;
   const o={};
   if(G.bonus) o.bonus=Object.fromEntries(Object.entries(G.bonus).map(([s,v])=>[s,up(v)]));
@@ -9544,7 +9560,7 @@ function grantAbnoGift(a, how, q, f, chance, giftRecipients, emit){
   else { S.inventory = S.inventory||[]; S.inventory.push(g); }
   giftRecipients.add(f.id);
   ac("gift"); codexNote(a.vid, null, g.name);
-  const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${g.gift.kind} · ${threatOf(q)}) 획득${equipped ? " · 장착" : " · E.G.O. 기프트 보관함"}`;
+  const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${a.risk} · ${g.gift.kind}) 획득${equipped ? " · 장착" : " · E.G.O. 기프트 보관함"}`;
   if(emit) emit(msg); addLog(`${f.name}: ${g.name}(${g.gift.kind}) 기프트 획득`);
   return true;
 }
@@ -9564,7 +9580,7 @@ function grantChoiceGift(a,q,f,giftRecipients,emit){
   (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
   codexNote(a.vid,null,n);
   addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
-  emit(`<b style="color:#e8d27a">선택 기프트</b> · ${esc(n)} — 기프트 보관함에 넣었다.`);
+  emit(`<b style="color:#e8d27a">선택 기프트</b> · ${a.risk} · ${esc(n)} — 기프트 보관함에 넣었다.`);
 }
 function awardAbnoCompletion(a, q, team, r, giftRecipients, emit){
   if(!r || !r.win || !a || a.risk==="죄종" || a.kill) return;
@@ -12918,11 +12934,16 @@ async function openManage(){
   });
 }
 function gearDesc(g){
+  g=workshopBenefits(g);
   const p=[]; if(g.bonus) Object.entries(g.bonus).filter(([,v])=>v).forEach(([k,v])=>p.push(v<0 ? `<span style="color:#ff8a7a">${ATTR_NAME[k]}${v}</span>` : `${ATTR_NAME[k]}+${v}`));
   const pc = (lab, v) => p.push(v<0 ? `<span style="color:#ff8a7a">${lab} 피해 +${Math.abs(Math.round(v*100))}%</span>` : `${lab} 피해 -${Math.abs(Math.round(v*100))}%`);
   if(g.hpRed) pc("체력", g.hpRed); if(g.mpRed) pc("정신력", g.mpRed); const extra=SHOP.find(x=>x.id===g.id&&x.slot==="armor")?.extraRed;if(extra&&!g.unique&&!g.relic)p.push("최종 받는 피해 -"+Math.round(extra*100)+"%");if(g.slot==="weapon"){if(!gunKind(g))p.unshift(`공격력 ${weaponAttack(g)}`);const b=weaponClashBonus(g);if(isUniqueWeapon(g))p.push(`합 기본 위력 +${b} · 고정 추가 피해 +${UNIQUE_WEAPON_STATS.fixed}`);p.push(normalAttackCards(weaponTypeOf(g)||"none",g).map(c=>esc(c.n)+" "+(c.a+b)+"+"+c.normalCoins+"×"+c.normalCp).join(" / "));}
   if(g.effect) p.push(`<span style="color:#cfe2ff">${esc(g.effect)}</span>${g.fx==="enk" ? ` <span class="muted">(사용 ${g.uses||0}회)</span>` : ""}`, g.desc && !g.relic ? `<span class="muted">${esc(g.desc)}</span>` : "");
-  if(g.gift?.kind==="선택 기프트") p.unshift("선택 기프트");
+  if(g.gift){
+    const rank=giftRisk(g);
+    p.unshift(`<span class="badge" style="color:${RISK_COL[rank]};border-color:currentColor">${rank}</span>`);
+    if(g.gift.kind==="선택 기프트") p.push("선택 기프트");
+  }
   if(g.gift && g.gift.recipientName) p.push(`획득자: ${esc(g.gift.recipientName)}`);
   if(g.selfUp && g.gift) p.push(`${g.gift.from.replace(/ \(아종:.*\)$/,"")} 관측 시 행동 성공률 +${Math.round(g.selfUp*100)}%p`);
   if(g.relic) p.push(`<span style="color:#d8b45a">유적 출토 · ${esc(g.origin)} · ${esc(g.boundName||"")}에게 귀속</span>`, g.trait ? `<span style="color:#9fe8c8">성질: ${esc(g.trait)}</span>` : "", g.special ? `<span style="color:${(g.seal||0)===0 ? "#f2d27a" : "#8f8676"}">원본 특수: ${esc(g.special)}${(g.seal||0)===0 ? "" : " (봉인 중 — 쓸 수 없다)"}</span>` : "", `<span class="muted">${esc(g.desc||"")}</span>`);

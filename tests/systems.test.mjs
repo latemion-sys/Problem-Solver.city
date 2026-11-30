@@ -463,7 +463,7 @@ test('공방 무기는 구형 저장에서도 공격력이 적용되고 탄약 �
     return [weaponAttack({id:near.id,power:13}),weaponAttack(gun),weaponAttack(gun,AMMO_BY.normal),weaponAttack(gun,AMMO_BY.logic),
       ammoUnitPrice(gun,"normal"),ammoUnitPrice(gun,"logic"),workshopWeaponAttack(2,"great",24),workshopWeaponAttack(1,"fist",13)];
   })()`,cx);
-  assert.deepEqual(Array.from(actual),[15,0,5,10,720,7200,24,13]);
+  assert.deepEqual(Array.from(actual),[14,0,4,9,720,7200,24,12]);
 });
 
 test('고유 무기와 개화 무기형·일체형의 공격력·합 위력·고정 피해를 적용한다',()=>{
@@ -659,3 +659,21 @@ for(const [file,html] of [['index.html',production],['preview.html',preview]]){
     assert.equal(cx.S.requests.length,0);
   });
 }
+
+
+test('개업 능력치의 총합을 유지하면서 네 능력치 모두 주 능력치가 될 수 있다',()=>{
+  const cx=vm.createContext({ATTRS:['str','agi','tec','wil'],rnd:()=>0});
+  vm.runInContext(section('function founderStats','function newGame'),cx);
+  for(const values of [[15,13,12,11],[11,9,8,7]]){
+    const leaders=new Set();
+    for(let i=0;i<4;i++){
+      let draw=0;
+      cx.rnd=(_low,high)=>draw++<i?high:0;
+      cx.values=values;
+      const stats=vm.runInContext('founderStats(values)',cx);
+      assert.deepEqual(Object.values(stats).sort((a,b)=>b-a),values);
+      leaders.add(Object.keys(stats).find(key=>stats[key]===values[0]));
+    }
+    assert.equal(leaders.size,4);
+  }
+});
