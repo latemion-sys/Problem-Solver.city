@@ -16,7 +16,7 @@ function cityEncounter(faction,game,ceiling=2){
   return {tier,rank:cityEncounterRanks[faction][tier]};
 }
 const caseContacts={
-  stamp:{group:"약지",lines:["잠깐, 돌리지 마. 이쪽에서 보니까 웃는데 저쪽에선 이를 갈아. 야, 너도 여기 와서 봐.", "출품자, 이리 와 봐. 광낸 자리에 네 손자국이 하나도 없어. 여기 이 찌그러진 뺨은 누가 했지?", "내가 저걸 사 가면 어느 쪽을 벽에 붙일까? 결정은 자네가 해. 그쪽으로 걸어 줄 테니."]},
+  stamp:{group:"약지",lines:["“어디서 많이 본 얼굴인데…… 아! 그때 입단 제의 받고 도망친 사람이잖아? 도슨트님! 전에 말씀하셨던 사람이 왔어요!”", "“아직도 붓을 잡고 있나? 그날 가져왔던 그림은 제법 괜찮았는데 말이야. 그나저나 이번 작품은 자네 것이 아닌 모양이지? 저렇게 어설프게 만든 걸 작품이랍시고 내미는 사람이 아니었던 걸로 기억하는데.”", "“이리 가져와 보게. 어디…… 입은 웃고 있는데 안쪽에는 이빨 자국이 있군. 재미있어. 그런데 만든 사람이 누구지? 아까부터 엉뚱한 사람만 쳐다보고 있잖나.”"]},
   wage:{group:"중지",lines:["형님, 약값은 다 셌습니다! …어르신 어디 갔어? 우리 식구 꿰매 준 손에 직접 쥐여 드리랬는데.", "막내야, 그 팔로 과일 깎지 마. 내 이리 줘. 이발사 양반 오거든 이거 전해. 칼 쥐었던 애는 어디 갔지?", "아우야. 아픈 데 짚어 봐. 그래, 여기였어? 그래야 우리한테 은혜 입힌 손하고 빚진 손을 따로 적지."]},
   bridge:{group:"엄지",lines:["흑운회에서 이 옷을 들고 온 자. 네게 묻는다. 오른쪽 소매는 왜 짧지?", "물건 받은 사람이 누구냐고 물었다. 그래, 너. 소매를 펴고 네가 아는 데까지만 고해라.", "그대가 납품을 맡았다고? 그럼 그대에게 듣지. 오른쪽 소매에 손을 댄 게 누구인가."]},
   bell:{group:"검지",lines:["나한테도 한 술 주실래요? 아, 그 종이는 아주머니 앞으로 왔잖아요. 저한테 읽어 주실 것까진 없어요.", "그릇은 아주머니가 엎으세요. 뭘 올릴지는 평소엔 어떻게 정하셨는데요? 난 여기 밥 먹으러 왔어요.", "내가 대신 정해 주면 아주머니는 누구 말을 따른 셈일까. 국은 이걸로 주게. 남들 먹는 걸로."]},
@@ -57,25 +57,28 @@ const companionCasebook = {
     fatal: true
   },
   stamp: {
-    title: "깎아 낸 쪽이 얼굴이다",
-    lead: "손님은 앞니로 제 뺨 안쪽을 깨물고 있었다. 웃지 않으려고 그러는 줄 알았다. 동료가 손님의 조각상을 돌려놓자 안쪽이 보였다. 속이 빈 뺨에 잇자국이 줄줄이 찍혀 있었다.",
-    opening: "내가 두 번 고쳐 줬어. 두 번 다 떨어졌고. 이번에도 손대 달라기에 망치를 숨겼는데, 얘가 오는 길에 제 돈으로 하나 사 왔더라.",
-    pressure: "세 번째 낙제면 죽는다. 손님은 망치를 내 쪽으로 밀어놓고 작품을 폈다. 빛을 받은 뺨 한쪽이 반질했다. 손톱을 씹을 때마다 예전에 같이 지내던 화실에선 저쪽 뺨이 불룩해졌다고 동료가 귓속말했다. 오늘은 석고 속에만 그 자국이 있었다.",
-    witness: ["출품자", "너, 또 내 대신 말하려고 했지? 망치나 줘. 선생님, 이 안쪽에 난 이빨 자국 좀 봐 주실래요?"],
-    help: "네가 깎고 싶은 데를 짚어 줘. 내가 받칠게.",
-    decline: "전시대까지만 들어다 줄게. 이번에는 네가 내 손을 놓아 줘.",
-    other: "겉에 손댄 사람이 나라고 말해. 속은 네가 심사받자.",
-    cue: "조각대에 수건을 폈다. 심사석에서 온 질문이 전달됐다. 다 하고 나면 어느 쪽에서 보면 되느냐고. 손님이 처음으로 석고상의 뒤통수를 손님들 쪽으로 돌렸다.",
-    request: "겉을 고친 손과 안에서 누른 자국이 함께 보이게 작품을 받친다.",
-    question: "겉의 웃음과 안의 잇자국을 한자리에서 보려면 어느 면을 돌릴까?",
-    answers: ["뺨 한쪽을 떼어 낸 단면", "매끈하게 다듬은 뒤통수", "받침대 밑면"],
-    win: "떨어진 석고 뺨을 손님이 맨손으로 받았다. 반대쪽도 떼 보라는 말에 이번에는 제 손으로 망치를 눕혔다. “거기까지 떼면 내가 웃고 있었는지 어떻게 보려고?” 심사가 끝났을 때 작품 옆에는 그 말과 손님 이름이 나란히 붙어 있었다.",
-    loss: "떨어진 뺨이 가루가 됐다. 세 번째 낙제였다. 동료는 한참 뒤 빈 수건만 들고 나왔다. 나는 둘이서 갈 줄 알고 산 저녁거리를 그대로 들고 걸었다.",
-    alternate: "동료가 자기가 다듬은 데를 하나씩 짚었다. 손님은 그 손가락을 피해서 입꼬리 한쪽을 남겼다. 그날 밤, 손님한테서 쪽지가 왔다. 합격했다는 말 밑에 이번에는 자기 이름을 크게 썼다.",
-    refused: "혼자 들고 간 조각상이 단면을 드러냈다. 손님이 떨어진 입술을 주머니에 넣었다. 심사를 마친 뒤에도 누구에게 몇 점을 받았는지 말해 주지 않았다.",
-    echo: "국수그릇 이가 빠졌다. 동료가 붙여 준다니까 주인이 이번에도 등 뒤로 숨겼다. “이건 손에 쥐어야 홈이 보여. 나중에 보려고.” 동료도 그 그릇을 빌려 국물을 한 모금 마셨다.",
-    unfinished: "빈 작업대에 엎어 놓은 수건이 굳었다. 빨아서 돌려주려다, 그날 받아 내지 못한 모양까지 없어질 것 같아 그만뒀다.",
-    voice: "살려면 내가 깎은 대로 내라고 했지. 처음 그 말을 했을 때 얘는 뭘 만들고 있었더라.",
+    title: "약지 심사",
+    lead: (name) => `사무소에 찾아온 남자가 다짜고짜 동료의 손을 잡았다. “선생님! 저 기억하십니까? 그때 제 옆자리에서 약지 심사 면접 보셨잖아요!” ${jo(name,"이")} 곤란한 표정으로 나를 쳐다봤다. 약지에서 면접까지 봤다는 이야기는 나도 처음 듣는데.`,
+    opening: "“옛날에 잠깐 약지에 들어가 볼까 했던 적이 있어. 그림 몇 장 그려 갔더니 도슨트가 면접을 보자더라고. 뭐, 들어가지는 않았지만…… 이 녀석은 그때 만났어. 이번에 또 낙제하면 죽는다는데, 모른 척하기도 좀 그렇잖아.”",
+    pressure: (name) => `갤러리에 들어서니 사방에서 망치질하는 소리가 들렸다. 출품자들이 심사 직전까지 작품을 손보고 있었다. 그중에는 자기 차례가 다가오자 울음을 터뜨리는 사람도 있었다.
+${jo(name,"이")} 빈 전시대를 찾아 남자의 조각상을 올려놓았다. 한쪽 뺨이 움푹 들어간 사람의 얼굴이었다.`,
+    witness: ["남자", (name) => `“제, 제가 만들었습니다! ${jo(name,"이")} 겉을 조금 다듬어 주셨을 뿐이에요. 못 믿으시겠으면 제가 만드는 걸 직접 보여 드리겠습니다!”`],
+    help: "“네가 만들었던 부분부터 보여 드려. 나머지는 우리가 설명할 테니까.”",
+    decline: "“우리는 여기까지 하자. 심사를 받는 건 저 사람이지 우리가 아니잖아.”",
+    other: "“네가 예전에 여기서 면접을 봤다며? 도슨트에게 부탁해서 각자 만든 부분을 따로 평가받게 해 봐.”",
+    cue: "도슨트가 조각상을 들여다보더니 옆에 놓인 망치를 집어 들었다. “속에도 뭔가 만들어 놓은 것 같은데, 이대로는 채점을 못 하겠어.” 남자가 황급히 전시대 앞으로 뛰어들었다.",
+    request: "출품자가 직접 만든 부분을 심사위원들에게 보여 주어 세 번째 낙제를 면하게 한다.",
+    question: "출품자가 만든 조각상의 특징을 제대로 심사받으려면 어느 부분을 보여 주어야 할까?",
+    answers: ["얼굴 내부에 새겨진 이빨 자국.", "동료가 매끄럽게 다듬어 준 이마.", "조각상을 올려놓은 받침대."],
+    win: "마에스트로가 돋보기를 꺼내 조각상의 내부를 살폈다. “입을 벌린 모습도 아닌데 이 안쪽까지 깎아 놨단 말이지? 자네, 평소에도 이렇게 이를 악무나?” “예? 아, 예…… 어릴 때부터 버릇이었습니다.” “하하! 거참. 다음에는 자네 어금니의 모양도 본떠서 만들어 보게. 합격.” 그 말을 들은 도슨트가 남자의 약지에 반지를 한 바퀴 감아주었다. 남자는 그제서야 전시대에 기대 주저앉았다.",
+    loss: (name) => `조각상을 몇 차례 돌려 보던 도슨트가 반지를 그대로 회수했다. “겉은 그런대로 볼 만한데, 그것마저 자네 솜씨가 아니라니. 더 볼 것도 없겠군.” 남자가 다시 만들겠다며 사정했으나 스튜던트들은 벌써 다음 출품자를 부르고 있었다.
+사무소로 돌아오는 동안 ${jo(name,"은")} 단 한 마디도 하지 않았다.`,
+    alternate: (name) => `도슨트는 두 사람을 번갈아 쳐다보더니 심사표를 한 장 더 가져오라고 했다. “좋아. 어디까지 손을 댔는지 각자 설명해 봐. 남의 솜씨를 제 것인 양 내놓은 게 아니라면 들어는 주지.” 심사가 끝난 뒤 남자는 합격점을 받았다. 정작 ${jo(name,"이")} 다른 스튜던트들에게 둘러싸여 또다시 입단 권유를 받고 있었다.`,
+    refused: "남자는 우리를 몇 번이고 돌아봤으나 끝내 혼자 심사대에 섰다. 갤러리를 나온 지 얼마 지나지 않아 뒤에서 박수 소리가 들렸다. 합격했는지, 다른 사람의 작품이 좋은 평가를 받았는지는 알 수 없었다. 동료는 그날 저녁까지 남자의 연락을 기다렸다.",
+    echo: (name) => `남자가 사무소에 조각상 하나를 보내왔다. 책상에 올려놓을 만한 작은 크기였다. “이 녀석, 그새 실력이 늘었네.” ${jo(name,"이")} 조각상을 이리저리 살피다가 웃었다. 이번 작품에는 어디 하나 손봐 달라는 부탁도 없었다.`,
+    unfinished: (name) => `약지의 갤러리에서 초대장이 왔다. 신입 스튜던트들의 작품을 전시하니 한번 오라는 내용이었다. ${jo(name,"이")} 출품자 명단을 한참 뒤져 보더니 초대장을 찢어 쓰레기통에 버렸다.`,
+    voice: "“대표. 그때 내가 왜 약지에 안 들어갔는지 알아? 면접 보던 도슨트가 사람 하나를 데려오더라고. 마음대로 써도 좋다면서 말이야. 그때는 기겁하고 나왔는데…… 지금 다시 면접을 보면 그 도슨트 면상에 한대 갈길 수 있을 것 같아.”",
+    voiceAfter: (name) => `그 말과 함께 ${name} 근처 어딘가에서 희미하게 종소리 같은 것이 들린 것 같았다.`,
     onSite: true
   },
   medicine: {
@@ -402,7 +405,7 @@ const companionProfiles = {
 
 const deskTasks={
   gate: {question:"동생이 대리 결투 의뢰를 취소하겠다는 의사를 밝혔다. 이미 결투장에 도착한 상황에서 누구에게 먼저 그 사실을 알려야 할까?", answers:["결투의 진행을 담당하는 주심.", "관객들의 돈을 걷은 흥행꾼.", "결투가 시작되기를 기다리는 관객."]},
-  stamp: {question:"심사 중 누구에게 작품을 어떻게 놓을지 물어야 할까?", answers:["작품을 들고 온 출품자", "먼저 겉을 고친 동료", "다음 구매자"]},
+  stamp: {question:"도슨트가 조각상에 손을 댄 사람들을 따로 심사하겠다고 한다. 작품의 제작 의도를 가장 먼저 설명해야 할 사람은 누구일까?", answers:["처음부터 조각상을 제작한 출품자.", (name) => `조각상의 겉면을 다듬어 준 ${jo(name,"이")}.`, "완성된 조각상을 구매하려는 관람객."]},
   medicine: {question:"배를 띄우지 않기로 했다. 헛걸음하기 전에 누구에게 알릴까?", answers:["다음 물때에 들어갈 잠수부", "지난해 은퇴한 선주", "뭍의 고철 수집상"]},
   wage: {question:"삼촌이 맡긴 약값은 누구 몫인가?", answers:["중지의 아우를 꿰맨 이발사", "범인을 본 손님", "장부를 들고 온 식구"]},
   bridge: {question:"수선을 물리고 나올 때 누가 아직 공임을 못 받았나?", answers:["보호비에 품을 보태던 재단사", "흑운회 심부름꾼", "엄지의 손님"]},
@@ -637,10 +640,10 @@ function createCompanionRoute({beginStory, addStoryLog}){
     const game=S, c=companionCasebook[arc.caseKey];
     beginStory(d);
     const meeting=caseMeeting(arc.caseKey,S);
-    const scene=[["",c.pressure]];
+    const scene=[["",companionLine(c.pressure,f.name)]];
     if(meeting) scene.push(meeting);
     const [speaker,line]=c.witness;
-    scene.push([speaker==="동료"?f.name:speaker,line]);
+    scene.push([speaker==="동료"?f.name:speaker,companionLine(line,f.name)]);
     if(c.exchange) scene.push(...c.exchange.map(([who,text])=>[who==="동료"?f.name:who,text]));
     const choice=await vnPlay(c.title+" · 전개",scene,
       c.fatal ? `${jo(f.name,"이")} 제압 의뢰를 맡으면 동행한다. 의뢰에 실패해 크게 다치면 목숨을 잃을 수 있다.` : `${jo(f.name,"이")} 접수대 앞에서 대답을 기다린다.`,[
@@ -653,13 +656,13 @@ function createCompanionRoute({beginStory, addStoryLog}){
     addStoryLog(c.title+" · 전개",choice.t);
     save(); render();
   }
-  async function inspectClue(c,task=c){
-    const answers=task.answers.map((t,index)=>({t,v:index}));
+  async function inspectClue(c,name,task=c){
+    const answers=task.answers.map((t,index)=>({t:companionLine(t,name),v:index}));
     const offset=rnd(0,answers.length-1);
     answers.push(...answers.splice(0,offset));
     let solved=false;
     for(let attempt=0;attempt<2;attempt++){
-      const move=await modal(esc(c.title),`<p>${esc(c.pressure)}</p><p><b>${esc(task.question)}</b></p><small>${attempt?"다른 단서를 짚어 보자. 마지막 기회다.":"현장 조사 · 두 번 시도할 수 있다."}</small>`,answers);
+      const move=await modal(esc(c.title),`<p>${esc(companionLine(c.pressure,name))}</p><p><b>${esc(task.question)}</b></p><small>${attempt?"다른 단서를 짚어 보자. 마지막 기회다.":"현장 조사 · 두 번 시도할 수 있다."}</small>`,answers);
       if(move===null) return null;
       if(move===0){ solved=true; break; }
       answers.splice(answers.findIndex(a=>a.v===move),1);
@@ -676,7 +679,7 @@ function createCompanionRoute({beginStory, addStoryLog}){
       const dial=fieldDials[arc.caseKey];
       let solved;
       if(dial) solved=await adjustFieldDial(c.title,dial);
-      else solved=await inspectClue(c);
+      else solved=await inspectClue(c,f.name);
       if(solved===null || S!==game) return;
       closeField(arc,solved?(arc.choice==="other"?"other":"success"):"failure");
     }else if(arc.choice==="aid" && living().includes(f)){
@@ -689,7 +692,7 @@ function createCompanionRoute({beginStory, addStoryLog}){
       S.requests.unshift(q);
     }else{
       if(living().includes(f)){
-        const relayed=await inspectClue(c,deskTasks[arc.caseKey]);
+        const relayed=await inspectClue(c,f.name,deskTasks[arc.caseKey]);
         if(relayed===null || S!==game) return;
         arc.relayed=relayed;
       }
