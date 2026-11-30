@@ -46,7 +46,7 @@ test('동료 한 명의 발단부터 후일담까지 끝낸 뒤 창립 순서와
   S.day=8;
   assert.equal(route.next(d).actor,member);
   await reachClimax(ctx);
-  assert.deepEqual(scenes.map(s=>s.title),['첫 피 · 발단','첫 피 · 전개','첫 피 · 절정']);
+  assert.deepEqual(scenes.map(s=>s.title),['대리 결투 · 발단','대리 결투 · 전개','대리 결투 · 절정']);
   assert.equal(scenes[1].options.length,3);
   assert.match(scenes[1].ask,/목숨/);
   assert.equal(S.requests[0].companionDirect,true);
@@ -63,7 +63,7 @@ test('동료 한 명의 발단부터 후일담까지 끝낸 뒤 창립 순서와
   assert.equal(route.next(d),null);
   S.day=14;
   await route.echo(d,route.next(d).arc);
-  assert.deepEqual(scenes.slice(-2).map(s=>s.title),['첫 피 · 결말','첫 피 · 후일담']);
+  assert.deepEqual(scenes.slice(-2).map(s=>s.title),['대리 결투 · 결말','대리 결투 · 후일담']);
   S.day=16;
   assert.equal(route.next(d),null);
   S.day=17;
@@ -119,7 +119,7 @@ test('진행 중인 동료 의뢰는 보상과 날짜를 유지한 채 개정된
   const q={companionCase:member.id,companionTitle:'빨간 셔터',text:'옛 설명',reward:7200,deadline:4};
   S.requests.push(q);
   assert.equal(route.next(d),null);
-  assert.equal(q.companionTitle,'첫 피');
+  assert.equal(q.companionTitle,'대리 결투');
   assert.match(q.text,/흥행꾼/);
   assert.equal(q.reward,7200);
   assert.equal(q.deadline,4);
