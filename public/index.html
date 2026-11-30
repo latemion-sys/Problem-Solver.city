@@ -1675,11 +1675,14 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 })();
 
 </script>
+<script src="/founder-stories/scripts.js"></script>
+<script src="/founder-stories/route.js"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a5.1.8.4";
+const VERSION = "v.a5.4.1.9";
 const CHANGELOG = [
+  ["v.a5.4.1.9", ["창립 동료 두 명은 성격에 따라 서로 다른 개인 사연을 받습니다. 사연은 사무소 운영 중 며칠 간격으로 이어지며, 현장 상황에 맞춰 행동 순서를 정하는 전용 미니게임이 등장합니다."]],
   ["v.a5.1.8.4", [
     "새 사무소를 열 때 대표와 첫 동료의 능력치 배치가 각각 무작위로 정해집니다.",
     "장착 화면과 보관함에 E.G.O 기프트의 ZAYIN~ALEPH 등급을 표시합니다.",
@@ -2801,7 +2804,7 @@ function newGame(leaderName, officeName, partnerName, lead){
 const officeStoryModule = (function buildOfficeStoryModule(){
   let timer = null, busy = false;
   const calendar = [
-    [1,"intro"],[7,"week1"],[14,"week2"],[21,"week3"],
+    [1,"intro"],[7,"week1"],
     [30,"month1"],[60,"month2"],[90,"month3"]
   ];
   const introLines = {
@@ -3309,6 +3312,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     addStoryLog("맨 위 서랍",choice.t);
     save(); render();
   }
+  const founderStories=createFounderStories({beginStory,addStoryLog});
   function next(){
     if(!S||S.over||S.ending) return null;
     const d=state(), ff=founders();
@@ -3316,6 +3320,8 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     if(d.lastStoryDay===S.day || d.afterDay===S.day ||
       (d.lastStoryDay==null && S.records.some(r=>r.day===S.day && r.what==="사무소 이야기"))) return null;
     if(rescueDue(d,S.day,signatureStudents(S).length)) return {kind:"rescue"};
+    const founderChapter=founderStories.next(d,ff);
+    if(founderChapter) return founderChapter;
     const due = d.followups.find(item=>!item.dueDay || item.dueDay<=S.day);
     if(due) return {kind:"followup",item:due};
     if(S.day>=100 && d.namelessRescued && !d.namelessRevealed && S.day>d.namelessRescueDay) return {kind:"reveal"};
@@ -3389,6 +3395,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
   async function show(event){
     if(!S||S.over) return;
     const d=state(), ff=founders(), id=event.id;
+    if(event.kind==="founderStory") return founderStories.show(d,event.story);
     if(event.kind==="rescue") return offerNamelessRescue(d);
     if(event.kind==="reveal") return offerNamelessReveal(d);
     if(event.kind==="lateLedger") return offerNightLedger(d);

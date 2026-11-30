@@ -90,6 +90,7 @@ test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바
   };
   vm.createContext(cx);
   const schedule=()=>vm.runInContext('officeStoryModule.schedule()',cx);
+  for(const file of ['scripts.js','route.js']) vm.runInContext(readFileSync(new URL('../public/founder-stories/'+file,import.meta.url),'utf8'),cx);
   vm.runInContext(section('const officeStoryModule =','/* ================= 의뢰 생성'),cx);
   schedule();
   schedule();
