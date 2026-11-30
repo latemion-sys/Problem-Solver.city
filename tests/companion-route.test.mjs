@@ -124,3 +124,24 @@ test('진행 중인 동료 의뢰는 보상과 날짜를 유지한 채 개정된
   assert.equal(q.reward,7200);
   assert.equal(q.deadline,4);
 });
+
+test('접견자는 사무소와 대표 중 높은 급수로 정하고 검지만 4급에서 대행자가 된다',async()=>{
+  const limits={
+    bridge:['솔다토','카포','언더보스'],bell:['수행자','대행자','신탁 대행자'],
+    wage:['작은 아우','작은 형님','큰 형님'],stamp:['스튜던트','도슨트','마에스트로'],
+    room:['조직원','간부','우두머리'],keys:['현장 직원','부서 책임자','임원']
+  };
+  for(const [key,ranks] of Object.entries(limits)){
+    for(const grade of [9,6,5,4,2,1,0]){
+      for(const officerIsHigher of [false,true]){
+        const {S,member,d,route,scenes}=setup();
+        S.officeGrade=officerIsHigher?9:grade;
+        S.fixers[0].grade=officerIsHigher?grade:9;
+        member.grade=0;
+        await route.development(d,route.sampleArc(member,{},key),member);
+        const index=grade<=1?2:grade<=(key==='bell'?4:5)?1:0;
+        assert.equal(scenes[0].lines[1][0].split(' ').slice(1).join(' '),ranks[index]);
+      }
+    }
+  }
+});
