@@ -225,16 +225,19 @@ test('주변 사무소 초기 급수와 주간 폐업 확률',()=>{
   assert.equal(D.jobs.length,1);
   cx.S.day=5;cx.surroundingsTick();assert.notEqual(D.jobs[0].status,'수행 중');
 });
-test('폐지부 0.1% 등장 및 지하 1~5층',()=>{
+test('폐지부는 12구 6%, 다른 구역 1%로 등장하고 지하 1~5층까지 구성된다',()=>{
   const floors=JSON.parse(game.match(/const RUINS_FLOORS=({[^;\n]+});/)[1]);
   const areas=JSON.parse(game.match(/const RUINS_AREAS=({[^;\n]+});/)[1]);
   assert.deepEqual(Array.from(Object.values(floors)),[1,2,3,4,5]);
-  const m=Object.create(Math);m.random=()=>.0009;
+  const m=Object.create(Math);m.random=()=>.0099;
   const cx={S:{day:10},Math:m,RUINS_FLOORS:floors,RUINS_AREAS:areas,threatOf:q=>q.threat};
   vm.createContext(cx);vm.runInContext(section('function maybeRuinsRequest(','function ruinsPickNode('),cx);
   const q={kind:'일반',grade:8,threat:'도시 괴담',req:8};
   assert.equal(cx.maybeRuinsRequest({...q}).ruins.floor,1);
-  m.random=()=>.001;assert.equal(cx.maybeRuinsRequest({...q}).ruins,undefined);
+  m.random=()=>.01;assert.equal(cx.maybeRuinsRequest({...q}).ruins,undefined);
+  cx.S.district={n:12};
+  m.random=()=>.0599;assert.equal(cx.maybeRuinsRequest({...q}).ruins.floor,1);
+  m.random=()=>.06;assert.equal(cx.maybeRuinsRequest({...q}).ruins,undefined);
 });
 test('폐지부 5층에도 휴식과 정보 수집 경로 가능',()=>{
   const rooms=JSON.parse(game.match(/const RUINS_ROOMS=({[^;\n]+});/)[1]);
