@@ -170,6 +170,10 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .fx-companion>summary.n::after{content:"펼치기 ▾";font-size:12px;color:var(--accent);white-space:nowrap}
 .fx-companion[open]>summary.n::after{content:"접기 ▴"}
 .fx-companion[open]>summary.n{margin-bottom:6px}
+.fx .n .fx-stat-summary{order:1;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 10px;font-variant-numeric:tabular-nums}
+.fx-stat-summary>span{white-space:nowrap}
+.fx-stat-summary strong{color:var(--text)}
+.fx-companion[open]>summary .fx-stat-summary{display:none}
 .fx-companion>summary.n:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
 .fx .title{color:var(--accent);font-size:12px}
 .bar{height:7px;background:#0b0b0e;border-radius:4px;overflow:hidden;margin:3px 0}
@@ -1677,6 +1681,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 /* ================= 데이터 ================= */
 const VERSION = "v.a7.1.0";
 const CHANGELOG = [
+  ["v.a5.13.5.4", ["접힌 해결사 카드에서도 장비가 적용된 근력·민첩·재주·의지를 확인할 수 있습니다."]],
   ["v.a5.13.5.2", ["동료의 은퇴와 은퇴 후 방문 이야기를 추가했습니다.", "12구에서 개업하면 전용 시작 이야기가 열리고 폐쇄 L사 지부 탐사 의뢰가 더 자주 들어옵니다.", "폐쇄 지부 전용 환상체 HE 4종, WAW 8종, ALEPH 6종을 추가했습니다."]],
   ["v.a5.1.8.4", [
     "새 사무소를 열 때 대표와 첫 동료의 능력치 배치가 각각 무작위로 정해집니다.",
@@ -19599,14 +19604,16 @@ function render(){
     const hc = {s:"#8a8a8a",b:"#d8b24a",d:"#c94a4a"};
     const nc = nameCol(f);
     const statBonus = equipmentStatBonus(f);
+    const stats = ATTRS.map(a=>[ATTR_NAME[a],displayedStat(f,a,statBonus)]);
+    const statSummary = f.isLeader ? "" : `<span class="fx-stat-summary">${stats.map(([label,value])=>`<span>${label} <strong>${value}</strong></span>`).join("")}</span>`;
     const headerTag = f.isLeader ? "div" : "summary";
     const cardStart = f.isLeader ? '<div class="fx">' : `<details class="fx fx-companion" data-fixer="${esc(String(f.id))}"${openedFixers.has(String(f.id)) ? " open" : ""}>`;
-    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span></${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
+    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
       ${f.gear && needsRepair(f.gear.weapon) ? `<div class="title need-fix-tag" title="${esc(f.gear.weapon.name)} — 내구도 ${f.gear.weapon.dur}/${f.gear.weapon.durMax}. [관리]에서 고칠 수 있다">${f.gear.weapon.durMax<=1 ? "무기 부서짐" : "무기 수리 필요"}</div>` : ""}${colorBtn(f)}${omenTag(f)}${f.ego?`<div class="title">${esc(egoLabel(f.ego))}</div>`:""}${abnoTags(f)}${f.shin?`<div class="title">${esc(shinLabel(f.shin.name ? f.shin : {name:givenName(f.name)}))}</div>`:""}${f.distEye?`<div class="title" style="color:#c9b0ff" title="${esc(distEyeText)}">뒤틀림을 보는 눈</div>`:""}${distExp(f)?`<div class="title muted">뒤틀림 경험 — ${distExp(f).n}(처치 ${f.dk})</div>`:""}${needsRepair(f.gear.weapon)?`<div class="title" style="color:#e7a07c">무기 수리 필요 — 맨손으로 나선다</div>`:""}${f.addict?`<div class="title" style="color:#ff8a7a">엔케팔린 중독 — 회복량 절반</div>`:""}${accFx(f,"rewind")?`<button class="hana-btn" data-rewind="${f.id}" ${f.rw && f.rw.length ? "" : "disabled"}>시간 되돌림 장치 사용</button>`:""}
       <div style="font-size:12px">체력 ${f.hp}/${f.hpMax}<span class="lv ${lh[1]}">${lh[0]}</span></div>${bar(f.hp,f.hpMax,hc[lh[1]]==="#8a8a8a"?"#7fb069":hc[lh[1]])}
       <div style="font-size:12px">정신력 ${f.mp}/${f.mpMax}<span class="lv ${lm[1]}">${lm[0]}</span></div>${bar(f.mp,f.mpMax,hc[lm[1]]==="#8a8a8a"?"#6aa0c9":hc[lm[1]])}
       ${!f.isLeader?`<div style="font-size:12px">신뢰 ${fixerTrust(f)}/100</div>${bar(fixerTrust(f),100,fixerTrust(f)>=70?"#7fb069":fixerTrust(f)>=35?"#d8b24a":"#c94a4a")}`:""}
-      <div class="stats">${ATTRS.map(a=>`<div><small>${ATTR_NAME[a]}</small> ${displayedStat(f,a,statBonus)}</div>`).join("")}</div>
+      <div class="stats">${stats.map(([label,value])=>`<div><small>${label}</small> ${value}</div>`).join("")}</div>
       <div class="state">${st} · 총합 ${displayedStatTotal(f,statBonus)}${f.tired ? ` · <b style="color:#e7a07c">피로</b>` : (f.streak||0) >= 1 ? ` · <span class="muted">연속 출동 ${f.streak}일</span>` : ""}</div>${f.isLeader ? "</div>" : "</div></details>"}`;
   }).join("");
   app.querySelector("#log").innerHTML = S.log.map(l=>`<div class="${l.cls||""}">${l.d}일 · ${esc(l.t)}</div>`).join("");
