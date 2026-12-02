@@ -1683,8 +1683,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a5.13.5.9";
+const VERSION = "v.a5.13.7.3";
 const CHANGELOG = [
+  ["v.a5.13.7.3", ["환상체의 작업 선호도와 시작 카운터를 조정하고, 일부 개체의 작업 순서와 실패 처리를 개편했습니다."]],
   ["v.a5.13.5.4", ["접힌 해결사 카드에서도 장비가 적용된 근력·민첩·재주·의지를 확인할 수 있습니다."]],
   ["v.a5.13.5.2", ["동료의 은퇴와 은퇴 후 방문 이야기를 추가했습니다.", "12구에서 개업하면 전용 시작 이야기가 열리고 폐쇄 L사 지부 탐사 의뢰가 더 자주 들어옵니다.", "폐쇄 지부 전용 환상체 HE 4종, WAW 8종, ALEPH 6종을 추가했습니다."]],
   ["v.a5.11.6.8", ["대표의 개인 이야기 추가: 8급에서 15개 중 하나가 무작위로 시작되며 선택에 따라 7급·6급의 서로 다른 후속 의뢰로 이어집니다.", "대표의 이야기는 의뢰 게시판에서 수행하며, 근력·민첩·재주·의지에 따른 능력치 판정의 성공률은 최소 60%입니다. 실패는 후일담에 반영되며 선택한 분기는 유지됩니다."]],
@@ -9284,6 +9285,44 @@ ABNOS.forEach(a=>{
 });
 
 const ABNO_BY = Object.fromEntries(ABNOS.map(a=>[a.id, a]));
+const ABNO_MANAGEMENT_VALUES = [
+  ["donttouch",3,{"str":"불가","agi":"불가","tec":"불가","wil":"좋음"}],
+  ["lonefairy",2,{"str":"좋음","agi":"보통","tec":"좋음","wil":"낮음"}],
+  ["confession",3,{"str":"보통","agi":"낮음","tec":"보통","wil":"좋음"}],
+  ["creed",3,{"str":"좋음","agi":"보통","tec":"나쁨","wil":"좋음"}],
+  ["shepherd",3,{"str":"보통","agi":"좋음","tec":"좋음","wil":"낮음"}],
+  ["grudgeshooter",3,{"str":"보통","agi":"나쁨","tec":"최고","wil":"좋음"}],
+  ["greenboots",2,{"str":"나쁨","agi":"좋음","tec":"좋음","wil":"보통"}],
+  ["stitchbear",3,{"str":"보통","agi":"낮음","tec":"최고","wil":"좋음"}],
+  ["mothwedding",3,{"str":"보통","agi":"나쁨","tec":"최고","wil":"좋음"}],
+  ["ruin-icequeen",2,{"str":48,"agi":30,"tec":25,"wil":75}],
+  ["ruin-laetitia",2,{"str":35,"agi":40,"tec":74,"wil":66}],
+  ["ruin-schaden",2,{"str":25,"agi":76,"tec":25,"wil":65}],
+  ["ruin-singmachine",2,{"str":40,"agi":45,"tec":72,"wil":62}],
+  ["brokenlance",3,{"str":"최고","agi":"보통","tec":"나쁨","wil":"좋음"}],
+  ["ruin-snowapple",2,{"str":58,"agi":74,"tec":25,"wil":45}],
+  ["ruin-alriune",2,{"str":40,"agi":30,"tec":73,"wil":64}],
+  ["ruin-queenbee",2,{"str":40,"agi":73,"tec":66,"wil":45}],
+  ["ruin-refraction",2,{"str":30,"agi":78,"tec":58,"wil":35}],
+  ["ruin-badwolf",2,{"str":73,"agi":73,"tec":35,"wil":45}],
+  ["ruin-witchhat",2,{"str":45,"agi":63,"tec":76,"wil":30}],
+  ["ruin-labyrinthos",2,{"str":30,"agi":62,"tec":70,"wil":77}],
+  ["ruin-cyclopsvillage",2,{"str":40,"agi":30,"tec":76,"wil":65}],
+  ["bluestar",2,{"str":"낮음","agi":"좋음","tec":"나쁨","wil":"좋음"}],
+  ["ruin-censored",2,{"str":30,"agi":35,"tec":61,"wil":70}],
+  ["ruin-meltinglove",2,{"str":40,"agi":35,"tec":61,"wil":72}],
+  ["ruin-smilingmountain",2,{"str":70,"agi":30,"tec":65,"wil":40}],
+  ["ruin-nineheads",2,{"str":25,"agi":40,"tec":69,"wil":60}],
+  ["ruin-hiddenvortex",2,{"str":62,"agi":72,"tec":35,"wil":30}],
+  ["ruin-typhondragon",2,{"str":30,"agi":72,"tec":25,"wil":60}],
+];
+for(const [vid,ctr,values] of ABNO_MANAGEMENT_VALUES){
+  const [id,variant]=vid.split("~");
+  const a=ABNO_BY[id];
+  if(variant)Object.assign(a.variant,{ctr,pref:values});
+  else if(a.ruinsOnly){a.ctr=ctr;a.ruinsWork.base=values;}
+  else Object.assign(a,{ctr,pref:values});
+}
 // 비탈출형 원종의 관측 규칙을 원종 기반 아종에도 적용한다.
 for(const a of ABNOS){
   if(a.base && ABNO_BY[a.base]?.noFight && !a.noFight){
@@ -9590,7 +9629,7 @@ function pickAbno(g, anyGrade=false){
 // 실제로 만나는 모습(아종이면 이름과 선호가 바뀐다)
 /* 의뢰지에는 환상체인지 죄종인지 적지 않는다 — 의뢰인은 생김새와 피해만 안다 */
 const requestDisplayKind = q => q && q.boss && BOSS_DEF[q.boss] ? BOSS_DEF[q.boss].kindLabel : q && (q.kind==="환상체" || q.abno) ? "정체불명" : q.kind;
-const abnoOf = q => { const a = ABNO_BY[q.abno?.id || q.abnoFoe?.id]; if(!a) return null; return q.abno?.variant ? Object.assign({}, a, {n:`${a.n} (아종: ${a.variant.n})`, pref:a.variant.pref, vid:a.id+"~v"}) : Object.assign({}, a, {vid:a.id}); };
+const abnoOf = q => { const a = ABNO_BY[q.abno?.id || q.abnoFoe?.id]; if(!a) return null; return q.abno?.variant ? Object.assign({}, a, {n:`${a.n} (아종: ${a.variant.n})`, pref:a.variant.pref, ctr:a.variant.ctr??a.ctr, vid:a.id+"~v"}) : Object.assign({}, a, {vid:a.id}); };
 const ABNO_FIELD_CHOICES = {
   onesin:["wil","해골 앞에서 숨겨 둔 잘못을 고백한다","묵례하고 물러난다"],
   wellcheers:["tec","새우 일꾼이 건넨 캔의 봉인을 살핀다","캔을 내려놓는다"],
@@ -10443,7 +10482,7 @@ function mgAbno(ctx){
       return true;
     }
     function menu(){ if(G.signDue || (q.__signNow && !G.signForced)){ const fc = q.__signNow && !G.signForced; G.signDue = false; G.signForced = true; signSpawn(fc); }
-      if(!G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
+      if(!["onesin","donttouch"].includes(a.id) && !G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
       menuBase();
       if(aleph) m.ctrl.insertAdjacentHTML("beforeend", '<button data-aleph-retreat="1">철수한다</button>');
       if(G.sign)m.ctrl.insertAdjacentHTML('afterbegin', '<div class="muted" style="flex:1 1 100%;color:#ffb35a">징후: '+esc(G.sign.txt)+'</div>'); }
@@ -10451,7 +10490,7 @@ function mgAbno(ctx){
       const chips = `<div class="pk-who"><span class="muted">행동할 해결사</span><button class="${G.pick==null?"on":""}" data-pk="auto">자동(관련 능력치가 높은 해결사)</button>${ctx.team.map(f=>`<button class="${G.pick===f.id?"on":""}" data-pk="${f.id}">${esc(f.name)}${tagOf(f)}</button>`).join("")}</div>`;
       const merc = a.fx==="mercenary" && G.ctr > 0 ? `<button data-merc="list"><b>하청을 맡긴다</b><small>게시판의 물리 의뢰 하나를 보수의 ${abHigh(a)?28:40}%를 떼고 대신 처리해 준다<br><span style="color:#ff8a7a">그 대가로 광폭 카운터 -${ctrStep}</span></small></button>` : "";
       const mb = a.fx==="bullet" && !G.bullet ? `<button data-mb="1"><b>마탄을 의뢰한다</b><small>자금의 10%(${won(bulletCost())}) · 다음 전투가 시작될 때 적을 꿰뚫는다<br>지금까지 의뢰한 마탄: ${abRec().frei}발</small></button>` : "";
-      if(a.rule==="watch"){ const f = workerFor("wil"); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}</small></button></div>`; return; }
+      if(a.rule==="watch"){ m.ctrl.innerHTML = chips + '<div class="pk-moves"><button data-watch="1"><b>의지 행동 · 손을 대지 않는다</b></button><button data-watch="press"><b>버튼을 누른다</b></button></div>'; return; }
       const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","틀리면 모두가 갚는다","최고가 아니면 졸작이다","누군가 엿듣는다 — 반응이 보이지 않는다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
       m.ctrl.innerHTML = chips + ntc + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
         const lc = WORK_COLOR[lv] || "#8a8490", warn = w.k==="tec" && flameOf(f) ? `<br><b style="color:#ff8a7a">용기의 불꽃을 지닌 이 — 재주 행동을 하면 목이 떨어진다</b>` : blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : "";
@@ -10469,18 +10508,46 @@ function mgAbno(ctx){
       S.money -= c; const RC = abRec(); RC.frei++; abRecSave(RC); S.bullets = (S.bullets||[]).concat([{n: RC.frei}]); G.bullet = true;
       say(`사수가 탄환 한 발을 만들어 장전했다. 자금 -${won(c)}. <span class="muted">지금까지 의뢰한 마탄 ${abRec().frei}발째. 다음 전투가 시작될 때 날아간다.</span>`); menu(); }
     // 만지지 마: 지켜볼수록 충동이 커진다
-    function watch(){ if(G.done) return; G.signDue = true; G.turn++; const f = workerFor("wil"), ratio = power(f,["wil"]) / Math.max(1, q.req), p = clamp(0.12 - 0.25*(ratio - 1), 0.03, 0.35);
-      let line = `${G.turn}회차 · ${esc(jo(f.name,"이"))} 버튼을 지켜본다 — `; G.last = f.id;
-      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
-      if(Math.random() < p){ say(line + `<span style="color:#ff8a7a">손가락이 저도 모르게 버튼을 눌렀다</span>`); return doom(f); }
-      if(signAct("watch",f,true,G.last))return;
-      const gain = Math.round(24 * clamp(0.6 + 0.4*ratio, 0.6, 1.2)); G.mood = Math.min(100, G.mood + gain); line += `<span style="color:#8fd6a0">${esc(a.like)}</span> (기분 +${gain})`;
-      if(Math.random() < p*1.5){ ctrDown(); line += ` · <span style="color:#ff8a7a">누르고 싶은 충동을 겨우 참았다 — ${ctrName} -1</span>`; }
-      say(line);
-      if(G.ctr > 0 && G.mood >= 100){ G.state = "egg"; G.flash = 1; codexNote(a.vid, "ctrl"); say(`<b style="color:#e8d27a">아무도 손대지 않았다. ${esc(josa(shown,"이","가"))} 스스로 알로 잠들었다.</b>`);
-        return end({win:true, score:1, how:"ctrl", mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, last:G.last}, "알로 잠재웠다 — 통제 성공"); }
-      if(G.ctr <= 0) return doom(f, "더 이상 참지 못했다");
-      menu(); }
+    function resolveQuietWork(f,k,success){
+      G.sign=null;
+      G.signDue=true;
+      G.last=f.id;
+      if(success){
+        const recovery=a.id!=="onesin"?0:k==="tec"?10:f.mp*2<=f.mpMax?20:0;
+        if(recovery)f.mp=Math.min(f.mpMax,f.mp+Math.floor(f.mpMax*recovery/100));
+        G.quietSuccesses=(G.quietSuccesses||0)+1;
+        const required=a.id==="onesin"?3:2;
+        say(`${esc(a.like)} (${G.quietSuccesses}/${required})`);
+        if(G.quietSuccesses>=required){
+          G.mood=100;
+          return settle(f);
+        }
+      }else{
+        const rate=a.id==="onesin"?3:10;
+        f.mp=Math.max(0,f.mp-Math.floor(f.mpMax*rate/100));
+        G.ctr--;
+        say(`정신력 -${rate}% · ${ctrName} -1`);
+        if(G.ctr<=0)return a.id==="donttouch"?pressForbiddenButton():doom(f,"고해가 끊겼다");
+      }
+      menu();
+    }
+    function pressForbiddenButton(){
+      G.ctr=0;
+      for(const f of ctx.team.slice()){
+        f.hp=Math.max(0,f.hp-Math.floor(f.hpMax*.30));
+        f.mp=Math.max(0,f.mp-Math.floor(f.mpMax*.30));
+      }
+      for(const f of ctx.team.slice())if(f.hp===0&&killWorker(f,"버튼이 일으킨 재앙에 휘말렸다"))return;
+      say("버튼이 눌렸다. 전원 체력과 정신력 30% 감소.");
+      return end({win:false, score:0, dead:G.dead}, "통제 실패");
+    }
+    function watch(){
+      if(G.done)return;
+      const f=workerFor("wil");
+      if(!f||blessedF(f))return;
+      G.turn++;
+      return resolveQuietWork(f,"wil",Math.random()<prefP("wil",f,a.pref.wil));
+    }
     // 뚜껑 따인 웰치어스: 포도맛 보라색 캔은 대호수로 이어진다.
     function offerSoda(f, k, bad){
       const kind = k==="str" ? "체리" : k==="agi" ? "오리지널" : "포도";
@@ -10516,6 +10583,7 @@ function mgAbno(ctx){
       if(blessedF(f)){ G.turn--; say(`${esc(jo(f.name,"은"))} 기사의 축복을 받았다 — 축복받은 이는 행동할 수 없다.`); return menu(); }
       const prev = G.last; G.last = f.id;
       const sp = prefP(k,f,lv);
+      if(a.id==="onesin")return resolveQuietWork(f,k,(k==="tec"||k==="wil")&&Math.random()<sp);
       grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
       let line = `${G.turn}회차 · ${esc(f.name)}의 ${w.n} 행동 — `;
       const nailNow = a.fx==="nails" ? G.nail : null, orderNow = G.order, wasBabel = G.babel!=null; G.babel = null;
@@ -10718,7 +10786,8 @@ function mgAbno(ctx){
       if(e.target.closest("button[data-aleph-retreat]")){ retreatAleph(); return; }
       const of = e.target.closest("button[data-of]"); if(of && G.offerFn){ const fn = G.offerFn; G.offerFn = null; fn(of.dataset.of); return; }
       const sd = e.target.closest("button[data-sd]"); if(sd && G.soda){ drinkSoda(sd.dataset.sd==="1"); return; }
-      if(e.target.closest("button[data-watch]")){ watch(); return; }
+      const watchButton=e.target.closest("button[data-watch]");
+      if(watchButton){ if(watchButton.dataset.watch==="press")pressForbiddenButton(); else watch(); return; }
       const mc = e.target.closest("button[data-merc]"); if(mc){ const v = mc.dataset.merc; if(v==="list") mercList(); else if(v==="cancel") menu(); else mercDo(+v); return; } if(e.target.closest("button[data-mb]")){ orderBullet(); return; }
       const pk = e.target.closest("button[data-pk]"); if(pk){ G.pick = pk.dataset.pk==="auto" ? null : (ctx.team.find(f=>String(f.id)===pk.dataset.pk)||{}).id; menu(); return; }
       const b = e.target.closest("button[data-w]"); if(b) work(b.dataset.w); });
@@ -18330,24 +18399,65 @@ function ruinsEnemy(q,kind){
     req:Math.max(4,q.req+(kind==="boss"?3:kind==="elite"?1:0)),foe:foes[kind]||foes.wing,text:`폐지부 지하 ${floor}층의 ${foes[kind]||foes.wing}을 상대한다.`};
 }
 function ruinsWorkBase(a,attr){
-  return a.ruinsWork.options.find(([key])=>key===attr)?.[2] ?? (35+((WORK_PCT[a.pref[attr]]??50)-50)*.25);
+  return a.ruinsWork.base[attr];
+}
+// Additional work rules from the management overhaul. Combat rules are handled separately.
+const RUINS_MANAGEMENT_WORK = {
+  "ruin-schaden":{ allowed:({attr})=>attr==="agi"||attr==="wil", fail:{target:"actor",hp:8,mp:0} },
+  "ruin-alriune":{ allowed:({attr})=>attr!=="tec", fail:{target:"team",hp:0,mp:8} },
+  "ruin-refraction":{ allowed:({attr,turn})=>turn<4&&(attr==="agi"||attr==="tec"), fail:{target:"actor",hp:15,mp:0} },
+  "ruin-nineheads":{ allowed:({attr})=>attr!=="str", fail:{target:"actor",hp:15,mp:0} },
+  "ruin-hiddenvortex":{
+    allowed:({attr,turn})=>attr===(turn%2?"str":"agi"), streak:2,
+    signs:["발치의 물이 한꺼번에 사라지고 난간이 안쪽으로 휘었다.","텅 비었던 웅덩이에서 물이 거꾸로 솟아올랐다."],
+    fail:{target:"actor",hp:15,mp:0}, breach:{target:"team",hp:15,mp:0,missing:true}
+  },
+  "ruin-typhondragon":{
+    allowed:({attr,turn})=>attr===(turn%2?"agi":"wil"), mood:true,
+    signs:["검은 날개가 접혔다. 바위 틈을 향해 바람이 빨려 들어간다.","뱀 머리들이 일제히 울었다. 바위 아래에서 뜨거운 바람이 밀려온다."],
+    fail:{target:"team",hp:10,mp:10}, breach:{target:"team",hp:25,mp:25}
+  }
+};
+function ruinsWorkDamage(team,actor,{target,hp,mp},bonus=0){
+  const hpLoss=hp?hp+bonus:0, mpLoss=mp?mp+bonus:0;
+  for(const f of target==="team"?team:[actor]){
+    if(hpLoss)f.hp=Math.max(0,f.hp-Math.max(1,Math.floor(f.hpMax*hpLoss/100)));
+    if(mpLoss)f.mp=Math.max(0,f.mp-Math.max(1,Math.floor(f.mpMax*mpLoss/100)));
+  }
+  const loss=[hpLoss?`체력 ${hpLoss}%`:"",mpLoss?`정신력 ${mpLoss}%`:""].filter(Boolean).join(" · ");
+  return `${target==="team"?"출동 인원 전원":esc(actor.name)} · 최대치 기준 ${loss} 감소`;
 }
 async function ruinsAbnormality(foe,team,recipients){
   const a=abnoOf(foe), work=a.ruinsWork;
   const seen=codexMeet(a.vid);
   if(work){
-    const options=WORKS.map(({k:attr,n})=>{
+    const rule=RUINS_MANAGEMENT_WORK[a.id];
+    let turn=1, streak=0, mood=20;
+    const options=()=>WORKS.map(({k:attr,n})=>{
       const actor=team.reduce((best,f)=>!best||power(f,[attr])>power(best,[attr])?f:best,null);
       const base=ruinsWorkBase(a,attr);
       const chance=clamp(Math.round(base+20*(power(actor,[attr])/Math.max(1,foe.req)-1)),15,95);
-      return {t:`${n} 행동 · ${actor.name}${seen>=3?` (${chance}%)`:""}`,v:{actor,chance}};
+      return {t:`${n} 행동 · ${actor.name}${seen>=3?` (${chance}%)`:""}`,v:{actor,chance,attr}};
     });
-    let counter=a.noFight?1:Math.max(1,a.ctr||1);
+    let counter=a.noFight&&!rule?.breach?1:Math.max(1,a.ctr||1);
     while(counter>0){
-      const status=a.noFight?"":`<p>광폭 카운터 <b>${counter}</b></p>`;
-      const choice=await modal(esc(a.n),`<p>${esc(a.look)}</p>${status}`,[...options,{t:"철수",v:false}]);
+      const status=a.noFight&&!rule?.breach?"":`<p>${a.noFight?"실수 허용":"광폭 카운터"} <b>${counter}</b></p>`;
+      const sign=rule?.signs?.[(turn-1)%2];
+      const choice=await modal(esc(a.n),`<p>${esc(a.look)}</p>${sign?`<p>징후 · ${esc(sign)}</p>`:""}${status}`,[...options(),{t:"철수",v:false}]);
       if(!choice)return {win:false,battle:[],worked:true};
-      if(Math.random()<choice.chance/100){
+      const passed=Math.random()<choice.chance/100;
+      if(passed&&(!rule||rule.allowed({attr:choice.attr,turn}))){
+        if(rule?.mood){
+          const preference=WORK_LEVEL.find(level=>WORK_PCT[level]<=ruinsWorkBase(a,choice.attr))||"나쁨";
+          const ratio=power(choice.actor,[choice.attr])/Math.max(1,foe.req);
+          mood+=Math.round(WORK_GAIN[preference]*clamp(.55+.45*ratio,.5,1.3));
+        }
+        streak++;
+        turn++;
+        if(streak<(rule?.streak||1)||(rule?.mood&&mood<100)){
+          await alertBox("현장 작업 진행",esc(a.like));
+          continue;
+        }
         codexNote(a.vid,"ctrl");
         const lines=[];
         awardAbnoCompletion(a,foe,team,{win:true,how:"ctrl"},recipients,msg=>lines.push(msg));
@@ -18355,6 +18465,29 @@ async function ruinsAbnormality(foe,team,recipients){
         return {win:true,battle:[],worked:true};
       }
       counter--;
+      streak=0;
+      turn++;
+      if(rule){
+        let damage=ruinsWorkDamage(team,choice.actor,rule.fail);
+        if(counter===0&&rule.breach)damage+="<br>"+ruinsWorkDamage(team,choice.actor,rule.breach);
+        const next=counter>0?`남은 ${a.noFight?"실수 허용":"광폭 카운터"} ${counter}`:a.noFight?"일행은 격리 구역을 빠져나갔다.":"광폭 카운터가 0이 됐다.";
+        await alertBox("현장 작업 실패",`<p>${esc(a.dislike)}</p><p>${damage}</p><p>${next}</p>`);
+        for(const f of team.slice()){
+          const missing=f===choice.actor&&counter===0&&rule.breach?.missing;
+          if(!missing&&f.hp>0)continue;
+          await abnoLose(f,missing?"실종":"사망",a.n+"의 격리 구역에서 돌아오지 못했다");
+          if(S.over)return {win:false,battle:[],worked:true};
+          team.splice(team.indexOf(f),1);
+        }
+        if(!team.length)return {win:false,battle:[],worked:true};
+        if(counter===0&&a.noFight)return {win:true,battle:[],worked:true,bypassed:true};
+        if(team.some(f=>f.mp===0)){
+          for(const f of team.slice())if(f.mp===0)await checkCollapse(f);
+          for(let i=team.length-1;i>=0;i--)if(!S.fixers.includes(team[i]))team.splice(i,1);
+          if(S.over||!team.length)return {win:false,battle:[],worked:true};
+        }
+        continue;
+      }
       const {target,hp,mp}=work.fail;
       const hpLoss=hp+(a.noFight&&hp?3:0);
       const mpLoss=mp+(a.noFight&&mp?3:0);
@@ -19999,7 +20132,7 @@ function achListHtml(tier="all"){ const d = achLoad(), tiers = Object.keys(ACH_T
 
 function codexRecordData(){
   const cx = codexLoad(), entries = [];
-  ABNOS.forEach(A=>{ entries.push(Object.assign({}, A, {vid:A.id})); if(A.variant) entries.push(Object.assign({}, A, {vid:A.id+"~v", n:`${A.n} (아종: ${A.variant.n})`, pref:A.variant.pref})); });
+  ABNOS.forEach(A=>{ entries.push(Object.assign({}, A, {vid:A.id})); if(A.variant) entries.push(Object.assign({}, A, {vid:A.id+"~v", n:`${A.n} (아종: ${A.variant.n})`, pref:A.variant.pref, ctr:A.variant.ctr??A.ctr})); });
   const met = entries.filter(e=>cx[e.vid] && cx[e.vid].seen);
   return {cx,entries,met};
 }
