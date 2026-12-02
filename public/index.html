@@ -10482,7 +10482,7 @@ function mgAbno(ctx){
       return true;
     }
     function menu(){ if(G.signDue || (q.__signNow && !G.signForced)){ const fc = q.__signNow && !G.signForced; G.signDue = false; G.signForced = true; signSpawn(fc); }
-      if(!["onesin","donttouch"].includes(a.id) && !G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
+      if(!["onesin","donttouch"].includes(a.id) && !Object.hasOwn(REVISED_MANAGEMENT_WORK,a.id) && !G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
       menuBase();
       if(aleph) m.ctrl.insertAdjacentHTML("beforeend", '<button data-aleph-retreat="1">철수한다</button>');
       if(G.sign)m.ctrl.insertAdjacentHTML('afterbegin', '<div class="muted" style="flex:1 1 100%;color:#ffb35a">징후: '+esc(G.sign.txt)+'</div>'); }
@@ -10577,6 +10577,83 @@ function mgAbno(ctx){
       if(D && D.maim && f) maimOf(f);
       say(`<b style="color:#ff8a7a">${why ? esc(why)+" — " : ""}${esc(D ? D.t : "재앙이 일어났다")}</b><br><span class="muted">${a.noFight ? "이 환상체와는 싸울 수 없다 — 의뢰 실패" : "의뢰 실패"}</span>`);
       end({win:false, score:0, doom:D, victim: f ? f.id : null, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin}, "통제 실패"); }
+    function revisedWorkDamage(f,attr,rate){
+      const maximum=attr==="hp"?f.hpMax:f.mpMax;
+      const damage=Math.floor(maximum*rate/100);
+      f[attr]=Math.max(0,f[attr]-damage);
+      return damage;
+    }
+    function revisedManagementWork(k,f,lv,sp,ratio,prev){
+      const sign=Boolean(G.sign), repeated=G.prevWork===k;
+      const passed=Math.random()<sp;
+      let valid=passed, fatal="", finish=false;
+      const harm=(x,attr,rate)=>{
+        const loss=revisedWorkDamage(x,attr,rate);
+        say(`${esc(x.name)} · ${attr==="hp"?"체력":"정신력"} -${loss}`);
+        if(attr==="hp"&&x.hp===0&&ctx.team.includes(x))return killWorker(x,"환상체 관리 중 치명상을 입었다");
+        return false;
+      };
+      switch(a.id){
+        case "tornmail":
+          valid=passed&&!repeated&&(!sign||k==="agi"||k==="tec");
+          if(!valid)harm(f,"mp",8);
+          if(valid&&k==="tec"){G.sortedLetters=(G.sortedLetters||0)+1;finish=G.sortedLetters>=3;}
+          break;
+        case "oldlady":
+          valid=passed&&(prev==null||prev===f.id)&&(!sign||k==="tec");
+          if(valid&&k==="tec"&&prev===f.id)G.ctr=Math.min(G.max,G.ctr+1);
+          if(!valid&&sign)harm(f,"mp",8);
+          break;
+        case "wall":
+          valid=passed&&(k==="str"||k==="wil");
+          if(power(f,["tec"])<q.req*.5){f.mp=0;valid=false;}
+          else if(!valid&&sign)harm(f,"mp",10);
+          break;
+        case "spiderbud":
+          if(k==="agi"||power(f,["tec"])<q.req*.5)fatal="거미 새끼를 밟아 고치가 되었다";
+          valid=passed&&(k==="str"||k==="tec");
+          if(!fatal&&!valid&&sign&&harm(f,"hp",10))return;
+          break;
+        case "headlessmantis":
+          valid=passed&&(k==="agi"||k==="tec");
+          if(k==="str"||k==="wil"){if(harm(f,"hp",40))return;}
+          else if(!valid&&sign&&harm(f,"hp",15))return;
+          break;
+        case "carousel": {
+          const armor=aGear(f);
+          const protectedByArmor=Boolean(armor?.hpRed);
+          valid=passed&&k!=="agi"&&(!sign||k==="wil"||k==="str"&&Boolean(armor));
+          const rate=sign&&!valid?10:protectedByArmor?0:5;
+          if(rate&&harm(f,"hp",rate))return;
+          break;
+        }
+      }
+      G.sign=null;
+      G.prevWork=k;
+      if(fatal){
+        valid=false;
+        if(killWorker(f,fatal))return;
+      }
+      if(valid){
+        const gain=Math.round(WORK_GAIN[lv]*clamp(.55+.45*ratio,.5,1.3));
+        G.mood=finish?100:Math.min(a.id==="tornmail"?99:100,G.mood+gain);
+        say(esc(a.like));
+      }else{
+        G.ctr=Math.max(0,G.ctr-1);
+        say(`${esc(a.dislike)} · 남은 ${ctrName} ${G.ctr}`);
+      }
+      if(G.ctr===0){
+        if(a.id==="tornmail"||a.id==="oldlady")harm(f,"mp",a.id==="tornmail"?15:20);
+        if(a.id==="oldlady")f.unavailUntil=Math.max(f.unavailUntil||0,S.day+1);
+        if(a.id==="wall")for(const worker of ctx.team)harm(worker,"mp",25);
+        if(a.id==="headlessmantis"&&ctx.team.includes(f)&&harm(f,"hp",25))return;
+        if(["tornmail","oldlady","wall","spiderbud","headlessmantis"].includes(a.id)){
+          end({win:false,score:0,dead:G.dead},"통제 실패 — 철수");
+          return;
+        }
+      }
+      if(!settle(f))menu();
+    }
     function work(k){
       if(G.done) return; if(blessedF(workerFor(k))){ say(`${esc(jo(workerFor(k).name,"은"))} 기사의 축복을 받아 행동에 나설 수 없다.`); return menu(); }
       G.signDue = true; G.turn++; const w = WORKS.find(x=>x.k===k), f = workerFor(k), lv = a.pref[k], st = power(f,[k]), ratio = st / Math.max(1, q.req);
@@ -10584,6 +10661,7 @@ function mgAbno(ctx){
       const prev = G.last; G.last = f.id;
       const sp = prefP(k,f,lv);
       if(a.id==="onesin")return resolveQuietWork(f,k,(k==="tec"||k==="wil")&&Math.random()<sp);
+      if(Object.hasOwn(REVISED_MANAGEMENT_WORK,a.id))return revisedManagementWork(k,f,lv,sp,ratio,prev);
       grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
       let line = `${G.turn}회차 · ${esc(f.name)}의 ${w.n} 행동 — `;
       const nailNow = a.fx==="nails" ? G.nail : null, orderNow = G.order, wasBabel = G.babel!=null; G.babel = null;
@@ -20236,6 +20314,7 @@ const AB_CODEX_BATTLE = Object.freeze({
   eternity: "강공 카드를 사용해 징후 피해를 막는다.",
 });
 
+const REVISED_MANAGEMENT_WORK = Object.freeze({"tornmail":"봉투가 저절로 벌어지면 민첩으로 접거나 재주로 주소를 맞춘다. 직전과 다른 작업을 택한다.","oldlady":"노파가 이야기를 멈추면 직전 작업자가 재주 작업으로 경청한다. 첫 차례에는 누구나 가능하다.","wall":"뒤에서 부르면 고개를 돌리지 않고 근력 또는 의지 작업을 한다.","spiderbud":"바닥의 새끼가 몰려들면 재주가 요구치 절반 이상인 사람이 근력 또는 재주 작업을 한다.","headlessmantis":"낫을 들면 민첩으로 옆으로 피하거나 재주로 알집과 거리를 잰다.","carousel":"가시가 밖으로 향하면 방어구를 갖춘 사람이 근력 또는 누구나 의지 작업을 한다."});
 function codexMechanicText(e){
   if(e.ruinsOnly)return {work:e.ruinsWork.options.map(([attr,action])=>`${action} (${ATTR_NAME[attr]})`).join(" / "),combat:e.escape};
   const sg=signOf(e), w=AB_CODEX_WORK[e.id], b=AB_CODEX_BATTLE[e.id];
@@ -20251,7 +20330,7 @@ function codexMechanicText(e){
     if(e.movement)combat+=" 피날레 징후를 막지 못하면 전원이 추가 피해를 입는다.";
     else combat+=" 징후를 놓치면 생존자 전원이 추가 피해를 입는다.";
   }else combat="별도의 전투 징후 판정은 없다. 위의 전투 조건과 개체의 고유 전투 효과를 따른다.";
-  return {work,combat};
+  return {work:REVISED_MANAGEMENT_WORK[e.id]??work,combat};
 }
 function codexRecordHtml(){
   const {cx,met}=codexRecordData();
