@@ -33,7 +33,7 @@ function fixture(id,plan,{wins=true,people=3}={}){
   const api=vm.runInNewContext(scripts+';({ruinsAbnormality,data:PreviewAbnoData,engine:PreviewManagement,combat:PreviewRuinsCombat})',env);
   a={id,vid:id,n:api.data[id].name,look:'격리실의 징후',ctr:api.data[id].ctr,ruinsWork:{},noFight:api.data[id]['구분'].includes('비탈출형'),pref:{}};
   const q={req:100,foe:a.n};
-  return {...api,env,entered,lost,alerts,codex,team,originals,run:()=>api.ruinsAbnormality(q,team,new Set())};
+  return {...api,env,entered,lost,alerts,codex,team,originals,run:()=>api.ruinsAbnormality(q,team)};
 }
 
 test('노래하는 기계: 매혹 → 동료 의지 구출 또는 단독 저항 → 생존·사망',async()=>{

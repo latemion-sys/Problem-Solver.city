@@ -13,7 +13,7 @@ async function mgAbno(ctx){
 }
 function observeAbnormality(ctx){
   return new Promise(resolve=>{
-    const {q, giftRecipients=new Set()} = ctx, a = abnoOf(q); if(!a){ resolve({win:false, score:0}); return; }
+    const {q} = ctx, a = abnoOf(q); if(!a){ resolve({win:false, score:0}); return; }
     const seen = codexMeet(a.vid), know = n => seen >= n;
     const shown = know(1) ? a.n : "정체불명의 환상체", riskTxt = know(2) ? a.risk + (a.sin ? ` · ${a.sin}` : "") : "???";
     const aleph = a.risk==="ALEPH";
@@ -135,7 +135,7 @@ function observeAbnormality(ctx){
       if(!f || benched(f) || blessedF(f) || f.hp<=0) return false;
       const chance = abnoChoiceChance(power(f,[stat]),q.req);
       const hp = Math.floor(f.hpMax*0.05), mp = Math.floor(f.mpMax*0.05);
-      const rewards=giftRecipients.size?[]:pendingChoiceGifts(a);
+      const rewards=q.abnoGiftAwarded?[]:pendingChoiceGifts(a);
       const scene = `<div class="aleph-scene"><b>${esc(shown)}</b><p>${esc(G.sign?.txt || a.look)}</p><p>${esc(f.name)} · ${ATTR_NAME[stat]} ${power(f,[stat])} · 성공 ${chance}%</p></div>`;
       G.choiceShown = true;
       offer([
@@ -147,7 +147,7 @@ function observeAbnormality(ctx){
             const gain = Math.max(0,Math.min(12,(a.fx==="bari"?88:99)-G.mood));
             G.mood += gain;
             say(`<b style="color:#8fd6a0">선택 성공</b> · ${esc(action)} · 기분 +${gain}`);
-            grantChoiceGift(a,q,f,giftRecipients,say);
+            grantChoiceGift(a,q,f,say);
           }else{
             const actualMp = Math.min(f.mp,mp);
             const actualHp = Math.min(f.hp,hp);
@@ -194,7 +194,7 @@ function observeAbnormality(ctx){
     // 만지지 마: 지켜볼수록 충동이 커진다
     function watch(){ if(G.done) return; G.signDue = true; G.turn++; const f = workerFor("wil"), ratio = power(f,["wil"]) / Math.max(1, q.req), p = clamp(0.12 - 0.25*(ratio - 1), 0.03, 0.35);
       let line = `${G.turn}회차 · ${esc(jo(f.name,"이"))} 버튼을 지켜본다 — `; G.last = f.id;
-      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
+      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
       if(Math.random() < p){ say(line + `<span style="color:#ff8a7a">손가락이 저도 모르게 버튼을 눌렀다</span>`); return doom(f); }
       if(signAct("watch",f,true,G.last))return;
       const gain = Math.round(24 * clamp(0.6 + 0.4*ratio, 0.6, 1.2)); G.mood = Math.min(100, G.mood + gain); line += `<span style="color:#8fd6a0">${esc(a.like)}</span> (기분 +${gain})`;
@@ -238,7 +238,7 @@ function observeAbnormality(ctx){
       if(k==="tec"&&flameOf(f)){if(killWorker(f,"용기의 불꽃을 지닌 채 재주 행동을 했다"))return;G.ctr=Math.max(0,G.ctr-1);return G.ctr<=0?previewFailure(f):menu();}
       const lv=a.pref[k],ratio=power(f,[k])/Math.max(1,q.req),passed=Math.random()<prefP(k,f,lv);
       const out=PreviewManagement.step({id:a.id,G,f,k,prev,team:ctx.team,day:S.day,level:lv,sign:!!G.sign,passed,repeat:G.prevWork===k,req:q.req,stat:key=>power(f,[key]),armored:!!aGear(f),protectedByArmor:redHP(f)>0,gain:Math.round((WORK_GAIN[lv]||0)*clamp(.55+.45*ratio,.5,1.3))});
-      G.sign=null;G.prevWork=k;grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
+      G.sign=null;G.prevWork=k;grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
       say(esc(f.name)+" · "+esc(out.valid?a.like:a.dislike)+" · "+ctrName+" "+G.ctr);
       if(out.fatal&&killWorker(f,out.fatal))return;
       for(const member of ctx.team.slice())if(member.hp===0&&killWorker(member,"환상체 관리 중 사망했다"))return;
@@ -279,7 +279,7 @@ function observeAbnormality(ctx){
       if(blessedF(f)){ G.turn--; say(`${esc(jo(f.name,"은"))} 기사의 축복을 받았다 — 축복받은 이는 행동할 수 없다.`); return menu(); }
       const prev = G.last; G.last = f.id;
       const sp = prefP(k,f,lv);
-      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
+      grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
       let line = `${G.turn}회차 · ${esc(f.name)}의 ${w.n} 행동 — `;
       const nailNow = a.fx==="nails" ? G.nail : null, orderNow = G.order, wasBabel = G.babel!=null; G.babel = null;
       if(wasBabel) line = `<span style="color:#b9c4d8">말이 갈라져 ${esc(jo(f.name,"이"))} 대신 나섰다.</span> ` + line;

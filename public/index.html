@@ -1683,7 +1683,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=management74-3"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=management74-4"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
@@ -5692,11 +5692,11 @@ function chooseMode(q, team){
       <span>자동 진행</span><b>팀 전력으로 판정 · 성공률 ${autoRate(team,q)}% · <span style="color:var(--yellow)">보수 80%</span><br><span class="muted">성공하면 모두 안정, 실패하면 등급에 따라 부상</span></b></div>`,
     [{t:"취소", v:null}, {t:"자동 진행", v:"auto"}, {t:"직접 수행", v:"play", primary:true}]);
 }
-async function runMinigames(q, team, giftRecipients=new Set()){
+async function runMinigames(q, team){
   const games = gamesFor(q), scoreGoal=games.some(g=>DIRECT_WIN_GAMES.includes(g))?null:DIRECT_SCORE_GOAL;
   let sum = 0, combat = null, abno = null; const dec = []; let invalid=false;
   for(let i=0;i<games.length;i++){
-    const a = games[i], ctx = {q, team, idx:i+1, total:games.length, scoreGoal, giftRecipients};
+    const a = games[i], ctx = {q, team, idx:i+1, total:games.length, scoreGoal};
     if(a==="story"){ const r = await mgStory(ctx); sum += r; q.__edge = r; }
     else if(a==="ruins"){ const r=await mgRuins(ctx);sum+=r.score;dec.push(r); }
     else if(a==="str"){ const fightCtx={...ctx,q:{...q,goal:directGoal(q)}}; combat = await mgCombat(fightCtx); sum += combat?.score||0; dec.push(combat); }
@@ -9779,9 +9779,9 @@ function makeGift(a, how, grade){ if(!a.gifts) return null; const id = String(a.
   else { const RC = abRec(); k = RC.giftPick[id]; if(!k){ k = Math.random() < 0.5 ? "a" : "b"; if(!window.__peekGift){ RC.giftPick[id] = k; abRecSave(RC); } } }
   const G = a.gifts[k]; if(!G) return null;
   return Object.assign({slot:"acc", name:G.n, gift:{abno:a.vid, from:a.n, kind: how==="ctrl" ? "통제" : "제압", grade}, giftV2:GIFT_V}, giftStats(a, G));  }
-// 도감 개방과 무관하게 실제 수행자에게 각각 독립 판정한다.
-function grantAbnoGift(a, how, q, f, chance, giftRecipients, emit){
-  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || giftRecipients.size>0) return false;
+// 현장과 정산에서 같은 의뢰의 기프트 지급 여부를 공유한다.
+function grantAbnoGift(a, how, q, f, chance, emit, giftRequest=q){
+  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || giftRequest.abnoGiftAwarded) return false;
   if(!(Math.random() < chance || window.__forceGift)) return false;
   const g = makeGift(a, how, q.grade); if(!g) return false;
   g.gift.recipientId = f.id; g.gift.recipientName = f.name;
@@ -9789,14 +9789,14 @@ function grantAbnoGift(a, how, q, f, chance, giftRecipients, emit){
   const equipped = !!f.gear && !f.gear.acc && !relicLocked(f,"acc");
   if(equipped) f.gear.acc = g;
   else { S.inventory = S.inventory||[]; S.inventory.push(g); }
-  giftRecipients.add(f.id);
+  giftRequest.abnoGiftAwarded=true;
   ac("gift"); codexNote(a.vid, null, g.name);
   const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${a.risk} · ${g.gift.kind}) 획득${equipped ? " · 장착" : " · E.G.O. 기프트 보관함"}`;
   if(emit) emit(msg); addLog(`${f.name}: ${g.name}(${g.gift.kind}) 기프트 획득`);
   return true;
 }
-function grantChoiceGift(a,q,f,giftRecipients,emit){
-  if(giftRecipients.size>0 || !S?.fixers.includes(f)) return;
+function grantChoiceGift(a,q,f,emit){
+  if(q.abnoGiftAwarded || !S?.fixers.includes(f)) return;
   const rewards=pendingChoiceGifts(a);
   if(!rewards.length) return;
   if(Math.random()>=AB_GIFT_RATE.choice){
@@ -9807,23 +9807,23 @@ function grantChoiceGift(a,q,f,giftRecipients,emit){
   const item = {...giftStats(a,definition), slot:"acc", name:n, giftV2:GIFT_V,
     gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
   (S.inventory ||= []).push(item);
-  giftRecipients.add(f.id);
+  q.abnoGiftAwarded=true;
   (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
   codexNote(a.vid,null,n);
   addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
   emit(`<b style="color:#e8d27a">선택 기프트</b> · ${a.risk} · ${esc(n)} — 기프트 보관함에 넣었다.`);
 }
-function awardAbnoCompletion(a, q, team, r, giftRecipients, emit){
-  if(!r || !r.win || !a || a.risk==="죄종" || a.kill) return;
+function awardAbnoCompletion(a, q, team, r, emit, giftRequest=q){
+  if(giftRequest.abnoGiftAwarded || !r?.win || !a || a.risk==="죄종" || a.kill) return;
   if(r.how==="ctrl"){
-    team.forEach(f=>grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.control,giftRecipients,emit));
+    team.forEach(f=>grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.control,emit,giftRequest));
   } else if(r.how==="sup"){
     // 날뜀으로 시작한 전투의 직접 전투원은 먼저 판정한다. 받은 사람은 전원 판정에서 제외한다.
     if(r.rage) {
       const fighters = new Set((r.battle||[]).filter(b=>b.fought && b.f).map(b=>b.f.id));
-      team.filter(f=>fighters.has(f.id)).forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.fighter,giftRecipients,emit));
+      team.filter(f=>fighters.has(f.id)).forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.fighter,emit,giftRequest));
     }
-    team.forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.suppression,giftRecipients,emit));
+    team.forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.suppression,emit,giftRequest));
   }
 }
 const overGift = f => { const g = f.gear && f.gear.acc; return g && g.gift && g.gift.grade < f.grade ? g.gift : null; };
@@ -9958,7 +9958,7 @@ async function skinVisit(ended){ const V = S.skinVisit; if(!V || ended + 1 < V.d
     const q = {kind:"환상체", goal:"제압", grade:1, attrs:["str"], req:(REQ_BASE[1]||[0,40])[1], client:"사무소", foe:nm, text:"사무소 습격", abnoFoe:Object.assign({}, A, {n:nm})};
     const r = await mgCombat({q, team, idx:1, total:1}); const L = [];
     (r.battle||[]).forEach(b=>{ const v = Math.floor(b.f.hpMax*(100-b.hp)/100*0.6); b.f.hp = Math.max(0, b.f.hp - v); if(v) L.push(`${esc(b.f.name)}: 체력 -${v}`); });
-    if(r.win){ L.unshift(`<span style="color:#8fd6a0">그것을 알로 되돌려 사무소 밖으로 내던졌다.</span>`); codexNote(A.vid, "sup"); awardAbnoCompletion(A,q,team,Object.assign({},r,{how:"sup",rage:false}),new Set(),msg=>L.push(msg)); }
+    if(r.win){ L.unshift(`<span style="color:#8fd6a0">그것을 알로 되돌려 사무소 밖으로 내던졌다.</span>`); codexNote(A.vid, "sup"); awardAbnoCompletion(A,q,team,Object.assign({},r,{how:"sup",rage:false}),msg=>L.push(msg)); }
     else { const v = pick(team.filter(f=>S.fixers.includes(f))); L.unshift(`<b style="color:#ff8a7a">그것은 ${v ? esc(jo(v.name,"을")) : "누군가를"} 끌고 어둠 속으로 사라졌다.</b>`);
       await modal("습격의 끝", L.join("<br>"), [{t:"확인"}]); if(v) await abnoLose(v, "사망", `${V.name}의 얼굴을 한 것에게 끌려가 가죽을 빼앗겼다`); for(const f of S.fixers.slice()){ if(!S || S.over) return; await checkCollapse(f); } addLog(`${V.name}의 얼굴을 한 것이 사무소를 덮쳤다`, "omenlog"); return; }
     await modal("습격의 끝", L.join("<br>"), [{t:"확인"}]); for(const f of S.fixers.slice()){ if(!S || S.over) return; await checkCollapse(f); }
@@ -10448,8 +10448,7 @@ async function dispatch(qid, fids, modeArg){
   const namedSent = personalNomMatch(q,team);
   const base = rate(team,q); let pr = base, payMul = 1, mgLine = "", combat = null;
   let decisive = null, abnoR = null, mgScore = null;
-  const giftRecipients = new Set();
-  if(mode==="play"){ const r = await runMinigames(q, team, giftRecipients); combat = r.combat; abnoR = r.abno; if(combat && (abnoR?.fought || isDistContract(q))) mental = false;
+  if(mode==="play"){ const r = await runMinigames(q, team); combat = r.combat; abnoR = r.abno; if(combat && (abnoR?.fought || isDistContract(q))) mental = false;
     // 결과 전달 오류를 자동 판정으로 대체하지 않는다. 의뢰·보수·신뢰도 정산을 보류하고 재출동 가능하게 한다.
     if(r.invalid || (mustPlay && typeof r.decisive!=="boolean")){ for(const x of dispatchBefore){x.f.lastDispatch=x.lastDispatch;x.f.marchDay=x.marchDay;} addLog("직접 수행 결과 확인 실패 — 의뢰 정산 보류"); save();render();toast("직접 수행 결과가 누락됐습니다. 자동 판정 없이 의뢰를 유지합니다.");return; }
     if(abnoR && abnoR.erased && abnoR.erased.length){ for(const id of abnoR.erased){ const f = S.fixers.find(x=>x.id===id); if(!f) continue; eraseFixer(f); if(!S || S.over) return; const i = team.indexOf(f); if(i>=0) team.splice(i,1); }
@@ -10582,7 +10581,11 @@ async function dispatch(qid, fids, modeArg){
       await abnoReward(q, team, abnoR, lines); }
     if(q.kind==="환상체" && abnoOf(q)){ const A = abnoOf(q), how = abnoR && abnoR.how ? abnoR.how : (A.kill ? "sup" : "ctrl");
       ac(how); ac(how+"_"+A.risk); acSet(how, A.id); if(A.kill) ac("sinKill");
-      awardAbnoCompletion(A,q,team,abnoR,giftRecipients,msg=>lines.push(msg)); }
+    }
+    if(isAbnoContract(q)){
+      const result=abnoR ?? (q.abnoFoe && combat ? {...combat,how:"sup"} : null);
+      awardAbnoCompletion(abnoOf(q),q,team,result,msg=>lines.push(msg));
+    }
     if(q.kind==="특색 심사") await passColor(team[0]);
   } else {
     lines.push(q.kind==="뒤틀림 토벌" ? "토벌에 실패했다. 뒤틀림은 아직 남아 있다." : "의뢰는 다른 곳으로 넘어갔다.");
@@ -17885,9 +17888,9 @@ function ruinsWorkBase(a,attr){
   if(typeof configured==="number")return configured;
   return a.ruinsWork.options.find(([key])=>key===attr)?.[2] ?? (35+((WORK_PCT[a.pref[attr]]??50)-50)*.25);
 }
-async function ruinsAbnormality(foe,team,recipients){
+async function ruinsAbnormality(foe,team,giftRequest=foe){
   const a=abnoOf(foe), work=a.ruinsWork;
-  const outcome=await manageRuinsAbnormality(foe,team,recipients,a,work);
+  const outcome=await manageRuinsAbnormality(foe,team,giftRequest,a,work);
   if(!outcome.combatEntry)return outcome;
   const state=outcome.state;
   const combatFoe={...foe,foe:outcome.opponent,previewRuins:state};
@@ -17912,12 +17915,12 @@ async function ruinsAbnormality(foe,team,recipients){
   if(r.win){
     codexNote(a.vid,"sup");
     const lines=[];
-    awardAbnoCompletion(a,combatFoe,team,{...r,how:"sup",rage:true},recipients,msg=>lines.push(msg));
+    awardAbnoCompletion(a,combatFoe,team,{...r,how:"sup",rage:true},msg=>lines.push(msg),giftRequest);
     if(lines.length)await alertBox("회수한 기프트",lines.join("<br>"));
   }
   return r;
 }
-async function manageRuinsAbnormality(foe,team,recipients,a,work){
+async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
   const seen=codexMeet(a.vid), rule=PreviewManagement.rules[a.id];
   if(!work||!rule)return {combatEntry:true,opponent:foe.foe};
   const G={mood:20,ctr:a.ctr,max:a.ctr,turn:0,out:{},bench:[],kisses:{},spores:{},infection:{},swallowed:[],frost:{},target:team[0]?.id};
@@ -18011,7 +18014,7 @@ async function manageRuinsAbnormality(foe,team,recipients,a,work){
     if(G.ctr>0&&G.mood>=100){
       codexNote(a.vid,"ctrl");
       const lines=[];
-      awardAbnoCompletion(a,foe,team,{win:true,how:"ctrl"},recipients,msg=>lines.push(msg));
+      awardAbnoCompletion(a,foe,team,{win:true,how:"ctrl"},msg=>lines.push(msg),giftRequest);
       await alertBox("현장 작업 성공",esc(a.like)+(lines.length?"<br>"+lines.join("<br>"):""));
       return {win:true,battle:[],worked:true};
     }
@@ -18042,7 +18045,6 @@ function ruinsInjury(team,battle,floor,extra=0){
 function ruinsPartyStatus(team){return team.map(f=>`${esc(f.name)}: 체력 ${Math.round(f.hp)}/${f.hpMax} · 정신력 ${Math.round(f.mp)}/${f.mpMax}`).join("<br>");}
 async function mgRuins(ctx){
  const q=ctx.q,team=ctx.team,floor=q.ruins.floor,area=RUINS_AREAS[floor];
- const recipients=ctx.giftRecipients||new Set();
  const map=makeRuinsMap(floor),run={cans:0,intel:0,won:0,rooms:[],floor};
  const done=(win)=>{q.ruinsResult={cans:win?Math.max(1,Math.min(5,1+run.cans+Math.floor(Math.random()*Math.ceil(floor/2)))):0,intel:run.intel,won:run.won,rooms:run.rooms};return {win,score:win?Math.min(1,.67+.035*run.won+.03*run.intel):.15};};
  const header=await modal("폐쇄 L사 지부 탐사",`<h4>${esc(area[0])}</h4><p>${esc(area[1])}</p><p class="muted">갈림길을 선택해 안쪽으로 들어갑니다. 철수하거나 전투에 패배하면 회수 물자를 가져오지 못합니다. 가장 깊은 구역을 돌파해야 엔케팔린 통 1~5개를 확보합니다.</p><p>${ruinsPartyStatus(team)}</p>`,[{t:"철수",v:false},{t:"진입",v:true,primary:true}]);
@@ -18077,7 +18079,7 @@ async function mgRuins(ctx){
    }else{
      const foe=ruinsEnemy(q,room.kind);
      let r;
-     if(foe.abnoFoe && foe.risk!=="죄종")r=await ruinsAbnormality(foe,team,recipients);
+     if(foe.abnoFoe && foe.risk!=="죄종")r=await ruinsAbnormality(foe,team,q);
      else{
        await alertBox("조우",`${esc(room.sub)}<br><b>${esc(foe.foe)}</b>와 전투에 돌입한다.`);
        r=await mgCombat({q:foe,team,idx:1,total:1});
