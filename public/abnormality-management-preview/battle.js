@@ -17,3 +17,30 @@ const PreviewBattle=Object.freeze({
  "ruin-alriune":{card:0,mp:15,cue:"꽃잎이 한데 모인다."},
  "ruin-censored":{card:1,mp:20,cue:"필터 너머 형상이 달라진다."}
 });
+
+// Management passes an entry request. Combat constructs its own request and lineup.
+function runPreviewAbnormalityCombat(entry){
+  const {kind,a,shown,q,team,idx,total,lead,victim,pendant,tongue,embers}=entry;
+  if(kind==="ruins")return mgCombat({q,team,idx,total});
+  if(kind==="possessed"){
+    const name=`빨간 구두를 신은 ${victim.name}`;
+    const impostor={...a,n:name,possessed:true,cards:[
+      {n:"붉은 도끼",a:5,b:12},{n:"멈추지 않는 스텝",a:5,b:10},{n:"회전",a:4,b:8,def:true}
+    ],hp:1.1};
+    return mgCombat({q:{...q,goal:"제압",attrs:["str"],foe:name,abnoFoe:impostor},
+      team:team.filter(f=>f!==victim),idx,total});
+  }
+  let opponent=a;
+  if(pendant){
+    opponent={...opponent,cards:a.cards.map(c=>({...c,b:Math.max(c.a+1,c.b-2)}))};
+    toast("펜던트를 떠올린 사수의 흉탄이 흔들린다 · 위력 약화");
+  }
+  if(a.rule==="tongue"&&tongue){
+    opponent={...opponent,cards:opponent.cards.map(c=>/눈알/.test(c.n)?{...c,b:c.b+tongue*2}:c)};
+    toast(`혀에 ${tongue}번 맞았다 — 눈알 던지기 위력 +${tongue*2}`);
+  }
+  if(a.rule==="ember")opponent={...opponent,emberStart:Math.max(1,embers)};
+  if(a.rule2==="ranged")toast("총잡이가 멀리서 꽃을 겨눈다. 흰 털을 밟지 않고 싸운다");
+  return mgCombat({q:{...q,goal:a.kill?"사살":"제압",attrs:["str"],foe:shown,abnoFoe:opponent},
+    team:lead?[lead,...team.filter(f=>f!==lead)]:team,idx,total});
+}

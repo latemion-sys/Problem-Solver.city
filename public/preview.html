@@ -17953,6 +17953,20 @@ function ruinsWorkBase(a,attr){
 }
 async function ruinsAbnormality(foe,team,recipients){
   const a=abnoOf(foe), work=a.ruinsWork;
+  const outcome=await manageRuinsAbnormality(foe,team,recipients,a,work);
+  if(!outcome.combatEntry)return outcome;
+  const combatFoe={...foe,foe:outcome.opponent};
+  await alertBox(work?"격리 실패":"조우",`<b>${esc(combatFoe.foe)}</b> 제압에 돌입한다.`);
+  const r=await runPreviewAbnormalityCombat({kind:"ruins",q:combatFoe,team,idx:1,total:1});
+  if(r.win){
+    codexNote(a.vid,"sup");
+    const lines=[];
+    awardAbnoCompletion(a,combatFoe,team,{...r,how:"sup",rage:true},recipients,msg=>lines.push(msg));
+    if(lines.length)await alertBox("회수한 기프트",lines.join("<br>"));
+  }
+  return r;
+}
+async function manageRuinsAbnormality(foe,team,recipients,a,work){
   const seen=codexMeet(a.vid);
   if(work){
     const options=WORKS.map(({k:attr,n})=>{
@@ -17987,17 +18001,8 @@ async function ruinsAbnormality(foe,team,recipients){
       await alertBox("현장 작업 실패",`<p>${esc(a.dislike)}</p><p>${target==="team"?"출동 인원 전원":esc(choice.actor.name)} · 최대치 기준 ${loss} 감소</p><p>${result}</p>`);
     }
     if(a.noFight)return {win:true,battle:[],bypassed:true,worked:true};
-    if(a.id==="ruin-queenbee")foe.foe="여왕벌의 일벌";
   }
-  await alertBox(work?"격리 실패":"조우",`<b>${esc(foe.foe)}</b> 제압에 돌입한다.`);
-  const r=await mgCombat({q:foe,team,idx:1,total:1});
-  if(r.win){
-    codexNote(a.vid,"sup");
-    const lines=[];
-    awardAbnoCompletion(a,foe,team,{...r,how:"sup",rage:true},recipients,msg=>lines.push(msg));
-    if(lines.length)await alertBox("회수한 기프트",lines.join("<br>"));
-  }
-  return r;
+  return {combatEntry:true,opponent:work&&a.id==="ruin-queenbee"?"여왕벌의 일벌":foe.foe};
 }
 function ruinsInjury(team,battle,floor,extra=0){
   for(const f of team){

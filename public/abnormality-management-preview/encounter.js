@@ -1,4 +1,14 @@
-function mgAbno(ctx){
+async function mgAbno(ctx){
+  const outcome=await observeAbnormality(ctx);
+  if(!outcome.combatEntry)return outcome;
+  try{
+    const result=await runPreviewAbnormalityCombat(outcome.combatEntry);
+    return outcome.settleCombat(result);
+  }finally{
+    outcome.closeObservation();
+  }
+}
+function observeAbnormality(ctx){
   return new Promise(resolve=>{
     const {q, giftRecipients=new Set()} = ctx, a = abnoOf(q); if(!a){ resolve({win:false, score:0}); return; }
     const seen = codexMeet(a.vid), know = n => seen >= n;
@@ -429,12 +439,7 @@ function mgAbno(ctx){
         if(ctx.team.length < 2) return doom(v, "구두에 홀렸다", {t:`${jo(v.name,"이")} 빨간 구두를 신고 춤추기 시작했다. 아무도 멈춰 줄 사람이 없어, 스스로 도끼를 들어 발목을 잘라 냈다`, custom:"shoesSolo"});
         G.state = "out"; G.shake = 18; G.flash = 1; m.ctrl.innerHTML = "";
         say(`<b style="color:#ff8a7a">카운터가 0이 되자 자제력이 가장 낮은 ${esc(jo(v.name,"이"))} 홀린 듯 빨간 구두를 신었다!</b> 붉은 도끼를 들고 춤추며 동료에게 덤빈다.`); await new Promise(r=>setTimeout(r, 1500));
-        cancelAnimationFrame(raf); m.bg.style.visibility = "hidden";
-        const rest = ctx.team.filter(x=>x!==v), nm = `빨간 구두를 신은 ${v.name}`;
-        const fq = Object.assign({}, q, {goal:"제압", attrs:["str"], foe:nm, abnoFoe:Object.assign({}, a, {n:nm, possessed:true, cards:[{n:"붉은 도끼",a:5,b:12},{n:"멈추지 않는 스텝",a:5,b:10},{n:"회전",a:4,b:8,def:true}], hp:1.1})});
-        const r = await mgCombat({q:fq, team:rest, idx:ctx.idx, total:ctx.total});
-        G.done=true;m.close(); if(r.win) codexNote(a.vid, "sup");
-        return resolve(Object.assign({}, r, {how: r.win ? "sup" : null, fought:true, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, possess:{id:v.id, win:r.win}})); }
+        return requestCombat({kind:"possessed",victim:v}, {mpLoss:G.mpLoss,erased:G.erased,dead:G.dead}); }
       G.state = "out"; G.shake = 18; G.flash = 1; m.ctrl.innerHTML = "";
       say(`<b style="color:#ff8a7a">${a.rule==="knight" ? "기사가 절망에 빠졌다" : `${a.noCounter ? "더 이상 참지 못했다" : "광폭 카운터가 0이 됐다"}`} — ${esc(josa(shown,"이","가"))} 폭주했다!</b>`); await new Promise(r=>setTimeout(r, 1300)); fight();
     }
@@ -442,16 +447,23 @@ function mgAbno(ctx){
       if(G.done||G.fighting)return;
       G.fighting=true;m.quit.disabled=true;
       if(a.rule2==="ranged" && !ctx.team.some(f=>weaponTypeOf(wGear(f))==="gun")) return doom(ctx.team.slice().sort((x,y)=>power(y,["str"]) - power(x,["str"]))[0]);
-      cancelAnimationFrame(raf); m.bg.style.visibility = "hidden"; if(G.pendant) toast("펜던트를 떠올린 사수의 흉탄이 흔들린다 · 위력 약화");
-      let AF = a; if(G.pendant){ AF = Object.assign({}, a, {cards: a.cards.map(c=>Object.assign({}, c, {b: Math.max(c.a+1, c.b-2)}))}); }
-      if(a.rule==="tongue" && G.tongue){ AF = Object.assign({}, AF, {cards: AF.cards.map(c=>/눈알/.test(c.n) ? Object.assign({}, c, {b: c.b + G.tongue*2}) : c)}); toast(`혀에 ${G.tongue}번 맞았다 — 눈알 던지기 위력 +${G.tongue*2}`); }
-      if(a.rule==="ember") AF = Object.assign({}, AF, {emberStart: Math.max(1, G.embers)});
-      if(a.rule2==="ranged") toast("총잡이가 멀리서 꽃을 겨눈다. 흰 털을 밟지 않고 싸운다");
-      const fq = Object.assign({}, q, {goal: a.kill ? "사살" : "제압", attrs:["str"], foe: shown, abnoFoe:AF});
-      const team = lead ? [lead,...ctx.team.filter(f=>f!==lead)] : ctx.team;
-      const r = await mgCombat({q:fq, team, idx:ctx.idx, total:ctx.total});
-      G.done=true;m.close(); if(r.win) codexNote(a.vid, "sup");
-      resolve(Object.assign({}, r, {how: r.win ? "sup" : null, fought:true, rage:G.state==="rage", mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin, fxOut:G.out}));
+      return requestCombat({
+        kind:"standard",lead,pendant:G.pendant,tongue:G.tongue,embers:G.embers
+      }, {rage:G.state==="rage",mpLoss:G.mpLoss,erased:G.erased,dead:G.dead,skin:G.skin,fxOut:G.out});
+    }
+    function requestCombat(entry, state){
+      G.done=true;
+      cancelAnimationFrame(raf);
+      m.bg.style.visibility="hidden";
+      resolve({
+        combatEntry:{...entry,a,shown,q,team:ctx.team,idx:ctx.idx,total:ctx.total},
+        closeObservation:()=>m.close(),
+        settleCombat:r=>{
+          if(r.win)codexNote(a.vid,"sup");
+          return {...r,...state,how:r.win?"sup":null,fought:true,
+            ...(entry.victim?{possess:{id:entry.victim.id,win:r.win}}:{})};
+        }
+      });
     }
     m.ctrl.addEventListener("click", e=>{ const dr = e.target.closest("button[data-dr]"); if(dr && G.drink){ drink(dr.dataset.dr==="1"); return; }
       if(e.target.closest("button[data-aleph-retreat]")){ retreatAleph(); return; }
