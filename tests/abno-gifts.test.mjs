@@ -4,13 +4,13 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 for (const file of ['index.html','preview.html']) {
-  test(file+' 환상체 기프트 의뢰당 한 명에게만 지급',()=>{
+  test(file+' 환상체마다 기프트 하나를 지급하고 같은 환상체의 보상은 중복하지 않는다',async()=>{
     const html=readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
     const start=html.indexOf('const CHOICE_GIFTS'), end=html.indexOf('const overGift',start);
     assert.ok(start>=0&&end>start);
     const f1={id:1,name:'A',gear:{}}, f2={id:2,name:'B',gear:{acc:{name:'old'}}};
     const S={fixers:[f1,f2],inventory:[],abrec:{giftPick:{a:'a'}}};
-    const cx={S,FXTEST:true,window:{},roll:0,Math:{random:()=>cx.roll},esc:x=>x,threatOf:()=>'',relicLocked:()=>false,ac:()=>{},addLog:()=>{}};
+    const cx={S,FXTEST:true,window:{},roll:0,Math:Object.assign(Object.create(Math),{random:()=>cx.roll}),esc:x=>x,threatOf:()=>'',relicLocked:()=>false,ac:()=>{},addLog:()=>{}};
     vm.createContext(cx); vm.runInContext(html.slice(start,end),cx);
     const a={id:'a',vid:'a',n:'시험',risk:'HE',gifts:{a:{n:'시험'}}}, q={grade:3};
     cx.roll=.02; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02),false);
@@ -20,14 +20,46 @@ for (const file of ['index.html','preview.html']) {
     cx.awardAbnoCompletion(a,JSON.parse(JSON.stringify(q)),S.fixers,{win:true,how:'ctrl'});
     assert.equal(S.inventory.length,0);
     assert.equal(f2.gear.acc.name,'old');
-    const expedition={grade:3};
+    const expedition={grade:3,ruins:{floor:3}};
+    const b={...a,id:'b',vid:'b',gifts:{a:{n:'두 번째 기프트'}}};
+    const c={...a,id:'c',vid:'c',gifts:{a:{n:'세 번째 기프트'}}};
+    const control={win:true,how:'ctrl'};
     cx.awardAbnoCompletion(a,{grade:3},[f2,f1],{win:true,how:'sup',rage:true,battle:[{f:f2,fought:true}]},undefined,expedition);
-    assert.equal(expedition.abnoGiftAwarded,true);
-    cx.awardAbnoCompletion(a,{grade:3},[f1],{win:true,how:'ctrl'},undefined,expedition);
-    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2]);
+    cx.awardAbnoCompletion(a,{grade:3},[f1],control,undefined,expedition);
+    cx.awardAbnoCompletion(b,{grade:3},[f2,f1],control,undefined,expedition);
+    const resumed=JSON.parse(JSON.stringify(expedition));
+    cx.awardAbnoCompletion(b,{grade:3},[f1],control,undefined,resumed);
+    cx.awardAbnoCompletion(c,{grade:3},[f2,f1],control,undefined,resumed);
+    assert.deepEqual(Array.from(resumed.abnoGiftIds),['a','b','c']);
+    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2,2,2]);
+    assert.deepEqual(S.inventory.map(g=>g.name),['시험','두 번째 기프트','세 번째 기프트']);
     cx.awardAbnoCompletion({...a,risk:'죄종'},q,S.fixers,{win:true,how:'sup'});
     cx.awardAbnoCompletion(a,q,S.fixers,{win:false,how:'ctrl'});
-    assert.equal(S.inventory.length,1);
+    assert.equal(cx.grantAbnoGift(a,'ctrl',{grade:3,abnoGiftAwarded:true},f1,1),false);
+    assert.equal(S.inventory.length,3);
+    // 실제 폐지부 탐사 루프에서 방마다 상대 의뢰가 새로 생성된다.
+    const encounters=[a,b,a,c];
+    let visited=0;
+    const expeditionStart=html.indexOf('async function ruinsAbnormality(');
+    const expeditionEnd=html.indexOf('function ruinsReward(',expeditionStart);
+    Object.assign(cx,{
+      RUINS_AREAS:{3:['시험','시험']},PreviewManagement:{rules:{}},
+      makeRuinsMap:()=>encounters.map(()=>[{kind:'abno',n:'격리실',sub:''}]),
+      ruinsEnemy:()=>({grade:3,req:25,foe:'격리실',risk:'HE',abnoFoe:encounters[visited++]}),
+      abnoOf:foe=>foe.abnoFoe,codexMeet:()=>1,
+      modal:async(title,_body,options)=>title==='폐쇄 L사 지부 탐사'?true:options[0].v,
+      alertBox:async()=>{},
+      runPreviewAbnormalityCombat:async()=>({win:true,battle:[]}),
+    });
+    Object.assign(f2,{hp:100,hpMax:100,mp:100,mpMax:100});
+    vm.runInContext(html.slice(expeditionStart,expeditionEnd),cx);
+    S.inventory=[];
+    const route={grade:3,ruins:{floor:3}};
+    const result=await cx.mgRuins({q:route,team:[f2]});
+    assert.equal(result.win,true);
+    assert.equal(visited,4);
+    assert.deepEqual(S.inventory.map(g=>g.gift.abno),['a','b','c']);
+
     const encounter=readFileSync(new URL('../public/abnormality-management-preview/encounter.js',import.meta.url),'utf8');
     assert.match(encounter,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,say\)/);
     assert.match(html,/runMinigames\(q, team\)/);

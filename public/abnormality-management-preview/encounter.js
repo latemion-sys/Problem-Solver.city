@@ -135,7 +135,7 @@ function observeAbnormality(ctx){
       if(!f || benched(f) || blessedF(f) || f.hp<=0) return false;
       const chance = abnoChoiceChance(power(f,[stat]),q.req);
       const hp = Math.floor(f.hpMax*0.05), mp = Math.floor(f.mpMax*0.05);
-      const rewards=q.abnoGiftAwarded?[]:pendingChoiceGifts(a);
+      const rewards=hasAbnoGift(q,a)?[]:pendingChoiceGifts(a);
       const scene = `<div class="aleph-scene"><b>${esc(shown)}</b><p>${esc(G.sign?.txt || a.look)}</p><p>${esc(f.name)} · ${ATTR_NAME[stat]} ${power(f,[stat])} · 성공 ${chance}%</p></div>`;
       G.choiceShown = true;
       offer([

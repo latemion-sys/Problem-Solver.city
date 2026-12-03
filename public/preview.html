@@ -1679,7 +1679,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=management74-4"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=management74-5"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
@@ -9841,9 +9841,13 @@ function makeGift(a, how, grade){ if(!a.gifts) return null; const id = String(a.
   else { const RC = abRec(); k = RC.giftPick[id]; if(!k){ k = Math.random() < 0.5 ? "a" : "b"; if(!window.__peekGift){ RC.giftPick[id] = k; abRecSave(RC); } } }
   const G = a.gifts[k]; if(!G) return null;
   return Object.assign({slot:"acc", name:G.n, gift:{abno:a.vid, from:a.n, kind: how==="ctrl" ? "통제" : "제압", grade}, giftV2:GIFT_V}, giftStats(a, G));  }
-// 현장과 정산에서 같은 의뢰의 기프트 지급 여부를 공유한다.
+// 현장 선택과 정산은 같은 의뢰에서 환상체별 지급 여부를 공유한다.
+function hasAbnoGift(q,a){
+  // 이전 저장의 지급 여부는 환상체가 하나인 의뢰에서만 출처가 확실하다.
+  return (!q.ruins&&q.abnoGiftAwarded===true) || !!q.abnoGiftIds?.includes(a.vid||a.id);
+}
 function grantAbnoGift(a, how, q, f, chance, emit, giftRequest=q){
-  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || giftRequest.abnoGiftAwarded) return false;
+  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || hasAbnoGift(giftRequest,a)) return false;
   if(!(Math.random() < chance || window.__forceGift)) return false;
   const g = makeGift(a, how, q.grade); if(!g) return false;
   g.gift.recipientId = f.id; g.gift.recipientName = f.name;
@@ -9851,14 +9855,14 @@ function grantAbnoGift(a, how, q, f, chance, emit, giftRequest=q){
   const equipped = !!f.gear && !f.gear.acc && !relicLocked(f,"acc");
   if(equipped) f.gear.acc = g;
   else { S.inventory = S.inventory||[]; S.inventory.push(g); }
-  giftRequest.abnoGiftAwarded=true;
+  (giftRequest.abnoGiftIds ||= []).push(a.vid||a.id);
   ac("gift"); codexNote(a.vid, null, g.name);
   const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${a.risk} · ${g.gift.kind}) 획득${equipped ? " · 장착" : " · E.G.O. 기프트 보관함"}`;
   if(emit) emit(msg); addLog(`${f.name}: ${g.name}(${g.gift.kind}) 기프트 획득`);
   return true;
 }
 function grantChoiceGift(a,q,f,emit){
-  if(q.abnoGiftAwarded || !S?.fixers.includes(f)) return;
+  if(hasAbnoGift(q,a) || !S?.fixers.includes(f)) return;
   const rewards=pendingChoiceGifts(a);
   if(!rewards.length) return;
   if(Math.random()>=AB_GIFT_RATE.choice){
@@ -9869,14 +9873,14 @@ function grantChoiceGift(a,q,f,emit){
   const item = {...giftStats(a,definition), slot:"acc", name:n, giftV2:GIFT_V,
     gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
   (S.inventory ||= []).push(item);
-  q.abnoGiftAwarded=true;
+  (q.abnoGiftIds ||= []).push(a.vid||a.id);
   (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
   codexNote(a.vid,null,n);
   addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
   emit(`<b style="color:#e8d27a">선택 기프트</b> · ${a.risk} · ${esc(n)} — 기프트 보관함에 넣었다.`);
 }
 function awardAbnoCompletion(a, q, team, r, emit, giftRequest=q){
-  if(giftRequest.abnoGiftAwarded || !r?.win || !a || a.risk==="죄종" || a.kill) return;
+  if(!r?.win || !a || a.risk==="죄종" || a.kill || hasAbnoGift(giftRequest,a)) return;
   if(r.how==="ctrl"){
     team.forEach(f=>grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.control,emit,giftRequest));
   } else if(r.how==="sup"){
