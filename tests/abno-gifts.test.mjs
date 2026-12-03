@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 for (const file of ['index.html','preview.html']) {
-  test(file+' 환상체 기프트 개인별 지급',()=>{
+  test(file+' 환상체 기프트 의뢰당 한 명에게만 지급',()=>{
     const html=readFileSync(new URL('../public/'+file,import.meta.url),'utf8');
     const start=html.indexOf('const CHOICE_GIFTS'), end=html.indexOf('const overGift',start);
     assert.ok(start>=0&&end>start);
@@ -17,42 +17,19 @@ for (const file of ['index.html','preview.html']) {
     cx.roll=.02; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02,recipients),false);
     cx.roll=.019; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02,recipients),true);
     assert.equal(f1.gear.acc.gift.recipientId,1);
-    if(file==='preview.html'){
-      cx.roll=0;
-      cx.awardAbnoCompletion(a,q,S.fixers,{win:true,how:'ctrl'},recipients);
-      assert.equal(S.inventory.length,0);
-      assert.equal(f2.gear.acc.name,'old');
-      const fresh=new Set();
-      cx.awardAbnoCompletion(a,q,[f2,f1],{win:true,how:'sup',rage:true,battle:[{f:f2,fought:true}]},fresh);
-      assert.deepEqual([...fresh],[2]);
-      assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2]);
-      const encounter=readFileSync(new URL('../public/abnormality-management-preview/encounter.js',import.meta.url),'utf8');
-      assert.match(encounter,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,giftRecipients,say\)/);
-      return;
-    }
-    assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02,recipients),false);
-    const control={win:true,how:'ctrl'};
-    cx.roll=.10; cx.awardAbnoCompletion(a,q,S.fixers,control,recipients);
+    cx.roll=0;
+    cx.awardAbnoCompletion(a,q,S.fixers,{win:true,how:'ctrl'},recipients);
     assert.equal(S.inventory.length,0);
-    cx.roll=.099; cx.awardAbnoCompletion(a,q,S.fixers,control,recipients);
-    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2]);
-    assert.equal(S.inventory[0].name,f1.gear.acc.name);
-    const suppression={win:true,how:'sup',rage:true,battle:[{f:f1,fought:true},{f:f2,fought:false}]};
-    cx.roll=.01; cx.awardAbnoCompletion(a,q,[f1],suppression,new Set());
-    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2,1]);
-    cx.awardAbnoCompletion(a,q,S.fixers,suppression,new Set());
-    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2,1,1,2]);
-    const rolls=[.10,.039];
-    cx.Math.random=()=>rolls.shift();
-    cx.awardAbnoCompletion(a,q,[f1],suppression,new Set());
-    assert.equal(S.inventory.at(-1).gift.recipientId,1);
-    assert.equal(rolls.length,0);
-    cx.Math.random=()=>.01;
-    cx.awardAbnoCompletion({...a,risk:'죄종'},q,S.fixers,suppression,new Set());
-    cx.awardAbnoCompletion(a,q,S.fixers,{win:false,how:'ctrl'},new Set());
-    assert.equal(S.inventory.length,5);
     assert.equal(f2.gear.acc.name,'old');
-    assert.match(html,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,giftRecipients,say\)/);
+    const fresh=new Set();
+    cx.awardAbnoCompletion(a,q,[f2,f1],{win:true,how:'sup',rage:true,battle:[{f:f2,fought:true}]},fresh);
+    assert.deepEqual([...fresh],[2]);
+    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2]);
+    cx.awardAbnoCompletion({...a,risk:'죄종'},q,S.fixers,{win:true,how:'sup'},new Set());
+    cx.awardAbnoCompletion(a,q,S.fixers,{win:false,how:'ctrl'},new Set());
+    assert.equal(S.inventory.length,1);
+    const encounter=readFileSync(new URL('../public/abnormality-management-preview/encounter.js',import.meta.url),'utf8');
+    assert.match(encounter,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,giftRecipients,say\)/);
     assert.match(html,/runMinigames\(q, team, giftRecipients\)/);
     assert.match(html,/awardAbnoCompletion\(A,q,team,abnoR,giftRecipients/);
     assert.doesNotMatch(html,/const GIFT_P =/);

@@ -13,7 +13,8 @@ function section(before,after){
 }
 test('운영 버전과 업데이트 내역의 버전 형식',()=>{
   assert.match(game,/const VERSION = "v\.a\d+(?:\.\d+)+";/i);
-  assert.match(game,/const CHANGELOG = \[\s*\["v\.a\d+(?:\.\d+)+"/i);
+  const current=game.match(/const VERSION = "([^"]+)";/)[1];
+  assert.equal(game.match(/const CHANGELOG = \[\s*\["([^"]+)"/i)[1],current);
 });
 for(const [file,html] of [['index.html',production],['preview.html',preview]]){
   test(`${file} 인라인 자바스크립트 문법`,()=>{
@@ -176,7 +177,8 @@ test('5인 미니게임 시험 및 마탄 설명',()=>{
 });
 test('세계관: 죄종과 환상체의 의뢰 표시 분리',()=>{
   assert.match(game,/const requestDisplayKind = q =>/);
-  assert.match(game,/a\.risk==="죄종"\?"죄종 조우":"환상체 의뢰"/);
+  const encounter=readFileSync(new URL("../public/abnormality-management-preview/encounter.js",import.meta.url),"utf8");
+  assert.match(encounter,/a\.risk==="죄종"\?"죄종 조우":"환상체 의뢰"/);
 });
 test('자동 출동과 의뢰 카드 성공률 동일',()=>{
   assert.match(game,/function autoRate\(team, q\)\{ return rate\(team,q\)/);
@@ -306,12 +308,18 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
 
 test('동료 루트는 미리보기에만 있고 전투 본체와 수색은 양쪽에서 같다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
-  for(const [first,last] of [['function mgCombat(ctx)','function mgTrack(ctx)'],['function mgSearch(ctx)','const WORK_GAIN']]){
-    const expected=section(first,last);
-    const normalized=previewGame
-      .replace(/^.* \/\/ preview-ruins-hook\n/gm,'')
-      .replace(/-\(q\.previewRuins\?\.spores\?\.\[p\.f\.id\]\?3:0\)\/\* preview-ruins-hook \*\//g,'');
-    assert.ok(normalized.includes(expected),first);
+  for(const [first,last] of [
+    ['function mgCombat(ctx)','function mgTrack(ctx)'],
+    ['function mgSearch(ctx)','const WORK_GAIN'],
+    ['function ruinsWorkBase(','function ruinsInjury(']
+  ]){
+    assert.ok(previewGame.includes(section(first,last)),first);
+  }
+  for(const asset of ['data','engine','battle','encounter']){
+    const path='/abnormality-management-preview/'+asset+'.js';
+    const script=production.match(new RegExp('<script src="('+path+'[^"]*)"></script>'));
+    assert.ok(script,asset);
+    assert.ok(preview.includes(script[0]),asset);
   }
   assert.match(preview,/const VERSION = "v.a7.1.0";/);
   assert.match(preview,/<script src="\/story-preview\/companions.js"><\/script>/);
