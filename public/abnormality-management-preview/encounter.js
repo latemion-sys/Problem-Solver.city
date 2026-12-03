@@ -1,6 +1,9 @@
 async function mgAbno(ctx){
   const outcome=await observeAbnormality(ctx);
-  if(!outcome.combatEntry)return outcome;
+  if(!outcome.combatEntry){
+    for(const f of outcome.fxOut?.lakeSleepers||[])if(S?.fixers.includes(f))await wellcheersVoyage(f);
+    return outcome;
+  }
   try{
     const result=await runPreviewAbnormalityCombat(outcome.combatEntry);
     return outcome.settleCombat(result);
@@ -132,7 +135,7 @@ function observeAbnormality(ctx){
       if(!f || benched(f) || blessedF(f) || f.hp<=0) return false;
       const chance = abnoChoiceChance(power(f,[stat]),q.req);
       const hp = Math.floor(f.hpMax*0.05), mp = Math.floor(f.mpMax*0.05);
-      const rewards=giftRecipients.has(f.id)?[]:pendingChoiceGifts(a);
+      const rewards=giftRecipients.size?[]:pendingChoiceGifts(a);
       const scene = `<div class="aleph-scene"><b>${esc(shown)}</b><p>${esc(G.sign?.txt || a.look)}</p><p>${esc(f.name)} · ${ATTR_NAME[stat]} ${power(f,[stat])} · 성공 ${chance}%</p></div>`;
       G.choiceShown = true;
       offer([
@@ -202,30 +205,24 @@ function observeAbnormality(ctx){
       if(G.ctr <= 0) return doom(f, "더 이상 참지 못했다");
       menu(); }
     // 뚜껑 따인 웰치어스: 포도맛 보라색 캔은 대호수로 이어진다.
-    function offerSoda(f, k, bad){
-      const kind = k==="str" ? "체리" : k==="agi" ? "오리지널" : "포도";
-      const toLake = kind==="포도" && a.id==="wellcheers" && G.purpleCount>1 && !G.lakeDrank && Boolean(window.OfficeLake);
-      say(`새우 일꾼이 ${esc(f.name)}에게 <b>${toLake ? "포도맛 보라색 캔" : kind+"맛 탄산수"}</b>${toLake ? "을" : "를"} 건넸다.${bad ? ` <span class="muted">자판기 불빛이 조금 어둡다.</span>` : ""}`);
-      const hint = toLake ? "캔 안에서 파도 소리가 난다" : (kind==="포도" ? "체력·정신력" : kind==="체리" ? "체력" : "정신력")+"을 조금 회복한다";
-      m.ctrl.innerHTML = `<div class="pk-moves"><button data-sd="1"><b>마신다</b><small>${hint}</small></button><button data-sd="0"><b>거절한다</b><small>캔을 돌려주면 일꾼들이 서운해한다</small></button></div>`;
-      G.soda = {f, kind, bad, toLake}; }
-    async function drinkSoda(yes){ const {f, kind, bad, toLake} = G.soda; G.soda = null;
-      if(!yes){ G.mood = Math.max(0, G.mood - 4); say(`${esc(jo(f.name,"이"))} 캔을 돌려주었다. (기분 -4)`); return menu(); }
-      if(toLake){
-        G.lakeDrank = true;
-        G.lake = m.bg.inert = true;
-        m.ctrl.innerHTML = "";
-        let returned;
-        try { returned = await wellcheersVoyage(f); }
-        finally { G.lake = m.bg.inert = false; }
-        say(returned ? `${esc(jo(f.name,"이"))} 호수 세 곳을 건너 자판기 앞으로 돌아왔다.`
-                     : `${esc(jo(f.name,"이"))} 골목에서 깨어났다. 뱃멀미로 내일 하루는 출동 불가.`);
-        return menu();
-      }
-      if(bad){ const v = abPenalty(a, Math.floor(f.mpMax*0.03)); f.mp = Math.max(0, f.mp - v); say(`<span style="color:#e0c64a">${esc(jo(f.name,"이"))} 캔을 비운 뒤 잠깐 졸았다. 멀리서 파도 소리와 갈매기 울음소리가 들려오는 듯했으나 이내 사라졌다.</span> (정신력 -${v})`); return menu(); }
-      const h = kind!=="오리지널" ? Math.floor(f.hpMax*(kind==="체리" ? 0.15 : 0.08)) : 0, v = kind!=="체리" ? Math.floor(f.mpMax*(kind==="오리지널" ? 0.15 : 0.08)) : 0;
-      f.hp = Math.min(f.hpMax, f.hp + h); f.mp = Math.min(f.mpMax, f.mp + v);
-      say(`<span style="color:#8fd6a0">톡 쏘는 ${kind}맛.</span> ${esc(f.name)}${h ? ` 체력 +${h}` : ""}${v ? ` 정신력 +${v}` : ""}`); if(!settle(f))menu(); }
+    function offerSoda(f,k,bad){
+      const kind=k==="str"?"체리":k==="agi"?"오리지널":"포도";
+      say(`새우 일꾼이 ${esc(f.name)}에게 <b>${kind}맛 탄산수</b>를 건넸다.`);
+      m.ctrl.innerHTML='<div class="pk-moves"><button data-sd="1"><b>마신다</b></button><button data-sd="0"><b>반환한다</b></button></div>';
+      G.soda={f,kind,bad};
+    }
+    function drinkSoda(yes){
+      const {f,kind,bad}=G.soda;
+      G.soda=null;
+      if(yes&&!bad){
+        const drank=PreviewManagement.drinkSoda(G,f,kind);
+        if(drank.sleep)say(`${esc(f.name)}이(가) 잠들었다. 이번 조우에서는 더 행동할 수 없다.`);
+        else say(`${esc(f.name)} · 체력 +${drank.hp} · 정신력 +${drank.mp}`);
+      }else if(!yes)say(`${esc(f.name)}이(가) 캔을 돌려주었다.`);
+      if(settle(f))return;
+      if(!freeT().length)return end({win:false,score:0,dead:G.dead},"아무도 더는 행동할 수 없다");
+      menu();
+    }
     function doom(f, why, D){ D = D || a.doom; G.state = "out"; G.shake = 18; G.flash = 1; m.ctrl.innerHTML = "";
       if(D && D.maim && f) maimOf(f);
       say(`<b style="color:#ff8a7a">${why ? esc(why)+" — " : ""}${esc(D ? D.t : "재앙이 일어났다")}</b><br><span class="muted">${a.noFight ? "이 환상체와는 싸울 수 없다 — 의뢰 실패" : "의뢰 실패"}</span>`);
@@ -248,7 +245,7 @@ function observeAbnormality(ctx){
       if(!freeT().length)return previewFailure(f);
       if(out.force)return retreatAleph();
       if(G.ctr<=0)return previewFailure(f);
-      if(out.valid&&a.id==="wellcheers"){ if(k==="tec"||k==="wil")G.purpleCount=(G.purpleCount||0)+1;return offerSoda(f,k,false); }
+      if(out.valid&&a.id==="wellcheers")return offerSoda(f,k,false);
       if(out.valid&&a.id==="blackwater"&&k==="tec")return offerDrink(f);
       if(out.valid&&a.id==="apple")return offerApple(f);
       if(!settle(f))menu();
@@ -493,6 +490,7 @@ function observeAbnormality(ctx){
     }
     m.quit.onclick = ()=>{ if(aleph) return retreatAleph(); if(G.done||G.fighting||G.breaching||G.lake) return; G.done = true; cancelAnimationFrame(raf); m.close(); resolve({win:false, score:0, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin, fxOut:G.out}); };
     const lead = a.risk==="ALEPH" ? 5300 : 0; if(lead) alephIntro(shown);
+    if(a.id==="littlered")for(const f of ctx.team)(f.ab||={}).metRedRidingHood=S.day;
     let intro = abnoMeetFx(a, ctx.team, G);
     // 조우하는 순간: 고요한 오케스트라의 첫 음 · 푸른 별의 맥박
     // 첫 음과 맥박은 정신력 피해만 준다. 이후에는 현장에서 행동을 고른다.

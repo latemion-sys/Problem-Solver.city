@@ -304,11 +304,14 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
   assert.match(game,/else if\(sel.length < partyMax\(q\)\)/);
 });
 
-test('동료 루트는 미리보기에만 있고 전투와 수색 게임은 양쪽에서 같다',()=>{
+test('동료 루트는 미리보기에만 있고 전투 본체와 수색은 양쪽에서 같다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
   for(const [first,last] of [['function mgCombat(ctx)','function mgTrack(ctx)'],['function mgSearch(ctx)','const WORK_GAIN']]){
     const expected=section(first,last);
-    assert.ok(previewGame.includes(expected),first);
+    const normalized=previewGame
+      .replace(/^.* \/\/ preview-ruins-hook\n/gm,'')
+      .replace(/-\(q\.previewRuins\?\.spores\?\.\[p\.f\.id\]\?3:0\)\/\* preview-ruins-hook \*\//g,'');
+    assert.ok(normalized.includes(expected),first);
   }
   assert.match(preview,/const VERSION = "v.a7.1.0";/);
   assert.match(preview,/<script src="\/story-preview\/companions.js"><\/script>/);

@@ -17,6 +17,19 @@ for (const file of ['index.html','preview.html']) {
     cx.roll=.02; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02,recipients),false);
     cx.roll=.019; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02,recipients),true);
     assert.equal(f1.gear.acc.gift.recipientId,1);
+    if(file==='preview.html'){
+      cx.roll=0;
+      cx.awardAbnoCompletion(a,q,S.fixers,{win:true,how:'ctrl'},recipients);
+      assert.equal(S.inventory.length,0);
+      assert.equal(f2.gear.acc.name,'old');
+      const fresh=new Set();
+      cx.awardAbnoCompletion(a,q,[f2,f1],{win:true,how:'sup',rage:true,battle:[{f:f2,fought:true}]},fresh);
+      assert.deepEqual([...fresh],[2]);
+      assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2]);
+      const encounter=readFileSync(new URL('../public/abnormality-management-preview/encounter.js',import.meta.url),'utf8');
+      assert.match(encounter,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,giftRecipients,say\)/);
+      return;
+    }
     assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02,recipients),false);
     const control={win:true,how:'ctrl'};
     cx.roll=.10; cx.awardAbnoCompletion(a,q,S.fixers,control,recipients);

@@ -1677,9 +1677,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 </script>
 <script src="/story-preview/companions.js"></script>
 <script src="/abnormality-management-preview/data.js"></script>
-<script src="/abnormality-management-preview/engine.js?rev=management74-1"></script>
-<script src="/abnormality-management-preview/battle.js"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=management74-1"></script>
+<script src="/abnormality-management-preview/engine.js?rev=management74-2"></script>
+<script src="/abnormality-management-preview/battle.js?rev=management74-2"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=management74-2"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
@@ -7150,6 +7150,7 @@ function mgCombat(ctx){
     // 사건 전용 미니게임을 잘 해냈으면 상대가 지친 채로 싸움이 시작된다(최대 25%)
     const storyEdge = q.__edge ? Math.round(foe.max*0.25*clamp(q.__edge,0,1)) : 0; if(storyEdge){ foe.hp = Math.max(1, foe.hp - storyEdge); foe.shownHp = foe.hp; } delete q.__edge;
     foe.baseDamage = foeDmgValue(q,AB,DF,g0);
+    if(q.previewRuins?.blocked?.length&&AB.id==="ruin-meltinglove")foe.baseDamage=Math.round(foe.baseDamage*(1+q.previewRuins.blocked.length*.1)); // preview-ruins-hook
     if(AB?.ruinsWork?.enemyDmg)foe.baseDamage=Math.round(foe.baseDamage*(100+AB.ruinsWork.enemyDmg)/100);
     if(q.boss && BOSS_DEF[q.boss]) foe.baseDamage = Math.round(foe.baseDamage*(BOSS_DEF[q.boss].dmgK||1.1));
     if(q.boss==="forgotten"){foe.forgottenCount=Math.max(1,Number(q.forgottenCount)||1);foe.skills.forEach(k=>k.cp+=foe.forgottenCount);}
@@ -7457,16 +7458,17 @@ function mgCombat(ctx){
       const c = MANG_MP[me.mangLive], no = used || f.mp-c<SHIN_SP_MIN;
       return `<button data-sk="4" class="pk-shin" ${no?"disabled":""}><b>무기에 망(望)을 감는다</b><small>추가 행동 — 턴을 쓰지 않는다 · 망 ${me.mangLive} → ${me.mangLive+1} · 위력 +1 · 고정 피해 +1 · 매 턴 정신력 추가 -3 · 사용 정신력 -${c}${used?"<br>이번 턴에는 이미 썼다":f.mp-c<SHIN_SP_MIN?"<br>망을 감으면 정신력이 15 미만이 된다":""}</small></button>`; }
     // 환상체 고유 기믹: 현재 전투원의 행동으로 대응 · 놓치면 턴 종료 시 피해
-    const PBR=AB&&!AB.kill?PreviewBattle[AB.id]:null;const FSG=AB&&!AB.kill&&(!AB.possessed||AB.id==="redshoes")?(PBR?{missT:PBR.cue,okT:"추가 공격을 막았다"}:((signOf(AB)||{}).rage||null)):null;const BGMK=FSG&&(PBR?{card:PBR.card,apply:()=>{}}:AB_BATTLE_ACTION[AB.id]); foe.signLast = 0; let lastAbMove=null;
+    const ruinsSign=q.previewRuins&&PreviewRuinsCombat.sign(AB?.id); // preview-ruins-hook
+    const FSG = AB && !AB.kill && (!AB.possessed || AB.id==="redshoes") ? ((signOf(AB)||{}).rage || null) : null; const BGMK=FSG&&AB_BATTLE_ACTION[AB.id]; foe.signLast = 0; let lastAbMove=null;
     const orchestra = AB?.id==="orchestra", aleph = AB?.risk==="ALEPH";
     const signScheduled=t=>!!BGMK&&(AB.movement?(orchestra ? [4,8,12,16,17].includes((t-1)%17+1) : orchestraStage(t)===4):t%3===2);
 
     // 표시, 손패 보정, 실제 판정이 하나의 대응 카드를 공유한다.
     function battleResponseCard(t,me,sign=true){
+      if(ruinsSign&&t%3===2)return ruinsSign.card; // preview-ruins-hook
       if(!AB)return null;
       let card=BGMK?.card??null;
-      if(PBR){if(PBR.alternate)card=lastAbMove?.si===0?6:0;}
-      else if(AB.movement)card=[7,6,0,6,1][orchestraStage(t)];
+      if(AB.movement)card=[7,6,0,6,1][orchestraStage(t)];
       else if(AB.id==="nails")card=[1,7,7,1,6][t%5];
       else if(AB.id==="brokenlance")card=me.hp<me.max*.5?1:7;
       else if(AB.id==="bloodtear")card=me.hp<=me.max*.4?1:6;
@@ -7482,7 +7484,7 @@ function mgCombat(ctx){
     function battleSignTell(t,me=party[act],sign=true){
       const card=battleResponseCard(t,me,sign);
       if(card===null)return "";
-      if(PBR)return PBR.cue;
+      if(ruinsSign&&t%3===2)return ruinsSign.cue; // preview-ruins-hook
       if(aleph && sign){
         const {sp,hp} = signMissDamage(t);
         return `${responseLabel(card)}${card===1?"":" 카드"} 사용. 놓치면 전원 ${[sp&&`정신력 최대 -${sp}`,hp&&`체력 최대 -${hp}`].filter(Boolean).join(" · ")}. 알맞은 카드를 내면 합에서 져도 징후 피해는 막는다.`;
@@ -7502,13 +7504,13 @@ function mgCombat(ctx){
       return {sp:miss(FSG?.sp),hp:miss(FSG?.hp)};
     }
     function foeSignMiss(){ if(!FSG || !foe.sign || foe.hp<=0) return ""; foe.sign = false;
-      if(PBR){const targets=PBR.current?[party[act]]:party;for(const p of targets){if(!p||p.hp<=0)continue;if(PBR.hp)p.hp=Math.max(0,p.hp-Math.floor(p.max*PBR.hp/100));if(PBR.mp){p.f.mp=Math.max(0,p.f.mp-Math.floor(p.f.mpMax*PBR.mp/100));const old=p.sp;p.sp=clamp(old-Math.round(30*PBR.mp/100),-45,45);p.spStart+=p.sp-old;}}return `<b style="color:#ff8a7a">징후를 놓쳤다 — ${esc(PBR.cue)}</b>`;}
       const {sp,hp} = signMissDamage(turn);
       party.forEach(p=>{ if(p.hp<=0) return; const fb = fullBody(p.f); if(sp) p.sp = clamp(p.sp - shinDamage(p,sp - (fb?1:0)), -45, 45); if(hp) p.hp = Math.max(0, p.hp - shinDamage(p,Math.max(1, Math.round(hp*(1-redHP(p.f)*0.5))) + (fb?1:0))); });
       return `<b style="color:#ff8a7a">징후를 놓쳤다 — ${esc(FSG.missT)}</b>${sp ? ` (모두 정신력 -${sp})` : ""}${hp ? ` (모두 체력 -${hp})` : ""}`; }
     function foeSignAction(si,me,won,total,def,before=me){if(si===8) si=1; const guard=si===1||(si===2&&def),hit=!!won&&total>0&&!guard&&si!==3;
       const data={si,me,hit,guard,last:lastAbMove,total,foe,party,turn,isBasic,techReady,before};lastAbMove={si,me};
-      if(!BGMK||!foe.sign||foe.hp<=0||si!==before.requiredCard||(si!==1&&!hit&&(PBR||!aleph)))return "";
+      if(ruinsSign&&turn%3===2&&hit&&si===ruinsSign.card&&PreviewRuinsCombat.respond(AB.id,q.previewRuins,me,party))return "징후 파훼"; // preview-ruins-hook
+      if(!BGMK||!foe.sign||foe.hp<=0||si!==before.requiredCard||(si!==1&&!hit&&!aleph))return "";
       foe.sign=false;if(FSG.cost)me.hp=Math.max(1,me.hp-abPenalty(AB,FSG.cost));BGMK.apply(data);
       return `<span style="color:#8fd6a0">징후 파훼 — ${esc(FSG.okT)}</span>`;
     }
@@ -7543,6 +7545,7 @@ function mgCombat(ctx){
     function deckOf(me){return me.deck||(me.deck={draw:shuffleDeck(NORMAL_ATTACK_DECK.map((sk,id)=>({sk,id}))),discard:[],hand:[],held:null,carry:null,turn:0});}
     function requiredCard(me){
       if(!AB)return null;
+      if(ruinsSign&&turn%3===2)return ruinsSign.card; // preview-ruins-hook
       if(foe.sign&&BGMK)return battleResponseCard(turn,me);
       if(AB.enrage&&!foe.enraged)return 1;
       if(AB.movement)return battleResponseCard(turn,me,false);
@@ -7552,6 +7555,7 @@ function mgCombat(ctx){
     function abResponseLine(me){
       if(!AB)return "";
       let hint="";
+      if(ruinsSign&&(turn%3===1||turn%3===2))hint=ruinsSign.cue; // preview-ruins-hook
       if(foe.sign&&BGMK)hint="현재 징후 파훼: "+battleSignTell(turn,me);
       else if(AB.enrage&&!foe.enraged)hint="대응: 방어 칸의 행동을 사용하고 4턴까지 공격하지 않는다.";
       else if(orchestra && signScheduled(turn+1))hint="다음 턴 악장 마감 예고: "+battleSignTell(turn+1,me);
@@ -7998,10 +8002,11 @@ function mgCombat(ctx){
       closeHands();
       // 턴이 끝날 때: 화상이 타오르고, 재생이 상처를 메우고, 보호막이 다시 선다
       const tk = tick ? [tick] : [];
+      if(ruinsSign)PreviewRuinsCombat.turnEnd(AB.id,q.previewRuins,foe,party,party[act],turn,tk); // preview-ruins-hook
       const heldFoe=signatureMarkTurnEnd(foe,tk);
       keywordBurn(foe,tk); party.forEach(p=>keywordBurn(p,tk,shinDamage));
       { const sm = foeSignMiss(); if(sm) tk.push(sm); } if(BOSS) tk.push(...BOSS.turnEnd());
-      party.forEach(p=>{ if(p.hp<=0) return; if(p.sp2==="regen" && p.hp < p.max){ p.hp = Math.min(p.max, p.hp + 6); tk.push(`재생 — ${esc(p.name)}의 상처가 아문다`); } p.shield = Math.floor(Math.min(30,p.shield||0)/2); });
+      party.forEach(p=>{ if(p.hp<=0) return; if(p.sp2==="regen" && p.hp < p.max){ p.hp = Math.min(p.max, p.hp + 6-(q.previewRuins?.spores?.[p.f.id]?3:0)/* preview-ruins-hook */); tk.push(`재생 — ${esc(p.name)}의 상처가 아문다`); } p.shield = Math.floor(Math.min(30,p.shield||0)/2); });
       foe.shield=Math.floor(Math.min(30,foe.shield||0)/2);
       if(AB && AB.aoe && turn % AB.aoe === 0 && foe.hp > 0){ const hung = [];
         party.forEach(p=>{ if(p.hp<=0) return; let d = Math.max(4, Math.round(26*(1-redHP(p.f)))); if(isBlessed(p)) d = Math.round(d*0.5); p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,d))); if(p.hp<=0){ p.death = "hanged"; hung.push(p.name); } });
@@ -9835,7 +9840,7 @@ function makeGift(a, how, grade){ if(!a.gifts) return null; const id = String(a.
   return Object.assign({slot:"acc", name:G.n, gift:{abno:a.vid, from:a.n, kind: how==="ctrl" ? "통제" : "제압", grade}, giftV2:GIFT_V}, giftStats(a, G));  }
 // 도감 개방과 무관하게 실제 수행자에게 각각 독립 판정한다.
 function grantAbnoGift(a, how, q, f, chance, giftRecipients, emit){
-  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || giftRecipients.has(f.id)) return false;
+  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || giftRecipients.size>0) return false;
   if(!(Math.random() < chance || window.__forceGift)) return false;
   const g = makeGift(a, how, q.grade); if(!g) return false;
   g.gift.recipientId = f.id; g.gift.recipientName = f.name;
@@ -9850,7 +9855,7 @@ function grantAbnoGift(a, how, q, f, chance, giftRecipients, emit){
   return true;
 }
 function grantChoiceGift(a,q,f,giftRecipients,emit){
-  if(giftRecipients.has(f.id)) return;
+  if(giftRecipients.size>0 || !S?.fixers.includes(f)) return;
   const rewards=pendingChoiceGifts(a);
   if(!rewards.length) return;
   if(Math.random()>=AB_GIFT_RATE.choice){
@@ -17959,9 +17964,26 @@ async function ruinsAbnormality(foe,team,recipients){
   const a=abnoOf(foe), work=a.ruinsWork;
   const outcome=await manageRuinsAbnormality(foe,team,recipients,a,work);
   if(!outcome.combatEntry)return outcome;
-  const combatFoe={...foe,foe:outcome.opponent};
+  const state=outcome.state;
+  const combatFoe={...foe,foe:outcome.opponent,previewRuins:state};
+  const active=state?team.filter(f=>!state.blocked.includes(f.id)):team;
+  if(!active.length){
+    if(state)await settlePreviewRuinsCombat(a,team,state,false);
+    return {win:false,battle:[],worked:true};
+  }
   await alertBox(work?"격리 실패":"조우",`<b>${esc(combatFoe.foe)}</b> 제압에 돌입한다.`);
-  const r=await runPreviewAbnormalityCombat({kind:"ruins",q:combatFoe,team,idx:1,total:1});
+  const r=await runPreviewAbnormalityCombat({kind:"ruins",q:combatFoe,team:active,idx:1,total:1});
+  if(state){
+    if(a.id==="ruin-meltinglove")r.battle=(r.battle||[]).filter(b=>!state.blocked.includes(b.f.id));
+    if(a.id==="ruin-queenbee")for(const b of r.battle||[]){
+      if(!b.death||!team.includes(b.f))continue;
+      await abnoLose(b.f,"사망","일벌 제압 도중 돌아오지 못했다");
+      if(!S||S.over)return {win:false,battle:[],worked:true};
+      team.splice(team.indexOf(b.f),1);
+    }
+    await settlePreviewRuinsCombat(a,team,state,r.win);
+    if(!S||S.over)return {win:false,battle:[],worked:true};
+  }
   if(r.win){
     codexNote(a.vid,"sup");
     const lines=[];
@@ -17983,12 +18005,16 @@ async function manageRuinsAbnormality(foe,team,recipients,a,work){
   }
   while(G.ctr>0&&team.length){
     const available=team.filter(f=>f.id!==G.frozen&&!G.swallowed.includes(f.id)&&!G.bench.includes(f.id));
-    if(!available.length)return {win:false,battle:[],worked:true};
+    if(!available.length){
+      if(a.id==="ruin-badwolf")await settlePreviewRuinsCombat(a,team,{blocked:G.swallowed},false);
+      return {win:false,battle:[],worked:true};
+    }
     const options=WORKS.map(({k,n})=>{
       const actor=available.reduce((best,f)=>power(f,[k])>power(best,[k])?f:best);
       const base=ruinsWorkBase(a,k);
       const stat=power(actor,[k]);
-      const chance=clamp(Math.round(base+20*(stat/Math.max(1,foe.req)-1)),15,95);
+      const bonus=a.id==="ruin-meltinglove"&&G.marked===actor.id?10:0;
+      const chance=clamp(Math.round(base+20*(stat/Math.max(1,foe.req)-1))+bonus,15,95);
       return {t:`${n} 행동 · ${actor.name}${seen>=3?` (${chance}%)`:""}`,v:{actor,k,chance,base,stat}};
     });
     const cue=PreviewManagement.ruinsCue(a,G);
@@ -18012,6 +18038,24 @@ async function manageRuinsAbnormality(foe,team,recipients,a,work){
     const out=PreviewManagement.step({id:a.id,G,f,k,prev:G.last,team,day:S.day,level,sign:Boolean(cue),passed:Math.random()<chance/100,repeat:G.prevWork===k,req:foe.req,stat:key=>power(f,[key]),armored:!!aGear(f),gain:Math.round(WORK_GAIN[level]*clamp(.55+.45*ratio,.5,1.3))});
     G.last=f.id;G.prevWork=k;
     if(out.fatal)f.hp=0;
+    if(a.id==="ruin-singmachine"){
+      const vulnerable=member=>power(member,["str"])>=foe.req*1.3||power(member,["tec"])<foe.req*.6;
+      const entranced=vulnerable(f)?f:G.ctr===0?team.find(vulnerable):null;
+      if(entranced){
+        const rescuer=(team.filter(x=>x!==entranced&&x.hp>0).sort((x,y)=>power(y,["wil"])-power(x,["wil"]))[0]||entranced);
+        const victim=G.ctr===0&&rescuer!==entranced?rescuer:entranced;
+        const resist=await modal("투입구로 향하는 해결사",`<p>${esc(entranced.name)}이(가) 음악에 매혹됐다.</p>`,[
+          {t:`${rescuer.name} · 의지로 ${rescuer===entranced?"저항한다":"구조한다"}`,v:true}
+        ]);
+        const chance=clamp(ruinsWorkBase(a,"wil")+20*(power(rescuer,["wil"])/Math.max(1,foe.req)-1),15,95);
+        if(resist&&Math.random()*100<chance)await alertBox("투입 저지","작업자가 음악의 영향에서 벗어났다.");
+        else victim.hp=0;
+      }
+    }
+    if(a.id==="ruin-badwolf"&&G.swallowed.length===team.length){
+      await settlePreviewRuinsCombat(a,team,{blocked:G.swallowed},false);
+      return {win:false,battle:[],worked:true};
+    }
     const rescueId=G.frozen??G.lostWorker;
     if(rescueId!=null&&!(a.id==="ruin-labyrinthos"&&G.ctr===0)){
       const victim=team.find(f=>f.id===rescueId);
@@ -18049,7 +18093,17 @@ async function manageRuinsAbnormality(foe,team,recipients,a,work){
     await alertBox(out.valid?"현장 작업 진행":"현장 작업 실패",esc(out.valid?a.like:rule.note||a.dislike));
   }
   if(a.noFight)return {win:true,battle:[],bypassed:true,worked:true};
-  return {combatEntry:true,opponent:a.id==="ruin-queenbee"?"여왕벌의 일벌":foe.foe};
+  const state=PreviewRuinsCombat.prepare(a.id,G,team);
+  return {combatEntry:true,opponent:a.id==="ruin-queenbee"?"여왕벌의 일벌":foe.foe,state};
+}
+async function settlePreviewRuinsCombat(a,team,state,won){
+  if(won||!["ruin-badwolf","ruin-meltinglove"].includes(a.id))return;
+  for(const f of team.slice()){
+    if(!state.blocked.includes(f.id))continue;
+    await abnoLose(f,"실종",a.n+"의 격리 구역에서 돌아오지 못했다");
+    if(!S||S.over)return;
+    team.splice(team.indexOf(f),1);
+  }
 }
 function ruinsInjury(team,battle,floor,extra=0){
   for(const f of team){

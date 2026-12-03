@@ -113,6 +113,7 @@ const PreviewManagement=(()=>{
    "ruin-cyclopsvillage":c=>c.k!=="str",
    "ruin-meltinglove":c=>!(c.G.marked===c.f.id&&c.k==="wil"),
    "ruin-smilingmountain":atFullHp,
+   "ruin-badwolf":c=>c.f.ab?.metRedRidingHood!==c.day,
    "ruin-nineheads":c=>c.k!=="str",
    "ruin-hiddenvortex":signRules["ruin-hiddenvortex"],
    "ruin-typhondragon":signRules["ruin-typhondragon"]
@@ -279,8 +280,9 @@ const PreviewManagement=(()=>{
        else if(!valid&&k!==(G.thread?"wil":"tec"))G.lostWorker=f.id;
        break;
      case "ruin-meltinglove":
+       if(G.marked===f.id)heal(f,10);
        if(valid&&k!=="wil"&&G.marked==null)G.marked=f.id;
-       if(!valid&&c.sign||G.marked===prev&&f.id!==prev)G.infection[f.id]=(G.infection[f.id]||0)+1;
+       if(!valid&&c.sign||G.marked!=null&&(G.marked===prev&&f.id!==prev&&!(valid&&k==="wil")||G.marked===f.id&&prev!=null&&prev!==f.id))G.infection[f.id]=(G.infection[f.id]||0)+1;
        if(G.infection[f.id]>=2&&!G.bench.includes(f.id))G.bench.push(f.id);
        break;
      case "ruin-hiddenvortex":
@@ -319,6 +321,7 @@ const PreviewManagement=(()=>{
  return {valid,fatal,force};
  }
  function ruinsCue(a,G){
+   if(a.id==="ruin-meltinglove"&&G.turn===0)return "";
    const phase=G.turn%2;
    if(a.id==="ruin-hiddenvortex")return phase?"물이 거꾸로 솟구친다.":"발밑의 물이 사라진다.";
    if(a.id==="ruin-typhondragon")return phase?"뱀 머리들이 울고 열기가 밀려든다.":"검은 날개가 접히고 바람이 빨려 들어간다.";
@@ -336,5 +339,16 @@ const PreviewManagement=(()=>{
      case "ruin-icequeen":if(G.frozen!=null)G.missing=[G.frozen];break;
    }
  }
- return Object.freeze({rules,choices,damage,step,ruinsCue,ruinsFailure});
+ function drinkSoda(G,f,kind){
+   if(kind==="포도"&&(G.purpleCount=(G.purpleCount||0)+1)>1){
+     if(!G.bench.includes(f.id))G.bench.push(f.id);
+     (G.out.lakeSleepers||=[]).push(f);
+     return {sleep:true};
+   }
+   const hp=Math.min(f.hpMax-f.hp,Math.floor(f.hpMax*(kind==="체리"?.15:kind==="포도"?.08:0)));
+   const mp=Math.min(f.mpMax-f.mp,Math.floor(f.mpMax*(kind==="오리지널"?.15:kind==="포도"?.08:0)));
+   f.hp+=hp;f.mp+=mp;
+   return {hp,mp,sleep:false};
+ }
+ return Object.freeze({rules,choices,damage,step,ruinsCue,ruinsFailure,drinkSoda});
 })();

@@ -1,22 +1,64 @@
 "use strict";
-// 새 징후의 카드 및 피해만 연결한다. 합, 손패 추첨과 일반 공격 계산은 본체가 맡는다.
-const PreviewBattle=Object.freeze({
- carousel:{card:6,hp:12,cue:"목마가 몸을 뒤로 젖혔다."},
- flyingfish:{card:0,hp:10,cue:"날치가 궤도를 바꾼다.",alternate:true},
- mothwedding:{card:1,mp:12,cue:"나방 떼가 한곳에 모인다."},
- echo:{card:1,mp:12,cue:"머릿속의 울림이 높아진다."},
- greenboots:{card:6,hp:12,cue:"장화의 행진 속도가 빨라진다."},
- knight:{card:1,mp:15,cue:"기사의 검이 한곳으로 모인다."},
- littlered:{card:7,hp:15,cue:"용병이 탄창을 갈아 끼운다."},
- onegram:{card:6,hp:15,cue:"저울이 한쪽으로 기운다."},
- dosan:{card:1,hp:15,cue:"발밑에서 칼날이 솟는다."},
- bluestar:{card:1,mp:18,cue:"푸른 별이 크게 수축한다."},
- nothing:{card:1,hp:35,current:true,cue:"팔이 칼날 모양으로 변한다."},
- sun:{card:1,hp:18,cue:"태양이 구름 뒤에서 모습을 드러낸다."},
- "ruin-snowapple":{card:6,hp:12,cue:"덩굴이 발목을 향해 뻗는다."},
- "ruin-alriune":{card:0,mp:15,cue:"꽃잎이 한데 모인다."},
- "ruin-censored":{card:1,mp:20,cue:"필터 너머 형상이 달라진다."}
-});
+// Only states explicitly handed off by the management encounter affect these battles.
+const PreviewRuinsCombat=(()=>{
+  const signs={
+    "ruin-queenbee":{card:7,cue:"일벌이 포자를 털어 내려고 한다."},
+    "ruin-badwolf":{card:7,cue:"늑대가 숨을 깊게 들이마신다."},
+    "ruin-meltinglove":{card:6,cue:"점액이 동료에게 번지려 한다."}
+  };
+  function prepare(id,G,team){
+    if(id==="ruin-queenbee")return {
+      blocked:[],spores:Object.fromEntries(team.map(f=>[f.id,Math.min(2,(G.spores[f.id]||0)+1)])),fallen:new Set()
+    };
+    if(id==="ruin-badwolf")return {blocked:G.swallowed.slice()};
+    if(id==="ruin-meltinglove")return {blocked:G.bench.slice(),infection:{...G.infection}};
+    return undefined;
+  }
+  function respond(id,state,me,party){
+    if(state.responded)return false;
+    state.responded=true;
+    if(id==="ruin-queenbee")state.spores[me.f.id]=Math.max(0,(state.spores[me.f.id]||0)-1);
+    if(id==="ruin-badwolf")state.blocked.shift();
+    if(id==="ruin-meltinglove")for(const p of party){
+      const n=state.infection[p.f.id]||0;
+      if(n<2)state.infection[p.f.id]=Math.max(0,n-1);
+    }
+    return true;
+  }
+  function turnEnd(id,state,foe,party,active,turn,notes){
+    if(turn%3===2&&!state.responded){
+      if(id==="ruin-queenbee")for(const p of party){
+        if(p.hp>0)state.spores[p.f.id]=Math.min(2,(state.spores[p.f.id]||0)+1);
+      }
+      if(id==="ruin-badwolf"&&active?.hp>0)active.hp=Math.max(0,active.hp-Math.floor(active.max*.20));
+      if(id==="ruin-meltinglove")for(const p of party){
+        if(p.hp<=0)continue;
+        const n=state.infection[p.f.id]||0;
+        if(n>=2)continue;
+        state.infection[p.f.id]=n+1;
+        if(n+1===2){
+          if(!state.blocked.includes(p.f.id))state.blocked.push(p.f.id);
+          p.hp=0;
+        }
+      }
+    }
+    state.responded=false;
+    if(id!=="ruin-queenbee")return;
+    for(const p of party){
+      const count=state.spores[p.f.id]||0;
+      if(p.hp>0&&count){
+        p.hp=Math.max(0,p.hp-Math.floor(p.max*count*.05));
+        if(p.hp===0)p.death="spores";
+        notes.push(`포자 — ${esc(p.name)} 체력 -${count*5}%`);
+      }
+      if(p.death&&!state.fallen.has(p.f.id)){
+        state.fallen.add(p.f.id);
+        if(foe.hp>0)foe.hp=Math.min(foe.max,foe.hp+Math.floor(foe.max*.2));
+      }
+    }
+  }
+  return Object.freeze({sign:id=>signs[id],prepare,respond,turnEnd});
+})();
 
 // Management passes an entry request. Combat constructs its own request and lineup.
 function runPreviewAbnormalityCombat(entry){
