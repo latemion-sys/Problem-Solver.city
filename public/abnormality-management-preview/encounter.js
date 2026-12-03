@@ -91,10 +91,10 @@ function observeAbnormality(ctx){
     const tagOf = f => benched(f) ? ` · ${a.fx==="frost" ? "얼어붙음" : a.fx==="tower" ? "탑을 짊어짐" : a.fx==="jade" ? "꿈에 빠짐" : a.fx==="erl" ? "정신을 놓음" : "행동 불가"}` : blessedF(f) ? " · 축복(행동 불가)" : flameOf(f) ? ` · ${["푸른","주황","붉은"][flameOf(f)-1]} 불꽃` : "";
     // 고유 기믹: 징후 → 대응(추가 행동) · 놓치면 카운터 -1
     const revised=PreviewManagement.rules[a.id]; const SG = signOf(a), WORKMK=AB_WORK_ACTION[a.id]; G.signLast = 0;
-    function signSpawn(force){ if(!SG || G.sign || G.done || G.state!=="calm") return;
+    function signSpawn(force){ if((!SG&&!revised) || G.sign || G.done || G.state!=="calm") return;
       if(!force && !(G.turn - G.signLast >= 3 || Math.random() < 0.45)) return;
-      const T = freeT().length ? freeT() : ctx.team, f = SG.target ? (T.find(x=>x.id===(a.id==="bluereception"?G.target:a.id==="spiral"?G.last:null))||pick(T)) : null;
-      G.sign = {f: f ? f.id : null}; G.signLast = G.turn; G.sign.txt = revised?revised.cue:SG.t(G, f);
+      const T = freeT().length ? freeT() : ctx.team, f = SG?.target ? (T.find(x=>x.id===(a.id==="bluereception"?G.target:a.id==="spiral"?G.last:null))||pick(T)) : null;
+      G.sign = {f: f ? f.id : null}; G.signLast = G.turn; G.sign.txt = revised?.cue ?? (SG ? SG.t(G,f) : a.look);
       say(`<b style="color:#ffb35a">징후 — ${esc(G.sign.txt)}</b>`); }
     function signMiss(){ if(!SG || !G.sign) return false; G.sign = null; ctrDown(); G.shake = 6;
       if(SG.missFx && SG.missFx.embers) G.embers = (G.embers||0) + SG.missFx.embers;
@@ -162,7 +162,7 @@ function observeAbnormality(ctx){
       return true;
     }
     function menu(){ if(G.signDue || (q.__signNow && !G.signForced)){ const fc = q.__signNow && !G.signForced; G.signDue = false; G.signForced = true; signSpawn(fc); }
-      if(!revised && !G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
+      if(!PreviewManagement.choices[a.id] && !G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
       menuBase();
       if(revised&&PreviewManagement.choices[a.id])m.ctrl.insertAdjacentHTML("beforeend", `<div class="pk-moves">${PreviewManagement.choices[a.id].map(([label,act])=>`<button data-pm-choice="${act}">${esc(label)}</button>`).join("")}</div>`);
       if(aleph) m.ctrl.insertAdjacentHTML("beforeend", '<button data-aleph-retreat="1">철수한다</button>');
@@ -204,7 +204,7 @@ function observeAbnormality(ctx){
     // 뚜껑 따인 웰치어스: 포도맛 보라색 캔은 대호수로 이어진다.
     function offerSoda(f, k, bad){
       const kind = k==="str" ? "체리" : k==="agi" ? "오리지널" : "포도";
-      const toLake = kind==="포도" && a.id==="wellcheers" && !G.lakeDrank && Boolean(window.OfficeLake);
+      const toLake = kind==="포도" && a.id==="wellcheers" && G.purpleCount>1 && !G.lakeDrank && Boolean(window.OfficeLake);
       say(`새우 일꾼이 ${esc(f.name)}에게 <b>${toLake ? "포도맛 보라색 캔" : kind+"맛 탄산수"}</b>${toLake ? "을" : "를"} 건넸다.${bad ? ` <span class="muted">자판기 불빛이 조금 어둡다.</span>` : ""}`);
       const hint = toLake ? "캔 안에서 파도 소리가 난다" : (kind==="포도" ? "체력·정신력" : kind==="체리" ? "체력" : "정신력")+"을 조금 회복한다";
       m.ctrl.innerHTML = `<div class="pk-moves"><button data-sd="1"><b>마신다</b><small>${hint}</small></button><button data-sd="0"><b>거절한다</b><small>캔을 돌려주면 일꾼들이 서운해한다</small></button></div>`;
@@ -223,9 +223,9 @@ function observeAbnormality(ctx){
         return menu();
       }
       if(bad){ const v = abPenalty(a, Math.floor(f.mpMax*0.03)); f.mp = Math.max(0, f.mp - v); say(`<span style="color:#e0c64a">${esc(jo(f.name,"이"))} 캔을 비운 뒤 잠깐 졸았다. 멀리서 파도 소리와 갈매기 울음소리가 들려오는 듯했으나 이내 사라졌다.</span> (정신력 -${v})`); return menu(); }
-      const h = kind!=="오리지널" ? Math.floor(f.hpMax*(kind==="체리" ? 0.15 : 0.1)) : 0, v = kind!=="체리" ? Math.floor(f.mpMax*(kind==="오리지널" ? 0.15 : 0.1)) : 0;
+      const h = kind!=="오리지널" ? Math.floor(f.hpMax*(kind==="체리" ? 0.15 : 0.08)) : 0, v = kind!=="체리" ? Math.floor(f.mpMax*(kind==="오리지널" ? 0.15 : 0.08)) : 0;
       f.hp = Math.min(f.hpMax, f.hp + h); f.mp = Math.min(f.mpMax, f.mp + v);
-      say(`<span style="color:#8fd6a0">톡 쏘는 ${kind}맛.</span> ${esc(f.name)}${h ? ` 체력 +${h}` : ""}${v ? ` 정신력 +${v}` : ""}`); menu(); }
+      say(`<span style="color:#8fd6a0">톡 쏘는 ${kind}맛.</span> ${esc(f.name)}${h ? ` 체력 +${h}` : ""}${v ? ` 정신력 +${v}` : ""}`); if(!settle(f))menu(); }
     function doom(f, why, D){ D = D || a.doom; G.state = "out"; G.shake = 18; G.flash = 1; m.ctrl.innerHTML = "";
       if(D && D.maim && f) maimOf(f);
       say(`<b style="color:#ff8a7a">${why ? esc(why)+" — " : ""}${esc(D ? D.t : "재앙이 일어났다")}</b><br><span class="muted">${a.noFight ? "이 환상체와는 싸울 수 없다 — 의뢰 실패" : "의뢰 실패"}</span>`);
@@ -233,21 +233,34 @@ function observeAbnormality(ctx){
     function previewWork(k){
       if(G.done||G.fighting||G.breaching)return;
       const f=workerFor(k);if(!f||benched(f)||blessedF(f)||a.pref[k]==="불가")return;
+      if(a.id!=="fairy"&&f.ab?.feast&&S.day<=f.ab.feast||f.ab?.giftMark){
+        if(!killWorker(f,"표식을 지닌 채 다른 환상체 작업에 나섰다"))menu();
+        return;
+      }
       G.turn++;G.signDue=true;const prev=G.last;G.last=f.id;
       if(k==="tec"&&flameOf(f)){if(killWorker(f,"용기의 불꽃을 지닌 채 재주 행동을 했다"))return;G.ctr=Math.max(0,G.ctr-1);return G.ctr<=0?previewFailure(f):menu();}
       const lv=a.pref[k],ratio=power(f,[k])/Math.max(1,q.req),passed=Math.random()<prefP(k,f,lv);
-      const out=PreviewManagement.step({id:a.id,G,f,k,prev,team:ctx.team,sign:!!G.sign,passed,repeat:G.prevWork===k,req:q.req,stat:key=>power(f,[key]),armored:!!aGear(f),protectedByArmor:redHP(f)>0,gain:Math.round((WORK_GAIN[lv]||0)*clamp(.55+.45*ratio,.5,1.3))});
+      const out=PreviewManagement.step({id:a.id,G,f,k,prev,team:ctx.team,day:S.day,level:lv,sign:!!G.sign,passed,repeat:G.prevWork===k,req:q.req,stat:key=>power(f,[key]),armored:!!aGear(f),protectedByArmor:redHP(f)>0,gain:Math.round((WORK_GAIN[lv]||0)*clamp(.55+.45*ratio,.5,1.3))});
       G.sign=null;G.prevWork=k;grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,giftRecipients,say);
       say(esc(f.name)+" · "+esc(out.valid?a.like:a.dislike)+" · "+ctrName+" "+G.ctr);
-      if(out.fatal||f.hp===0){if(killWorker(f,out.fatal||"환상체 관리 중 사망했다"))return;}
+      if(out.fatal&&killWorker(f,out.fatal))return;
+      for(const member of ctx.team.slice())if(member.hp===0&&killWorker(member,"환상체 관리 중 사망했다"))return;
+      if(!freeT().length)return previewFailure(f);
       if(out.force)return retreatAleph();
       if(G.ctr<=0)return previewFailure(f);
+      if(out.valid&&a.id==="wellcheers"){ if(k==="tec"||k==="wil")G.purpleCount=(G.purpleCount||0)+1;return offerSoda(f,k,false); }
+      if(out.valid&&a.id==="blackwater"&&k==="tec")return offerDrink(f);
+      if(out.valid&&a.id==="apple")return offerApple(f);
       if(!settle(f))menu();
     }
     function previewFailure(f){
       const dmg=PreviewManagement.damage;
       switch(a.id){
         case "donttouch":return pressPreviewButton();
+        case "tornmail":dmg(f,0,15);break;
+        case "shepherd":ctx.team.forEach(x=>dmg(x,15,0));break;
+        case "frozenbible":for(const x of ctx.team)x.unavailUntil=Math.max(x.unavailUntil||0,S.day+1);break;
+        case "grudgeshooter":ctx.team.forEach(x=>dmg(x,20,0));break;
         case "oldlady":dmg(f,0,20);f.unavailUntil=Math.max(f.unavailUntil||0,S.day+1);break;
         case "wall":ctx.team.forEach(x=>dmg(x,0,25));break;
         case "headlessmantis":dmg(f,25,0);break;
