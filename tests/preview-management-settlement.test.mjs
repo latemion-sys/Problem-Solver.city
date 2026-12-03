@@ -31,7 +31,7 @@ function fixture(id,plan,{wins=true,people=3}={}){
     mgCombat:async({q,team})=>{entered.push({q,team:[...team]});return {win:wins,battle:[]};}
   };
   const api=vm.runInNewContext(scripts+';({ruinsAbnormality,data:PreviewAbnoData,engine:PreviewManagement,combat:PreviewRuinsCombat})',env);
-  a={id,vid:id,n:api.data[id].name,ctr:api.data[id].ctr,ruinsWork:{},noFight:api.data[id]['구분'].includes('비탈출형'),pref:{}};
+  a={id,vid:id,n:api.data[id].name,look:'격리실의 징후',ctr:api.data[id].ctr,ruinsWork:{},noFight:api.data[id]['구분'].includes('비탈출형'),pref:{}};
   const q={req:100,foe:a.n};
   return {...api,env,entered,lost,alerts,codex,team,originals,run:()=>api.ruinsAbnormality(q,team,new Set())};
 }
@@ -111,5 +111,38 @@ test('녹아내리는 사랑: 표식·감염 누적 → 전투 제외 → 승리
     assert.equal(entry.q.previewRuins.infection[2],2);
     assert.deepEqual(entry.team.map(f=>f.id),[1,3]);
     assert.deepEqual(f.lost,win?[]:[[2,'실종']]);
+  }
+});
+
+test('약공·보통 공격으로 요구된 합에서만 상대 기본 위력이 3 낮아진다',()=>{
+  const modify=vm.runInNewContext(battle+';previewAbnoClashSkill');
+  const original={name:'환상체 공격',base:15,cp:4,coins:3};
+  for(const response of [0,6]){
+    const adjusted=modify(original,response,response);
+    assert.equal(adjusted.base,12);
+    assert.equal(adjusted.cp,4);
+    assert.equal(adjusted.coins,3);
+    assert.equal(original.base,15);
+  }
+  for(const [selected,required] of [[0,null],[6,null],[0,6],[6,0],[1,1],[7,7],[2,0]]){
+    assert.equal(modify(original,selected,required),original);
+  }
+});
+
+test('폐지부 비탈출형 관리 실패는 피해·실종 처리 후 우회로 정산된다',async()=>{
+  for(const [id,hp,mp,missing] of [
+    ['ruin-laetitia',90,70,false],
+    ['ruin-cyclopsvillage',60,40,false],
+    ['ruin-hiddenvortex',55,70,true],
+    ['ruin-typhondragon',55,25,false],
+  ]){
+    const f=fixture(id,[['str',1],['str',1]]);
+    const result=await f.run();
+    assert.equal(result.win,false,id);
+    assert.equal(result.bypassed,true,id);
+    assert.equal(f.entered.length,0,id);
+    assert.deepEqual(f.lost,missing?[[1,'실종']]:[],id);
+    assert.equal(f.originals[0].hp,hp,id);
+    assert.equal(f.originals[0].mp,mp,id);
   }
 });

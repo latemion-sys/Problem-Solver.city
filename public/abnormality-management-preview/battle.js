@@ -60,10 +60,19 @@ const PreviewRuinsCombat=(()=>{
   return Object.freeze({sign:id=>signs[id],prepare,respond,turnEnd});
 })();
 
+function previewAbnoClashSkill(skill,selected,required){
+  return selected===required&&(required===0||required===6)?{...skill,base:skill.base-3}:skill;
+}
+
 // Management passes an entry request. Combat constructs its own request and lineup.
 function runPreviewAbnormalityCombat(entry){
   const {kind,a,shown,q,team,idx,total,lead,victim,pendant,tongue,embers}=entry;
   if(kind==="ruins")return mgCombat({q,team,idx,total});
+  if(kind==="boots"){
+    const name=`초록 장화를 신은 ${victim.name}`;
+    return mgCombat({q:{...q,goal:"제압",attrs:["str"],foe:name,abnoFoe:{...a,n:name}},
+      team:team.filter(f=>f!==victim),idx,total});
+  }
   if(kind==="possessed"){
     const name=`빨간 구두를 신은 ${victim.name}`;
     const impostor={...a,n:name,possessed:true,cards:[

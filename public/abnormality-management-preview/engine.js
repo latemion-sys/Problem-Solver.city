@@ -38,7 +38,7 @@ const PreviewManagement=(()=>{
    lavaingot:c=>any(c,"tec","wil"),
    creed:c=>hasFlame(c)?c.k==="str":c.k==="wil",
    shepherd:c=>c.k===(c.G.mood>60?"agi":"tec"),
-   apple:c=>!c.f.ab?.seed&&any(c,"tec","wil"),
+   apple:c=>!c.f.ab?.seed&&!c.G.out.seed?.includes(c.f.id)&&any(c,"tec","wil"),
    frozenbible:c=>c.k==="wil",
    bari:c=>c.k===["str","agi","wil"][c.G.flowers.length],
    ichthys:c=>c.k===(c.G.sac?"str":"tec"),
@@ -94,6 +94,7 @@ const PreviewManagement=(()=>{
    armor:c=>threshold(c,"str",.5),
    lantern:c=>threshold(c,"agi",.6),
    echo:c=>threshold(c,"wil",.6),
+   greenboots:c=>c.G.boots!=null||threshold(c,"agi",.6),
    creed:signRules.creed,
    flyingfish:c=>!c.repeat,
    bari:signRules.bari,
@@ -118,7 +119,8 @@ const PreviewManagement=(()=>{
    "ruin-hiddenvortex":signRules["ruin-hiddenvortex"],
    "ruin-typhondragon":signRules["ruin-typhondragon"]
  };
- function configuredDamage(note){
+ function configuredDamage(id,note){
+   if(id==="ruin-laetitia")return {hp:0,mp:0};
    const hp=note.match(/체력(?:·정신력 각)? (\d+)%/);
    const mp=note.match(/정신력(?: 각)? (\d+)%/);
    return {hp:hp?Number(hp[1]):0,mp:mp?Number(mp[1]):0};
@@ -128,7 +130,7 @@ const PreviewManagement=(()=>{
    const sign=signRules[id];
    if(!sign)throw new Error("Missing management rule: "+id);
    const note=d["작업 징후를 놓쳤을 때"];
-   rules[id]={ok:c=>(turnRules[id]?.(c)??true)&&(!c.sign||sign(c)),...configuredDamage(note),
+   rules[id]={ok:c=>(turnRules[id]?.(c)??true)&&(!c.sign||sign(c)),...configuredDamage(id,note),
      teamDamage:note.includes("전원"),note};
  }
  const choices={
@@ -211,6 +213,18 @@ const PreviewManagement=(()=>{
        if(valid&&any(c,"str","tec")){
          G.ctr=Math.min(G.max,G.ctr+1);
          (f.ab||={}).prick={n:3};
+       }
+       break;
+     case "echo":
+       if(valid&&k==="wil"&&G.echoTarget===f.id&&f.ab?.echo!=null)f.ab.echo=Math.min(f.ab.echo,day);
+       break;
+     case "greenboots":
+       if(G.boots==null&&!threshold(c,"agi",.6)){
+         G.boots=f.id;
+         G.bench.push(f.id);
+       }else if(valid&&k==="tec"&&G.boots!=null&&G.boots!==f.id){
+         G.bench=G.bench.filter(id=>id!==G.boots);
+         G.boots=null;
        }
        break;
      case "grudgeshooter":
@@ -310,7 +324,7 @@ const PreviewManagement=(()=>{
  applyWorkState(c,valid,out);
  if(!valid||out.extraFailure)G.ctr=Math.max(0,G.ctr-1);
  else{
- G.successes=(G.successes||0)+1;G.mood=Math.min(100,G.mood+c.gain+out.bonusGain);
+ G.successes=(G.successes||0)+1;G.mood=Math.min(id==="apple"?105:100,G.mood+c.gain+out.bonusGain);
  if(id==="oldlady"&&prev===f.id&&k==="tec")G.ctr=Math.min(G.max,G.ctr+1);
  if(id==="onesin")heal(f,k==="wil"&&f.mp<=f.mpMax*.5?20:k==="tec"?10:0);
  }

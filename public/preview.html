@@ -1677,9 +1677,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 </script>
 <script src="/story-preview/companions.js"></script>
 <script src="/abnormality-management-preview/data.js"></script>
-<script src="/abnormality-management-preview/engine.js?rev=management74-2"></script>
-<script src="/abnormality-management-preview/battle.js?rev=management74-2"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=management74-2"></script>
+<script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
+<script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=management74-3"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
@@ -7474,6 +7474,7 @@ function mgCombat(ctx){
       else if(AB.id==="bloodtear")card=me.hp<=me.max*.4?1:6;
       else if(AB.id==="spiral"&&me.contempt)card=1;
       else if(["biik","spiral","flyingfish","greenboots"].includes(AB.id))card=lastAbMove?.si===0?6:0;
+      if(AB.id==="greenboots")card=6; // preview-ruins-hook
       if(sign&&card!==null&&card!==1){
         const gun=ammoMagazine(wGear(me.f));
         if(gun&&gun.mag<=0)card=1;
@@ -7484,7 +7485,7 @@ function mgCombat(ctx){
     function battleSignTell(t,me=party[act],sign=true){
       const card=battleResponseCard(t,me,sign);
       if(card===null)return "";
-      if(ruinsSign&&t%3===2)return ruinsSign.cue; // preview-ruins-hook
+      if(ruinsSign&&t%3===2)return ruinsSign.cue+" "+responseLabel(card)+" 카드로 대응한다."; // preview-ruins-hook
       if(aleph && sign){
         const {sp,hp} = signMissDamage(t);
         return `${responseLabel(card)}${card===1?"":" 카드"} 사용. 놓치면 전원 ${[sp&&`정신력 최대 -${sp}`,hp&&`체력 최대 -${hp}`].filter(Boolean).join(" · ")}. 알맞은 카드를 내면 합에서 져도 징후 피해는 막는다.`;
@@ -7561,6 +7562,7 @@ function mgCombat(ctx){
       else if(orchestra && signScheduled(turn+1))hint="다음 턴 악장 마감 예고: "+battleSignTell(turn+1,me);
       else if(AB.movement)hint="현재 악장 대응: "+battleSignTell(turn,me,false);
       else if(signScheduled(turn+1))hint="다음 턴 징후 예고: "+battleSignTell(turn+1,me);
+      const card=requiredCard(me);if(card===0||card===6)hint+=(hint?" ":"")+responseLabel(card)+" 대응 시 이번 합의 상대 기본 위력 -3."; // preview-ruins-hook
       return hint;
     }
     function handOf(me){const d=deckOf(me);if(d.turn!==turn){d.turn=turn;d.hand=d.carry?[d.carry]:[];d.held=d.carry?.id??null;d.carry=null;while(d.hand.length<4){if(!d.draw.length){d.draw=shuffleDeck(d.discard.splice(0));}if(!d.draw.length)break;d.hand.push(d.draw.pop());}}
@@ -7689,6 +7691,7 @@ function mgCombat(ctx){
       if(slpNow){ me.slpUsed = true; rNote.push("슬레이프니르 — 여덟 다리가 한 박자 먼저 내달렸다(앞면 확률 +15%)"); }
       if(!guarding && relicFx(me.f,"aegis") && !me.aegUsed){ me.aegUsed = true; fk = Object.assign({}, fk, {base: Math.max(1, fk.base - 3)}); rNote.push(`아이기스 — 눈이 뜨였다, ${josa(foe.name,"이","가")} 굳었다(기본 위력 -3)`); }
       const foeGuarding = fk.def && !guarding && !AB && !DF && !T?.signature && !flash;
+      if(!guarding&&!foeGuarding&&!flash&&AB){const reduced=previewAbnoClashSkill(fk,si,requiredCard(me));if(reduced!==fk){fk=reduced;tNote.push("징후 대응 — 이번 합의 상대 기본 위력 -3");}} // preview-ruins-hook
       if(!guarding && !foeGuarding && !flash){
         const calibrated=lateFoeHeadAdjustment(foeOddsReference);
         if(calibrated!==undefined) fk.clashHeadAdj=calibrated+(fk.headAdj||0);
@@ -9901,7 +9904,7 @@ function abnoMeetFx(a, team, G){
     else { G.ctr = Math.max(1, G.ctr - abRate(a,1)); out.push(`<span style="color:#ff8a7a">혼자 왔다 — 짝 없는 날개라 새들이 불안해한다(카운터 -${abRate(a,1)}).</span>`); } }
   if(a.fx==="whale" && codexSeen(a.vid) >= 2){ G.ctr = Math.max(1, G.ctr - abRate(a,1)); out.push(`<span style="color:#ff8a7a">이름을 아는 사람이 왔다 — 이름을 불린 듯 고래가 눈을 떴다(카운터 -${abRate(a,1)}).</span>`); }
   if(a.fx==="nails"){ out.push(`<span class="muted">다섯 못 가운데 하나가 솟을 때마다 그 손가락의 법이 걸린다.</span>`); }
-  if(a.fx==="echoMind"){ const w = team.slice().sort((x,y)=>power(x,["wil"])-power(y,["wil"]))[0]; w.ab = w.ab || {}; w.ab.echo = day + 3; out.push(`<span style="color:#9ab8d8">${esc(w.name)}의 머릿속에 낮은 울림이 남았다(3일).</span>`); }
+  if(a.fx==="echoMind"){ const w = team.slice().sort((x,y)=>power(x,["wil"])-power(y,["wil"]))[0]; w.ab = w.ab || {}; w.ab.echo = day + 2; G.echoTarget=w.id; out.push(`<span style="color:#9ab8d8">${esc(w.name)}의 머릿속에 낮은 울림이 남았다(3일).</span>`); }
   if(a.fx==="scorch" || a.fx==="coat"){ team.forEach(x=>{ x.ab = x.ab || {}; x.ab.scorchHigh = abHigh(a); x.ab.scorch = day + abPenalty(a,2); }); out.push(`<span style="color:#ffb35a">올려다본 모두의 살갗이 그을렸다(${abPenalty(a,2)}일).</span>`); }
   return out.join("<br>");
 }
@@ -9923,7 +9926,7 @@ function abnoNightFx(){
         else if(md==="next") A.catDebt = g; else A.catSplit = {left:g, days:3}; } }
     if(A.catSplit){ const v = Math.ceil(A.catSplit.left / A.catSplit.days); f.mp = Math.max(0, f.mp - v); A.catSplit.left -= v; A.catSplit.days--; lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 어디선가 고양이 울음이 들렸다 — 정신력 -${v}</span>`); if(A.catSplit.days<=0 || A.catSplit.left<=0) delete A.catSplit; }
     if(A.fairy){ if(day <= A.fairy){ const v = Math.floor(f.hpMax*0.05); f.hp = Math.min(f.hpMax, f.hp + v); lines.push(`${esc(f.name)}: 작은 요정이 상처를 돌봤다 — 체력 +${v}`); } if(day >= A.fairy) delete A.fairy; }
-    if(A.echo){ if(day <= A.echo){ const v = Math.floor(f.mpMax*0.04); f.mp = Math.max(1, f.mp - v); lines.push(`${esc(f.name)}: 머릿속 울림 — 정신력 -${v}`); } if(day >= A.echo) delete A.echo; }
+    if(A.echo){ if(day <= A.echo){ const v = Math.min(f.mp,Math.floor(f.mpMax*.1)); f.mp -= v; lines.push(`${esc(f.name)}: 머릿속 울림 — 정신력 -${v}`); } if(day >= A.echo) delete A.echo; }
     if(A.scorch){ if(day <= A.scorch){ const v = abDamage(A.scorchHigh?'ALEPH':null, Math.floor(f.hpMax*0.03)); f.hp = Math.max(1, f.hp - v); lines.push(`${esc(f.name)}: 그을린 살갗이 쓰라리다 — 체력 -${v}`); } if(day >= A.scorch) delete A.scorch; }
     if(A.mark && day > A.mark.until) delete A.mark;
     if(A.feast&&day>=A.feast){ delete A.feast; lines.push(`${esc(f.name)}: 요정들이 떠났다`); }
@@ -9931,10 +9934,11 @@ function abnoNightFx(){
     if(A.prick){ if(A.prick.n > 0){ const v = Math.floor(f.mpMax*0.06); f.mp = Math.min(f.mpMax, f.mp + v); A.prick.n--; lines.push(`${esc(f.name)}: 가시에 찔린 자리가 달콤하게 저린다 — 정신력 +${v}`); }
       else { const v = abPenalty("HE", Math.floor(f.mpMax*0.15)); f.mp = Math.max(1, f.mp - v); delete A.prick; lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 쾌감이 끊겼다. 금단 — 정신력 -${v}</span>`); } }
     if(A.solitude){ const v = Math.floor(f.mpMax*0.08); f.mp = Math.max(1, f.mp - v); A.solitude.n--; lines.push(`<span style="color:#9ab8d8">${esc(f.name)}: 아무도 없는 방에 혼자 있는 것 같다 — 고독, 정신력 -${v}</span>`); if(A.solitude.n <= 0) delete A.solitude; }
+    if(A.bless&&day<=A.bless.until&&(f.hp<=0||f.mp<=0))knightDespair(f);
     if(A.bless && day >= A.bless.until){ delete A.bless; lines.push(`${esc(f.name)}: 기사의 축복이 걷혔다`); }
     if(A.coatOff && day >= A.coatOff){ delete A.coatOff; lines.push(`${esc(f.name)}: 다시 외투를 걸칠 수 있게 되었다`); }
-    if(A.seed){ A.seed.n--; if(A.seed.n > 0){ const v = Math.floor(f.hpMax*0.04); f.hp = Math.max(1, f.hp - v); lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 몸속의 씨앗이 자란다 — 체력 -${v}</span>`); }
-      else { const v = Math.floor(f.hpMax*0.12); f.hp = Math.max(1, f.hp - v); delete A.seed; sprouts.push(f); lines.push(`<b style="color:#ff8a7a">${esc(f.name)}: 어깨를 뚫고 싹이 텄다 — 체력 -${v}. 떨어진 열매가 사무소 근처에 뿌리를 내렸다</b>`); } }
+    if(A.seed){ A.seed.n--; if(A.seed.n > 0){ const v = Math.min(Math.max(0,f.hp-1),Math.floor(f.hpMax*.1)); f.hp -= v; lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 몸속의 씨앗이 자란다 — 체력 -${v}</span>`); }
+      else { const v = Math.min(Math.max(0,f.hp-1),Math.floor(f.hpMax*.1)); f.hp -= v; delete A.seed; sprouts.push(f); lines.push(`<b style="color:#ff8a7a">${esc(f.name)}: 어깨를 뚫고 싹이 텄다 — 체력 -${v}. 떨어진 열매가 사무소 근처에 뿌리를 내렸다</b>`); } }
     if(A.erl){ if(day <= A.erl){ const v = abPenalty("HE", Math.floor(f.mpMax*0.05)); f.mp = Math.max(1, f.mp - v); lines.push(`${esc(f.name)}: 밤새 다정한 목소리가 불렀다 — 정신력 -${v}`); } if(day >= A.erl) delete A.erl; }
     if(A.kin){ if(day <= A.kin){ const h = Math.floor(f.hpMax*0.05), v = abDamage('WAW', Math.floor(f.mpMax*0.05)); f.hp = Math.min(f.hpMax, f.hp + h); f.mp = Math.max(1, f.mp - v); lines.push(`${esc(f.name)}: 아비가 흘린 피를 받아 마셨다 — 체력 +${h}, 굶주린 꿈에 시달렸다 — 정신력 -${v}`); } if(day >= A.kin) delete A.kin; }
     if(A.jade){ A.jade.n--; if(A.jade.n > 0){ const v = Math.floor(f.mpMax*0.06); f.mp = Math.min(f.mpMax, f.mp + v); lines.push(`${esc(f.name)}: 품속의 푸른 옥이 단꿈을 보여 주었다 — 정신력 +${v}`); }
@@ -9987,7 +9991,9 @@ function abnoApply(q, team, R, lines){
   return lost;
 }
 // 현장에서 잃은 사람 처리(죽음·실종). 대표면 끝
-async function abnoLose(f, kind, why){ if(S){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1; }
+async function abnoLose(f, kind, why){
+  if(kind==="사망"&&f.ab?.bless&&S.day<=f.ab.bless.until)knightDespair(f);
+  if(S){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1; }
   if(!S.fixers.includes(f)) return;
   if(f.isLeader){ await gameOver(kind==="실종" ? "대표 실종" : "대표 사망", `${esc(f.name)} — ${esc(why)}. 사무소는 그날로 문을 닫았다.`); return; }
   removeFixer(f, kind==="실종" ? "실종" : "사망", why); playFx("사망", kind, f.name, false);
@@ -18092,7 +18098,7 @@ async function manageRuinsAbnormality(foe,team,recipients,a,work){
     }
     await alertBox(out.valid?"현장 작업 진행":"현장 작업 실패",esc(out.valid?a.like:rule.note||a.dislike));
   }
-  if(a.noFight)return {win:true,battle:[],bypassed:true,worked:true};
+  if(a.noFight)return {win:false,battle:[],bypassed:true,worked:true};
   const state=PreviewRuinsCombat.prepare(a.id,G,team);
   return {combatEntry:true,opponent:a.id==="ruin-queenbee"?"여왕벌의 일벌":foe.foe,state};
 }
@@ -18159,7 +18165,7 @@ async function mgRuins(ctx){
      }
      run.won+=r.win&&!r.bypassed?1:0;
      if(!r.worked)ruinsInjury(team,r.battle,floor,r.win?0:7);
-     if(!r.win){await alertBox("탐사 실패","일행은 탐사를 중단하고 시설 밖으로 철수했다. 미처 챙기지 못한 회수품은 시설에 남았다.");return done(false);}
+     if(!r.win&&!r.bypassed){await alertBox("탐사 실패","일행은 탐사를 중단하고 시설 밖으로 철수했다. 미처 챙기지 못한 회수품은 시설에 남았다.");return done(false);}
      if(room.kind==="boss")await alertBox("탐사 완료",`지부의 마지막 통로를 통과했다. 회수 물자를 정리해 사무소로 돌아간다.`);
    }
  }
@@ -19802,7 +19808,7 @@ const AB_CODEX_BATTLE = Object.freeze({
   redshoes: "약공 카드를 사용해 공격을 적중시킨다.",
   grudgeshooter: "방어 칸의 행동을 사용한다.",
   carousel: "보통 공격 카드를 사용해 공격을 적중시킨다.",
-  greenboots: "직전 행동이 약공이면 보통 공격, 아니면 약공을 적중시킨다.",
+  greenboots: "행진 속도가 빨라지면 보통 공격을 적중시켜 발을 묶는다.",
   stitchbear: "방어 칸의 행동을 사용한다.",
   mothwedding: "방어 칸의 행동을 사용한다.",
   biik: "직전 행동이 약공이면 보통 공격, 아니면 약공을 적중시킨다.",

@@ -21,7 +21,7 @@ function observeAbnormality(ctx){
     const m = mgOpen(`${a.risk==="죄종"?"죄종 조우":"환상체 의뢰"} · 관측`, a.risk==="죄종" ? "죄종은 환상체처럼 알로 되돌릴 수 없으므로 발견 즉시 사살해야 한다." : "현장에 도착하면 먼저 환상체의 상태를 확인한다. 배회 중인 개체는 적절한 행동으로 진정시켜 알로 되돌릴 수 있지만, 이미 날뛰고 있거나 폭주한 개체는 전투를 통해 제압해야 한다.", ctx, 300);
     // ALEPH는 배회 상태에서 만나 통제할 기회를 준다. 통제 도중 카운터가 바닥나면 폭주한다.
     const rampP = a.noFight || aleph ? 0 : abRate(a,({죄종:0.25, ZAYIN:0.2, TETH:0.4, HE:0.5, WAW:0.6}[a.risk] || 0.25));
-    const G = {mood:20, ctr:a.ctr, max:a.ctr, state: a.noFight ? "calm" : q.__state || (Math.random() < rampP ? "rage" : "calm"), log:[], mpLoss:{}, hurt:{}, turn:0, done:false, shake:0, flash:0, pick:null, last:null, blessed:null, embers:0, tongue:0, sac:0, dead:[], gaze:{},
+    const G = {mood:20, ctr:a.ctr, max:a.ctr, state: a.noFight ? "calm" : q.__state || (a.id!=="knight" && Math.random() < rampP ? "rage" : "calm"), log:[], mpLoss:{}, hurt:{}, turn:0, done:false, shake:0, flash:0, pick:null, last:null, blessed:null, embers:0, tongue:0, sac:0, dead:[], gaze:{},
       bench:[], out:{}, heat:{}, coatAsked:{}, frost:{}, flowers:[], lure:0, dream:0, floor:0, babel:null, nailSeq:null, nailPos:0, order:null};
     const ctrStep=abHigh(a)?0.7:1, ctrDown=(n=1)=>{G.ctr=Math.round((G.ctr-n*ctrStep)*10)/10;};
     const NAILS = ["엄지","검지","중지","약지","새끼"];
@@ -85,7 +85,7 @@ function observeAbnormality(ctx){
     const end = (res, text) => { if(G.done) return; G.done = true; m.ctrl.innerHTML = ""; res = Object.assign({}, res, {fxOut:G.out}); setTimeout(()=>{ cancelAnimationFrame(raf); mgResult(m, res.score, text, res.win).then(()=>resolve(res)); }, 900); };
     const maimOf = f => { G.hurt[f.id] = true; f.hp = abCap(a,f.hp,Math.max(1, Math.floor(f.hpMax*0.08))); };
     // 현장에서 잃는 사람(죽음·실종): 정산은 의뢰가 끝난 뒤 한다. 아무도 남지 않으면 의뢰 실패
-    const killWorker = (f, why, kind="사망") => { G.dead.push({id:f.id, why, kind}); const i = ctx.team.indexOf(f); if(i>=0) ctx.team.splice(i,1); if(G.pick===f.id) G.pick = null; G.shake = 16; G.flash = 1;
+    const killWorker = (f, why, kind="사망") => { if(kind==="사망"&&blessedF(f))knightDespair(f); G.dead.push({id:f.id, why, kind}); const i = ctx.team.indexOf(f); if(i>=0) ctx.team.splice(i,1); if(G.pick===f.id) G.pick = null; G.shake = 16; G.flash = 1;
       if(!ctx.team.length){ end({win:false, score:0, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin}, "아무도 남지 않았다"); return true; } return false; };
     // 표시와 실제 판정은 같은 함수를 사용한다. 기존 전용 기프트 보정도 함께 표시한다.
     const prefP = (k, f, lv) => { f=f||workerFor(k); const g=f.gear&&f.gear.acc;
@@ -242,12 +242,16 @@ function observeAbnormality(ctx){
       say(esc(f.name)+" · "+esc(out.valid?a.like:a.dislike)+" · "+ctrName+" "+G.ctr);
       if(out.fatal&&killWorker(f,out.fatal))return;
       for(const member of ctx.team.slice())if(member.hp===0&&killWorker(member,"환상체 관리 중 사망했다"))return;
+      if(G.boots!=null&&ctx.team.length===1&&ctx.team[0].id===G.boots){
+        return killWorker(ctx.team[0],"초록 장화를 신은 채 홀로 사라졌다","실종");
+      }
       if(!freeT().length)return previewFailure(f);
       if(out.force)return retreatAleph();
       if(G.ctr<=0)return previewFailure(f);
       if(out.valid&&a.id==="wellcheers")return offerSoda(f,k,false);
       if(out.valid&&a.id==="blackwater"&&k==="tec")return offerDrink(f);
       if(out.valid&&a.id==="apple")return offerApple(f);
+      if(out.valid&&a.id==="knight"&&!G.blessAsked)return offerBlessing(f);
       if(!settle(f))menu();
     }
     function previewFailure(f){
@@ -264,8 +268,8 @@ function observeAbnormality(ctx){
         case "stitchbear":{const x=ctx.team.find(x=>x.id===G.repair);if(x)dmg(x,40,0);break;}
       }
       for(const x of ctx.team.slice())if(x.hp===0&&killWorker(x,"통제 실패로 사망했다"))return;
-      if(!a.noFight)return breach(f);
-      return end({win:false,score:0,dead:G.dead,mpLoss:G.mpLoss},"통제 실패 — 철수");
+      if(!a.noFight&&a.id!=="knight")return breach(f);
+      return end({win:false,score:0,retreat:true,dead:G.dead,mpLoss:G.mpLoss},"통제 실패 — 철수");
     }
     function pressPreviewButton(){G.ctr=0;ctx.team.forEach(x=>PreviewManagement.damage(x,30,30));for(const x of ctx.team.slice())if(x.hp===0&&killWorker(x,"버튼이 일으킨 재앙에 휘말렸다"))return;return end({win:false,score:0,dead:G.dead,mpLoss:G.mpLoss},"통제 실패 — 철수");}
     function work(k){
@@ -399,10 +403,27 @@ function observeAbnormality(ctx){
     function settle(f){ if(G.ctr > 0 && G.mood >= 100){ G.state = "egg"; G.flash = 1; codexNote(a.vid, "ctrl"); say(`<b style="color:#e8d27a">${esc(josa(shown,"이","가"))} 스스로 알로 잠들었다.</b>`);
         end({win:true, score:1, how:"ctrl", mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin, last:G.last}, "알로 잠재웠다 — 통제 성공"); return true; }
       if(G.ctr <= 0){ breach(f); return true; } return false; }
+    function offerBlessing(f){
+      G.blessAsked=true;
+      offer([
+        {v:"yes",t:"가호를 받는다",d:"다음 날까지 받는 체력·정신력 피해가 절반으로 줄고 통제 작업에 나설 수 없다."},
+        {v:"no",t:"가호를 거절한다",d:"이번 조우에서는 기사가 다시 가호를 권하지 않는다."}
+      ],v=>{
+        if(v==="yes"){
+          G.blessed=f.id;
+          (f.ab||={}).bless={until:S.day+1};
+          say(esc(f.name)+"에게 기사의 가호가 내렸다.");
+        }
+        if(settle(f))return;
+        if(freeT().every(blessedF))return retreatAleph();
+        menu();
+      });
+    }
     function offerApple(f){ say(`사과가 제 몸을 한 조각 떼어 ${esc(f.name)}에게 내밀었다. 과즙이 붉게 반짝인다.`);
       offer([{v:"eat", t:"먹는다", d:"체력이 크게 차오른다 · 몸속에 씨앗이 남는다"},{v:"no", t:"거절한다", d:"사과가 조금 시무룩해진다(기분 -5)"}], v=>{
-        if(v==="eat"){ const h = Math.floor(f.hpMax*0.18); f.hp = Math.min(f.hpMax, f.hp + h); (G.out.seed = G.out.seed || []).push(f.id); say(`<span style="color:#8fd6a0">달다.</span> ${esc(f.name)} 체력 +${h} · <span style="color:#ff8a7a">혀끝에 작고 단단한 씨앗 하나가 걸렸다가 넘어갔다</span>`); }
+        if(v==="eat"){ const h = Math.min(f.hpMax-f.hp,Math.floor(f.hpMax*.25)); f.hp += h; const seeds=(G.out.seed||=[]); if(!seeds.includes(f.id)&&!f.ab?.seed)seeds.push(f.id); say(`<span style="color:#8fd6a0">달다.</span> ${esc(f.name)} 체력 +${h} · <span style="color:#ff8a7a">혀끝에 작고 단단한 씨앗 하나가 걸렸다가 넘어갔다</span>`); }
         else { G.mood = Math.max(0, G.mood - 5); say(`${esc(jo(f.name,"이"))} 조각을 돌려주었다. (기분 -5)`); }
+        G.mood=Math.min(100,G.mood);
         if(!settle(f)) menu(); }); }
     function offerCoat(f){ G.coatAsked[f.id] = true; say(`햇살이 ${esc(f.name)}의 외투 깃을 다정하게 데운다. 단추를 풀고 싶어진다.`);
       offer([{v:"off", t:"외투를 벗는다", d:`태양이 기뻐한다(기분 +25) · ${abHigh(a)?"오늘":"이틀 동안"} 방어구가 소용없다`},{v:"keep", t:"외투를 여민다", d:"카운터 -1 · 땀이 흐른다(정신력 -8%)"}], v=>{
@@ -424,27 +445,34 @@ function observeAbnormality(ctx){
         if(!settle(f)) menu(); }); }
     // 검은 탄산: 맞는 행동마다 탄산수 한 잔. 의지가 모자라면 잔 속이 잘 안 보인다
     function offerDrink(f){
-      const kind = pick(["clear","clear","clear","yellow","yellow","black"]), sharp = power(f,["wil"]) >= q.req || Math.random() < 0.4;
+      const kind = pick(["clear","clear","clear","yellow","yellow","black"]), sharp = power(f,["wil"]) >= q.req*.6;
       const desc = !sharp ? "잔 속이 거품에 가려 잘 보이지 않는다" : kind==="clear" ? "청량한 빛이 도는 탄산수다" : kind==="yellow" ? "끈적한 노란 무언가가 잔 바닥에 비친다" : "검은 액체만 가득하다. 거품조차 보이지 않는다";
       say(`검은 탄산이 ${esc(f.name)}에게 탄산수 한 잔을 떠 내밀었다 — <b>${desc}</b>`);
       m.ctrl.innerHTML = `<div class="pk-moves"><button data-dr="1"><b>마신다</b><small>${esc(jo(f.name,"이"))} 잔을 비운다 · 기분이 오른다</small></button><button data-dr="0"><b>거절한다</b><small>잔을 내려놓는다</small></button></div>`;
       G.drink = {f, kind};
     }
     function drink(yes){ const {f, kind} = G.drink; G.drink = null;
-      if(!yes){ say(`${esc(jo(f.name,"이"))} 잔을 내려놓았다.`); return menu(); }
+      if(!yes){ say(`${esc(jo(f.name,"이"))} 잔을 내려놓았다.`); if(!settle(f))menu(); return; }
       G.mood = Math.min(100, G.mood + 12);
-      if(kind==="clear"){ const h = Math.floor(f.hpMax*0.06), v = Math.floor(f.mpMax*0.06); f.hp = Math.min(f.hpMax, f.hp + h); f.mp = Math.min(f.mpMax, f.mp + v); say(`<span style="color:#8fd6a0">톡 쏘고 시원하다.</span> ${esc(f.name)} 체력 +${h} · 정신력 +${v} (기분 +12)`); }
-      else if(kind==="yellow"){ const v = abPenalty(a, Math.floor(f.mpMax*0.07)); f.mp = Math.max(0, f.mp - v); G.mpLoss[f.id] = (G.mpLoss[f.id]||0) + v; say(`<span style="color:#ff8a7a">끈적한 것이 목에 걸렸다.</span> ${esc(f.name)} 정신력 -${v} (기분 +12)`); }
-      else { G.erased = (G.erased||[]).concat([f.id]); const i = ctx.team.indexOf(f); if(i>=0) ctx.team.splice(i,1); if(G.pick===f.id) G.pick = null;
-        say(`<b style="color:#ff8a7a">잔을 비운 순간, 그 자리에 아무도 없었다.</b> <span class="muted">…누가 마셨더라?</span>`);
-        if(!ctx.team.length){ return end({win:false, score:0, mpLoss:G.mpLoss, erased:G.erased}, "아무도 남지 않았다"); } }
-      if(G.mood >= 100){ G.state = "egg"; G.flash = 1; codexNote(a.vid, "ctrl"); say(`<b style="color:#e8d27a">${esc(josa(shown,"이","가"))} 스스로 알로 잠들었다.</b>`);
-        return end({win:true, score:1, how:"ctrl", mpLoss:G.mpLoss, erased:G.erased, last:G.last}, "알로 잠재웠다 — 통제 성공"); }
-      menu(); }
+      if(kind==="clear"){ const h = Math.min(f.hpMax-f.hp,Math.floor(f.hpMax*.1)), v = Math.min(f.mpMax-f.mp,Math.floor(f.mpMax*.1)); f.hp += h; f.mp += v; say(`<span style="color:#8fd6a0">톡 쏘고 시원하다.</span> ${esc(f.name)} 체력 +${h} · 정신력 +${v} (기분 +12)`); }
+      else if(kind==="yellow"){ const v = Math.min(f.mp,Math.floor(f.mpMax*.1)); f.mp = Math.max(0, f.mp - v); G.mpLoss[f.id] = (G.mpLoss[f.id]||0) + v; say(`<span style="color:#ff8a7a">끈적한 것이 목에 걸렸다.</span> ${esc(f.name)} 정신력 -${v} (기분 +12)`); }
+      else {
+        say(`<b style="color:#ff8a7a">${esc(jo(f.name,"이"))} 잔을 비운 뒤 사라졌다.</b>`);
+        if(killWorker(f,"검은 탄산을 마신 뒤 사라졌다","실종"))return;
+      }
+      if(!settle(f))menu();
+    }
     async function breach(f){
       if(G.done||G.fighting||G.breaching)return;
       if(a.noFight) return doom(f);
       G.breaching=true;m.quit.disabled=true;
+      const wearer=a.id==="greenboots"&&ctx.team.find(x=>x.id===G.boots);
+      if(wearer){
+        G.state="out";G.shake=18;G.flash=1;m.ctrl.innerHTML="";
+        say(`${esc(jo(wearer.name,"이"))} 장화에 끌려 일행을 향해 걸어온다.`);
+        await new Promise(r=>setTimeout(r,1300));
+        return requestCombat({kind:"boots",victim:wearer},{mpLoss:G.mpLoss,dead:G.dead,fxOut:G.out});
+      }
       if(a.fx==="possess"){ const v = ctx.team.slice().sort((x,y)=>power(x,["tec"]) - power(y,["tec"]))[0];
         if(ctx.team.length < 2) return doom(v, "구두에 홀렸다", {t:`${jo(v.name,"이")} 빨간 구두를 신고 춤추기 시작했다. 아무도 멈춰 줄 사람이 없어, 스스로 도끼를 들어 발목을 잘라 냈다`, custom:"shoesSolo"});
         G.state = "out"; G.shake = 18; G.flash = 1; m.ctrl.innerHTML = "";
@@ -471,7 +499,7 @@ function observeAbnormality(ctx){
         settleCombat:r=>{
           if(r.win)codexNote(a.vid,"sup");
           return {...r,...state,how:r.win?"sup":null,fought:true,
-            ...(entry.victim?{possess:{id:entry.victim.id,win:r.win}}:{})};
+            ...(entry.kind==="possessed"?{possess:{id:entry.victim.id,win:r.win}}:{})};
         }
       });
     }
