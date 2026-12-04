@@ -1676,6 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js"></script>
+<script src="/bloodfiend-preview/contracts.js"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
@@ -1856,7 +1857,7 @@ const EYE_COLORS = [["흑안","#141216"],["흑갈색","#33241a"],["갈색","#6b4
 const HAIR_STYLES = ["짧게 친 머리","스포츠머리","삭발","투블럭","넘긴 머리(올백)","가르마 머리","숏컷","단발","보브컷","풀어 내린 장발","반묶음","포니테일","낮게 묶은 머리","땋은 머리","양갈래","틀어 올린 머리","곱슬머리","헝클어진 머리","한쪽 눈을 가린 앞머리","울프컷"];
 function randomLook(){ const e = pick(EYE_COLORS)[0], odd = Math.random() < 0.06;
   return {hair: pick(HAIR_COLORS)[0], style: pick(HAIR_STYLES), eyeL: e, eyeR: odd ? pick(EYE_COLORS.filter(x=>x[0]!==e))[0] : e}; }
-const colHex = (arr, n) => (arr.find(x=>x[0]===n) || arr[0])[1];
+const colHex = (arr, n) => n==="선홍빛"?"#bb1008":(arr.find(x=>x[0]===n) || arr[0])[1];
 function hairText(L){ return `${L.hair} · ${L.style}`; }
 function eyeText(L){ return L.eyeL===L.eyeR ? L.eyeL : `오드아이(왼쪽 ${L.eyeL} · 오른쪽 ${L.eyeR})`; }
 // 외형 고르기(개업 신고서·관리 공용). withPers면 성격도 고른다
@@ -2683,6 +2684,7 @@ function newFixer(name, grade, stats, opts={}){
     gear:{weapon:null,armor:null,acc:null}, ego:null, title:null, cap:70,
     lastDispatch:0, unavailUntil:0, starCleared:false, isLeader:false, hiredDay:S?S.day:1, done:0, tech:null, techs:[], wuse:{}
   }, opts);
+  if(!f.isLeader && Math.random()<.01){f.bloodkin=true;f.look={...f.look,eyeL:"선홍빛",eyeR:"선홍빛"};f.stats=Object.fromEntries(Object.entries(f.stats).map(([a,v])=>[a,Math.round(v*1.2)]));}
   if(f.isLeader){if(!GENDERS.includes(f.gender)) f.gender=rollGender();}else{f.originBody=Math.random()<0.10;delete f.gender;}
   return f;
 }
@@ -3890,7 +3892,8 @@ function makeRequest(grade, opts={}){
   if(!opts.noAnomaly){ if(opts.distort) applyDistort(q, true); else if(!opts.kind && !ab && !q.synd) applyDistort(q, false); }
   if(!opts.kind && !ab && !q.synd && !q.distFoe && grade <= 7 && Math.random() < ASSOC_P) return Object.assign(assocRequest(grade), opts.over||{});
   if(!opts.kind && !ab && IDX_THREATS.includes(threat) && !(S.idx && S.idx.closed) && Math.random() < IDX_P) return Object.assign(prescriptReq(q), opts.over||{});
-  if(!opts.noRelic) markRelic(q);
+  if(!opts.kind && !opts.over && !q.synd && !q.distFoe)bloodHunt(q);
+  if(!opts.noRelic && !q.bloodfiend && !q.foe?.includes("피주머니")) markRelic(q);
   // 신뢰도 보수는 그대로 유지한다. 65 이상 10%, 85 이상 20% 가산.
   { const t = officeTrustTier(); if(t && !q.prescript){ q.trustBonus=t; q.reward=Math.round(q.reward*(1+0.1*t)/100)*100; } }
   return rememberReqText(fixGrade1Threat(Object.assign(q, opts.over||{})));
@@ -5700,7 +5703,7 @@ function level(cur,max){ const p = cur/max*100; return p>=60?["안정","s"]:p>30
 /* ================= 장비 정보(연출용) ================= */
 function weaponTypeOf(g){ if(!g) return null; if(g.wtype) return g.wtype==="drill" ? "lance" : g.wtype; const s = SHOP.find(i=>i.name===g.name); return s ? s.wtype : "blade"; }
 // E.G.O.가 형상을 갖추면 그 무기·방어구 모습으로 나선다(가진 장비 대신)
-function wGear(f){ const w=needsRepair(f.gear.weapon)?null:f.gear.weapon;if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look,ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
+function wGear(f){if(f.bloodkin){const w=f.gear.weapon,kind=weaponTypeOf(w)||"blade";return {...w,name:"혈류 모방 무기",wtype:kind,look:bloodWeapon(weaponSpecOf(w)||defaultSpec(kind))};} const w=needsRepair(f.gear.weapon)?null:f.gear.weapon;if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look,ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
 function aGear(f){
   if(!egoHasArmor(f.ego)) return f.gear.armor;
   const e = f.ego;
@@ -6898,6 +6901,7 @@ const FOE_TIER_KIT = {
   8:[["none",null,15],["blade","단검",20],["blunt","쇠파이프",20],["blunt","몽둥이",15],["tool","렌치",12],["blade","외날검",10],["spear","잎날창",8]]
 };
 function foeKit(name, g){
+  if(name.includes("혈귀") || name.endsWith("가문의 징수인")) return {wt:pick(["blade","spear","great"]),v:0,worn:false,aug:null};
   const wpick = rows => { const tot = rows.reduce((a,r)=>a+r[2],0); let x = Math.random()*tot; for(const r of rows){ x -= r[2]; if(x <= 0) return r; } return rows[0]; };
   const vIdx = (wt, vn) => wt==="none" ? 0 : Math.max(0, WEAPON_KINDS[wt].vars.indexOf(vn));
   if(g >= 8){
@@ -7129,6 +7133,7 @@ function mgCombat(ctx){
       kit = AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
         ? {wt:"blunt",v:WEAPON_KINDS.blunt.vars.indexOf("쇠파이프"),worn:true,aug:null} : q.boss && BOSS_DEF[q.boss] ? Object.assign(foeKit(q.foe || "", g0), {wt:BOSS_DEF[q.boss].wt, v:0, aug:null}) : foeKit(q.foe || FOE_NAMES[g0] || "", g0), fwt = kit.wt;
     const foe = {name: q.foe || FOE_NAMES[g0] || "적", wt:fwt, kit, spec: fwt==="none" ? null : Object.assign(defaultSpec(fwt), {v:kit.v, metal: kit.worn ? pick(RUST_METALS) : pick(["#b9aca9","#aab5b1","#8e959e","#5f6670"]), len: kit.worn ? 0.85 + Math.random()*0.15 : 0.95 + Math.random()*0.15}), parts:{}, cards: AB ? AB.cards.map(c=>Object.assign({},c)) : DF ? DF.cards.map(c=>Object.assign({},c)) : normalAttackCards(fwt,undefined,false).concat(weaponGuardCard(fwt)).map(c=>{const tier=fwt==="none"||kit.worn?0:g0>=8?0:g0>=5?1:g0>=2?2:3,shift=weaponTierBonus(tier)-1-(kit.worn?1:0),a=Math.max(1,c.a+shift);return {...c,a,b:a+c.normalCoins*c.normalCp};})};
+    if(q.bloodfiend){foe.wt=fwt==="none"?"blade":fwt;foe.spec=bloodWeapon(defaultSpec(foe.wt));} // bloodfiend-preview
     foe.aug = kit.aug;
     /* ---- 림버스식 합 ----
        스킬 = 기본 위력 + 코인 n개(앞면이면 코인 위력만큼 더한다). 정신력(SP)이 높을수록 앞면이 잘 나온다(+15에서 65%, +45에서 90%).
@@ -8152,7 +8157,7 @@ function mgCombat(ctx){
         setTimeout(()=>{ st.waves.push({x, y, t0:clock, k:0.6}); st.shake = 6; }, imp); return; }
       const tgt = by==="me" ? "foe" : "me", wt0 = by==="me" ? party[act].wt : foe.wt, wt = wt0==="fist" ? "blunt" : wt0, col = FX_COL[wt0] || FX_COL.none;
       const [x, y] = chestOf(tgt), sc = tgt==="foe" ? 0.75 : 1.15, dir = by==="me" ? 1 : -1;
-      if(q.bloodfiend&&by==="foe"){st.bloodfiendStrike={start:clock,source:chestOf("foe"),target:[x,y],impact:imp,heavy:!!card?.heavy};} else // bloodfiend-preview
+      if(q.bloodfiend&&by==="foe"){st.bloodfiendStrike={start:clock,source:chestOf("foe"),target:[x,y],impact:imp,heavy:!!card?.heavy};} // bloodfiend-preview
       if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
       else if(SFX){ const spec = by==="me" ? party[act].spec : foe.spec, from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
         slashAt(SFX, wt0, x, y, (tgt==="foe" ? 76 : 108)*(st.crit?1.15:1), {face:dir, spec, style: st.ev[st.ev.length-1].style, multi: st.ev[st.ev.length-1].multi, groundY: POS[tgt].gy, fromX:from[0], fromY:from[1],
@@ -12329,6 +12334,7 @@ async function endDayInner(reason){
   if(ended%7===0 && S.debt>0) { await scarVisit(); if(!S||S.over) return; }
   if(ended%7===0){ await weekly(); if(!S||S.over) return; }
   await scarJobCheck(); if(!S||S.over) return;
+  await bloodDay();
   S.day++; S.weather = rollWeather();
   startDay(false);
   save(); render();
