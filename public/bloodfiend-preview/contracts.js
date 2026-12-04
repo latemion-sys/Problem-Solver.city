@@ -42,13 +42,75 @@ function bloodHunt(q, variant){
   }
   const pool=BLOOD_HUNT_CASES[type];
   const [client,caseFoe,text,story]=pool[Math.floor(Math.random()*pool.length)];
-  Object.assign(q,{client,foe:caseFoe||foe,text,story:story.slice(),storyAuth:true,goal:"사살",bloodfiend:type!=="bag"});
+  Object.assign(q,{client,foe:caseFoe||foe,text,story:story.slice(),storyAuth:true,goal:"사살",bloodfiend:type!=="bag",bloodHuntType:type});
+}
+function bloodOfferType(q){
+  if(!q?.bloodfiend || q.kind!=="일반")return null;
+  if(["kin","stray","family"].includes(q.bloodHuntType))return q.bloodHuntType;
+  // 기존 저장에 남은 의뢰도 지원한다.
+  if(q.foe==="떠돌이 혈귀")return "stray";
+  if(/^\d+권속 혈귀$/.test(q.foe||""))return "kin";
+  if(/^\d+권속 가문의 징수인$/.test(q.foe||""))return "family";
+  return null;
+}
+function bloodOfferCandidate(q, combat, team, roll=Math.random){
+  const type=bloodOfferType(q), result=combat?.battle;
+  if(!type || combat.win!==false || combat.bloodDefeat!==true || !Array.isArray(result) || !team.length || result.length!==team.length || !team.every(f=>result.some(b=>b.f===f&&b.hp===0)))return null;
+  const progress=Math.max(0,Math.min(1,Number(combat.bloodProgress)||0)), turns=Math.max(0,Number(combat.bloodTurns)||0);
+  const candidates=result.filter(b=>team.includes(b.f)&&!b.f.bloodkin&&!b.death&&b.fought&&b.frontline).map(b=>{
+    const f=b.f, peak=Math.max(0,Number(b.peakAttackDamage)||0), wil=Math.max(0,Number(f.stats?.wil)||0), str=Math.max(0,Number(f.stats?.str)||0), grade=Math.max(0,Math.min(9,Number(f.grade)||0));
+    let score=0;
+    if(type==="kin")score=progress*50+Math.min(25,peak)+Math.min(15,turns*2)+Math.min(10,str/4);
+    else if(type==="stray")score=progress*25+Math.min(20,peak)+Math.min(30,turns*3)+Math.min(25,wil/2);
+    else score=progress*45+Math.min(25,peak)+Math.min(20,(9-grade)*3)+Math.min(10,str/4);
+    return {f,score};
+  }).filter(x=>x.score>=35).sort((a,b)=>b.score-a.score||Number(a.f.id)-Number(b.f.id));
+  if(!candidates.length || roll()>=.05)return null;
+  return {type,f:candidates[0].f,score:candidates[0].score};
+}
+async function bloodDefeatOffer(q,combat,team){
+  const offer=bloodOfferCandidate(q,combat,team);
+  if(!offer)return null;
+  const f=offer.f, speaker="???";
+  const scenes={
+    kin:[
+      ["","마지막으로 버티던 해결사마저 쓰러졌다. 상대는 "+f.name+"의 손에서 무기를 빼내 곁에 내려놓았다."],
+      [speaker,"이만큼 다쳤는데도 계속 일어나더군. 우리 집에 너 같은 아이가 있었으면 좋겠어."],
+      [speaker,"나는 혈귀란다. 어떠니? 내 자식이 되면 오늘은 여기서 죽지 않아."]
+    ],
+    stray:[
+      ["","상대는 쓰러진 사람들 사이를 한동안 서성였다. 그러다 "+f.name+"의 곁에 앉았다."],
+      [speaker,"몇 번이나 일어나던 네가 기억에 남는군. 나도 꽤 오래 혼자였는데."],
+      [speaker,"혈귀의 자식으로 살아갈 생각은 없나? 서로 부를 이름이라도 있으면 좋을 것 같아서."]
+    ],
+    family:[
+      ["","싸움이 끝나자 상대는 옷에 묻은 피를 닦고 "+f.name+"에게 다가왔다."],
+      [speaker,"우리 집안에 들어와도 제 몫은 하겠군. 죽여 버리기에는 아까운 재주야."],
+      [speaker,"내 자식이 되겠나? 네가 지금껏 먹던 것들은 포기해야겠지만, 목숨은 건질 수 있지."]
+    ]
+  };
+  const answer=await vnPlay("새 식구",scenes[offer.type],f.name+"은 어떻게 답할까?",[
+    {k:"accept",t:"제안을 받아들인다.",after:[["","상대가 몸을 숙였다. "+f.name+"은 잠시 의식을 잃었다. 눈을 떴을 때 입안에 남은 피의 맛이 이전과 달랐다."],[speaker,"이제 우리 식구야. 굶지 말고 다녀."]]},
+    {k:"refuse",t:"제안을 거절한다.",after:[[speaker,"그래. 강요할 생각은 없었네."],["","상대는 더 이상 말을 걸지 않았다. 발소리가 멀어졌다."]]}
+  ]);
+  return answer?.k==="accept"?f:null;
+}
+function turnFixerBloodkin(f){
+  if(!f||f.bloodkin)return false;
+  f.bloodkin=true; f.bloodKnown=true; f.wither=0; f.bloodTurnedDay=S.day;
+  f.look={...f.look,eyeL:"선홍빛",eyeR:"선홍빛"};
+  f.stats=Object.fromEntries(Object.entries(f.stats).map(([a,v])=>[a,Math.round(v*1.2)]));
+  syncStatVitals(f);
+  f.hp=Math.max(f.hp,Math.ceil(f.hpMax*.25)); f.mp=Math.max(f.mp,Math.ceil(f.mpMax*.25));
+  S.records.push({day:S.day,name:f.name,what:"혈귀",note:"혈귀의 제안을 받아들여 권속이 되었다."});
+  addLog(f.name+" · 혈귀로 변했다. 매일 혈액팩 10,000안");
+  return true;
 }
 async function bloodDay(){
   for(const f of S.fixers.slice()){
     if(!f.bloodkin)continue;
     if(S.money>=10000){S.money-=10000;f.wither=0;addLog(f.name+" · "+(f.bloodKnown?"혈액팩":"개인 의료비")+" 10,000안");}
-    else{f.wither=(f.wither||0)+1;addLog(f.name+" · 시듦 "+f.wither+"/3");if(f.wither>=3){removeFixer(f,"사망","혈액팩을 구하지 못해 시들었다.");continue;}}
+    else{f.wither=(f.wither||0)+1;addLog(f.name+" · 시듦 "+f.wither+"/3");if(f.wither>=3){if(f.isLeader){await gameOver("대표 사망",esc(f.name)+"은 혈액팩을 구하지 못해 시들었다.");return;}removeFixer(f,"사망","혈액팩을 구하지 못해 시들었다.");continue;}}
     if(!f.bloodKnown && Math.random()<.01)await revealBloodkin(f);
   }
 }
