@@ -1676,7 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js"></script>
-<script src="/bloodfiend-preview/contracts.js?rev=5"></script>
+<script src="/bloodfiend-preview/contracts.js?rev=6"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
@@ -15556,7 +15556,9 @@ async function talkCheck(){
 const ALIGN_KEYS = ["정의","현실","질서"];
 const alignOf = () => (S.align = S.align || {정의:0, 현실:0, 질서:0});
 function vnFill(t){ const L = (S && S.fixers && typeof leader==="function" && leader()) || {name:"대표"};
-  return String(t).replace(/\{L\}이\(가\)/g, jo(L.name,"이")).replace(/\{L\}은\(는\)/g, jo(L.name,"은")).replace(/\{L\}/g, L.name).replace(/\{o\}/g, (S && S.officeName) || "사무소"); }
+  const names = {L:L.name, o:(S && S.officeName) || "사무소"};
+  return String(t).replace(/\{([Lo])\}(?:(이|은|을|와|과|으로)\((?:가|는|를|과|와|로)\))?/g,
+    (_, key, particle) => particle ? jo(names[key], particle) : names[key]); }
 function vnPlay(title, lines, ask, opts){
   return new Promise(res=>{
     const ov = document.createElement("div"); ov.className = "vn";
@@ -17901,7 +17903,7 @@ function surroundingsHandOff(q){
     officeId:office?.id||null,office:office?.name||"인수처 없음",due:S.day+1+Math.floor(Math.random()*3),
     status:office?"수행 중":"인수 실패"};
   D.jobs.unshift(item);D.jobs=D.jobs.slice(0,50);
-  surroundingsNote("주변 사무소",office?`${office.name}이 우리 사무소가 거절한 의뢰를 받아 갔다. 의뢰인: ${item.client}`:"주변 사무소가 모두 폐업해 의뢰를 넘기지 못했다.");
+  surroundingsNote("주변 사무소",office?`${jo(office.name,"이")} 우리 사무소가 거절한 의뢰를 받아 갔다. 의뢰인: ${item.client}`:"주변 사무소가 모두 폐업해 의뢰를 넘기지 못했다.");
   ac("neighborRefused");
 }
 function surroundingsTick(){
@@ -17918,7 +17920,7 @@ function surroundingsWeekly(){
   for(let w=D.lastWeek+1;w<=week;w++){
     D.offices.forEach(o=>{if(o.closed||Math.random()>=o.p)return;o.closed=true;o.closedDay=S.day;
       D.jobs.forEach(j=>{if(j.officeId===o.id&&j.status==="수행 중")j.status="수행 중단";});
-      ac("neighborClosed");surroundingsNote("주변 사무소",`${o.name}이 폐업했다. ${gName(o.grade)} 사무소였으며 진행 중이던 의뢰도 중단됐다.`);
+      ac("neighborClosed");surroundingsNote("주변 사무소",`${jo(o.name,"이")} 폐업했다. ${gName(o.grade)} 사무소였으며 진행 중이던 의뢰도 중단됐다.`);
     });
     surroundingsNote("손가락",FINGER_NEWS[Math.floor(Math.random()*FINGER_NEWS.length)]);
     surroundingsNote("도시",CITY_NEWS[Math.floor(Math.random()*CITY_NEWS.length)]);

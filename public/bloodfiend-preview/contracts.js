@@ -89,8 +89,8 @@ async function bloodDefeatOffer(q,combat,team,roll=Math.random){
       [speaker,"내 자식이 되겠나? 네가 지금껏 먹던 것들은 포기해야겠지만, 목숨은 건질 수 있지."]
     ]
   };
-  const answer=await vnPlay("새 식구",scenes[offer.type],f.name+"은 어떻게 답할까?",[
-    {k:"accept",t:"제안을 받아들인다.",after:[["","상대가 몸을 숙였다. "+f.name+"은 잠시 의식을 잃었다. 눈을 떴을 때 입안에 남은 피의 맛이 이전과 달랐다."],[speaker,"이제 우리 식구야. 굶지 말고 다녀."]]},
+  const answer=await vnPlay("새 식구",scenes[offer.type],jo(f.name,"은")+" 어떻게 답할까?",[
+    {k:"accept",t:"제안을 받아들인다.",after:[["","상대가 몸을 숙였다. "+jo(f.name,"은")+" 잠시 의식을 잃었다. 눈을 떴을 때 입안에 남은 피의 맛이 이전과 달랐다."],[speaker,"이제 우리 식구야. 굶지 말고 다녀."]]},
     {k:"refuse",t:"제안을 거절한다.",after:[[speaker,"그래. 강요할 생각은 없었네."],["","상대는 더 이상 말을 걸지 않았다. 발소리가 멀어졌다."]]}
   ]);
   return answer?.k==="accept"?f:null;
