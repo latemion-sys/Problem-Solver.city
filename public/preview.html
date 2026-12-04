@@ -1676,7 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js"></script>
-<script src="/bloodfiend-preview/effects.js?rev=1"></script>
+<script src="/bloodfiend-preview/effects.js?rev=2"></script>
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
@@ -8206,6 +8206,7 @@ function mgCombat(ctx){
         c.restore();
       } else {
       const foeOpt = {face:-1, spr: useCombat3D && !DF, col: DF ? hexMix(fcol, "#2a0810", 0.45) : fcol, state: "combat", weapon: foe.mangLive && foe.spec ? Object.assign({}, foe.spec, {mang: foe.mangLive}) : foe.spec, shin: foe.shinLive && !outcome ? {murk: 0} : null, mk: 0, sw:fp.sw, atk: outcome ? null : fp.atk, rot: fp.rot + frot};
+      if(q.bloodfiend&&foe.hp>0){BloodfiendEffects.presence(c,POS.foe.x+fp.dx,POS.foe.gy+fp.dy,POS.foe.h,clock,foe.hp<=foe.max*.5);foeOpt.bloodfiendGlow=.80+.20*Math.sin(clock*.005);} // bloodfiend-preview
       const dfK = DF ? {t: now/1000, lvl: DF.lvl, hurt: 1-fworst, hit: clamp(fp.flash*3,0,1), kill: outcome==="사살" && st.koAt!=null ? clamp((clock-st.koAt)/1500,0,1) : 0, seed: (DF.lvl*7.3)%10} : null;
       if(!(useCombat3D && DF && DistGL.draw(c, POS.foe.x+fp.dx, POS.foe.gy+fp.dy, POS.foe.h*0.96*(1 + 0.04*DF.lvl), Object.assign({}, foeOpt, {rot: fp.rot}), dfK))){
         if(DF && outcome!=="사살") drawDistortFx(c, POS.foe.x+fp.dx, POS.foe.gy+fp.dy, POS.foe.h*0.96, DF.lvl, now/1000, 1-fworst);
@@ -21583,6 +21584,7 @@ function drawFixerSD(c, x, gy, h, o){
     const rx = SD.head[0]*h, ry = SD.head[1]*h; c.strokeStyle = "rgba(0,0,0,0.3)"; c.lineWidth = Math.max(1, h*0.004); c.beginPath(); c.ellipse(hc[0] + rx*0.55, hc[1] + ry*0.25, rx*0.42, ry*0.62, ha, 0.2, 2.2); c.stroke(); c.restore(); }
   else { c.save(); c.clip(Hp); const hg = c.createRadialGradient(hc[0]+0.03*h, hc[1]-0.04*h, 0, hc[0]+0.03*h, hc[1]-0.04*h, 0.06*h); hg.addColorStop(0, "rgba(255,255,255,0.16)"); hg.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = hg; c.fill(Hp); c.restore();   } // 이마 쪽 부드러운 반사광
   c.save(); c.clip(Hp); c.fillStyle = "rgba(0,0,0,0.16)"; c.beginPath(); c.ellipse(hc[0] - 0.012*h, hc[1] + 0.07*h, 0.06*h, 0.03*h, ha, 0, 7); c.fill(); c.restore();   // 턱 아래 그늘
+  if(!back&&o.bloodfiendGlow){c.save();c.scale(-1,1);BloodfiendEffects.eyes(c,-hc[0],hc[1]-.012*h,h,-ha,o.bloodfiendGlow);c.restore();}
   if(o.rim){ c.strokeStyle = o.rim; c.lineWidth = Math.max(1, h*0.008); c.beginPath(); c.ellipse(hc[0], hc[1], SD.head[0]*h, SD.head[1]*h, ha, -2.2, -0.6); c.stroke(); }
   // 뒷모습 깃: 목을 감싸며 세운 높은 깃(뒤에서 보면 뒤통수 아래를 가린다). 세움 = 귀 높이까지, 낮게 = 목덜미까지
   if(back){ const cH = ar.collar ? 0.016 : 0.0;
@@ -22078,6 +22080,14 @@ const RTW = (()=>{
       c.restore();
       if(o.shin.ally) shinPlume(c, h, t, false, mv); }
     put();
+    if(o.bloodfiendGlow&&bones?.neck){
+      // 현재 스프라이트 프레임의 목 위치를 카메라에 투영해 눈의 위치를 잡는다.
+      const neck=bones.neck, camera=R.cam;
+      const dx=neck[3]-camera[3], dy=neck[7]-camera[7], dz=neck[11]-camera[11];
+      const neckX=R.res/2+R.ppm*(dx*camera[0]+dy*camera[4]+dz*camera[8]);
+      const neckY=R.res/2-R.ppm*(dx*camera[1]+dy*camera[5]+dz*camera[9]);
+      BloodfiendEffects.eyes(c,(neckX-R.gx)*k,(neckY-R.gy)*k-h*.115,h,0,o.bloodfiendGlow);
+    }
     // 아군 신: 발치의 앞쪽 불꽃 · 티끌은 몸 앞에
     if(o.shin && o.shin.ally) shinPlume(c, h, t, true, o.shin.murk||0);
     if(mangN > 0 && GM.length){   // 망 고리만 따로 그려 흐리게 겹친다(몸 · 무기 뒤로 간 부분은 가린다)

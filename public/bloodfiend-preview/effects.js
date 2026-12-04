@@ -7,6 +7,64 @@ const BloodfiendEffects = (() => {
   const unit = n => Math.max(0, Math.min(1, n));
   const mix = (a, b, n) => a + (b-a)*n;
 
+  function presence(c,x,ground,h,clock,strained){
+    const wave=clock*.0037;
+    c.save();
+    c.translate(x,ground);
+    c.scale(h,h);
+    const glow=c.createLinearGradient(0,-1.13,0,.03);
+    glow.addColorStop(0,"rgba(204,25,61,0)");
+    glow.addColorStop(.30,"rgba(232,41,72,.55)");
+    glow.addColorStop(.75,"rgba(255,53,78,.9)");
+    glow.addColorStop(1,"rgba(133,8,41,.10)");
+    c.lineCap="round";
+    for(const side of [-1,1]){
+      const shift=Math.sin(wave+side)*.065;
+      c.beginPath();
+      c.moveTo(side*.12,-.05);
+      c.bezierCurveTo(side*(.43+shift),-.24,side*(.12-shift),-.50,side*.28,-.59);
+      c.bezierCurveTo(side*(.39-shift),-.73,side*(.09+shift),-.91,side*(.16-shift),-1.08);
+      c.strokeStyle="#660f31";
+      c.lineWidth=strained?.11:.085;
+      c.globalAlpha=strained?.65:.48;
+      c.stroke();
+      c.strokeStyle=glow;
+      c.lineWidth=strained?.032:.023;
+      c.globalAlpha=1;
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function eyes(c,x,y,h,angle,glow){
+    c.save();
+    c.translate(x,y);
+    c.rotate(angle);
+    const r=h*.047;
+    c.shadowColor="#ff234f";
+    c.shadowBlur=Math.max(5,h*.085)*glow;
+    for(const [offset,depth,radius] of [[-.055,.003,1],[.016,-.013,.77]]){
+      c.save();
+      c.translate(h*offset,h*depth);
+      c.rotate(-.15);
+      c.fillStyle="#42050f";
+      c.beginPath();
+      c.ellipse(0,0,r*radius,r*.43,0,0,Math.PI*2);
+      c.fill();
+      c.fillStyle="#ff315b";
+      c.beginPath();
+      c.moveTo(-r*radius,0);
+      c.quadraticCurveTo(0,-r*.52,r*radius,0);
+      c.quadraticCurveTo(0,r*.34,-r*radius,0);
+      c.fill();
+      c.shadowBlur=0;
+      c.fillStyle="#ffd8da";
+      c.fillRect(-r*.25,-r*.12,r*.52,r*.25);
+      c.restore();
+    }
+    c.restore();
+  }
+
   function crystal(c, x, y, angle, length, width){
     c.save();
     c.translate(x,y);
@@ -91,5 +149,5 @@ const BloodfiendEffects = (() => {
     c.restore();
   }
 
-  return Object.freeze({draw});
+  return Object.freeze({draw,presence,eyes});
 })();
