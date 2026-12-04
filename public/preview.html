@@ -1676,7 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js"></script>
-<script src="/bloodfiend-preview/contracts.js?rev=3"></script>
+<script src="/bloodfiend-preview/contracts.js?rev=4"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
@@ -8051,7 +8051,7 @@ function mgCombat(ctx){
     const battleResults = () => party.map(p=>({
       f:p.f, hp:Math.floor(100*p.hp/p.max), sp:p.sp, spStart:p.spStart,
       frontline:!!p.frontline, fought:p.fought, shinUsed:!!p.shinUsed, mangPeak:p.mangPeak||0,
-      death:p.death||null, wound:p.hp<=0?3:woundOf(p.hp,p.max)
+      death:p.death||null, wound:p.hp<=0?3:woundOf(p.hp,p.max), peakAttackDamage:p.peakAttackDamage||0
     }));
     function finish(why){
       if(done) return; done = true;
@@ -8063,7 +8063,7 @@ function mgCombat(ctx){
       else if(why==="fuse"){ score = 0.1; text = "성냥불이 터졌다. 소녀는 재가 되어 흩어졌다. 의뢰 실패"; }
       else { score = 0.4*prog; text = "목표를 이루지 못했다 — 의뢰 실패"; }
       if(win && score < CLEAN_WIN && !AB) text += " · 상처가 깊지만 의뢰 성공은 확정됐다";
-      const res = {win, score: clamp(score,0,1), outcome, battle: battleResults()};
+      const res = {win, score: clamp(score,0,1), outcome, battle: battleResults(), ...(q.bloodfiend ? {bloodDefeat:why==="lost"&&!outcome&&foe.hp>0&&party.every(p=>p.hp<=0),bloodProgress:prog,bloodTurns:turn} : {})};
       setTimeout(()=>{ mgResult(m, res.score, text, res.win).then(()=>resolve(res)); }, outcome ? 1500 : 600);
     }
     m.ctrl.onchange=e=>{if(phase!=="skill")return;const me=party[act];if(e.target.dataset.basicChoice){me.basicChoice=+e.target.value;skillMenu();}else if(e.target.dataset.guardMode&&guardModes[e.target.value]){me.guardMode=e.target.value;skillMenu();}};
@@ -10602,6 +10602,8 @@ async function dispatch(qid, fids, modeArg){
     if(w>=3)f.lastCriticalWoundDay=S.day;
     lines.push(`${esc(f.name)}: ${march ? `<b style="color:#e8b07a">강행군</b> — ` : ""}${W_NAME[w]} — ${mental?"정신력":"체력"} -${pct}%(${main})${spPct?` · 정신력 -${spPct}%`:""} → 체력 -${dH}, 정신력 -${dM}${bl ? " (기사의 축복 — 절반)" : ""}${b && (realBattle ? b.frontline : b.fought) ? " (직접 싸움)" : combat ? " (거듦)" : ""}`);
   });
+  // 미리보기 혈귀 의뢰: 전멸 이후, 부상 정산이 끝난 뒤 생존 여부를 처리하기 전에 한 명에게 제안한다.
+  const bloodOfferFixer = !success && mode==="play" && q.bloodfiend && S && !S.over ? await bloodDefeatOffer(q,combat,team) : null;
   team.forEach(f=>{ const k = weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1; });
   // 신(心) · 망(望)을 쓴 대가: 정신력. 신을 쓴 횟수가 쌓이면 무기에 망을 감을 수 있다
   team.forEach(f=>{ const cb = combat && combat.battle ? combat.battle.find(x=>x.f===f) : null;
@@ -10669,6 +10671,7 @@ async function dispatch(qid, fids, modeArg){
     lines.push(q.kind==="뒤틀림 토벌" ? "토벌에 실패했다. 뒤틀림은 아직 남아 있다." : "의뢰는 다른 곳으로 넘어갔다.");
     if(q.kind==="특색 심사"){ team[0].unavailUntil = S.day+2; lines.push("심사 실패. 2일간 출동할 수 없다."); }
   }
+  if(bloodOfferFixer && S.fixers.includes(bloodOfferFixer) && turnFixerBloodkin(bloodOfferFixer)) lines.push(`<span style="color:#e7a07c">${esc(bloodOfferFixer.name)}: 혈귀가 되었다. 매일 혈액팩 구입비 10,000안이 발생한다.</span>`);
   if(success) rememberCityJob(q);
   stageLog(`[${q.kind} 의뢰 ${success?"성공":"실패"}]`, `${names} · ${q.client}`, success);
   addLog(`[${q.kind}] ${names}: [${requestTitle(q)}] → ${success?"성공":"실패"}${success?" (+"+won(pay)+")":""}${mode==="play"?" · 직접 수행":hasGame?" · 자동":""}`);
@@ -12334,7 +12337,7 @@ async function endDayInner(reason){
   if(ended%7===0 && S.debt>0) { await scarVisit(); if(!S||S.over) return; }
   if(ended%7===0){ await weekly(); if(!S||S.over) return; }
   await scarJobCheck(); if(!S||S.over) return;
-  await bloodDay();
+  await bloodDay(); if(!S || S.over) return;
   S.day++; S.weather = rollWeather();
   startDay(false);
   save(); render();
