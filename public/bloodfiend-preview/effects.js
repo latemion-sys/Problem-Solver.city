@@ -1,65 +1,45 @@
 "use strict";
 
 const BloodfiendEffects = (() => {
-  const dark = "#390918";
-  const crimson = "#a51d42";
-  const edge = "#ff8c9f";
+  const dark = "#390502";
+  const crimson = "#920b04";
+  const edge = "#b81b0b";
   const unit = n => Math.max(0, Math.min(1, n));
   const mix = (a, b, n) => a + (b-a)*n;
 
-  const streams = [
-    {side:-1, base:-.22, rise:.80, reach:.23, phase:.4},
-    {side:1, base:-.34, rise:.83, reach:.18, phase:2.7},
-    {side:1, base:-.08, rise:.52, reach:.29, phase:4.2},
+  const plumes = [
+    {side:-1, reach:.16, base:-.12, rise:.94, phase:.5},
+    {side:1, reach:.17, base:-.27, rise:.88, phase:2.8},
+    {side:1, reach:.12, base:-.06, rise:.53, phase:5.1},
   ];
 
   function presence(c,x,ground,h,clock,strained){
     c.save();
     c.translate(x,ground);
     c.scale(h,h);
-    const time=clock*.002;
-    for(const stream of streams){
-      const {side,base,rise,reach,phase}=stream;
-      // Sweep the two edges separately so the stream twists and pinches as it rises.
-      const samples=24;
-      const left=[], right=[], sheen=[];
-      for(let i=0;i<=samples;i++){
-        const t=i/samples;
-        const wave=t*8-time+phase;
-        const cx=side*(.09+reach*Math.sin(t*Math.PI*.84)+.075*Math.sin(wave));
-        const cy=base-rise*t+.025*Math.sin(1.5*wave);
-        const twist=Math.sin(t*13-time*1.3+phase);
-        const width=Math.sin(Math.PI*t)**.68*(.003+.022*twist*twist)*(strained?1.25:1);
-        left.push([cx-width,cy]);
-        right.push([cx+width,cy]);
-        sheen.push([cx+width*twist*.72,cy]);
+    const time=clock*.0018;
+    // Overlapping soft pockets form a continuous haze, with a travelling crest.
+    for(const plume of plumes){
+      const {side,reach,base,rise,phase}=plume;
+      for(let i=0;i<12;i++){
+        const t=(i+.5)/12;
+        const wave=t*7-time+phase;
+        const swell=Math.sin(t*Math.PI);
+        const cx=side*(.065+reach*swell+.035*Math.sin(wave));
+        const cy=base-rise*t+.015*Math.cos(wave);
+        const width=.035+swell*(.055+.018*Math.sin(wave));
+        c.save();
+        c.translate(cx,cy);
+        c.scale(width,.08+swell*.065);
+        const mist=c.createRadialGradient(0,0,0,0,0,1);
+        mist.addColorStop(0,"rgba(165,13,4,.54)");
+        mist.addColorStop(.42,"rgba(115,7,2,.39)");
+        mist.addColorStop(1,"rgba(63,3,1,0)");
+        c.globalAlpha=(strained?1:.88)*swell*(.8+.2*Math.sin(wave));
+        c.fillStyle=mist;
+        c.fillRect(-1,-1,2,2);
+        c.restore();
       }
-      const tip=left[samples];
-      const color=c.createLinearGradient(0,base,0,tip[1]);
-      color.addColorStop(0,"rgba(98,1,20,0)");
-      color.addColorStop(.23,"#87051e");
-      color.addColorStop(.55,"#d81233");
-      color.addColorStop(.81,"#84051c");
-      color.addColorStop(1,"rgba(211,18,51,.18)");
-      c.fillStyle=color;
-      c.beginPath();
-      c.moveTo(...left[0]);
-      for(const point of left)c.lineTo(...point);
-      for(let i=samples;i>=0;i--)c.lineTo(...right[i]);
-      c.closePath();
-      c.fill();
-      c.strokeStyle="rgba(255,99,116,.72)";
-      c.lineWidth=.0035;
-      c.beginPath();
-      c.moveTo(...sheen[5]);
-      for(let i=6;i<21;i++)c.lineTo(...sheen[i]);
-      c.stroke();
-      const age=(clock/1180+phase)%1;
-      const radius=.012*Math.sin(Math.PI*age);
-      c.fillStyle="#a60929";
-      c.beginPath();
-      c.arc(tip[0]+side*.035*age,tip[1]-.085*age,radius,0,Math.PI*2);
-      c.fill();
     }
     c.restore();
   }
@@ -71,13 +51,13 @@ const BloodfiendEffects = (() => {
     for(const [offset,depth,scale] of [[-.034,.006,1],[.013,-.002,.82]]){
       const ex=h*offset, ey=h*depth, radius=h*.009*scale;
       const halo=c.createRadialGradient(ex,ey,0,ex,ey,radius*2.7);
-      halo.addColorStop(0,"rgba(225,0,32,.9)");
-      halo.addColorStop(.42,"rgba(185,0,27,.59)");
-      halo.addColorStop(1,"rgba(150,0,20,0)");
+      halo.addColorStop(0,"rgba(196,18,5,.9)");
+      halo.addColorStop(.42,"rgba(146,8,3,.59)");
+      halo.addColorStop(1,"rgba(110,4,2,0)");
       c.globalAlpha=glow;
       c.fillStyle=halo;
       c.fillRect(ex-radius*2.7,ey-radius*2.7,radius*5.4,radius*5.4);
-      c.fillStyle="#c20925";
+      c.fillStyle="#c61306";
       c.beginPath();
       c.arc(ex,ey,radius,0,Math.PI*2);
       c.fill();
