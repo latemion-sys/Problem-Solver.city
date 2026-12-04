@@ -1,5 +1,37 @@
 "use strict";
 const bloodWeapon = spec => ({...spec,metal:"#730905",glow:"#bf190d"});
+const activeBloodWeapons = new WeakMap();
+function rollBloodWeapon(grade){
+  const kinds=Object.keys(WEAPON_KINDS).filter(kind=>kind!=="gun");
+  const kind=pick(kinds);
+  return {name:"혈류 모방 무기",slot:"weapon",wtype:kind,dur:1,durMax:1,
+    attack:Math.max(4,13-grade),look:bloodWeapon({...defaultSpec(kind),v:rnd(0,WEAPON_KINDS[kind].vars.length-1)})};
+}
+async function bloodCombat(ctx){
+  const {q,team}=ctx;
+  const type=bloodEncounterType(q);
+  if(type && q.kind==="일반"){
+    const rank=q.foe?.match(/^(\d+)권속/)?.[1];
+    const intro=type==="kin" || type==="family"
+      ? ["", "“"+(type==="family"?"아메리아 가문, ":"")+(rank?"제"+rank+"권속 ":"")+"혈귀다.” 상대는 그렇게 자신을 소개했다."]
+      : type==="stray" ? ["","“혈귀야. 지금은 어느 집안에도 돌아갈 데가 없고.”"] : null;
+    await vnPlay("현장 조우",[q.story?.[1] ? ["",q.story[1]] : null,intro].filter(Boolean),null,null);
+  }
+  const armed=team.filter(f=>f.bloodkin && !egoHasWeapon(f.ego));
+  armed.forEach(f=>activeBloodWeapons.set(f,rollBloodWeapon(f.grade)));
+  try{return await mgCombat({...ctx,bloodPrepared:true});}
+  finally{armed.forEach(f=>{activeBloodWeapons.get(f).dur=0;activeBloodWeapons.delete(f);});}
+}
+function bloodCondition(f){
+  if(!f.bloodkin)return "";
+  const count=f.wither||0;
+  if(f.bloodKnown)return "시듦 "+count+"/3 · "+(count===2?"다음 미납 시 사망":"혈액팩 하루 10,000안");
+  return count===1?"얼굴이 창백하다":count>=2?"얼굴에 핏기가 없어졌다":"";
+}
+function clearRuinsBloodHunt(q){
+  if(!q.bloodHuntType && !q.bloodfiend)return;
+  for(const key of ["bloodHuntType","bloodfiend","foe","storyAuth","sourceText"])delete q[key];
+}
 const BLOOD_HUNT_CASES = {
   bag:[
     ["야간 배식소 조리장","앞치마를 두른 피주머니","배식소 뒷주방에 가둬 둔 직원 한 명의 처치를 부탁합니다. 오늘 아침부터 다른 직원들을 물어뜯고 있습니다. 아직 식당에 손님이 남아 있으니 그쪽으로 나오지 않게 해 주십시오.",["“어제 밤에 돌아왔을 때만 해도 자기 입으로 다쳤다고 했어요. 아침엔 이름을 불러도 못 알아듣더라고요.” 조리장이 주방 열쇠를 내밀었다.","피주머니는 쓰러진 배식 수레를 밀어젖혔다. 낯선 얼굴 아래로 출근할 때마다 달던 명찰이 보였다."]],
@@ -43,6 +75,10 @@ function bloodHunt(q, variant){
   const pool=BLOOD_HUNT_CASES[type];
   const [client,caseFoe,text,story]=pool[Math.floor(Math.random()*pool.length)];
   Object.assign(q,{client,foe:caseFoe||foe,text,story:story.slice(),storyAuth:true,goal:"사살",bloodfiend:type!=="bag",bloodHuntType:type});
+}
+function bloodEncounterType(q){
+  if(q.kind!=="일반")return null;
+  return q.bloodHuntType || bloodOfferType(q) || (q.goal==="사살" && q.foe?.includes("피주머니") ? "bag" : null);
 }
 function bloodOfferType(q){
   if(!q?.bloodfiend || q.kind!=="일반")return null;
@@ -107,12 +143,28 @@ function turnFixerBloodkin(f){
   return true;
 }
 async function bloodDay(){
+  const notes=[];
   for(const f of S.fixers.slice()){
     if(!f.bloodkin)continue;
-    if(S.money>=10000){S.money-=10000;f.wither=0;addLog(f.name+" · "+(f.bloodKnown?"혈액팩":"개인 의료비")+" 10,000안");}
-    else{f.wither=(f.wither||0)+1;addLog(f.name+" · 시듦 "+f.wither+"/3");if(f.wither>=3){if(f.isLeader){await gameOver("대표 사망",esc(f.name)+"은 혈액팩을 구하지 못해 시들었다.");return;}removeFixer(f,"사망","혈액팩을 구하지 못해 시들었다.");continue;}}
+    if(S.money>=10000){
+      S.money-=10000;
+      f.wither=0;
+      notes.push(f.name+" · "+(f.bloodKnown?"혈액팩":"개인 의료비")+" −10,000안");
+    }else{
+      f.wither=(f.wither||0)+1;
+      if(f.wither>=3){
+        const cause=f.bloodKnown?"혈액팩을 구하지 못해 시들었다.":"얼굴에 핏기가 사라진 채 숨을 거뒀다.";
+        if(f.isLeader){await gameOver("대표 사망",esc(jo(f.name,"은"))+" "+cause);return notes;}
+        removeFixer(f,"사망",cause);
+        notes.push(f.name+" · "+cause);
+        continue;
+      }
+      notes.push(f.name+" · "+bloodCondition(f));
+    }
     if(!f.bloodKnown && Math.random()<.01)await revealBloodkin(f);
   }
+  notes.forEach(note=>addLog(note));
+  return notes;
 }
 async function revealBloodkin(f){
   const answer=await vnPlay("이번 달 의료비",[
