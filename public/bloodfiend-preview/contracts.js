@@ -68,8 +68,8 @@ function bloodOfferCandidate(q, combat, team, roll=Math.random){
   if(!candidates.length || roll()>=.05)return null;
   return {type,f:candidates[0].f,score:candidates[0].score};
 }
-async function bloodDefeatOffer(q,combat,team){
-  const offer=bloodOfferCandidate(q,combat,team);
+async function bloodDefeatOffer(q,combat,team,roll=Math.random){
+  const offer=bloodOfferCandidate(q,combat,team,roll);
   if(!offer)return null;
   const f=offer.f, speaker="???";
   const scenes={
