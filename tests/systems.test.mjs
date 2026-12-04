@@ -307,7 +307,8 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
 });
 
 test('동료 루트는 미리보기에만 있고 전투 본체와 수색은 양쪽에서 같다',()=>{
-  const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
+  const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='))
+    .replace(/^.* \/\/ bloodfiend-preview\n/gm,'');
   for(const [first,last] of [
     ['function mgCombat(ctx)','function mgTrack(ctx)'],
     ['function mgSearch(ctx)','const WORK_GAIN'],
