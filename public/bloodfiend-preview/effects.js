@@ -16,26 +16,29 @@ const BloodfiendEffects = (() => {
   function presence(c,x,ground,h,clock,strained){
     c.save();
     c.translate(x,ground);
-    c.scale(h,h);
+    const auraSize=h*1.2;
+    c.scale(auraSize,auraSize);
     const time=clock*.0018;
     // Overlapping soft pockets form a continuous haze, with a travelling crest.
     for(const plume of plumes){
       const {side,reach,base,rise,phase}=plume;
       for(let i=0;i<12;i++){
         const t=(i+.5)/12;
-        const wave=t*7-time+phase;
+        const wave=t*8-time*1.45+phase;
+        const crest=(1+Math.cos(wave))*.5;
+        const pulse=crest*crest;
         const swell=Math.sin(t*Math.PI);
-        const cx=side*(.065+reach*swell+.035*Math.sin(wave));
-        const cy=base-rise*t+.015*Math.cos(wave);
-        const width=.035+swell*(.055+.018*Math.sin(wave));
+        const cx=side*(.065+reach*swell+.053*Math.sin(wave));
+        const cy=base-rise*t+.021*Math.cos(wave);
+        const width=.035+swell*(.038+.048*pulse);
         c.save();
         c.translate(cx,cy);
         c.scale(width,.08+swell*.065);
         const mist=c.createRadialGradient(0,0,0,0,0,1);
-        mist.addColorStop(0,"rgba(165,13,4,.54)");
-        mist.addColorStop(.42,"rgba(115,7,2,.39)");
+        mist.addColorStop(0,"rgba(189,15,5,.83)");
+        mist.addColorStop(.42,"rgba(137,8,2,.55)");
         mist.addColorStop(1,"rgba(63,3,1,0)");
-        c.globalAlpha=(strained?1:.88)*swell*(.8+.2*Math.sin(wave));
+        c.globalAlpha=(strained?1:.88)*swell*(.64+.36*pulse);
         c.fillStyle=mist;
         c.fillRect(-1,-1,2,2);
         c.restore();
