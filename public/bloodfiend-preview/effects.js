@@ -7,31 +7,37 @@ const BloodfiendEffects = (() => {
   const unit = n => Math.max(0, Math.min(1, n));
   const mix = (a, b, n) => a + (b-a)*n;
 
+  const wisps = [
+    {x:.108,y:-.23,side:1,rise:.23,offset:.17,period:980},
+    {x:.098,y:-.55,side:1,rise:.22,offset:.62,period:1280},
+    {x:-.115,y:-.28,side:-1,rise:.18,offset:.46,period:1080},
+  ];
+
   function presence(c,x,ground,h,clock,strained){
-    const wave=clock*.0037;
     c.save();
     c.translate(x,ground);
     c.scale(h,h);
-    const glow=c.createLinearGradient(0,-1.13,0,.03);
-    glow.addColorStop(0,"rgba(204,25,61,0)");
-    glow.addColorStop(.30,"rgba(232,41,72,.55)");
-    glow.addColorStop(.75,"rgba(255,53,78,.9)");
-    glow.addColorStop(1,"rgba(133,8,41,.10)");
-    c.lineCap="round";
-    for(const side of [-1,1]){
-      const shift=Math.sin(wave+side)*.065;
+    // 비대칭으로 떨어진 옷자락과 어깨에서 짧은 흔적이 따로 피어오른다.
+    for(const w of wisps){
+      const age=(clock/w.period+w.offset)%1;
+      const base=w.y-(strained?.16:.12)*age;
+      const tip=base-w.rise*(.45+age*.55);
+      const drift=w.side*(.016+.044*age);
+      const curl=w.side*Math.sin(age*6.6+w.offset*4)*.032;
+      const width=.012+.027*Math.sin(age*Math.PI);
+      const alpha=Math.sin(age*Math.PI)*(strained?.86:.68);
+      const color=c.createLinearGradient(0,base,0,tip);
+      color.addColorStop(0,"rgba(107,16,39,0)");
+      color.addColorStop(.25,"rgba(205,34,63,.67)");
+      color.addColorStop(.57,"rgba(154,25,57,.37)");
+      color.addColorStop(1,"rgba(99,16,48,0)");
+      c.fillStyle=color;
+      c.globalAlpha=alpha;
       c.beginPath();
-      c.moveTo(side*.12,-.05);
-      c.bezierCurveTo(side*(.43+shift),-.24,side*(.12-shift),-.50,side*.28,-.59);
-      c.bezierCurveTo(side*(.39-shift),-.73,side*(.09+shift),-.91,side*(.16-shift),-1.08);
-      c.strokeStyle="#660f31";
-      c.lineWidth=strained?.11:.085;
-      c.globalAlpha=strained?.65:.48;
-      c.stroke();
-      c.strokeStyle=glow;
-      c.lineWidth=strained?.032:.023;
-      c.globalAlpha=1;
-      c.stroke();
+      c.moveTo(w.x,base);
+      c.bezierCurveTo(w.x+drift*.35+w.side*width,base-.08,w.x+drift+curl+w.side*width,tip+.045,w.x+drift+curl,tip);
+      c.bezierCurveTo(w.x+drift+curl-w.side*width,tip+.06,w.x+drift*.3,base-.08,w.x,base);
+      c.fill();
     }
     c.restore();
   }
@@ -40,26 +46,28 @@ const BloodfiendEffects = (() => {
     c.save();
     c.translate(x,y);
     c.rotate(angle);
-    const r=h*.047;
-    c.shadowColor="#ff234f";
-    c.shadowBlur=Math.max(5,h*.085)*glow;
-    for(const [offset,depth,radius] of [[-.055,.003,1],[.016,-.013,.77]]){
+    // 얼굴 안에 들어가는 좁은 눈매와 홍채. 발광도 눈 안에 가둔다.
+    for(const [offset,depth,scale] of [[-.034,.006,1],[.013,-.002,.72]]){
       c.save();
       c.translate(h*offset,h*depth);
       c.rotate(-.15);
-      c.fillStyle="#42050f";
+      c.scale(scale*h,scale*h);
       c.beginPath();
-      c.ellipse(0,0,r*radius,r*.43,0,0,Math.PI*2);
+      c.moveTo(-.019,.001);
+      c.quadraticCurveTo(-.008,-.019,.018,-.004);
+      c.quadraticCurveTo(.007,.014,-.019,.001);
+      c.fillStyle="#351019";
       c.fill();
-      c.fillStyle="#ff315b";
-      c.beginPath();
-      c.moveTo(-r*radius,0);
-      c.quadraticCurveTo(0,-r*.52,r*radius,0);
-      c.quadraticCurveTo(0,r*.34,-r*radius,0);
-      c.fill();
-      c.shadowBlur=0;
-      c.fillStyle="#ffd8da";
-      c.fillRect(-r*.25,-r*.12,r*.52,r*.25);
+      c.clip();
+      const iris=c.createRadialGradient(-.005,-.001,.003,-.005,-.001,.012);
+      iris.addColorStop(0,"#ffb3a5");
+      iris.addColorStop(.48,"#ed4351");
+      iris.addColorStop(1,"rgba(128,17,38,0)");
+      c.globalAlpha=glow;
+      c.fillStyle=iris;
+      c.fillRect(-.016,-.012,.024,.024);
+      c.fillStyle="#6b1929";
+      c.fillRect(-.002,-.006,.0018,.010);
       c.restore();
     }
     c.restore();
