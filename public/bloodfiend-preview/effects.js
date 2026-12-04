@@ -7,36 +7,58 @@ const BloodfiendEffects = (() => {
   const unit = n => Math.max(0, Math.min(1, n));
   const mix = (a, b, n) => a + (b-a)*n;
 
-  const wisps = [
-    {x:.108,y:-.23,side:1,rise:.23,offset:.17,period:980},
-    {x:.098,y:-.55,side:1,rise:.22,offset:.62,period:1280},
-    {x:-.115,y:-.28,side:-1,rise:.18,offset:.46,period:1080},
+  const streams = [
+    {side:-1, base:-.22, rise:.80, reach:.23, phase:.4},
+    {side:1, base:-.34, rise:.83, reach:.18, phase:2.7},
+    {side:1, base:-.08, rise:.52, reach:.29, phase:4.2},
   ];
 
   function presence(c,x,ground,h,clock,strained){
     c.save();
     c.translate(x,ground);
     c.scale(h,h);
-    // 비대칭으로 떨어진 옷자락과 어깨에서 짧은 흔적이 따로 피어오른다.
-    for(const w of wisps){
-      const age=(clock/w.period+w.offset)%1;
-      const base=w.y-(strained?.16:.12)*age;
-      const tip=base-w.rise*(.45+age*.55);
-      const drift=w.side*(.016+.044*age);
-      const curl=w.side*Math.sin(age*6.6+w.offset*4)*.032;
-      const width=.012+.027*Math.sin(age*Math.PI);
-      const alpha=Math.sin(age*Math.PI)*(strained?.86:.68);
-      const color=c.createLinearGradient(0,base,0,tip);
-      color.addColorStop(0,"rgba(107,16,39,0)");
-      color.addColorStop(.25,"rgba(205,34,63,.67)");
-      color.addColorStop(.57,"rgba(154,25,57,.37)");
-      color.addColorStop(1,"rgba(99,16,48,0)");
+    const time=clock*.002;
+    for(const stream of streams){
+      const {side,base,rise,reach,phase}=stream;
+      // Sweep the two edges separately so the stream twists and pinches as it rises.
+      const samples=24;
+      const left=[], right=[], sheen=[];
+      for(let i=0;i<=samples;i++){
+        const t=i/samples;
+        const wave=t*8-time+phase;
+        const cx=side*(.09+reach*Math.sin(t*Math.PI*.84)+.075*Math.sin(wave));
+        const cy=base-rise*t+.025*Math.sin(1.5*wave);
+        const twist=Math.sin(t*13-time*1.3+phase);
+        const width=Math.sin(Math.PI*t)**.68*(.003+.022*twist*twist)*(strained?1.25:1);
+        left.push([cx-width,cy]);
+        right.push([cx+width,cy]);
+        sheen.push([cx+width*twist*.72,cy]);
+      }
+      const tip=left[samples];
+      const color=c.createLinearGradient(0,base,0,tip[1]);
+      color.addColorStop(0,"rgba(98,1,20,0)");
+      color.addColorStop(.23,"#87051e");
+      color.addColorStop(.55,"#d81233");
+      color.addColorStop(.81,"#84051c");
+      color.addColorStop(1,"rgba(211,18,51,.18)");
       c.fillStyle=color;
-      c.globalAlpha=alpha;
       c.beginPath();
-      c.moveTo(w.x,base);
-      c.bezierCurveTo(w.x+drift*.35+w.side*width,base-.08,w.x+drift+curl+w.side*width,tip+.045,w.x+drift+curl,tip);
-      c.bezierCurveTo(w.x+drift+curl-w.side*width,tip+.06,w.x+drift*.3,base-.08,w.x,base);
+      c.moveTo(...left[0]);
+      for(const point of left)c.lineTo(...point);
+      for(let i=samples;i>=0;i--)c.lineTo(...right[i]);
+      c.closePath();
+      c.fill();
+      c.strokeStyle="rgba(255,99,116,.72)";
+      c.lineWidth=.0035;
+      c.beginPath();
+      c.moveTo(...sheen[5]);
+      for(let i=6;i<21;i++)c.lineTo(...sheen[i]);
+      c.stroke();
+      const age=(clock/1180+phase)%1;
+      const radius=.012*Math.sin(Math.PI*age);
+      c.fillStyle="#a60929";
+      c.beginPath();
+      c.arc(tip[0]+side*.035*age,tip[1]-.085*age,radius,0,Math.PI*2);
       c.fill();
     }
     c.restore();
@@ -46,29 +68,19 @@ const BloodfiendEffects = (() => {
     c.save();
     c.translate(x,y);
     c.rotate(angle);
-    // 얼굴 안에 들어가는 좁은 눈매와 홍채. 발광도 눈 안에 가둔다.
-    for(const [offset,depth,scale] of [[-.034,.006,1],[.013,-.002,.72]]){
-      c.save();
-      c.translate(h*offset,h*depth);
-      c.rotate(-.15);
-      c.scale(scale*h,scale*h);
-      c.beginPath();
-      c.moveTo(-.019,.001);
-      c.quadraticCurveTo(-.008,-.019,.018,-.004);
-      c.quadraticCurveTo(.007,.014,-.019,.001);
-      c.fillStyle="#351019";
-      c.fill();
-      c.clip();
-      const iris=c.createRadialGradient(-.005,-.001,.003,-.005,-.001,.012);
-      iris.addColorStop(0,"#ffb3a5");
-      iris.addColorStop(.48,"#ed4351");
-      iris.addColorStop(1,"rgba(128,17,38,0)");
+    for(const [offset,depth,scale] of [[-.034,.006,1],[.013,-.002,.82]]){
+      const ex=h*offset, ey=h*depth, radius=h*.009*scale;
+      const halo=c.createRadialGradient(ex,ey,0,ex,ey,radius*2.7);
+      halo.addColorStop(0,"rgba(225,0,32,.9)");
+      halo.addColorStop(.42,"rgba(185,0,27,.59)");
+      halo.addColorStop(1,"rgba(150,0,20,0)");
       c.globalAlpha=glow;
-      c.fillStyle=iris;
-      c.fillRect(-.016,-.012,.024,.024);
-      c.fillStyle="#6b1929";
-      c.fillRect(-.002,-.006,.0018,.010);
-      c.restore();
+      c.fillStyle=halo;
+      c.fillRect(ex-radius*2.7,ey-radius*2.7,radius*5.4,radius*5.4);
+      c.fillStyle="#c20925";
+      c.beginPath();
+      c.arc(ex,ey,radius,0,Math.PI*2);
+      c.fill();
     }
     c.restore();
   }
