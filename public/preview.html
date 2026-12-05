@@ -1676,6 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
+<script src="/story-preview/office-expansion.js?v=1"></script>
 <script src="/bloodfiend-preview/contracts.js?rev=10"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
@@ -3920,7 +3921,7 @@ function makeRequest(grade, opts={}){
   if(!opts.noRelic && !q.bloodfiend && !q.foe?.includes("피주머니")) markRelic(q);
   // 신뢰도 보수는 그대로 유지한다. 65 이상 10%, 85 이상 20% 가산.
   { const t = officeTrustTier(); if(t && !q.prescript){ q.trustBonus=t; q.reward=Math.round(q.reward*(1+0.1*t)/100)*100; } }
-  return rememberReqText(fixGrade1Threat(Object.assign(q, opts.over||{})));
+  return rememberReqText(fixGrade1Threat(!opts.kind&&!opts.over?previewExpansion.adjust(q):Object.assign(q, opts.over||{})));
 }
 /* ================= 이상 의뢰 · 뒤틀림 처리 =================
    도시 질병급 이상의 의뢰 중 일부가 '뒤틀림 처리'로 바뀐다. 상대는 늘 「이름없는 뒤틀림」 — 도감에 남지 않는다.
@@ -5501,7 +5502,7 @@ function genRequests(){ const before = new Set(S.requests.map(q=>q.id)); genRequ
 function dailyReqN(){ return ((S && S.fixers) ? S.fixers.length : 1) + 1; }
 // 게시판 상한: 수락하지 않은 일반 의뢰가 '사무소 해결사 수 + 1'개면 더 들어오지 않는다(기한이 지나 빠진 자리만큼 다시 채워진다). 특수 의뢰는 세지 않는다
 const reqCap = () => dailyReqN();
-const isSpecialReq = q => !!(q.boss || q.special || q.personalNom || q.arc || q.prescript || q.hanaStar || q.starNom || q.distorted);
+const isSpecialReq = q => !!(q.boss || q.special || q.personalNom || q.arc || q.prescript || q.hanaStar || q.starNom || q.distorted || q.officeExpansion);
 const reqRoom = () => Math.max(0, reqCap() - S.requests.filter(q=>!q.accepted && !isSpecialReq(q)).length);
 // 사무소 등급별 의뢰 재해 등급 비중(%) — 9급 사무소는 기존 방식 그대로
 const REQ_MIX = {
@@ -10671,7 +10672,7 @@ async function dispatch(qid, fids, modeArg){
   { const cl = contractResult(q, success); if(cl) lines.push(cl); }
   if(q.distFoe && success) team.forEach(f=>{ const e0 = distExp(f); f.dk = (f.dk||0) + 1; const e1 = distExp(f);
     if(e1 && (!e0 || e0.n!==e1.n)) lines.push(`<span style="color:#c9b0ff">${esc(f.name)}: 뒤틀림 경험 — <b>${e1.n}</b>(처치 ${f.dk}) · 이제 뒤틀림을 상대로 기본 위력 +${e1.base}${e1.cp ? `, 코인 위력 +${e1.cp}` : ""}</span>`); });
-  idxOnDispatch(q, team, success); synAfter(q, team, success, lines); distAfter(q, success, lines); assocAfter(q, team, success, lines); assocObsTick(q, team, success); prescriptAfter(q, success, lines); arcAfter(q, success, lines); arcClueTick(q, team, success, lines); storyPost(q, success); hanaStarAfter(q, success, lines); bossAfter(q, success, lines); if(q.boss) bsAfter(q, success, team); officeStoryModule.after(q, team, success, lines);
+  idxOnDispatch(q, team, success); synAfter(q, team, success, lines); distAfter(q, success, lines); assocAfter(q, team, success, lines); assocObsTick(q, team, success); prescriptAfter(q, success, lines); arcAfter(q, success, lines); arcClueTick(q, team, success, lines); storyPost(q, success); hanaStarAfter(q, success, lines); bossAfter(q, success, lines); if(q.boss) bsAfter(q, success, team); officeStoryModule.after(q, team, success, lines); previewExpansion.record(q,team,success,lines);
   if(success){
     recordPromotionMerit(q, team, lines);
     if(q.ruins) ruinsReward(q,lines);
@@ -12352,7 +12353,7 @@ async function endDayInner(reason){
   expired.forEach(q=>{
     delete teamSel[q.id];
     if(openQ===q.id) openQ = null;
-    officeStoryModule.expire(q);
+    officeStoryModule.expire(q); previewExpansion.finish(q,"expired");
   });
   const letDown = expired.filter(q=>q.accepted).map(q=>changeOfficeTrust(-7, `수락한 의뢰 기한 초과 · ${q.client}`)).filter(Boolean);
   // 도시는 금방 잊는다: 사무소 신뢰도는 매일 밤 2씩 줄어든다
@@ -12701,10 +12702,10 @@ async function nameEgoSkills(f){
   if(ok&&next){Object.assign(e,next);save();render();}
 }
 async function openManage(){
-  let sel = S.fixers[0]?.id, mview = null, giftOpen = false;
+  let sel = S.fixers[0]?.id, giftOpen = false;
   const draw = () => {
     const f = S.fixers.find(x=>x.id===sel) || S.fixers[0]; if(!f) return "";
-    sel = f.id; if(!mview) mview = "idle";
+    sel = f.id;
     const inv = (S.inventory||[]);
     const lootCount = inv.filter(g=>!g.gift).length, giftCount = inv.filter(g=>g.gift).length;
     const gearRow = (slot,label) => {
@@ -12719,13 +12720,13 @@ async function openManage(){
       <button data-heal="hpall" ${f.hp>=f.hpMax?"disabled":""}>체력 전부 (${won(Math.ceil((f.hpMax-f.hp)/10)*hc)})</button>
       <button data-heal="mpall" ${f.mp>=f.mpMax?"disabled":""}>정신력 전부 (${won(Math.ceil((f.mpMax-f.mp)/10)*hc)})</button>
     </div>
-    <div class="mg-prev"><canvas class="mgp"></canvas><div><div class="fg-seg">${STATE_TABS.map(([k,n])=>`<button class="${mview===k?"on":""}" data-mview="${k}">${n}</button>`).join("")}</div>
-      ${f.grade===0&&!egoOccupies(f,"armor")?`<button style="margin-top:8px" data-forgego="1">고유 방어구 제작</button>`:""}</div></div>
+    <div class="item" style="margin:12px 0;display:block"><b>외형</b><p class="d" style="line-height:1.6">${esc(previewExpansion.appearance(f))}</p>${f.grade===0&&!egoOccupies(f,"armor")?`<button style="margin-top:8px" data-forgego="1">고유 방어구 제작</button>`:""}</div>
     <div class="kv">
       ${f.isLeader?`<span>성별</span><b>${esc(genderText(f))}</b>`:f.originBody?`<span>신체 특성</span><b>전신 의체 출신 · 정신력 피해 -1 · 체력 피해 +1</b>`:""}
       <span>이름</span><b>${esc(f.name)} ${f.isLeader?"(대표)":""} ${f.renamed ? `<small class="muted">(이름은 정해졌다)</small>` : `<button data-rename="1" style="padding:2px 8px" title="이름은 한 번만 바꿀 수 있다">이름 정하기 (1회)</button>`}</b>
       <span>등급</span><b>${gName(f.grade)}${f.title?" · "+esc(f.title):""}</b>
       <span>성격</span><b>${f.personality}</b>
+      ${(()=>{const p=previewExpansion.profile(f);return `<span>나이(설정)</span><b>${p.age}세</b><span>강점</span><b>${esc(p.talent)}</b>${!f.isLeader?`<span>이전 생활</span><b>${esc(p.past)}</b><span>개인 목표</span><b>${esc(p.goal)}</b>`:""}`;})()}
       ${!f.isLeader?`<span>개인 신뢰</span><b>${fixerTrust(f)}/100 · 의뢰 성과·주급에 따라 변동</b><span>주급</span><b>${won(syncGradeWage(f))}${f.wageDue>0?` · <span style="color:#ff8a7a">미납 ${won(f.wageDue)}</span>`:""}${f.grade>1?` · <span class="muted">다음 승급 시 +${won(WAGE_BY_GRADE[f.grade-1]-WAGE_BY_GRADE[f.grade])}</span>`:f.grade===1?` · <span class="muted">특색 지정 시 주급 유지</span>`:""}</b>`:""}
       <span>간직한 것</span><b style="${f.precious&&f.precious.lost?"color:#e7a07c":""}">${esc(preciousText(f))}</b>
       <span>머리</span><b>${esc(hairText(f.look))}${f.isLeader?` <button data-relook="1" style="padding:2px 8px">외형 변경</button>`:""}</b>
@@ -12765,7 +12766,7 @@ async function openManage(){
   await modal("관리", `<div id="mg">${draw()}</div>`, [{t:"닫기"}], false, root=>{
     const box = root.querySelector("#mg");
     box.addEventListener("toggle", e=>{ if(e.target.matches("[data-gift-storage]") && box.contains(e.target)) giftOpen = e.target.open; }, true);
-    const prev = ()=>{ const cv = box.querySelector(".mgp"), f = S.fixers.find(x=>x.id===sel); if(cv && f) animPreview(cv, ()=>Object.assign(fixerLook(f), stateOpts(mview))); };
+    const prev = ()=>{};
     prev();
     root.addEventListener("change", e=>{
       if(e.target.dataset?.tech!=="guard") return;
@@ -12778,7 +12779,6 @@ async function openManage(){
     });
     root.addEventListener("click", async e=>{
       const d = (e.target.closest("button")||e.target).dataset; const f = S.fixers.find(x=>x.id===sel);
-      if(d.mview){ mview = d.mview; box.querySelectorAll("[data-mview]").forEach(x=>x.classList.toggle("on", x.dataset.mview===mview)); return; }
       if(d.signatureRelearn!==undefined && f && signatureCanRelearn(f)){
         const office=S;
         const plan=await chooseOfficeSignatures([f],true);
@@ -12798,7 +12798,7 @@ async function openManage(){
       else if(d.seal!==undefined && f && f.gear[d.sslot||"weapon"] && f.gear[d.sslot||"weapon"].relic && f.gear[d.sslot||"weapon"].sealFree){ const sl = d.sslot||"weapon", g = f.gear[sl], R = RELICS.find(r=>"relic-"+r.id===g.id); if(R){ const it = relicItem(R, {id:g.bound, name:g.boundName}, +d.seal); it.sealFree = true; f.gear[sl] = it; } save(); }
       else if(d.egoforge && f){ if(egoFormLocked(f.ego)){toast("이미 확정한 E.G.O. 형상은 변경할 수 없습니다.");return;} await openForge(f, null, "ego"); }
       else if(d.egonames && f){ await nameEgoSkills(f); }
-      else if(d.sel){ const selected=S.fixers.find(x=>String(x.id)===d.sel); if(!selected)return; sel=selected.id; mview = null; }
+      else if(d.sel){ const selected=S.fixers.find(x=>String(x.id)===d.sel); if(!selected)return; sel=selected.id; }
       else if(d.counselrest){
         if(!f||!counselRest(S,f.id)){toast(counselRestRemaining(S)>0?"상담 휴식은 "+counselRestRemaining(S)+"일 후 다시 사용할 수 있습니다.":f&&f.isLeader?"대표는 상담 휴식을 이용할 수 없습니다.":"선택한 해결사는 회복 대상이 아닙니다.");return;}
         addLog("상담 휴식 — "+f.name+"의 체력과 정신력을 회복했다.");
@@ -13646,7 +13646,7 @@ function prepareSavedGame(d){
     if(q.ruins)clearRuinsBloodHunt(q);
     if(q.prescript && q.client==="검지의 사도 — 흰 봉투") q.client="검지 — 흰 봉투";
     // Retain the reward, difficulty, deadline and accepted state of existing contracts.
-    if(q.special || q.arc || q.officeStoryId || q.boss || q.companionCase!=null || q.abno || q.synd || q.distFoe) continue;
+    if(q.special || q.arc || q.officeStoryId || q.boss || q.companionCase!=null || q.abno || q.synd || q.distFoe || q.officeExpansion) continue;
     if(storyRowAllowed([q.text,q.client,q.foe],d)) continue;
     const category=q.kind==="호위"?"esc":q.kind==="수색"?"srch":q.goal==="사살"?"str_kill":q.attrs?.[0];
     if(!["esc","srch","str","str_kill","agi","tec"].includes(category)) continue;
@@ -19260,7 +19260,7 @@ function specialRequestTitle(q){
   return title;
 }
 function showSpecialRequestText(q){
-  return !!(q.special || q.arc || q.officeStoryId!=null || q.prescript || q.hanaStar || q.starNom || q.trio || q.scarJob || q.promoExam || q.ruins || q.abno || q.kind==="환상체" || q.kind==="특색 심사" || q.distFoe || q.distorted || /^뒤틀림/.test(q.kind||"") || q.hazard || q.relic || q.loot || q.cat==="이상" || /^편지 속 사연:/.test(q.text||""));
+  return !!(q.officeExpansion || q.special || q.arc || q.officeStoryId!=null || q.prescript || q.hanaStar || q.starNom || q.trio || q.scarJob || q.promoExam || q.ruins || q.abno || q.kind==="환상체" || q.kind==="특색 심사" || q.distFoe || q.distorted || /^뒤틀림/.test(q.kind||"") || q.hazard || q.relic || q.loot || q.cat==="이상" || /^편지 속 사연:/.test(q.text||""));
 }
 function requestTitle(q){
   const bloodType=bloodEncounterType(q);
@@ -19325,7 +19325,7 @@ function render(){
     ${S.moved ? `<span class="stat">월세 ${RENT_DAYS}일마다 <b>${won(rentForecast().total)}</b>${S.rentArrears?` · 미납 ${won(S.rentArrears)}`:""}</span>`:""}`;
   // 모든 분류는 기존 의뢰 목록을 그대로 가리키므로 보수·마감·이야기는 변경되지 않는다.
   const tabs=["전체","일반","지명","위험·특수","사건·이야기"], filterIds=["all","normal","regular","risk","story"];
-  const reqCategory=q=>q.arc||q.prescript||q.hanaStar?"story":q.ruins?"risk":q.nom||q.personalNom?"regular":q.relic||q.loot||q.hazard||q.kind==="환상체"||q.kind.includes("뒤틀림")?"risk":"normal";
+  const reqCategory=q=>q.arc||q.prescript||q.hanaStar||q.officeExpansion?"story":q.ruins?"risk":q.nom||q.personalNom?"regular":q.relic||q.loot||q.hazard||q.kind==="환상체"||q.kind.includes("뒤틀림")?"risk":"normal";
   const avail = S.fixers.filter(canSend);
   app.querySelector("#reqfilters").innerHTML = filterIds.map((k,i)=>`<button data-reqfilter="${k}" class="${reqFilter===k?"on":""}">${tabs[i]} <small>${S.requests.filter(q=>k==="all"||reqCategory(q)===k).length}</small></button>`).join("");
   app.querySelector("#reqsorts").innerHTML = `<span>정렬</span>${requestSortButtons()}`;
@@ -19424,7 +19424,7 @@ async function refuseReq(qid){ const q = S.requests.find(x=>x.id===qid); if(!q) 
   if(q.prescript && !await confirmBox("지령 거절", "지령을 거절하면 대가가 따른다. 정말 거절할까?")) return;
   if(q.accepted){ if(!await confirmBox('계약 포기', `이미 수락한 의뢰입니다. 포기하면 사무소 신뢰도가 6 감소합니다. ${esc(q.client)}의 계약을 포기하시겠습니까?`)) return;
     changeOfficeTrust(-6, `수락한 계약 포기 · ${q.client}`); }
-  officeStoryModule.refuse(q);
+  officeStoryModule.refuse(q); previewExpansion.finish(q,"decline");
   if(!q.accepted)surroundingsHandOff(q);
   S.requests = S.requests.filter(x=>x!==q); ac("refuse"); delete teamSel[q.id]; if(openQ===qid) openQ = null;
   if(q.prescript){ idxFail(); addLog("지령을 거절했다. 그날 밤부터 출근길마다 누군가 뒤를 밟았다. 모두 체력 -10%"); }
@@ -19463,7 +19463,7 @@ function buildShell(){
      <div class="panel"><h2>의뢰 게시판 <small>해결사 1명은 하루 1건 · 강행군으로 1건 더</small></h2><div class="req-filters" id="reqfilters"></div><div class="req-sorts" id="reqsorts"></div><div class="reqs" id="reqs"></div></div>
      <div class="panel"><h2>해결사 <small>★ 대표</small></h2><div class="fixers" id="fxs"></div></div>
    </div>
-   <div class="nav"><button data-nav="recruit">영입</button><button data-nav="manage">관리</button><button data-nav="shop">공방</button><button data-nav="records">기록</button><button data-nav="ach">업적</button><button data-nav="repay">상환</button><button data-nav="cloud">기기 간 저장</button><button data-nav="settings" aria-haspopup="dialog">설정</button><button id="endday" class="primary">하루 끝내기</button></div>
+   <div class="nav"><button data-nav="recruit">영입</button><button data-nav="manage">관리</button><button data-nav="officeexpansion">사무소 운영</button><button data-nav="shop">공방</button><button data-nav="records">기록</button><button data-nav="ach">업적</button><button data-nav="repay">상환</button><button data-nav="cloud">기기 간 저장</button><button data-nav="settings" aria-haspopup="dialog">설정</button><button id="endday" class="primary">하루 끝내기</button></div>
    <div id="save-warning" class="warn" hidden></div><div class="panel log" id="log"></div>`;
   initStage();
   if(shellBound) return; shellBound=true;
@@ -19490,7 +19490,7 @@ function buildShell(){
     if(d.rewind){ if(scene || document.querySelector(".modal-bg")) return; const f = S.fixers.find(x=>x.id===+d.rewind); if(f) useRewind(f); return; }
     if(d.color){ if(scene || document.querySelector(".modal-bg")) return; const f = S.fixers.find(x=>x.id===+d.color); if(f) (async()=>{ await colorAttend(f, !!d.retry); save(); render(); })(); return; }
     if(d.go){ if(scene || document.querySelector(".modal-bg")) return; const sel = teamSel[d.go]||[], req = S.requests.find(x=>x.id===+d.go); if(sel.length && req && req.accepted) dispatch(+d.go, sel.slice(), directOnly(req) ? "play" : (gamesFor(req).length ? modePref() : null)); }
-    if(d.nav==="recruit") openRecruit(); if(d.nav==="manage") openManage(); if(d.nav==="shop") openShop(); if(d.nav==="records") openRecords(); if(d.nav==="ach") openAchievements(); if(d.nav==="repay") openRepay(); if(d.nav==="settings") openSettings(); if(d.nav==="cloud" && !scene && !S.ending) cloudSave.open();
+    if(d.nav==="recruit") openRecruit(); if(d.nav==="manage") openManage(); if(d.nav==="officeexpansion") previewExpansion.open(); if(d.nav==="shop") openShop(); if(d.nav==="records") openRecords(); if(d.nav==="ach") openAchievements(); if(d.nav==="repay") openRepay(); if(d.nav==="settings") openSettings(); if(d.nav==="cloud" && !scene && !S.ending) cloudSave.open();
     if(e.target.id==="endday"){ (async()=>{ if(S.requests.length && S.fixers.some(canGo)){ if(!await confirmBox("하루 끝내기","아직 처리하지 않은 의뢰가 있고, 나갈 수 있는 해결사도 남아 있다. 오늘은 여기까지 할까?")) return; } await endDay("하루를 마쳤다."); })(); }
   });
 }
