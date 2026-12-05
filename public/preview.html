@@ -1675,7 +1675,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 })();
 
 </script>
-<script src="/story-preview/companions.js"></script>
+<script src="/story-preview/companions.js?rev=blood-founder-1"></script>
 <script src="/bloodfiend-preview/contracts.js?rev=10"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
@@ -2850,6 +2850,14 @@ function newGame(leaderName, officeName, partnerName, lead){
         fixers:[], requests:[], records:[], log:[], reviewSuccess:0, recruitPool:[], ammo:{}, nextId:1,
         todayIncome:0, over:false, inventory:[], paidThisWeek:0, officeTrust:50, weather: rollWeather(), district: (lead && lead.district) || rollDistrict() };
   const L = newFixer(leaderName, 8, founderStats([15,13,12,11]), Object.assign({isLeader:true, renamed:true}, lead && lead.gender ? {gender: lead.gender} : {}, lead ? {look: Object.assign({}, lead.look), personality: lead.pers || pick(PERSONALITIES)[0]} : {}));
+  // 개업 시 한 번만 판정한다. 기존 저장 파일을 불러올 때는 적용하지 않는다.
+  if(Math.random()<0.04){
+    L.bloodkin=true; L.bloodKnown=true; L.bloodOrigin="가문없는 떠돌이 혈귀"; L.wither=0;
+    L.bloodData={family:"떠돌이",since:S.day,knownDay:S.day};
+    bfState(L,S.day);
+    L.look={...L.look,eyeL:"선홍빛",eyeR:"선홍빛"};
+    L.stats=Object.fromEntries(Object.entries(L.stats).map(([a,v])=>[a,Math.round(v*1.2)]));
+  }
   L.precious = lead && lead.precious && lead.precious.text ? {kind: lead.precious.kind || "마음", text: lead.precious.text} : {kind:"마음", text:"소중한 것"};
   const P = newFixer(partnerName, 9, founderStats([11,9,8,7]), {renamed:true});   // 개업 신고서에서 이름을 정했다
   syncStatVitals(L); syncStatVitals(P); S.fixers.push(L,P);
@@ -3430,6 +3438,14 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     save();render();
   }
   const lostWingOpening=["백야, 흑주 사건 이후에 L사가 무너졌다.", "주인 없는 둥지를 차지하기 위해 온갖 조직이 몰려들었고, 다른 날개들도 해결사들을 고용해 저마다 차지할 땅을 물색하기 시작했다.", "덕분에 인근 사무소들은 제법 짭짤한 수익을 올리고 있다고 한다. 조직을 몰아내는 일부터 기업의 시설을 경비하는 일까지, 돈 될 만한 의뢰가 끊이지 않는 모양이었다.", "기왕 이렇게 된 거, 나도 한몫 챙겨보면 어떨까.", "그렇게 동료 몇 명을 구해 사무소를 차렸다. 전에 잘 알고 지내던 전 사무소에서 같이 지내던 녀석들로.", "이제부터, 내가 사무소 대표다. 먹고살기 위해, L사를 털어야 한다."];
+  const strayBloodOpening=[
+    "백야, 흑주 사건 이후 L사가 무너졌다. 주인 없는 둥지에는 다른 날개와 조직들이 몰려들었다.",
+    "그곳에서 일할 해결사를 구한다는 공고가 연일 붙었다. 경비든 토벌이든, 일당은 뒷골목에서 받던 것과 비교할 수 없었다.",
+    "가문 없이 살아온 혈귀에게도 제법 괜찮은 기회였다. 혈액팩에 하루 만 안을 쓰고 나면 수중에 남는 돈이 거의 없었으니까.",
+    "전에 같이 일하던 해결사 둘을 불러 사무소를 차리자고 했다. 내가 혈귀라는 사실과 매일 혈액팩을 구해야 한다는 사정도 미리 말했다.",
+    "개업 신고를 마치고 돌아오는 길에 둘과 함께 L사 지부의 위치를 알아봤다.",
+    "이제 우리 셋이 일해서 먹고살 차례다. 우선 L사부터 털기로 했다."
+  ];
   async function show(event){
     if(!S||S.over) return;
     const d=state(), id=event.id;
@@ -3448,7 +3464,8 @@ const officeStoryModule = (function buildOfficeStoryModule(){
       d.seen.intro=true;
       addStoryLog("첫날 · 무너진 날개");
       save();
-      return vnPlay("첫날 · 무너진 날개",lostWingOpening.map(line=>["",line]));
+      const opening=S.fixers.some(f=>f.isLeader&&f.bloodOrigin==="가문없는 떠돌이 혈귀")?strayBloodOpening:lostWingOpening;
+      return vnPlay("첫날 · 무너진 날개",opening.map(line=>["",line]));
     }
     if(event.kind==="companionRumor") return companionRoute.rumor(d);
     if(event.kind==="companionBranch"){ beginStory(d); return companionRoute.branch(d); }
