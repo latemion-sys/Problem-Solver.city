@@ -5879,7 +5879,14 @@ const STORY_MG = {
     d:"뒤틀린 동료 안에 아직 이름이 남아 있다. 바늘을 이름 쪽에 붙들어 둘수록 싸움에서 그가 머뭇거린다."},
 };
 const storyKey = q => !q ? null : q.arc ? `${q.arc.id}${q.arc.ch + (ARC_LEGACY.has(q.arc.id) ? 1 : 0)}` : q.prescript ? "prescript" : q.hanaStar ? "hanaStar" : q.trio ? "trio" : q.scarJob ? "scarJob" : q.promoExam ? "promoExam" : q.distorted ? "distort" : null;
-const storyMG = q => STORY_MG[storyKey(q)] || null;
+const storyMG = q => {
+  const base=STORY_MG[storyKey(q)] || null;
+  if(!q?.prescript || !base) return base;
+  const i=IDX_ORDERS.indexOf(String(q.text).replace(/^지령: /,""));
+  const seq=IDX_STEPS[i];
+  if(!seq) return base;
+  return {...base,sequence:seq,items:[...seq,...["순서 바꾸기","먼저 떠나기","다른 물건 고르기"].slice(0,Math.max(0,5-seq.length))],d:String(q.text)+" · 지령에 해당하는 행동을 제시된 순서대로 선택하십시오."};
+};
 function mgStory(ctx){
   const sp = storyMG(ctx.q); if(!sp) return Promise.resolve(0.5);
   return new Promise(resolve=>{
@@ -5895,9 +5902,9 @@ function mgStory(ctx){
     let step = ()=>{}, draw = ()=>{}, info = ()=>"";
     // ---- order: 순서 기억 ----
     if(sp.type==="order"){
-      const N = k < 0.9 ? 4 : k < 1.25 ? 5 : 5, names = sp.items.slice().sort(()=>Math.random()-0.5).slice(0, N);
+      const N = sp.sequence ? sp.items.length : k < 0.9 ? 4 : k < 1.25 ? 5 : 5, names = sp.items.slice().sort(()=>Math.random()-0.5).slice(0, N);
       const pts = []; names.forEach(nm=>{ for(let t=0;t<200;t++){ const x = 80+Math.random()*560, y = 60+Math.random()*190; if(pts.every(p=>Math.hypot(p.x-x,p.y-y) > 95)){ pts.push({x,y,nm}); break; } } });
-      const seq = pts.slice().sort(()=>Math.random()-0.5), show = clamp(0.85*k, 0.55, 1.2); let phase = "show", t0 = performance.now(), idx = 0, miss = 0, lives = 2;
+      if(sp.sequence && pts.length!==names.length){pts.splice(0,pts.length,...names.map((nm,i)=>({nm,x:90+i*135,y:150})));} const seq = sp.sequence ? sp.sequence.map(nm=>pts.find(p=>p.nm===nm)) : pts.slice().sort(()=>Math.random()-0.5), show = clamp(0.85*k, 0.55, 1.2); let phase = "show", t0 = performance.now(), idx = 0, miss = 0, lives = 2;
       m.cvs.addEventListener("pointerdown", e=>{ if(G.done || phase!=="play") return; const p = m.pos(e), hit = pts.find(o=>Math.hypot(o.x-p.x,o.y-p.y) < 30); if(!hit) return;
         if(hit === seq[idx]){ hit.ok = true; idx++; sparks(st, hit.x, hit.y, 12, "#ffe6a8", 2.4, 0.6, 0.02); say(`${hit.nm} — 맞다`); if(idx >= seq.length) finish(1 - miss*0.18, "흔적을 모두 이었다"); }
         else { miss++; lives--; say(`${hit.nm} — 순서가 아니다`); hit.bad = performance.now(); if(lives < 0) finish(idx/seq.length*0.8, "흔적이 끊겼다"); } });
@@ -6029,7 +6036,7 @@ const STORY_POST = {
   clock2:{ok:[["","분침이 제 방향으로 한 칸 움직였다. 구역 전체에 내일이 왔다."],["","시계탑 꼭대기에 있던 자는 마지막으로 중얼거렸다. \"그날을… 한 번만 더 보고 싶었을 뿐이야.\""]],
     fail:[["","분침은 다시 거꾸로 돌기 시작했다. 내일은 오지 않았다."]]},
   prescript:{ok:[["","확인을 마친 검지 조직원은 자기 쪽지를 펼쳤다. “이행하셨군요. 저는 여기서 세 걸음 물러서야 합니다.” 그는 그대로 물러섰다."]],
-    fail:[["","지령의 순서가 어긋났다. 그날 밤, 사무소 앞 가로등 아래에 누군가 오래 서 있다가 사라졌다."]]},
+    fail:[["","이행 여부를 확인하러 온 대행자는 실패한 이유를 듣지 않았다. “제게도 지령이 있습니다.”"]]},
   hanaStar:{ok:[["","도시의 별이 졌다. 하나 협회는 그 구역의 지도를 다시 그렸고, 지도 한쪽에 사무소 이름이 작게 적혔다."]],
     fail:[["","별은 지지 않았다. 협회는 다른 사무소를 불렀다고 했다. 그 사무소의 이름은 다시 들리지 않았다."]]},
   trio:{ok:[["하나 협회 연락관","\"민간인 피해 없음. 보고서에 그렇게 쓰겠습니다. 드문 일이에요.\""]],
@@ -11890,6 +11897,7 @@ const IDX_ORDERS = [
   "새로 산 끈을 손목 길이만큼 잘라 두어라. 남은 끈은 산 곳에 돌려주어라.",
   "오늘 첫 통화의 상대에게 전화를 끊기 전에 내일도 전화를 해도 되느냐고 물어라."
 ];
+const IDX_STEPS = [["첫 발언자 만나기","이름 묻기"],["마지막 영수증","첫 구입품 확인","뒷면에 적기"],["왼쪽 신발 벗기","왼쪽 신발 신기","오른쪽 끈 풀기","오른쪽 끈 묶기"],["그릇 세 개 놓기","가운데 비워 두기"],["가게 문 열기","바깥 사람 확인","첫 손님인지 묻기"],["편지 비교하기","가장 짧은 편지 고르기","봉투에 넣기","발신인에게 돌려주기"],["계단 오르기","첫 층 문 앞에 서기","일곱까지 세기","내려오기"],["동료가 부르는 이름 듣기","이름 한 번 따라 말하기"],["우산 빌리기","접힌 우산 그대로 두기","주인에게 돌려주기"],["같은 단추 세 개 찾기","한 사람에게 건네기","대가 받지 않기"],["정오 이후 물 준비","그릇 절반 채우기","마시기"],["가장 작은 빈 상자 사기","상자 비워 두기"],["내일 첫 의뢰 완료","의뢰인 이름 확인","거꾸로 적기"],["마지막 퇴근자 확인","문 한 번 더 두드려 달라 부탁"],["새 끈 사기","손목 길이만큼 자르기","남은 끈 돌려주기"],["첫 통화 받기","내일 통화해도 되는지 묻기","통화 끝내기"]];
 function prescriptReq(q){
   return Object.assign(q, {kind:"일반", attrs:[pick(["str","agi","tec"])], abno:null, risk:null, hazard:false, goal:null, foe:null, chase:null, loot:null, synd:null, distFoe:null, assoc:null, cat:null,
     prescript:true, client:"검지 — 흰 봉투", text:`지령: ${pick(IDX_ORDERS)}`, reward: Math.round(q.reward*1.4/100)*100, deadline:2}); }
@@ -11919,7 +11927,7 @@ function idxOnDispatch(q, team, success){
   if(success && P.test(q, team)){ X.cur.got++; if(X.cur.got >= P.need) idxDone(P); }
 }
 function idxDone(P){ const X = S.idx, pay = idxPay(); X.cur = null; X.done++; ac("idxDone"); S.money += pay; S.todayIncome = (S.todayIncome||0) + pay;
-  addLog(`지령을 지켰다. 다음 날 문틈의 봉투에 ${won(pay)}과 쪽지 한 장 — "잘했다."`); toast(`검지의 지령 이행 (${X.done}/3) · +${won(pay)}`); save(); }
+  addLog(`지령을 이행했다. 다음 날 다른 사람이 찾아와 자기 지령에 따라 ${won(pay)}을 건넸다.`); toast(`검지의 지령 이행 (${X.done}/3) · +${won(pay)}`); save(); }
 function idxFail(){ const X = idxState(); X.cur = null;
   S.fixers.forEach(f=>{ f.hp = Math.max(1, f.hp - Math.round(f.hpMax*0.1)); });
   addLog(`지령을 어겼다. 그날 밤, 출근길마다 누군가 뒤를 밟았다 — 모두 체력 -10%`); toast("검지의 지령을 어겼다"); save(); }
@@ -11927,7 +11935,7 @@ function idxDayEnd(){ const X = S && S.idx; if(!X || !X.cur) return; const P = P
   if(S.day >= X.cur.until){ if(P.rest) idxDone(P); else idxFail(P); } }
 async function idxFinal(){
   const X = idxState(); if(X.closed) return; X.closed = true; save();
-  const v = await modal("마지막 지령서", `<p class="ledger-q">봉투가 다시 문틈에 끼워져 있었다. 이번 것은 무겁다.</p>
+  const v = await modal("마지막 지령서", `<p class="ledger-q">전령은 대표의 이름을 불렀다. 이전과 다름없이 쪽지 한 장을 건네고 발길을 돌렸다.</p>
     <div class="idx-card">오늘 밤, ${esc(S.officeName)}의 장부를 덮고 간판을 내려라.${S.debt>0 ? `<br>남은 빚 ${won(S.debt)}은 우리가 정리한다.` : ""}<br>내일부터 너는 우리와 함께 걷는다.</div>
     <p class="muted" style="font-size:12px">찢으면 지령서는 다시 오지 않는다.</p>`, [{t:"찢는다", v:"no"}, {t:"따른다", v:"yes", primary:true}]);
   if(v==="yes") return fingerEnding();
@@ -11938,7 +11946,7 @@ function fingerScene(){
   const olds = PRESCRIPTS.map(p=>p.t).concat(["오른쪽 신발 끈부터 묶어라.","세 번째로 만나는 사람에게 인사하지 마라.","오늘은 빨간 것을 먹지 마라.","문을 열 때 숫자를 일곱까지 세라.","가장 아끼는 물건을 골목에 두고 와라."]);
   el.innerHTML = `${olds.map((t,i)=>`<div class="ix-card" style="left:${4+((i*29)%74)}%;--r:${((i*53)%30)-15}deg;--y:${30+((i*23)%45)}%;--d:${(i*0.45).toFixed(2)}s">${esc(t)}</div>`).join("")}
     <div class="ix-final"><span></span></div>
-    <div class="ix-text"><div>그날 밤, 그 사무소의 불은 일찍 꺼졌다.</div><div>골목 사람들은 그 뒤로 대표를 '사도'라고 불렀다. 대놓고 부르지는 않았다.</div></div>`;
+    <div class="ix-text"><div>그날 저녁, 동료들이 사무소의 간판을 내렸다.</div><div>대표에게 다음 지령이 도착했다. 이번에는 사무소의 일이 아니었다.</div></div>`;
   const msg = "오늘 밤, 장부를 덮고 간판을 내려라.";
   const sp = el.querySelector(".ix-final span"); let k = 0, iv = null;
   const type = all => { if(all){ clearInterval(iv); sp.textContent = msg; return; } iv = setInterval(()=>{ sp.textContent = msg.slice(0, ++k); if(k >= msg.length) clearInterval(iv); }, 120); };
@@ -11948,7 +11956,7 @@ function fingerScene(){
 async function fingerEnding(){
   if(!S) return; if(S.debt>0){ S.records.push({day:S.day, name:S.officeName, what:"빚 정리", note:`남은 빚 ${won(S.debt)}을 누군가 대신 정리했다`}); S.debt = 0; }
   await fingerScene(); ac("idxEnd");
-  await endingClose("지령", "흉터의 장부에서 그 사무소의 줄은 누군가 대신 그어 놓았다. 장부를 넘기던 사람들은 그 줄을 지나쳤다.");
+  await endingClose("지령", "사무소의 계약은 끝났다. 빚을 정리한 뒤 대표는 검지의 다음 지령을 받아 들었다.");
 }
 /* ================= 협회 의뢰 · 협회 직속 사무소 =================
    원작에서 협회는 소속 사무소(Associate Office)를 거느린다. 7급 이하 의뢰 가운데 일부를 하나 협회가 아닌 다른 협회가 맡긴다.
@@ -17707,7 +17715,7 @@ function arcEnding(A){ const V = ARC_VN[A.id]; if(!V) return {end:A.end, lines:[
    refuse:true인 선택은 그 자리에서 의뢰를 거절한다. trust는 사무소 신뢰도 변화. */
 const SPECIAL_VN = {
   prescript: q => ({title:"지령", lines:[
-      ["","아침에 문을 여니 문틈에 하얀 봉투가 끼워져 있었다. 겉봉에는 아무것도 적혀 있지 않다."],
+      ["","검지 전령이 대표의 이름을 확인한 뒤 지령을 내밀었다."],
       ["","“저는 전달하라는 지령을 받았습니다. 이 내용은 대표님 몫입니다.”"],
       ["",`봉투 속 종이에는 한 줄뿐이다. 「${String(q.text).replace(/^지령: /,"").replace(/[.。]$/,"")}.」`],
       ["","동료가 쪽지에 적힌 문장을 읽었다. “이걸 의뢰로 받아야 하는 건가요? 우리가 맡으라는 말이 따로 있어요?”"]],
@@ -19330,7 +19338,7 @@ function reqStory(q){
       q.storyAuth = true; } return q.story; } }
   if(q.story && (q.storyV===STORY_V || q.arc || q.officeStoryId!=null || q.storyAuth || (!q.distFoe&&q.kind!=="환상체"&&clientKind(q.client)!=="org"&&!storyIsOldGeneric(q)))) return q.story;
   const L = [];
-  if(q.prescript){ L.push("검지 전령이 대표 앞으로 온 쪽지를 직접 건넸다.", "골목 끝에서 단정한 차림의 사람이 이쪽을 보고 있다가, 눈이 마주치자 고개를 숙이고 사라졌다.", `봉투 속 종이에는 한 줄뿐이다 — "${String(q.text).replace(/^지령: /,"")}"`, "따르면 사례가 온다. 따르지 않으면 대가를 치른다."); }
+  if(q.prescript){ L.push("검지 전령이 대표 앞으로 온 쪽지를 직접 건넸다.", "전령은 자신의 지령을 다시 확인하고 사무소를 떠났다.", `봉투 속 종이에는 한 줄뿐이다 — "${String(q.text).replace(/^지령: /,"")}"`, "따르면 사례가 온다. 따르지 않으면 대가를 치른다."); }
   else if(q.hanaStar){ L.push("하나 협회의 직인이 찍힌 두꺼운 서류철이 직접 배달되었다. 수신인 칸에는 사무소 이름이 또렷하게 적혀 있다.", ...retellReq(q.text, true), "협회는 이 일을 '지정 의뢰'라고 불렀다. 해내면 도시가 사무소 이름을 다시 부를 것이다. 실패하면, 아마 다른 이름으로.", q.bossLine || ""); }
   else if(q.boss && BOSS_DEF[q.boss]){ const B = BOSS_DEF[q.boss]; L.push(q.bsOpen || B.open, `골목에서는 이런 소문이 돈다. "${B.rumor}"`, "기한은 없다고 했다. 다만 혼자서는 가지 말라는 말을 몇 번이나 덧붙였다."); }
   else if(q.trio){ L.push("하나 협회에서 사람이 왔다. 서류 한 장을 내밀고, 사무소를 직접 지명한 의뢰라고 했다.", ...retellReq(String(q.text).replace(/^하나 협회의 지명 — /,""), true), STORY_THREAT[threatOf(q)]); }
