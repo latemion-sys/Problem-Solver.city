@@ -1676,13 +1676,13 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
-<script src="/story-preview/office-expansion.js?v=2"></script>
+<script src="/story-preview/office-expansion.js?v=3"></script>
 <script src="/bloodfiend-preview/contracts.js?rev=10"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=management74-5"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=gift-slots-1"></script>
 <script src="/cloud-save.js"></script>
 <script>
 "use strict";
@@ -5573,7 +5573,7 @@ function workshopBenefits(g){
     hpRed:scale(g.hpRed,100), mpRed:scale(g.mpRed,100)
   };
 }
-function gearList(f){ return bodyItems(f).concat(augItems(f), [needsRepair(f.gear.weapon) ? null : f.gear.weapon, f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc].filter(Boolean).map(workshopBenefits)); }
+function gearList(f){ return bodyItems(f).concat(augItems(f), [needsRepair(f.gear.weapon) ? null : f.gear.weapon, f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc, ...equippedGifts(f)].filter(Boolean).map(workshopBenefits)); }
 // 표시 전용: 기존 의뢰 판정에 적용되는 장비별 능력치 보정만 합산한다.
 function equipmentStatBonus(f){
   const bonus=Object.fromEntries(ATTRS.map(a=>[a,0]));
@@ -5736,7 +5736,7 @@ function aGear(f){
   return {name:egoLabel(e), look, ego:true};
 }
 function leadGear(f){
-  if(!f) return null; const w = wGear(f), acc = f.gear.acc, ar = aGear(f);
+  if(!f) return null; const w = wGear(f), acc = f.gear.acc||equippedGifts(f)[0], ar = aGear(f);
   const sp0 = weaponSpecOf(w), sp = sp0 && mangN(f) ? Object.assign({}, sp0, {mang: mangN(f)}) : sp0;
   return { wtype: weaponTypeOf(w), weaponName: w ? w.name : null, spec: sp, armorSpec: armorSpecOf(ar), armor: !!ar, acc: !!acc,
            accColor: acc && acc.mpRed ? "180,150,255" : "150,230,255", ego: !!f.ego };
@@ -9784,6 +9784,55 @@ const CHOICE_GIFTS = {
   jade:{n:"꿈 밖의 옥가루",mpRed:0.06},
   orchestra:{n:"침묵의 박자",mpRed:0.08}
 };
+const GIFT_SLOTS=Object.freeze({giftHead:"머리",giftBrooch:"브로치",giftBack:"등",giftMouth:"입가",giftEye:"눈가",giftHand:"손",giftNeck:"목",giftWaist:"허리"});
+const GIFT_BODY_NAMES={
+giftHead:["가시 면류관","검은 머리끈","왕관","곰귀 장신구","나방 더듬이","양 탈","늑대 탈","용병 마스크","마왕의 딸","도착증","노란 눈썹","구름","극야"],
+giftBack:["요정날개","진동성 외피","두꼬리","잿빛 날개","면사분포","한쌍깃","천린","곰꼬리","미미크리","천구를 받드는 자","맹세의 깃발","지옥나비의 꿈","부나방"],
+giftMouth:["부리","입에 문 성냥개비","아귀이빨","흑염 파이프","붉은 입술","소다","탄산 캔","포도맛 캔","흐느낌","굶주림","얼어붙은 아우성"],
+giftEye:["녹아내린 눈알","묘안석","둥근 안경","거미눈 안경","적안","초록 안대","검은 눈물점","음표 모노클","별 안대","모방삼안","별의 소리","고독"],
+giftHand:["요정형광 손","밀랍봉","누르지 마시오","네 번째 성냥불","초롱","거푸집","참철","당랑거철","검날","거짓 사과","바늘과 실","곰발바닥","마탄","흉탄","눈물로 벼린 검","부러진 창날","1g 추","접수도장","칼날 장갑","다섯 장갑","반송 도장","남겨진 바늘땀","가벼운 저울추","꿈 밖의 옥가루","박수갈채","성경학"],
+giftNeck:["닳은 십자가","뽑힌 가시","살피뼈꽃","신념","경외심","핏빛욕망","침묵의 박자","어딘가의 울림","울림고래","오오라","쾌락","가족의 원망"],
+giftWaist:["벤돌리어","찢어진 피주머니","갇힌 구더기","터진 알집","따개비","두 갈래 털실","잔물결의 비늘","관성","진군","필사즉생","살생업","뒷골목"],
+giftBrooch:["이빨 모양 브로치","꽃 브로치","탑 브로치","붉은 단추","종 스티커","녹아내린 꽃","다시 붙인 봉투","고해소 모형","부화하지 않은 불씨","붉은 흉터","심장 가치","푸른 의뢰서","닳아버린 꿈","붉은 누각 모형","보옥요람","다카포","태양 조각상","서리 낀 책갈피","참회","둘이서 하나"]
+};
+function giftSlot(g){
+  if(!g?.gift)return null;
+  if(Object.hasOwn(GIFT_SLOTS,g.slot))return g.slot;
+  return Object.keys(GIFT_BODY_NAMES).find(k=>GIFT_BODY_NAMES[k].includes(g.name))||"giftBrooch";
+}
+function equippedGifts(f){return Object.keys(GIFT_SLOTS).map(k=>f?.gear?.[k]).filter(g=>g?.gift);}
+function putGift(d,f,g){
+  if(!d||!f||!g?.gift)return false;
+  const slot=giftSlot(g),gear=f.gear||=( {} );
+  g.slot=slot;
+  if(gear[slot]?.giftLocked || gear[slot]?.relic)return false;
+  const old=gear[slot]; if(old&&old!==g){(d.inventory||=[]).push(old);}
+  delete g.pendingGift;delete g.giftLocked;
+  gear[slot]=g;
+  return true;
+}
+function receiveGift(d,f,g){
+  if(putGift(d,f,g))return true;
+  g.pendingGift=true;(d.inventory||=[]).push(g);return false;
+}
+function canEquipStoredGift(f,g){return !!(f&&g?.gift&&(!g.pendingGift||String(g.gift.recipientId)===String(f.id))&&!f.gear?.[giftSlot(g)]?.giftLocked&&!f.gear?.[giftSlot(g)]?.relic);}
+function equipStoredGift(d,f,i){
+  const g=d.inventory?.[i];
+  if(!canEquipStoredGift(f,g))return false;
+  d.inventory.splice(i,1);return putGift(d,f,g);
+}
+function migrateGiftSlots(d){
+  d.inventory||=[];
+  for(const g of d.inventory)if(g?.gift)g.slot=giftSlot(g);
+  for(const f of [...(d.fixers||[]),...(d.recruitPool||[])]){
+    if(!f.gear?.acc?.gift)continue;
+    const g=f.gear.acc,slot=giftSlot(g);g.slot=slot;f.gear.acc=null;
+    if(f.gear[slot]){g.pendingGift=true;g.gift.recipientId=f.id;g.gift.recipientName=f.name;d.inventory.push(g);}
+    else f.gear[slot]=g;
+  }
+  for(const g of d.inventory){if(!g?.gift||g.pendingGift)continue;delete g.giftLocked;}
+}
+
 function choiceGiftsFor(id){
   const key=String(id).split("~")[0], a=ABNO_BY[key];
   return [CHOICE_GIFTS[key],a?.noFight ? a.gifts?.b : null].filter(Boolean);
@@ -9834,7 +9883,7 @@ function boostOldGift(g){
   g.giftV2=GIFT_V;
 }
 function pruneOldGifts(d){
-  d.inventory=(d.inventory||[]).filter(giftOk);
+  migrateGiftSlots(d);
   function update(g){
     if(!g?.gift) return;
     const id=String(g.gift.abno).split("~")[0], a=ABNO_BY[id];
@@ -9845,9 +9894,7 @@ function pruneOldGifts(d){
     boostOldGift(g);
   }
   d.inventory.forEach(update);
-  for(const f of d.fixers.concat(d.recruitPool||[])) if(f.gear?.acc){
-    if(giftOk(f.gear.acc)) update(f.gear.acc); else f.gear.acc=null;
-  }
+  for(const f of [...(d.fixers||[]),...(d.recruitPool||[])]) equippedGifts(f).forEach(update);
 }
 // 도감의 기프트 칸에는 지금 그 환상체가 주는 두 기프트만 남긴다(예전 이름은 지운다)
 let CODEX_TEST=null;
@@ -9890,13 +9937,10 @@ function grantAbnoGift(a, how, q, f, chance, emit, giftRequest=q){
   if(!(Math.random() < chance || window.__forceGift)) return false;
   const g = makeGift(a, how, q.grade); if(!g) return false;
   g.gift.recipientId = f.id; g.gift.recipientName = f.name;
-  // 빈 장신구 칸에는 바로 장착. 기존 장비나 귀속 장비는 건드리지 않는다.
-  const equipped = !!f.gear && !f.gear.acc && !relicLocked(f,"acc");
-  if(equipped) f.gear.acc = g;
-  else { S.inventory = S.inventory||[]; S.inventory.push(g); }
+  const equipped = receiveGift(S,f,g);
   (giftRequest.abnoGiftIds ||= []).push(a.vid||a.id);
   ac("gift"); codexNote(a.vid, null, g.name);
-  const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${a.risk} · ${g.gift.kind}) 획득${equipped ? " · 장착" : " · E.G.O. 기프트 보관함"}`;
+  const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${a.risk} · ${g.gift.kind}) 획득${equipped ? " · "+GIFT_SLOTS[g.slot]+" 장착" : " · 잠금으로 보관함에 대기"}`;
   if(emit) emit(msg); addLog(`${f.name}: ${g.name}(${g.gift.kind}) 기프트 획득`);
   return true;
 }
@@ -9911,12 +9955,12 @@ function grantChoiceGift(a,q,f,emit){
   const definition=pick(rewards), n=definition.n, rec=abRec();
   const item = {...giftStats(a,definition), slot:"acc", name:n, giftV2:GIFT_V,
     gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
-  (S.inventory ||= []).push(item);
+  const equipped=receiveGift(S,f,item);
   (q.abnoGiftIds ||= []).push(a.vid||a.id);
   (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
   codexNote(a.vid,null,n);
   addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
-  emit(`<b style="color:#e8d27a">선택 기프트</b> · ${a.risk} · ${esc(n)} — 기프트 보관함에 넣었다.`);
+  emit(`<b style="color:#e8d27a">선택 기프트</b> · ${a.risk} · ${esc(n)} — ${equipped?GIFT_SLOTS[item.slot]+"에 장착했다.":"잠금으로 보관함에 대기한다."}`);
 }
 function awardAbnoCompletion(a, q, team, r, emit, giftRequest=q){
   if(!r?.win || !a || a.risk==="죄종" || a.kill || hasAbnoGift(giftRequest,a)) return;
@@ -9931,7 +9975,7 @@ function awardAbnoCompletion(a, q, team, r, emit, giftRequest=q){
     team.forEach(f=>grantAbnoGift(a,"sup",q,f,AB_GIFT_RATE.suppression,emit,giftRequest));
   }
 }
-const overGift = f => { const g = f.gear && f.gear.acc; return g && g.gift && g.gift.grade < f.grade ? g.gift : null; };
+const overGift = f => equippedGifts(f).map(g=>g.gift).filter(g=>g.grade<f.grade).sort((a,b)=>a.grade-b.grade)[0]||null;
 
 /* 환상체 기믹 — 해결사가 현장에서 겪는 일로 옮긴 것. 오래 남는 효과는 해결사(f.ab)에 붙여 하루 끝에 정산한다 */
 function abnoMeetFx(a, team, G){
@@ -12743,7 +12787,7 @@ async function openManage(){
       <span>정신력</span><b>${f.mp}/${f.mpMax} <span class="lv ${level(f.mp,f.mpMax)[1]}">${level(f.mp,f.mpMax)[0]}</span></b>
       ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
         ${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
-      <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
+      <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
       <span>고유 기술</span><b>${knownSignature(f)?`${esc(TECHS[f.tech].n)}<br><span class="muted">${esc(signatureDetails(TECHS[f.tech]))}</span>`:"미습득 · 전력 공격 사용"}${signatureCanRelearn(f)?'<br><button data-signature-relearn>고유 기술 다시 고르기</button>':""}</b>
       ${(()=>{
         const wt=weaponTypeOf(wGear(f))||"none", selected=equippedTechId(f,wt,true);
@@ -12759,7 +12803,7 @@ async function openManage(){
     ${reviewProgressHtml()}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start;margin-top:14px">
       <section style="min-width:0">${lootCount?`<h4 style="margin:0 0 6px">보관 중인 전리품 · 전당포 <span class="muted" style="font-weight:400;font-size:12px">— 쓸모없어진 물건은 전당포에 맡기고 값의 ${Math.round(PAWN_K*100)}%를 받는다</span></h4><div class="list">${inv.map((g,i)=>g.gift?"":`<div class="item"><div>${esc(g.name)}<div class="d">${gearDesc(g)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">${g.relic?`<span class="muted">귀속 유물 · 보관 중</span>`:g.ruinsItem?`<span class="muted">매각용 전리품</span>`:repairBtn(g, `data-repinv="${i}"`)+`<button data-equipinv="${i}" ${egoOccupies(f,g.slot)?"disabled":""}>${egoOccupies(f,g.slot)?"E.G.O. 장착 중":esc(f.name)+"에게 장착"}</button>`}${g.relic ? "" : pawnWorn(g) ? `<button disabled title="최대 내구도가 처음(${g.dur0})의 절반 이하로 줄어 전당포가 받지 않는다">전당포 불가 · 너무 닳음</button>${needsRepair(g) && g.durMax <= 1 ? "" : `<button class="danger" data-discard="${i}">버리기</button>`}` : `<button data-pawn="${i}">전당포 +${won(pawnPrice(g))}</button>`}</div></div>`).join("")}</div>`:`<p class="muted">보관 중인 전리품 없음</p>`}</section>
-      <details data-gift-storage${giftOpen?" open":""} style="min-width:0;border:1px solid currentColor;border-color:var(--line,#555);border-radius:6px;padding:8px"><summary style="cursor:pointer;font-weight:700">E.G.O. 기프트 보관함 (${giftCount})</summary><p class="muted" style="font-size:12px;margin:6px 0">E.G.O. 기프트는 판매할 수 없습니다.</p><div class="list">${giftCount?inv.map((g,i)=>!g.gift?"":`<div class="item" style="flex-wrap:wrap"><div>${esc(g.name)}<div class="d">${gearDesc(g)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button data-equipinv="${i}">${esc(f.name)}에게 장착</button></div></div>`).join(""):`<div class="muted">보관 중인 기프트 없음</div>`}</div></details>
+      <details data-gift-storage${giftOpen?" open":""} style="min-width:0;border:1px solid currentColor;border-color:var(--line,#555);border-radius:6px;padding:8px"><summary style="cursor:pointer;font-weight:700">E.G.O. 기프트 보관함 (${giftCount})</summary><p class="muted" style="font-size:12px;margin:6px 0">E.G.O. 기프트는 획득 즉시 해당 부위에 장착되며, 같은 부위의 다른 기프트로만 교체할 수 있습니다. 잠긴 부위의 보상은 획득자에게 장착할 수 있도록 이곳에 보관됩니다. 판매하거나 직접 해제할 수 없습니다.</p><div class="list">${giftCount?inv.map((g,i)=>!g.gift?"":`<div class="item" style="flex-wrap:wrap"><div>${esc(g.name)}<div class="d">${gearDesc(g)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button data-equipinv="${i}" ${canEquipStoredGift(f,g)?"":"disabled"}>${esc(f.name)}에게 ${GIFT_SLOTS[giftSlot(g)]} 장착</button>${g.pendingGift?`<span class="muted">획득자 장착 대기 · ${esc(g.gift.recipientName||"")}</span>`:""}</div></div>`).join(""):`<div class="muted">보관 중인 기프트 없음</div>`}</div></details>
     </div>
     ${!f.isLeader?`<div style="margin-top:14px"><button class="danger" data-fire="1">해고</button></div>`:""}`;
   };
@@ -12831,7 +12875,8 @@ async function openManage(){
         if(!await confirmBox("전당포", `<b>${esc(jo(g.name,"을"))}</b> 전당포에 맡긴다. 받는 돈 <b>${won(v)}</b> — 되찾을 수 없다.`)) return;
         if(S.inventory[i]!==g || g.gift) return;
         S.inventory.splice(i, 1); S.money += v; ac("pawn"); if(g.ruinsItem)ac("ruinsSold"); addLog(`전당포: ${g.name} → +${won(v)}`); }
-      else if(d.equipinv!==undefined && f){ const i=+d.equipinv; const g=S.inventory[i]; if(!g||g.relic||!["weapon","armor","acc"].includes(g.slot))return; if(egoOccupies(f,g.slot)){toast("E.G.O. 장착 중인 칸입니다.");return;} if(relicLocked(f, g.slot)){ toast("귀속된 유물은 다른 장비로 바꿀 수 없다"); return; } const old=f.gear[g.slot]; f.gear[g.slot]=g; S.inventory.splice(i,1); if(old) S.inventory.push(old); }
+      else if(d.giftlock && f){if(!Object.hasOwn(GIFT_SLOTS,d.giftlock)||!f.gear[d.giftlock]?.gift)return;const g=f.gear[d.giftlock];g.giftLocked=!g.giftLocked;}
+      else if(d.equipinv!==undefined && f){ const i=+d.equipinv; const g=S.inventory[i]; if(g?.gift){if(!equipStoredGift(S,f,i)){toast("기프트 부위가 잠겨 있거나 획득자가 아닙니다.");return;}box.innerHTML=draw();prev();save();render();return;} if(!g||g.relic||!["weapon","armor","acc"].includes(g.slot))return; if(egoOccupies(f,g.slot)){toast("E.G.O. 장착 중인 칸입니다.");return;} if(relicLocked(f, g.slot)){ toast("귀속된 유물은 다른 장비로 바꿀 수 없다"); return; } const old=f.gear[g.slot]; f.gear[g.slot]=g; S.inventory.splice(i,1); if(old) S.inventory.push(old); }
       else if(d.fire && f){ if(await confirmBox("해고", `${jo(esc(f.name),"을")} 내보낸다. 되돌릴 수 없다.`)){ removeFixer(f,"해고","사무소를 떠남"); sel=S.fixers[0]?.id; } }
       else return;
       box.innerHTML = draw(); prev(); save(); render();
@@ -12847,7 +12892,7 @@ function gearDesc(g){
   if(g.gift){
     const rank=giftRisk(g);
     p.unshift(`<span class="badge" style="color:${RISK_COL[rank]};border-color:currentColor">${rank}</span>`);
-    if(g.gift.kind==="선택 기프트") p.push("선택 기프트");
+    p.push("부위: "+GIFT_SLOTS[giftSlot(g)]);if(g.gift.kind==="선택 기프트") p.push("선택 기프트");
   }
   if(g.gift && g.gift.recipientName) p.push(`획득자: ${esc(g.gift.recipientName)}`);
   if(g.selfUp && g.gift) p.push(`${g.gift.from.replace(/ \(아종:.*\)$/,"")} 관측 시 행동 성공률 +${Math.round(g.selfUp*100)}%p`);
@@ -19608,7 +19653,7 @@ const ACH_RAW = [
 [2,"일반","버릇을 알다","한 환상체의 선호 행동이 열린다.", X=>X.know3>=1],
 [2,"일반","순한 것들의 관리인","ZAYIN 환상체를 5번 통제한다.", X=>X.L.ctrl_ZAYIN>=5],
 [2,"일반","이빨을 재우다","TETH 환상체를 3번 통제한다.", X=>X.L.ctrl_TETH>=3],
-[2,"일반","몸에 지닌 이야기","기프트를 낀 해결사가 있다.", X=>X.S && X.S.fixers.some(f=>f.gear && f.gear.acc && f.gear.acc.gift)],
+[2,"일반","몸에 지닌 이야기","기프트를 낀 해결사가 있다.", X=>X.S && X.S.fixers.some(f=>equippedGifts(f).length>0)],
 [2,"일반","열 장","도감에 환상체 10종이 오른다.", X=>X.met>=10],
 [2,"일반","열 개의 알","환상체를 모두 합쳐 10번 통제한다.", X=>X.L.ctrl>=10],
 [2,"일반","열 번의 제압","환상체를 모두 합쳐 10번 제압한다.", X=>X.L.sup>=10],

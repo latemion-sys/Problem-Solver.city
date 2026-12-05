@@ -89,7 +89,7 @@ function observeAbnormality(ctx){
       if(!ctx.team.length){ end({win:false, score:0, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin}, "아무도 남지 않았다"); return true; } return false; };
     // 표시와 실제 판정은 같은 함수를 사용한다. 기존 전용 기프트 보정도 함께 표시한다.
     const prefP = (k, f, lv) => { f=f||workerFor(k); const g=f.gear&&f.gear.acc;
-      const selfG=g&&g.selfUp&&g.gift&&String(g.gift.abno).split("~")[0]===a.id?g.selfUp:0;
+      const selfG=typeof equippedGifts==="function"?Math.max(0,...equippedGifts(f).filter(item=>String(item.gift.abno).split("~")[0]===a.id).map(item=>item.selfUp||0)):(g&&g.selfUp&&g.gift&&String(g.gift.abno).split("~")[0]===a.id?g.selfUp:0);
       const p=workChance(lv||a.pref[k],power(f,[k]),selfG); return abHigh(a)?1-abRate(a,1-p):p; };
     const tagOf = f => benched(f) ? ` · ${a.fx==="frost" ? "얼어붙음" : a.fx==="tower" ? "탑을 짊어짐" : a.fx==="jade" ? "꿈에 빠짐" : a.fx==="erl" ? "정신을 놓음" : "행동 불가"}` : blessedF(f) ? " · 축복(행동 불가)" : flameOf(f) ? ` · ${["푸른","주황","붉은"][flameOf(f)-1]} 불꽃` : "";
     // 고유 기믹: 징후 → 대응(추가 행동) · 놓치면 카운터 -1
