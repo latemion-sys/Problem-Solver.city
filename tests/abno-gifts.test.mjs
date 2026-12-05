@@ -101,7 +101,7 @@ for (const file of ['index.html','preview.html']) {
     assert.equal(S.inventory.length,count);
     f.gear.acc={slot:'acc',name:'침묵의 박자',mpRed:.08,giftV2:3,gift:{abno:'orchestra',kind:'선택 기프트'}};
     cx.pruneOldGifts(S);
-    const slot=file==='preview.html'?'giftNeck':'acc';
+    const slot=file==='preview.html'?'giftEye':'acc';
     assert.equal(f.gear[slot].hpRed,.14);
     assert.ok(f.gear[slot].mpRed>.08);
     const migrated=JSON.stringify(f.gear[slot]);
@@ -149,4 +149,20 @@ test('미리보기 기프트 부위·잠금·지급 대기·저장 변환',()=>{
   assert.equal(legacy.fixers[0].gear.acc,null);
   assert.equal(legacy.fixers[0].gear.giftEye.name,'적안');
   assert.equal(legacy.inventory.length,0);
+});
+
+
+test('미리보기 원작/아종 기프트 부위와 기존 장착품 이전',()=>{
+ const html=readFileSync(new URL('../public/preview.html',import.meta.url),'utf8');
+ const start=html.indexOf('const GIFT_SLOTS'),end=html.indexOf('function choiceGiftsFor',start);
+ const api=vm.runInNewContext(html.slice(start,end)+';({giftSlot,migrateGiftSlots,GIFT_SLOT_BY_ABNO,GIFT_SLOTS})');
+ for(const [id,n,slot] of [['pbird','부리','giftBrooch'],['fairy','요정날개','giftHand'],['armor','필사즉생','giftHead'],['knight','눈물로 벼린 검','giftCheek'],['nothing','미미크리','giftCheek'],['orchestra','다카포','giftEye'],['freischutz','마탄','giftMouth'],['porccubus','쾌락','giftBrooch'],['blackwater','노란 눈썹','giftMouth']])assert.equal(api.giftSlot({name:n,slot:'giftHand',gift:{abno:id}}),slot);
+ const creative=["tornmail","twotail","apple","frozenbible","bari","carousel","biik","skel","erlking","dosan","bloodtear","jade","nails","sun","eternity","ashfly"], count={};
+ for(const id of creative)for(const slot of Object.values(api.GIFT_SLOT_BY_ABNO[id]))count[slot]=(count[slot]||0)+1;
+ assert.equal(Object.keys(count).length,Object.keys(api.GIFT_SLOTS).length);
+ assert.ok(Math.max(...Object.values(count))-Math.min(...Object.values(count))<=2);
+ const a={slot:'giftBack',name:'미미크리',gift:{abno:'nothing'},giftLocked:true}, b={slot:'giftHand',name:'눈물로 벼린 검',gift:{abno:'knight'}};
+ const d={inventory:[],fixers:[{id:1,name:'시험',gear:{giftBack:a,giftHand:b,acc:{name:'일반 장신구'}}}]};
+ api.migrateGiftSlots(d);assert.equal(d.fixers[0].gear.giftCheek,a);assert.equal(d.inventory[0],b);assert.equal(b.pendingGift,true);assert.equal(a.giftLocked,true);assert.equal(d.fixers[0].gear.acc.name,'일반 장신구');
+ const before=JSON.stringify(d);api.migrateGiftSlots(d);assert.equal(JSON.stringify(d),before);
 });
