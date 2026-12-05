@@ -9969,25 +9969,20 @@ function abnoChoiceChance(stat, req){
 const CODEX_KEY = "problem-solver-codex-v1";
 // 저장 파일에서 지금 목록에 없는 예전 기프트를 지운다(보관함 · 착용 중인 장신구 모두)
 function giftOk(g){ if(!g || !g.gift) return true; const A = ABNO_BY[String(g.gift.abno).split("~")[0]]; return g.gift.kind==="선택 기프트" ? choiceGiftsFor(g.gift.abno).some(x=>x.n===g.name) : !!(A && A.gifts && [A.gifts.a, A.gifts.b].some(x=>x && x.n===g.name)); }
-const GIFT_BOOST = {ZAYIN:1.25, TETH:1.6, HE:2.1, WAW:3, ALEPH:3.25}, GIFT_V = 5;
+const GIFT_STAT_BY_RISK = {ZAYIN:1, TETH:4, HE:8, WAW:15};
+const GIFT_V = 6;
 function giftRisk(g){
   return ABNO_BY[String(g.gift.abno).split("~")[0]]?.risk || RISK(g.gift.grade);
 }
-const GIFT_DUAL_RED = {WAW:0.10, ALEPH:0.14};
 function giftStats(a, G){
-  const dualRed=GIFT_DUAL_RED[a.risk];
-  const k=!dualRed && G===CHOICE_GIFTS[a.id]
-    ? ({ZAYIN:0.65,TETH:0.75,HE:0.9}[a.risk] ?? 1)
-    : GIFT_BOOST[a.risk] || 1.25;
-  const up=v=>v>0 ? Math.max(1,k<1 ? Math.floor(v*k) : Math.ceil(Math.round(v*k*1000)/1000)) : v;
-  const upR=v=>v>0 ? Math.ceil(Math.round(v*k*10000)/100)/100 : v;
-  const o={};
-  if(G.bonus) o.bonus=Object.fromEntries(Object.entries(G.bonus).map(([s,v])=>[s,up(v)]));
-  for(const key of ["hpRed","mpRed"]){
-    if(dualRed) o[key]=Math.max(dualRed,upR(G[key]||0));
-    else if(G[key]) o[key]=upR(G[key]);
+  if(a.risk!=="ALEPH"){
+    const bonus=GIFT_STAT_BY_RISK[a.risk] ?? 1;
+    return {bonus:{str:bonus,agi:bonus,tec:bonus,wil:bonus}};
   }
-  if(G.selfUp) o.selfUp=Math.min(0.3,upR(G.selfUp));
+  const reduction=v=>Math.ceil(Math.round(v*3.25*10000)/100)/100;
+  const o={hpRed:Math.max(0.14,reduction(G.hpRed||0)),mpRed:Math.max(0.14,reduction(G.mpRed||0))};
+  if(G.bonus) o.bonus=Object.fromEntries(Object.entries(G.bonus).map(([key,v])=>[key,v>0?Math.ceil(Math.round(v*3250)/1000):v]));
+  if(G.selfUp) o.selfUp=Math.min(0.3,reduction(G.selfUp));
   return o;
 }
 // 보관함과 장착 중인 기프트 모두 원본 정의에서 다시 계산한다.

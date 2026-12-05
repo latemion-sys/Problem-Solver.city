@@ -95,7 +95,7 @@ for (const file of ['index.html','preview.html']) {
     assert.equal(f.gear.giftHand.name,'꿈 밖의 옥가루');
     assert.equal(cx.pendingChoiceGifts(jade).length,1);
     assert.equal(cx.grantAbnoGift(jade,"ctrl",q,f,1),false);
-    assert.ok(([f.gear.giftHand]).every(g=>g.gift.kind==='선택 기프트' && g.hpRed>0 && g.mpRed>0));
+    assert.equal(f.gear.giftHand.gift.kind,'선택 기프트');
     const count=S.inventory.length;
     cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
     assert.equal(S.inventory.length,count);
@@ -104,14 +104,27 @@ for (const file of ['index.html','preview.html']) {
     const slot='giftEye';
     assert.equal(f.gear[slot].hpRed,.14);
     assert.ok(f.gear[slot].mpRed>.08);
+    const oldJade=f.gear.giftHand;
+    oldJade.giftV2=5;
+    oldJade.hpRed=.12;
+    oldJade.mpRed=.12;
+    cx.pruneOldGifts(S);
+    assert.equal(oldJade.hpRed,undefined);
+    assert.equal(oldJade.mpRed,undefined);
+    assert.equal(oldJade.giftV2,6);
     const migrated=JSON.stringify(f.gear[slot]);
     cx.pruneOldGifts(S);
     assert.equal(JSON.stringify(f.gear[slot]),migrated);
-    const high=vm.runInContext('ABNOS.filter(a=>["WAW","ALEPH"].includes(a.risk))',cx);
+    const high=vm.runInContext('ABNOS.filter(a=>a.risk!=="죄종")',cx);
     for(const a of high) for(const definition of [a.gifts?.a,a.gifts?.b,...cx.choiceGiftsFor(a.id)].filter(Boolean)){
       const stats=cx.giftStats(a,definition);
-      const floor=a.risk==='WAW' ? .10 : .14;
-      assert.ok(stats.hpRed>=floor && stats.mpRed>=floor,definition.n);
+      if(a.risk==='ALEPH')assert.ok(stats.hpRed>=.14 && stats.mpRed>=.14,definition.n);
+      else{
+        const expected={ZAYIN:1,TETH:4,HE:8,WAW:15}[a.risk];
+        assert.deepEqual({...stats.bonus},{str:expected,agi:expected,tec:expected,wil:expected},definition.n);
+        assert.equal(stats.hpRed,undefined);
+        assert.equal(stats.mpRed,undefined);
+      }
     }
     vm.runInContext(slice('function abHigh','function abRate'),cx);
     for(const risk of ['WAW','ALEPH']) assert.equal(cx.abDamage({risk},50),42);
