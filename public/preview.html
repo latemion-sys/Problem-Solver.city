@@ -1676,7 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
-<script src="/story-preview/office-expansion.js?v=4"></script>
+<script src="/story-preview/office-expansion.js?v=5"></script>
 <script src="/bloodfiend-preview/contracts.js?rev=10"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
@@ -12815,7 +12815,17 @@ const OFFICE_EXTENSIONS = [
   {grade:5,max:7,cost:400000,label:"2차 확장"},
   {grade:3,max:10,cost:1200000,label:"3차 확장"}
 ];
-const officeExpansionLevel = () => S ? Math.max(0,Math.min(3,Math.floor(Number(S.officeExpansion)||0))) : 0;
+const officeExpansionLevel = (office=S) => Math.max(0,Math.min(OFFICE_EXTENSIONS.length,Math.floor(Number(office?.officeExpansion)||0)));
+function restoreOfficeExpansion(office){
+  // Move operations data out of the field that stores the paid workshop expansion level.
+  previewExpansion.state(office);
+  const recorded=(office.records||[]).reduce((level,row)=>{
+    if(row?.what!=="사무소 확장")return level;
+    const step=OFFICE_EXTENSIONS.findIndex(item=>typeof row.note==="string" && row.note.startsWith(item.label+" ·"));
+    return Math.max(level,step+1);
+  },0);
+  office.officeExpansion=Math.max(officeExpansionLevel(office),recorded);
+}
 const officeCompanionMax = () => officeExpansionLevel() ? OFFICE_EXTENSIONS[officeExpansionLevel()-1].max : 2;
 const officeCompanionCount = () => S ? S.fixers.filter(f=>!f.isLeader).length : 0;
 const officeExpansionNext = () => OFFICE_EXTENSIONS[officeExpansionLevel()] || null;
@@ -13833,6 +13843,7 @@ function prepareSavedGame(d){
   migrateFixerGender(d);
   delete d.ending;
   d.records = d.records || [];
+  restoreOfficeExpansion(d);
   d.log = d.log || [];
   d.recruitPool = d.recruitPool || [];
   d.money = Math.max(0, Number(d.money)||0);

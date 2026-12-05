@@ -288,6 +288,7 @@ test('간직한 것의 기억은 소중한 대상과 분실 여부에 따라 달
 test('사무소 1~3차 확장: 대표 제외 2·5·7·10명 및 등급 조건',()=>{
   const cx={S:{officeExpansion:0,officeGrade:8,money:1200000,fixers:[{isLeader:true},{isLeader:false},{isLeader:false}]}};
   vm.createContext(cx);
+  vm.runInContext(readFileSync(new URL('../public/story-preview/office-expansion.js',import.meta.url),'utf8'),cx);
   vm.runInContext(section('const OFFICE_EXTENSIONS = [','async function openRecruit(){'),cx);
   const cap=()=>vm.runInContext('officeCompanionMax()',cx);
   const can=()=>vm.runInContext('officeExpansionAllowed(officeExpansionNext())',cx);
@@ -299,6 +300,20 @@ test('사무소 1~3차 확장: 대표 제외 2·5·7·10명 및 등급 조건',(
   cx.S.officeExpansion=2; assert.equal(cap(),7); assert.equal(can(),false);
   cx.S.officeGrade=3; assert.equal(can(),true);
   cx.S.officeExpansion=3; assert.equal(cap(),10); assert.equal(can(),false);
+  vm.runInContext('previewExpansion.state().wins.escort=5; S.day=2;',cx);
+  assert.equal(cap(),10);
+  cx.S=JSON.parse(JSON.stringify(cx.S));
+  vm.runInContext('restoreOfficeExpansion(S)',cx);
+  assert.equal(cap(),10);
+  cx.S={money:5000,officeExpansion:{wins:{escort:9}},records:[
+    {what:'사무소 확장',note:'1차 확장 · 동료 최대 5명 · 비용 100,000안'},
+    {what:'사무소 확장',note:'1차 확장 · 동료 최대 5명 · 비용 100,000안'}
+  ]};
+  vm.runInContext('restoreOfficeExpansion(S); restoreOfficeExpansion(S)',cx);
+  assert.equal(cap(),5);
+  assert.equal(cx.S.officeOperations.wins.escort,9);
+  assert.equal(cx.S.money,5000);
+
 });
 test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
   const cx={threatOf:q=>q.threat||({9:'뜬소문',8:'도시 괴담',7:'도시 전설',6:'도시 전설',5:'도시 질병',4:'도시 질병',3:'도시 악몽',2:'도시 악몽',1:'도시의 별'})[q.grade]};

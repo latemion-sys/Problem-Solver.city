@@ -38,7 +38,19 @@ const previewExpansion = (function officeExpansionFactory(){
     ],end:["공방장은 돌아온 의체를 확인하고 더는 그 번호를 쓰지 않겠다고 했다. 전시장에서는 다른 작품을 준비한다는 소식이 들렸다.","돌아온 구매자는 자신이 보았던 작품에 대해서는 말하지 않았다. 공방장은 받지 못한 물건 값을 청구하지 않기로 했다."],fail:"전시장 목록이 바뀌었다. 공방장은 사라진 물건의 행방을 더 알아보는 일을 보류했다."}
   };
   function hash(s){let h=2166136261;for(const c of String(s)){h=Math.imul(h^c.charCodeAt(0),16777619);}return h>>>0;}
-  function state(g=S){if(!g.officeExpansion||typeof g.officeExpansion!=="object"||Array.isArray(g.officeExpansion))g.officeExpansion={};const x=g.officeExpansion;for(const k of ["wins","investments","personal","factions"])if(!x[k]||typeof x[k]!=="object"||Array.isArray(x[k]))x[k]={};if(!x.values||typeof x.values!=="object")x.values={people:0,contract:0};if(!Array.isArray(x.history))x.history=[];return x;}
+  function state(g=S){
+    const isRecord=value=>value && typeof value==="object" && !Array.isArray(value);
+    if(!isRecord(g.officeOperations)){
+      g.officeOperations=isRecord(g.officeExpansion) ? g.officeExpansion : {};
+    }
+    const x=g.officeOperations;
+    for(const key of ["wins","investments","personal","factions"]){
+      if(!isRecord(x[key]))x[key]={};
+    }
+    if(!isRecord(x.values))x.values={people:0,contract:0};
+    if(!Array.isArray(x.history))x.history=[];
+    return x;
+  }
   function profile(f,g=S){const h=hash((g.runKey||g.officeName||"")+":"+f.id), c=personal[h%personal.length];const stats=f.stats||{};const talent=Object.entries({str:"완력",agi:"민첩",tec:"손재주",wil:"정신적 인내"}).sort((a,b)=>(Number(stats[b[0]])||0)-(Number(stats[a[0]])||0))[0][1];return {age:22+(h%24),talent,past:f.isLeader?"사무소 설립자":c.past,goal:f.isLeader?"사무소를 운영하고 빚을 청산하는 것":c.goal,caseIndex:h%personal.length};}
   function appearance(f){
     const L=f.look||{},lg=leadGear(f),ar=aGear(f),w=wGear(f);
