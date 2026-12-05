@@ -7073,10 +7073,38 @@ function weaponClashBonus(w){
   if(isUniqueWeapon(w)) return UNIQUE_WEAPON_STATS.clash;
   return weaponTierBonus(weaponClashTier(w));
 }
+const RELIC_BASIC_ATTACKS = {
+  "relic-astrape":[["섬광 찌르기",6,1,6],["갈래벼락",7,3,3],["벼락 꿰기",7,2,7]],
+  "relic-claiomh":[["여명",7,1,4],["빛살 가르기",7,2,5],["한낮 베기",8,1,12]],
+  "relic-gyeongui":[["칼등으로 흘리기",8,1,2],["바른 날",8,2,4],["결단",10,1,10]],
+  "relic-ruyi":[["한 치",6,2,3],["마디 늘이기",6,3,4],["천근 내리치기",9,1,11]],
+  "relic-drepanon":[["낫끝 걸기",7,2,2],["이삭 베기",6,3,4],["고랑 갈라내기",9,2,6]],
+};
 function normalAttackCards(kind,g,reduceHeavy=true){
-  const sub=combatSubtype(kind,g), profile=WEAPON_CLASH_PROFILES[sub]||WEAPON_CLASH_PROFILES.none, ns=COMBAT_VARIANTS[g?.id]||COMBAT_NAMES[sub]||COMBAT_NAMES.none;
-  const raw=CARDS[kind]||CARDS.none, cards=raw.filter(c=>!c.def);
-  return profile.map(([base,coins,cp],i)=>{const max=base+coins*cp;let removed=0;if(reduceHeavy&&sub==="great"){base+=2;cp-=2;}if(reduceHeavy&&i===2&&coins>=2&&coins<4){const sum=coins*cp;coins--;removed=1;cp=Math.floor(sum/coins);base+=sum-coins*cp;}if(reduceHeavy&&coins>=4){coins=3;cp++;}return {...cards[i],n:ns[i],origName:ns[i],def:false,a:base,b:reduceHeavy?base+coins*cp:max,normalCoins:coins,normalCp:cp,normalRole:["약공","보통 공격","강공"][i],normalMul:[1,1.2,1.3][i],normalSp:0,removedCoins:removed};});
+  const sub=combatSubtype(kind,g);
+  const relic=g?.relic ? RELIC_BASIC_ATTACKS[g.id] : null;
+  const profile=WEAPON_CLASH_PROFILES[sub]||WEAPON_CLASH_PROFILES.none;
+  const names=COMBAT_VARIANTS[g?.id]||COMBAT_NAMES[sub]||COMBAT_NAMES.none;
+  const cards=(CARDS[kind]||CARDS.none).filter(c=>!c.def);
+  return profile.map(([base,coins,cp],i)=>{
+    let removed=0;
+    const name=relic ? relic[i][0] : names[i];
+    if(relic){
+      [,base,coins,cp]=relic[i];
+    }else if(reduceHeavy){
+      if(sub==="great"){base+=2;cp-=2;}
+      if(i===2 && coins>=2 && coins<4){
+        const sum=coins*cp;
+        coins--;
+        removed=1;
+        cp=Math.floor(sum/coins);
+        base+=sum-coins*cp;
+      }
+      if(coins>=4){coins=3;cp++;}
+    }
+    return {...cards[i],n:name,origName:names[i],def:false,a:base,b:base+coins*cp,normalCoins:coins,normalCp:cp,
+      normalRole:["약공","보통 공격","강공"][i],normalMul:[1,1.2,1.3][i],normalSp:0,removedCoins:removed};
+  });
 }
 function weaponGuardCard(kind){return {n:"가드",a:1,b:1,def:true,normalCoins:1,normalCp:1};}
 // 특수 기술의 개별 위력 보너스와 예외적 동작은 유지하되, 동일 기술의 무기별 기대 위력을 균등화한다.
