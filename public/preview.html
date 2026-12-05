@@ -1676,7 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js"></script>
-<script src="/bloodfiend-preview/contracts.js?rev=7"></script>
+<script src="/bloodfiend-preview/contracts.js?rev=8"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
@@ -7871,7 +7871,7 @@ function mgCombat(ctx){
         if(flashDamage) dmg+=keywordShield(foe,flashDamage,tNote);
         if(!wSk.def){
           const ownDamage=Math.min(foe.hp,Math.max(0,dmg-assist));
-          if(ownDamage>0) me.peakAttackDamage=Math.max(me.peakAttackDamage||0,ownDamage);
+          if(ownDamage>0){me.peakAttackDamage=Math.max(me.peakAttackDamage||0,ownDamage);if(me.f.bloodkin){const extra=bfSupport(me.f,S.day);if(extra){dmg+=extra;tNote.push("피주머니의 지원 공격 +"+extra);}}}
         }
         if(me.drepHeal){me.drepHeal=false;const h=Math.round(Math.min(foe.hp,Math.max(0,dmg))*.3);me.hp=Math.min(me.max,me.hp+h);if(h)tNote.push(`거둔 만큼 되찾았다(체력 +${h})`);}
         foe.hp = Math.max(0, foe.hp - dmg); total = dmg; st.crit = foe.hp<=0 || crit>0; attack("me", dmg, c);
@@ -7985,6 +7985,7 @@ function mgCombat(ctx){
       phase = "finish"; downed = true; m.quit.disabled=true; if(BOSS && !BOSS.killed){ BOSS.killed = true; bossFx.kill(BOSS.B); }
       m.info.innerHTML = `<div class="pk-text">${tick ? `<span style="color:#ffb35a">${tick}</span><br>` : ""}${jo(foe.name,"이")} 쓰러졌다. 의뢰 목표는 <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>이다. 어떻게 마무리할까?</div>`;
       m.ctrl.innerHTML = AB && AB.kill ? `<div class="pk-moves"><button data-fin="사살"><b>사살</b><small>알로 되돌릴 수 없는 죄종을 사살한다</small></button></div>` : AB && AB.possessed ? `<div class="pk-moves"><button data-fin="제압"><b>구두를 벗겨 낸다</b><small>발목을 잘라 구두를 벗기고 생존자를 구출한다</small></button></div>` : AB ? `<div class="pk-moves"><button data-fin="제압"><b>제압</b><small>환상체를 제압하여 알로 되돌린다</small></button></div>` : `<div class="pk-moves"><button data-fin="제압"><b>제압</b><small>상대를 생포한다</small></button><button data-fin="사살"><b>사살</b><small>상대를 사살한다</small></button></div>`;
+      if(!AB&&!BOSS&&bfHuman(q)){for(const member of party.filter(x=>x.hp>0&&bfCanBag(x.f,q,S.day))){const btn=document.createElement("button");btn.dataset.fin="피주머니";btn.dataset.bloodOwner=String(member.f.id);btn.textContent=member.f.name+" · 피주머니로 만든다 (의뢰 실패)";m.ctrl.firstElementChild?.appendChild(btn);}}
     }
     function revive(){ if(!(AB && (AB.fx==="bari" || AB.fx==="whale")) || foe.revived) return false; foe.revived = true;
       if(AB.fx==="bari"){ foe.hp = abPenalty(AB,Math.round(foe.max*0.5)); foe.reviveNote = `<b style="color:#ffd0e0">뼈살이 · 살살이 · 피살이 — 쓰러진 몸에 꽃이 피어 다시 일어섰다</b>`; }
@@ -8060,12 +8061,13 @@ function mgCombat(ctx){
       const rest = party.reduce((s,p)=>s+p.hp,0)/party.reduce((s,p)=>s+p.max,0), prog = 1 - foe.hp/foe.max;
       let win = false, score, text;
       if(outcome===goal){ win = true; score = 0.6 + 0.4*rest; text = why==="egg" ? "시간이 다한 새가 알로 돌아갔다 — 제압 성공" : AB && AB.kill ? "죄종을 사살했다 — 의뢰 성공" : AB ? "알로 되돌렸다 — 제압 성공" : goal==="사살" ? "목표를 사살했다 — 의뢰 성공" : "목표를 제압했다 — 의뢰 성공"; }
+      else if(outcome==="피주머니"){score=0.3;text="상대를 피주머니로 만들었다. 의뢰 조건 미달";}
       else if(outcome){ score = 0.3; text = goal==="제압" ? "과잉 진압 — 죽이고 말았다. 의뢰 실패" : "제압만 했다 — 사살 의뢰였는데. 의뢰 실패"; }
       else if(why==="lost"){ score = 0.15*prog; text = "모두 쓰러졌다 — 의뢰 실패"; }
       else if(why==="fuse"){ score = 0.1; text = "성냥불이 터졌다. 소녀는 재가 되어 흩어졌다. 의뢰 실패"; }
       else { score = 0.4*prog; text = "목표를 이루지 못했다 — 의뢰 실패"; }
       if(win && score < CLEAN_WIN && !AB) text += " · 상처가 깊지만 의뢰 성공은 확정됐다";
-      const res = {win, score: clamp(score,0,1), outcome, battle: battleResults()};
+      const res = {win, score: clamp(score,0,1), outcome, battle: battleResults(), bloodOwner:q.__bloodOwner, bloodLost:why==="lost"&&!outcome};
       if(q.bloodfiend)Object.assign(res,{bloodDefeat:why==="lost"&&!outcome&&foe.hp>0&&party.every(p=>p.hp<=0),bloodProgress:prog,bloodTurns:turn}); // bloodfiend-preview
       setTimeout(()=>{ mgResult(m, res.score, text, res.win).then(()=>resolve(res)); }, outcome ? 1500 : 600);
     }
@@ -8095,7 +8097,7 @@ function mgCombat(ctx){
         me.frontline=me.fought=true;
         resolveClash(si,b.dataset.ammoType);
       }
-      else if(b.dataset.fin && phase==="finish"){ outcome = b.dataset.fin; m.ctrl.innerHTML = ""; finish(); }
+      else if(b.dataset.fin && phase==="finish"){if(b.dataset.fin==="피주머니"){const owner=party.find(x=>x.hp>0&&String(x.f.id)===b.dataset.bloodOwner)?.f;if(!owner||!bfCanBag(owner,q,S.day))return;q.__bloodOwner=owner.id;}outcome = b.dataset.fin; m.ctrl.innerHTML = ""; finish(); }
       else if(b.dataset.lamp && phase==="lamp"){ const mk = foe.lampPick;
         if(b.dataset.lamp==="out"){ party.splice(party.indexOf(mk), 1); act = 0; tick = `${esc(jo(mk.name,"을"))} 어둠 밖으로 빼냈다. 남은 이들이 싸운다.`; }
         else { foe.lampMark = mk; tick = `${esc(jo(mk.name,"을"))} 그대로 두었다 — 3턴 안에 쓰러뜨려야 한다.`; }
@@ -10502,6 +10504,7 @@ async function dispatch(qid, fids, modeArg){
   if(fids.some(id=>S.fixers.some(f=>f.id===id && !bodyServiceReady(f)))){ toast("전신 의체 정비비를 내지 못한 해결사는 출동할 수 없습니다. 공방 → 의체에서 먼저 납부해 주세요."); return; }
   const team = fids.map(id=>S.fixers.find(x=>x.id===id)).filter(f=>f && canSend(f));
   if(!q || !team.length || team.length>partyMax(q)) return;
+  if(q.bloodfiend&&!q.bloodFamily){q.bloodFamily=bloodEncounterType(q)==="stray"?"떠돌이":pick(BF_FAMILIES);q.bloodRank=Number(q.foe?.match(/^(\d+)권속/)?.[1])||rnd(4,8);}
   if(q.companionCase!=null && !team.some(f=>f.id===q.companionCase)){
     toast("이 의뢰를 부탁한 동료를 출동 인원에 넣어 주세요.");
     return;
@@ -10606,7 +10609,17 @@ async function dispatch(qid, fids, modeArg){
     lines.push(`${esc(f.name)}: ${march ? `<b style="color:#e8b07a">강행군</b> — ` : ""}${W_NAME[w]} — ${mental?"정신력":"체력"} -${pct}%(${main})${spPct?` · 정신력 -${spPct}%`:""} → 체력 -${dH}, 정신력 -${dM}${bl ? " (기사의 축복 — 절반)" : ""}${b && (realBattle ? b.frontline : b.fought) ? " (직접 싸움)" : combat ? " (거듦)" : ""}`);
   });
   // 미리보기 혈귀 의뢰: 전멸 이후, 부상 정산이 끝난 뒤 생존 여부를 처리하기 전에 한 명에게 제안한다.
+  if(mode==="play"&&combat?.outcome==="피주머니"){const owner=team.find(x=>x.id===combat.bloodOwner);if(owner&&bfCreateBag(owner,q,S.day))lines.push(esc(owner.name)+" · 피주머니 생성 (누적 "+bfState(owner,S.day).bagUsed+"/3)");}
+  if(mode==="play"&&combat?.bloodLost){for(const f of team){if(f.bloodkin&&combat.battle?.some(x=>x.f===f&&x.hp===0)&&bfLive(f,S.day).length){const heal=bfDefeat(f,S.day);lines.push(esc(f.name)+" · 피주머니 소멸, 체력 +"+heal);}}}
   const bloodOfferFixer = !success && mode==="play" && q.bloodfiend && S && !S.over ? await bloodDefeatOffer(q,combat,team) : null;
+  if(!bloodOfferFixer&&q.bloodfiend&&combat?.bloodDefeat&&Math.random()<.05){
+    const victim=team.find(f=>!f.bloodkin&&S.fixers.includes(f)&&combat.battle?.some(x=>x.f===f&&x.hp===0&&!x.death&&x.frontline));
+    if(victim){bfMark("becameBag");await vnPlay("돌아오지 못한 사람",[["",victim.name+"은 쓰러진 채 대답하지 않았다."],["","다시 일어났을 때에는 동료를 알아보지 못했다."]],null,null);
+    if(victim.isLeader){await gameOver("피주머니","대표가 피주머니로 변했다. 그날 이후 사무소의 문은 열리지 않았다.");return;}
+    const former=makeRequest(Math.max(1,victim.grade),{kind:"일반",attrs:["str"],goal:"사살",noAnomaly:true,noRelic:true});
+    Object.assign(former,{bloodHuntType:"bag",bloodFormer:true,foe:victim.name+" (피주머니)",client:"인근 주민",text:"사람을 습격하는 전직 해결사의 처치를 부탁합니다.",story:["예전에 사무소에서 일하던 사람입니다.","상대는 사무소에서 보았던 무기를 쥐고 있었다."],storyAuth:true});
+    S.requests.push(former);removeFixer(victim,"사망","혈귀에게 패배하여 피주머니가 되었다.");team.splice(team.indexOf(victim),1);lines.push(esc(victim.name)+" · 피주머니가 되어 돌아오지 못했다.");}
+  }
   team.forEach(f=>{ const k = weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1; });
   // 신(心) · 망(望)을 쓴 대가: 정신력. 신을 쓴 횟수가 쌓이면 무기에 망을 감을 수 있다
   team.forEach(f=>{ const cb = combat && combat.battle ? combat.battle.find(x=>x.f===f) : null;
@@ -10674,8 +10687,9 @@ async function dispatch(qid, fids, modeArg){
     lines.push(q.kind==="뒤틀림 토벌" ? "토벌에 실패했다. 뒤틀림은 아직 남아 있다." : "의뢰는 다른 곳으로 넘어갔다.");
     if(q.kind==="특색 심사"){ team[0].unavailUntil = S.day+2; lines.push("심사 실패. 2일간 출동할 수 없다."); }
   }
-  if(bloodOfferFixer && S.fixers.includes(bloodOfferFixer) && turnFixerBloodkin(bloodOfferFixer)) lines.push(`<span style="color:#e7a07c">${esc(bloodOfferFixer.name)}: 혈귀가 되었다. 매일 혈액팩 구입비 10,000안이 발생한다.</span>`);
-  if(success) rememberCityJob(q);
+  if(bloodOfferFixer && S.fixers.includes(bloodOfferFixer) && turnFixerBloodkin(bloodOfferFixer,q)) lines.push(`<span style="color:#e7a07c">${esc(bloodOfferFixer.name)}: 혈귀가 되었다. 매일 혈액팩 구입비 10,000안이 발생한다.</span>`);
+  if(success){bfSuccess(q,team,combat);rememberCityJob(q);}
+  if(q.bloodfiend&&q.bloodRank===1&&mode==="play"&&team.some(f=>S.fixers.includes(f)&&f.hp>0))bfMark("elderSurvive");
   stageLog(`[${q.kind} 의뢰 ${success?"성공":"실패"}]`, `${names} · ${q.client}`, success);
   addLog(`[${q.kind}] ${names}: [${requestTitle(q)}] → ${success?"성공":"실패"}${success?" (+"+won(pay)+")":""}${mode==="play"?" · 직접 수행":hasGame?" · 자동":""}`);
   await modal(`${q.kind} 결과`, `<div class="muted">${esc(q.client)} — ${esc(q.text)}</div><p>${lines.join("<br>")}</p>`, [{t:"확인",primary:true}]);
@@ -11294,7 +11308,7 @@ async function bloomEgo(f, opt={}){ ac("ego");
   const go = await modal("E.G.O. 개화", `${esc(f.name)}의 E.G.O.가 피어났다 — <b>${esc(egoLabel(f.ego))}</b> (${EGO_FORM_NAME[type]})<br>${f.ego.desc ? `<span class="muted">${esc(f.ego.desc)}</span><br>` : ""}${f.ego.origin ? `<span class="muted">살아온 날: ${esc(f.ego.origin)}</span><br>` : ""}${esc(egoGearSummary(f.ego))}. ${unstable ? `<b style="color:#e7a07c">다만 금이 간 채로 피어났다</b> — 정신력이 다시 바닥나면 20% 확률로 뒤틀릴 수 있다.` : "정신력이 다시 바닥나면 뒤틀림 확률은 1%다."}<br><span class="muted">E.G.O.의 생김새와 능력(능력치 배분 + ${egoSpecLabel(type)})을 직접 정할 수 있다. 관리에서 나중에 정해도 된다. 최초 확정 이후에는 형상과 능력 배분을 변경할 수 없다.</span>`, [{t:"나중에",v:false},{t:"지금 정하기",v:true,primary:true}], true);
   if(go) await openForge(f, null, "ego");
 }
-function removeFixer(f, what, note){ officeStoryModule.departure(f,what); markFormerLeaving(f,what); if(!["해고","이탈","은퇴"].includes(what)){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1; }
+function removeFixer(f, what, note){ bfLoss(f,what); officeStoryModule.departure(f,what); markFormerLeaving(f,what); if(!["해고","이탈","은퇴"].includes(what)){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1; }
   S.fixers = S.fixers.filter(x=>x.id!==f.id);
   if(what==="사망" || what==="뒤틀림") S.fixers.forEach(x=>{ x.life = x.life || {}; x.life.grief = (x.life.grief||0) + 1; x.diary = (x.diary||[]).concat([`${S.day}일차 동료 ${jo(f.name,"이")} ${what==="사망" ? "죽었다" : "뒤틀렸다"}`]).slice(-20); });
   if(what==="사망" || what==="뒤틀림" || what==="해고" || what==="이탈" || what==="은퇴") S.fixers.forEach(x=>{ if(x.precious && x.precious.kind==="동료" && x.precious.ref===f.id) markLost(x, what==="뒤틀림" ? `${josa(f.name,"은","는")} 목소리를 따라갔다.` : what==="사망" ? `${josa(f.name,"이","가")} 돌아오지 못했다.` : `${josa(f.name,"이","가")} 사무소를 떠났다.`); });
@@ -12698,6 +12712,7 @@ async function openManage(){
       <span>성장</span><b class="muted">${(growOf(f), ATTRS.map(a=>`${ATTR_NAME[a]} ${f.grade>1&&growDone(f,a)>=GROW_PER ? "✓" : `${Math.min(f.gc[a]||0, growNeed(f))}/${growNeed(f)}${f.grade>1 && growDone(f,a) ? ` (${growDone(f,a)}/${GROW_PER})` : ""}`}`).join(" · "))}</b>
       <span>능력치 효과</span><b>근력: 기본 위력 +${statClashBasePlus(f)} · 최대 체력 +${statHpPlus(f)} · 민첩: 방어 고정 피해 -${statGuardMinus(f)} · 재주: 코인 위력 +${statClashCoinPlus(f)} · 합 코인 앞면 +${statClashHeadPlus(f).toFixed(2)}%p · 의지: 최대 정신력 +${statMpPlus(f)}</b>
       ${bloodCondition(f)?`<span>상태</span><b>${esc(bloodCondition(f))}</b>`:""}
+      ${bfManage(f)}
       <span>체력</span><b>${f.hp}/${f.hpMax} <span class="lv ${level(f.hp,f.hpMax)[1]}">${level(f.hp,f.hpMax)[0]}</span></b>
       <span>정신력</span><b>${f.mp}/${f.mpMax} <span class="lv ${level(f.mp,f.mpMax)[1]}">${level(f.mp,f.mpMax)[0]}</span></b>
       ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
@@ -12750,6 +12765,7 @@ async function openManage(){
         save(); box.innerHTML=draw(); prev(); render();
         return;
       }
+      if(d.bloodkinmake && f){if(f.bloodBusy)return;f.bloodBusy=true;try{await bfMakeChild(f);}finally{delete f.bloodBusy;}save();box.innerHTML=draw();prev();render();return;}
       if(d.forgego && f){ await openForge(f, "armor"); }
       else if(d.repair && f){ if(!repairWeapon(f.gear.weapon, f)) return; }
       else if(d.repinv!==undefined){ if(!repairWeapon((S.inventory||[])[+d.repinv], null)) return; }
@@ -13575,7 +13591,7 @@ function clearSave(){
 const FXTEST = location.hash==="#fxtest"; // 테스트 패널에서는 저장하지 않음
 let saveWarningShown=false;
 function save(){
-  if(S){ migrateFixerGender(S); S.money = Math.max(0, Number(S.money)||0); migrate1247(S); migrateWorkshopDur(S); syncAllStatVitals(S); rememberRelicTechniqueDiscoveries(S); }
+  if(S){S.fixers.forEach(f=>{if(f.bloodkin)bfState(f,S.day);}); migrateFixerGender(S); S.money = Math.max(0, Number(S.money)||0); migrate1247(S); migrateWorkshopDur(S); syncAllStatVitals(S); rememberRelicTechniqueDiscoveries(S); }
   if(S&&!FXTEST){
     try{ localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({}, S, {ending: undefined})));/* 하루 정산 중 잠금(ending)은 저장하지 않는다 */saveWarningShown=false; }
     catch(e){if(!saveWarningShown){saveWarningShown=true;const w=document.getElementById("save-warning");
@@ -13618,6 +13634,7 @@ function prepareSavedGame(d){
     delete q.sourceText;delete q.story;delete q.storyAuth;
     if(alt[3]) q.story=alt[3].slice();
   }
+  d.fixers.forEach(f=>{if(f.bloodkin)bfState(f,d.day);delete f.bloodBusy;});
   migrateFixerGender(d);
   delete d.ending;
   d.records = d.records || [];
@@ -19707,6 +19724,7 @@ const LAKE_ACH = [
 ];
 ACH_RAW.push(...LAKE_ACH,[2,"유일","콜 미 이스마엘","대호수 관련 업적을 모두 달성한다.",X=>LAKE_ACH.every(a=>a[4](X))]);
 
+ACH_RAW.push(...bfAchievements());
 const ACHIEVEMENTS = ACH_RAW.map((r,i)=>({id:"a"+r[0]+"_"+i, cat:r[0], tier:r[1], name:r[2], desc:r[3], test:r[4], progress:r[5], hidden: r[1]==="유일"}));
 const ACH_KEY = "problem-solver-achievements-v1-preview";
 let ACH_TEST=null;
@@ -23775,7 +23793,7 @@ function fxTestPanel(){
       e.target.disabled=true;
       try{
         const f=await bloodDefeatOffer(q,combat,team,()=>0);
-        if(S===state && !S.over && f && S.fixers.includes(f) && turnFixerBloodkin(f)){
+        if(S===state && !S.over && f && S.fixers.includes(f) && turnFixerBloodkin(f,q)){
           save();render();toast(f.name+" · 혈귀가 되었다.");
         }
       }finally{e.target.disabled=false;}

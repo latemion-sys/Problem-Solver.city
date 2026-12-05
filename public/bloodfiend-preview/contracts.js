@@ -10,13 +10,15 @@ function rollBloodWeapon(grade){
 async function bloodCombat(ctx){
   const {q,team}=ctx;
   const type=bloodEncounterType(q);
+  if(type)bfEncounter(q);
   if(type && q.kind==="일반"){
     const rank=q.foe?.match(/^(\d+)권속/)?.[1];
     const intro=type==="kin" || type==="family"
-      ? ["", "“"+(type==="family"?"아메리아 가문, ":"")+(rank?"제"+rank+"권속 ":"")+"혈귀다.” 상대는 그렇게 자신을 소개했다."]
+      ? ["", "“"+(q.bloodFamily&&q.bloodFamily!=="떠돌이"?q.bloodFamily+" 가문, ":"")+(rank?"제"+rank+"권속 ":"")+"혈귀다.” 상대는 그렇게 자신을 소개했다."]
       : type==="stray" ? ["","“혈귀야. 지금은 어느 집안에도 돌아갈 데가 없고.”"] : null;
     await vnPlay("현장 조우",[q.story?.[1] ? ["",q.story[1]] : null,intro].filter(Boolean),null,null);
   }
+  if(type&&type!=="bag"){const kin=team.find(f=>f.bloodkin&&f.bloodKnown);if(kin&&q.bloodFamily!=="떠돌이"&&bfState(kin,S.day).family!==q.bloodFamily&&Math.random()<.12){const a=await vnPlay("친척",[[q.foe,"네 집안 이야기는 들었어. 오늘은 그냥 돌아가렴."]],"어떻게 할까?",[{k:"leave",t:"무기를 거둔다."},{k:"fight",t:"의뢰를 계속한다."}]);if(a?.k==="leave"){bfMark("relative");if(q.bloodRank===1)bfMark("elderSurvive");return {win:false,score:.1,outcome:null,battle:[]};}}}
   const armed=team.filter(f=>f.bloodkin && !egoHasWeapon(f.ego));
   armed.forEach(f=>activeBloodWeapons.set(f,rollBloodWeapon(f.grade)));
   try{return await mgCombat({...ctx,bloodPrepared:true});}
@@ -70,11 +72,12 @@ function bloodHunt(q, variant){
     type=(variant ? variant==="stray" : Math.random()<.4)?"stray":"kin";
     foe=type==="stray"?"떠돌이 혈귀":rnd(4,9)+"권속 혈귀";
   }else{
-    type="family"; foe=rnd(2,3)+"권속 가문의 징수인";
+    type="family"; foe=(Math.random()<.015?1:rnd(2,3))+"권속 가문의 징수인";
   }
   const pool=BLOOD_HUNT_CASES[type];
   const [client,caseFoe,text,story]=pool[Math.floor(Math.random()*pool.length)];
   Object.assign(q,{client,foe:caseFoe||foe,text,story:story.slice(),storyAuth:true,goal:"사살",bloodfiend:type!=="bag",bloodHuntType:type});
+  if(type!=="bag"){q.bloodFamily=type==="stray"?"떠돌이":pick(BF_FAMILIES);q.bloodRank=Number(foe?.match(/^(\d+)권속/)?.[1])||rnd(4,8);}
 }
 function bloodEncounterType(q){
   if(q.kind!=="일반")return null;
@@ -131,9 +134,9 @@ async function bloodDefeatOffer(q,combat,team,roll=Math.random){
   ]);
   return answer?.k==="accept"?f:null;
 }
-function turnFixerBloodkin(f){
+function turnFixerBloodkin(f,q=null,parent=null){
   if(!f||f.bloodkin)return false;
-  f.bloodkin=true; f.bloodKnown=true; f.wither=0; f.bloodTurnedDay=S.day;
+  f.bloodkin=true; f.bloodKnown=true; f.wither=0; f.bloodTurnedDay=S.day; bfAssign(f,q,parent);
   f.look={...f.look,eyeL:"선홍빛",eyeR:"선홍빛"};
   f.stats=Object.fromEntries(Object.entries(f.stats).map(([a,v])=>[a,Math.round(v*1.2)]));
   syncStatVitals(f);
@@ -146,8 +149,10 @@ async function bloodDay(){
   const notes=[];
   for(const f of S.fixers.slice()){
     if(!f.bloodkin)continue;
-    if(S.money>=10000){
+    const paid=S.money>=10000;
+    if(paid){
       S.money-=10000;
+      if(f.bloodKnown)bfMark("paid");
       f.wither=0;
       notes.push(f.name+" · "+(f.bloodKnown?"혈액팩":"개인 의료비")+" −10,000안");
     }else{
@@ -161,7 +166,11 @@ async function bloodDay(){
       }
       notes.push(f.name+" · "+bloodCondition(f));
     }
+    const tick=bfTick(f,S.day,paid);
+    if(tick.brought){bfMark("delivery");if(f.bloodKnown)notes.push(f.name+" · 피주머니가 혈액을 가져왔다. 갈증 −"+tick.brought);}
+    if(tick.expired&&f.bloodKnown)notes.push(f.name+" · 피주머니 "+tick.expired+"마리 소멸 (14일)");
     if(!f.bloodKnown && Math.random()<.01)await revealBloodkin(f);
+    if(S.fixers.includes(f)&&f.bloodKnown)await bfDailyEvent(f,bfState(f,S.day));
   }
   notes.forEach(note=>addLog(note));
   return notes;
@@ -179,5 +188,132 @@ async function revealBloodkin(f){
     [f.name,"채용할 때 알았으면 안 뽑으셨겠죠. 오늘까지 일한 돈은 받을 수 있겠습니까? 나가게 되면 내일 먹을 것부터 사야 합니다."]
   ],"대표는 어떻게 답할까?",[{k:"stay",t:"열쇠 챙겨. 내일도 출근하고. 의료비는 계속 지급하지."},{k:"leave",t:"오늘 일당은 정산해 주지. 내일부터는 나오지 마."}]);
   if(answer?.k==="leave")removeFixer(f,"이탈","정체를 밝힌 뒤 사무소를 떠났다.");
-  else if(answer)f.bloodKnown=true;
+  else if(answer){f.bloodKnown=true;bfState(f,S.day).knownDay=S.day;bfMark("keep");}
+}
+
+const BF_FAMILIES=["아메리아","벨모트","로젠펠트","카르데나","오르비안","베르단","클라벤","에르바스","몬테르","알바레스","세르반","라브네","도르망","헤르몬","아르델","바스텔","니베른","칼데론","레비앙","모르덴","이르벤","페르니에","발테르","가르시아","메르시아"];
+const BF_TRAITS=["다정함","거만함","소심함","냉담함","낙천적","헌신적","신경질적","집착적","양심적","비굴함"];
+function bfMark(k){acSet("bloodMarks",k);}
+function bfNum(x,min,max){return Math.max(min,Math.min(max,Number.isFinite(+x)?Math.floor(+x):min));}
+function bfState(f,day){
+  if(!f?.bloodkin)return null;
+  const b=f.bloodData||(f.bloodData={});
+  if(!Number.isInteger(b.rank))b.rank=5+Math.floor(Math.random()*3);
+  if(!BF_FAMILIES.includes(b.family)&&b.family!=="떠돌이")b.family=BF_FAMILIES[Math.floor(Math.random()*25)];
+  if(!BF_TRAITS.includes(b.trait))b.trait=BF_TRAITS[Math.floor(Math.random()*10)];
+  b.since=bfNum(b.since??f.bloodTurnedDay??day,1,day);
+  b.thirst=bfNum(b.thirst??20,0,100);
+  b.bags=Array.isArray(b.bags)?b.bags.filter(x=>x&&Number.isInteger(x.day)).slice(0,3):[];
+  b.children=Array.isArray(b.children)?b.children.filter(x=>x!=null).slice(0,2):[];
+  b.bagUsed=bfNum(Math.max(+b.bagUsed||0,b.bags.length),0,3);
+  b.childUsed=bfNum(Math.max(+b.childUsed||0,b.children.length),0,2);
+  b.wins=bfNum(b.wins||0,0,100000);
+  b.together=b.together&&typeof b.together==="object"?b.together:{};
+  b.events=b.events&&typeof b.events==="object"?b.events:{};
+  return b;
+}
+function bfLive(f,day){return bfState(f,day)?.bags.filter(x=>day-x.day<14)||[];}
+function bfEncounter(q){
+  const type=bloodEncounterType(q);if(!type)return;
+  if(type==="bag"){bfMark("bagMet");if(q.bloodFormer)bfMark("former");return;}
+  bfMark("met");if(!q.bloodFamily)q.bloodFamily=type==="stray"?"떠돌이":pick(BF_FAMILIES);
+  if(q.bloodFamily!=="떠돌이")acSet("bloodFamilies",q.bloodFamily);
+  if(!q.bloodRank)q.bloodRank=Number(q.foe?.match(/^(\d+)권속/)?.[1])||rnd(4,8);
+}
+function bfHuman(q){
+  return !!(q&&q.kind==="일반"&&q.attrs?.[0]==="str"&&q.foe&&!q.bloodfiend&&!bloodEncounterType(q)&&!q.boss&&!q.abno&&!q.abnoFoe&&!q.distFoe&&!q.distorted&&!q.ruins&&!q.relic&&!q.special&&!q.promoExam&&!q.prescript&&!q.arc&&!q.officeStoryId&&!q.scarJob&&!q.hanaStar&&!q.starNom&&!q.personalNom&&!q.companionCase&&!q.synd&&!q.trio&&!q.crossingRoute);
+}
+function bfCanBag(f,q,day){return !!(f?.bloodKnown&&bfState(f,day)?.bagUsed<3&&bfHuman(q));}
+function bfCreateBag(f,q,day){
+  if(!bfCanBag(f,q,day))return false;
+  const b=bfState(f,day);b.bagUsed++;b.bags=bfLive(f,day);b.bags.push({day,grade:bfNum(q.grade,0,9),name:String(q.foe||"피주머니")});
+  b.thirst=Math.max(0,b.thirst-35);b.fed=true;f.hp=Math.min(f.hpMax,f.hp+Math.ceil(f.hpMax*.2));
+  bfMark("bagMade");if(b.bagUsed===3)bfMark("bagThree");return true;
+}
+function bfSupport(f,day,roll=Math.random){
+  if(!f?.bloodKnown)return 0;
+  return bfLive(f,day).reduce((n,b)=>n+(roll()<.2?(b.grade===0?10:b.grade<=2?8:b.grade<=4?6:b.grade<=6?4:2):0),0);
+}
+function bfDefeat(f,day){
+  const b=bfState(f,day);if(!b||!bfLive(f,day).length)return 0;
+  b.bags=[];const old=f.hp;f.hp=Math.min(f.hpMax,f.hp+Math.ceil(f.hpMax*.2));return f.hp-old;
+}
+function bfTick(f,day,paid){
+  const b=bfState(f,day),live=bfLive(f,day),before=b.bags.length;
+  b.bags=live.filter(x=>day+1-x.day<14);
+  b.thirst=Math.max(0,Math.min(100,b.thirst+(b.final?(day%2?1:2):3)+(paid?0:7)-live.length));
+  return {expired:before-b.bags.length,brought:live.length};
+}
+function bfAssign(f,q,parent){
+  const b=bfState(f,S.day);
+  if(parent){const pb=bfState(parent,S.day);b.rank=pb.rank+1;b.family=pb.family;b.parentId=parent.id;b.parentName=parent.name;}
+  else if(q){b.rank=(q.bloodRank||Number(q.foe?.match(/^(\d+)권속/)?.[1])||rnd(4,7))+1;b.family=q.bloodFamily||"떠돌이";b.parentKey="blood:"+q.id;b.parentName=q.foe||"상위 권속";}
+  b.since=S.day;b.knownDay=S.day;bfMark("rank"+b.rank);
+}
+function bfManage(f){
+  if(!f?.bloodkin||!f.bloodKnown)return "";
+  const b=bfState(f,S.day),live=bfLive(f,S.day);
+  return '<span>혈귀</span><b>'+esc(b.family)+(b.family==="떠돌이"?"":" 가문")+' · 제'+b.rank+'권속 · '+esc(b.trait)+'</b><span>갈증</span><b>'+b.thirst+'/100</b><span>피주머니</span><b>생존 '+live.length+'마리 · 누적 '+b.bagUsed+'/3'+(live.length?'<br><small>'+live.map(x=>esc(x.name)+' ('+(14-(S.day-x.day))+'일 남음)').join(' · ')+'</small>':'')+'</b><span>권속</span><b>누적 '+b.childUsed+'/2 · '+(b.permit?'허가 있음':'허가 없음')+' <button data-bloodkinmake="1" '+(b.childUsed>=2||b.rank>=9?'disabled':'')+'>권속 제안</button></b>';
+}
+async function bfMakeChild(f){
+  const b=bfState(f,S.day);if(!b||!f.bloodKnown||b.childUsed>=2||b.rank>=9)return;
+  const candidates=S.fixers.filter(x=>x!==f&&!x.bloodkin&&!x.originBody&&(b.together[x.id]||0)>=5&&(x.isLeader||fixerTrust(x)>=75));
+  if(!candidates.length){toast("함께 의뢰를 5회 이상 성공하고 신뢰가 75 이상인 인간 동료가 필요합니다.");return;}
+  const chosen=await vnPlay("내 아이",[[f.name,"내 아이가 되면 좋겠구나."]],"누구에게 제안할까?",candidates.map(x=>({k:String(x.id),t:x.name})).concat([{k:"cancel",t:"그만둔다."}]));
+  const child=candidates.find(x=>String(x.id)===chosen?.k);if(!child||child.bloodkin)return;
+  let illegal=false;
+  if(!b.permit&&b.family!=="떠돌이"){
+    const a=await vnPlay("부모님의 허락",[[f.name,"아직 집안의 허락을 받지 못했어."]],"어떻게 할까?",[{k:"permit",t:"허락을 구한다."},{k:"illegal",t:"허락 없이 제안한다."},{k:"cancel",t:"그만둔다."}]);
+    if(a?.k==="permit"){if((b.permitAfter||0)>S.day){toast("아직 재신청할 수 없습니다.");return;}if(b.recognized&&Math.random()<.65){b.permit=true;}else{b.permitAfter=S.day+7;toast("허가 보류. 7일 후 재신청.");return;}}else if(a?.k==="illegal")illegal=true;else return;
+  }
+  const a=await vnPlay("새 식구",[[f.name,"내 자식으로 살아 볼 생각이 있니?"],[child.name,"……지금 답을 드려야 합니까?"]],"제안을 받아들일까?",[{k:"yes",t:"받아들인다."},{k:"no",t:"거절한다."}]);
+  if(a?.k!=="yes"||!S.fixers.includes(f)||!S.fixers.includes(child)||b.childUsed>=2||child.bloodkin)return;
+  if(!turnFixerBloodkin(child,null,f))return;
+  b.childUsed++;b.children.push(child.id);b.thirst=Math.max(0,b.thirst-25);b.permit=false;
+  bfMark("child");if(b.childUsed===2)bfMark("childTwo");if(b.parentId!=null)bfMark("grandchild");
+  if(illegal){b.wanted=S.day;bfMark("illegal");}
+}
+function bfSuccess(q,team,combat){
+  for(const f of team){if(!f.bloodkin||!S.fixers.includes(f))continue;const b=bfState(f,S.day);b.wins++;
+    for(const x of team)if(x!==f&&!x.bloodkin)b.together[x.id]=(b.together[x.id]||0)+1;
+    if(b.children.length===2&&b.children.every(id=>team.some(x=>x.id===id)))bfMark("familyPhoto");
+    if(q.bloodParentId===f.id&&combat?.outcome==="사살")bfMark("patricide");
+  }
+  if(q.bloodfiend&&combat?.outcome==="사살"&&team.some(f=>f.bloodkin&&bfState(f,S.day).family!==q.bloodFamily))ac("bloodRivalKill");
+}
+function bfLoss(f,what){
+  if(!f.bloodkin||what!=="사망")return;
+  for(const x of S.fixers){if(x===f||!x.bloodkin)continue;const b=bfState(x,S.day),fb=bfState(f,S.day);
+    if(b.children.includes(f.id)||b.parentId===f.id||fb.parentId===x.id)b.thirst=Math.min(100,b.thirst+20);
+    if(b.children.includes(f.id)){b.deadChildren=Array.from(new Set([...(b.deadChildren||[]),f.id]));if(b.children.length===2&&b.children.every(id=>b.deadChildren.includes(id)))b.lossDay=S.day;}
+  }
+}
+async function bfDailyEvent(f,b){
+  if(!f.bloodKnown)return;if(!b.knownDay)b.knownDay=S.day;
+  if(b.lossDay!=null&&S.day-b.lossDay>=7)bfMark("alone");
+  if(b.wanted!=null&&S.day-b.wanted>=30)bfMark("fugitive");
+  if(!b.fed&&S.day-b.since>=100)bfMark("abstain");
+  if(!b.final&&!b.fed&&S.day-b.since>=100&&S.day-b.knownDay>=30&&b.wins>=50&&S.fixers.some(x=>x!==f&&!x.bloodkin&&(x.isLeader||fixerTrust(x)>=85))){
+    await vnPlay("내일",[["",f.name+"이 내일 출동할 의뢰서를 집어 들었다."],[f.name,"내일은 몇 시까지 오면 되니?"],["동료","평소처럼 오시면 돼요."],[f.name,"그래. 늦지 않으마."]],null,null);b.final=true;bfMark("final");return;
+  }
+  if(!b.events.water&&S.day-b.knownDay>=1){b.events.water=true;await vnPlay("마실 것",[[f.name,"그 컵 좀 치워 줘. 제발."],["","동료가 물컵을 가져가자 겨우 의자에 앉았다."]],null,null);bfMark("water");return;}
+  if(!b.events.count&&b.thirst>=25&&Math.random()<.12){b.events.count=true;await vnPlay("머릿수",[[f.name,"하나, 둘, 셋…… 잠깐. 다시 세야겠네."]],null,null);bfMark("count");return;}
+  if(!b.recognized&&b.family!=="떠돌이"&&S.day-b.knownDay>=7&&Math.random()<.15){const a=await vnPlay("어디 집안 사람이니?",[["손님","네가 "+b.family+" 집안 아이로구나. 인사하러 왔단다."]],"어떻게 답할까?",[{k:"yes",t:"가문의 일원으로 인사한다."},{k:"no",t:"지금은 사무소 일이 먼저다."}]);if(a?.k==="yes"){b.recognized=true;bfMark("family");}return;}
+  if(b.wanted!=null&&!b.events.visitor&&S.day-b.wanted>=3){b.events.visitor=true;const a=await vnPlay("아이를 데리러 왔다.",[["상위 권속","허락도 없이 아이를 만들었다지? 집에 가서 얘기 좀 하자꾸나."]],"어떻게 답할까?",[{k:"sorry",t:"용서를 구한다."},{k:"hide",t:"사무소를 떠나지 않겠다."}]);if(a?.k==="sorry")b.wanted=null;return;}
+  if(b.wanted!=null&&b.parentKey&&!b.events.parentFight&&S.day-b.wanted>=7&&Math.random()<.12){
+    const a=await vnPlay("패륜",[[f.name,"나를 집으로 데려가겠다고 하셨습니다."],["","무기를 쥔 손이 떨렸다."]],"어떻게 할까?",[{k:"fight",t:"상위 권속과 맞선다."},{k:"leave",t:"돌아가지 않는다."}]);
+    if(a?.k==="fight"){b.events.parentFight=true;f.mp=Math.max(1,f.mp-Math.floor(f.mpMax*.5));const q=makeRequest(Math.max(1,f.grade-1),{kind:"일반",attrs:["str"],goal:"사살",noAnomaly:true,noRelic:true});Object.assign(q,{bloodfiend:true,bloodHuntType:"family",bloodFamily:b.family,bloodRank:Math.max(1,b.rank-1),bloodParentId:f.id,foe:Math.max(1,b.rank-1)+"권속 혈귀",client:"가문의 전갈",text:"가문에서 찾아온 상위 권속과의 대면.",storyAuth:true,story:["상위 권속이 기다리고 있다.","“이리 오렴. 집으로 돌아가자.”"]});S.requests.push(q);}
+    return;
+  }
+  if(b.recognized&&!b.events.meeting&&S.day-b.knownDay>=14&&Math.random()<.1){const a=await vnPlay("가족회의",[["상위 권속","이번에는 네 얼굴도 좀 보자꾸나. 다들 기다린다."]],"소집에 응할까?",[{k:"yes",t:"가족들을 만나러 간다."},{k:"no",t:"다음에 찾아뵙겠다."}]);if(a?.k==="yes"){b.events.meeting=true;bfMark("meeting");b.thirst=Math.max(0,b.thirst-10);}return;}
+  if(b.thirst>=75&&(b.reliefDay||0)<=S.day-7){b.reliefDay=S.day;const a=await vnPlay("목이 마르다.",[[f.name,b.trait==="거만함"?"오늘은 사람 얼굴을 보고 싶지 않군.":"오늘은 혼자 있고 싶습니다."],["","책상 위에는 아직 뜯지 않은 혈액팩이 놓여 있었다."]],"어떻게 할까?",[{k:"talk",t:"동료와 이야기를 나눈다."},{k:"wish",t:"간직한 것을 떠올린다."},{k:"rest",t:"하루 쉬게 한다."}]);if(a?.k==="talk")b.thirst=Math.max(0,b.thirst-10);else if(a?.k==="wish")b.thirst=Math.max(0,b.thirst-15);else if(a?.k==="rest"){f.unavailUntil=Math.max(f.unavailUntil||0,S.day+1);b.thirst=Math.max(0,b.thirst-30);}}
+}
+function bfAchievements(){
+ const rows=[
+ ["희귀","7번째 피","제7권속이 된다.","rank7"],["희귀","6번째 피","제6권속이 된다.","rank6"],["희귀","피주머니","동료나 대표가 혈귀에게 패배해 피주머니가 된다.","becameBag"],["희귀","붉은 괴물","피주머니와 조우한다.","bagMet"],["희귀","피를 탐하는 자","혈귀와 조우한다.","met"],["희귀","난수병","난수병 사건을 목격한다.","water"],["희귀","편식","혈액팩을 지급받는다.","paid"],["희귀","하나, 둘, 셋","숫자를 세는 혈귀를 목격한다.","count"],
+ ["영웅","피주머니 생성","쓰러뜨린 적을 피주머니로 만든다.","bagMade"],["영웅","5번째 피","제5권속이 된다.","rank5"],["영웅","4번째 피","제4권속이 된다.","rank4"],["영웅","가문의 피","가문의 일원으로 인정받는다.","family"],["영웅","첫아이","첫 번째 권속을 만든다.","child"],["영웅","친척","다른 가문의 혈귀와 전투 없이 대화한다.","relative"],["영웅","입단속","정체를 알고도 혈귀의 고용을 유지한다.","keep"],["영웅","배달 왔습니다","피주머니가 가져온 혈액으로 갈증을 줄인다.","delivery"],
+ ["전설","3번째 피","제3권속이 된다.","rank3"],["전설","두 아이의 부모","두 번째 권속을 만든다.","childTwo"],["전설","세 끼 식사","한 혈귀가 피주머니를 세 번 만든다.","bagThree"],["전설","허락받지 않은 아이","허락 없이 권속을 만든다.","illegal"],["전설","가족회의","가문의 소집에 응한다.","meeting"],["전설","가족사진","두 직계 권속과 함께 의뢰에 성공한다.","familyPhoto"],["전설","낯익은 얼굴","피주머니가 된 옛 동료와 재회한다.","former"],
+ ["신화","2번째 피","제2권속이 된다.","rank2"],["신화","패륜아","자신을 권속으로 만든 혈귀를 처치한다.","patricide"],["신화","손주가 생겼다","직계 권속이 새 권속을 만든다.","grandchild"],["신화","가출","가문의 추적을 받으며 30일 생존한다.","fugitive"],["신화","혼자 남은 식탁","두 직계 권속을 잃고 7일 살아남는다.","alone"],["신화","장로 알현","제1권속과 조우하여 살아 돌아온다.","elderSurvive"],["신화","말라 죽을지언정","권속화 이후 직접 흡혈하지 않고 100일 생존한다.","abstain"],["유일","내일도 살아갈 이유","피가 아닌 것을 바라며 살아간다.","final"]].map(([tier,name,desc,k])=>[3,tier,name,desc,X=>(X.L$set.bloodMarks||[]).includes(k)]);
+ rows.splice(23,0,[3,"전설","족보","서로 다른 열 가문과 조우한다.",X=>(X.L$set.bloodFamilies||[]).length>=10],[3,"전설","동족상잔","다른 가문의 혈귀를 다섯 명 토벌한다.",X=>X.L.bloodRivalKill>=5]);
+ rows.splice(rows.length-3,0,[3,"신화","스물다섯 집안","모든 혈귀 가문과 조우한다.",X=>BF_FAMILIES.every(x=>(X.L$set.bloodFamilies||[]).includes(x))]);return rows;
 }
