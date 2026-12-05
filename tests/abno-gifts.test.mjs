@@ -15,7 +15,7 @@ for (const file of ['index.html','preview.html']) {
     const a={id:'a',vid:'a',n:'시험',risk:'HE',gifts:{a:{n:'시험'}}}, q={grade:3};
     cx.roll=.02; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02),false);
     cx.roll=.019; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02),true);
-    assert.equal(f1.gear.acc.gift.recipientId,1);
+    assert.equal((file==='preview.html'?f1.gear.giftBrooch:f1.gear.acc).gift.recipientId,1);
     cx.roll=0;
     cx.awardAbnoCompletion(a,JSON.parse(JSON.stringify(q)),S.fixers,{win:true,how:'ctrl'});
     assert.equal(S.inventory.length,0);
@@ -31,12 +31,13 @@ for (const file of ['index.html','preview.html']) {
     cx.awardAbnoCompletion(b,{grade:3},[f1],control,undefined,resumed);
     cx.awardAbnoCompletion(c,{grade:3},[f2,f1],control,undefined,resumed);
     assert.deepEqual(Array.from(resumed.abnoGiftIds),['a','b','c']);
-    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2,2,2]);
-    assert.deepEqual(S.inventory.map(g=>g.name),['시험','두 번째 기프트','세 번째 기프트']);
+    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),file==='preview.html'?[2,2]:[2,2,2]);
+    assert.deepEqual(S.inventory.map(g=>g.name),file==='preview.html'?['시험','두 번째 기프트']:['시험','두 번째 기프트','세 번째 기프트']);
+    if(file==='preview.html')assert.equal(f2.gear.giftBrooch.name,'세 번째 기프트');
     cx.awardAbnoCompletion({...a,risk:'죄종'},q,S.fixers,{win:true,how:'sup'});
     cx.awardAbnoCompletion(a,q,S.fixers,{win:false,how:'ctrl'});
     assert.equal(cx.grantAbnoGift(a,'ctrl',{grade:3,abnoGiftAwarded:true},f1,1),false);
-    assert.equal(S.inventory.length,3);
+    assert.equal(S.inventory.length,file==='preview.html'?2:3);
     // 실제 폐지부 탐사 루프에서 방마다 상대 의뢰가 새로 생성된다.
     const encounters=[a,b,a,c];
     let visited=0;
@@ -54,11 +55,13 @@ for (const file of ['index.html','preview.html']) {
     Object.assign(f2,{hp:100,hpMax:100,mp:100,mpMax:100});
     vm.runInContext(html.slice(expeditionStart,expeditionEnd),cx);
     S.inventory=[];
+    if(file==='preview.html')f2.gear.giftBrooch=null;
     const route={grade:3,ruins:{floor:3}};
     const result=await cx.mgRuins({q:route,team:[f2]});
     assert.equal(result.win,true);
     assert.equal(visited,4);
-    assert.deepEqual(S.inventory.map(g=>g.gift.abno),['a','b','c']);
+    assert.deepEqual(S.inventory.map(g=>g.gift.abno),file==='preview.html'?['a','b']:['a','b','c']);
+    if(file==='preview.html')assert.equal(f2.gear.giftBrooch.gift.abno,'c');
 
     const encounter=readFileSync(new URL('../public/abnormality-management-preview/encounter.js',import.meta.url),'utf8');
     assert.match(encounter,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,say\)/);
@@ -88,20 +91,22 @@ for (const file of ['index.html','preview.html']) {
     assert.match(lines.at(-1),/얻지 못했다/);
     roll=.4999;
     cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
-    assert.equal(S.inventory.length,1);
+    assert.equal(S.inventory.length,file==='preview.html'?0:1);
+    if(file==='preview.html')assert.equal(f.gear.giftHand.name,'꿈 밖의 옥가루');
     assert.equal(cx.pendingChoiceGifts(jade).length,1);
     assert.equal(cx.grantAbnoGift(jade,"ctrl",q,f,1),false);
-    assert.ok(S.inventory.every(g=>g.gift.kind==='선택 기프트' && g.hpRed>0 && g.mpRed>0));
+    assert.ok((file==='preview.html'?[f.gear.giftHand]:S.inventory).every(g=>g.gift.kind==='선택 기프트' && g.hpRed>0 && g.mpRed>0));
     const count=S.inventory.length;
     cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
     assert.equal(S.inventory.length,count);
     f.gear.acc={slot:'acc',name:'침묵의 박자',mpRed:.08,giftV2:3,gift:{abno:'orchestra',kind:'선택 기프트'}};
     cx.pruneOldGifts(S);
-    assert.equal(f.gear.acc.hpRed,.14);
-    assert.ok(f.gear.acc.mpRed>.08);
-    const migrated=JSON.stringify(f.gear.acc);
+    const slot=file==='preview.html'?'giftNeck':'acc';
+    assert.equal(f.gear[slot].hpRed,.14);
+    assert.ok(f.gear[slot].mpRed>.08);
+    const migrated=JSON.stringify(f.gear[slot]);
     cx.pruneOldGifts(S);
-    assert.equal(JSON.stringify(f.gear.acc),migrated);
+    assert.equal(JSON.stringify(f.gear[slot]),migrated);
     const high=vm.runInContext('ABNOS.filter(a=>["WAW","ALEPH"].includes(a.risk))',cx);
     for(const a of high) for(const definition of [a.gifts?.a,a.gifts?.b,...cx.choiceGiftsFor(a.id)].filter(Boolean)){
       const stats=cx.giftStats(a,definition);
@@ -115,3 +120,33 @@ for (const file of ['index.html','preview.html']) {
     assert.equal(cx.abDamage(null,50),50);
   });
 }
+
+test('미리보기 기프트 부위·잠금·지급 대기·저장 변환',()=>{
+  const html=readFileSync(new URL('../public/preview.html',import.meta.url),'utf8');
+  const start=html.indexOf('const GIFT_SLOTS'),end=html.indexOf('function choiceGiftsFor',start);
+  const api=vm.runInNewContext(html.slice(start,end)+';({giftSlot,equippedGifts,receiveGift,equipStoredGift,migrateGiftSlots,canEquipStoredGift})');
+  const gift=(name,id=1)=>({slot:'acc',name,gift:{recipientId:id,recipientName:'시험'}});
+  let f={id:1,name:'시험',gear:{acc:{name:'일반 장신구'}}}, other={id:2,gear:{}}, d={fixers:[f,other],inventory:[]};
+  assert.equal(api.receiveGift(d,f,gift('가시 면류관')),true);
+  assert.equal(api.receiveGift(d,f,gift('요정날개')),true);
+  assert.equal(api.equippedGifts(f).length,2);
+  assert.equal(f.gear.acc.name,'일반 장신구');
+  f.gear.giftHead.giftLocked=true;
+  assert.equal(api.receiveGift(d,f,gift('왕관')),false);
+  assert.equal(d.inventory[0].pendingGift,true);
+  assert.equal(api.equipStoredGift(d,f,0),false);
+  assert.equal(api.equipStoredGift(d,other,0),false);
+  d=JSON.parse(JSON.stringify(d));f=d.fixers[0];api.migrateGiftSlots(d);
+  assert.equal(f.gear.giftHead.giftLocked,true);
+  assert.equal(d.inventory[0].pendingGift,true);
+  f.gear.giftHead.giftLocked=false;
+  assert.equal(api.equipStoredGift(d,f,0),true);
+  assert.equal(f.gear.giftHead.name,'왕관');
+  assert.equal(d.inventory[0].name,'가시 면류관');
+  assert.equal(f.gear.giftBack.name,'요정날개');
+  const legacy={fixers:[{id:2,gear:{acc:gift('적안',2)}}],inventory:[]};
+  api.migrateGiftSlots(legacy);api.migrateGiftSlots(legacy);
+  assert.equal(legacy.fixers[0].gear.acc,null);
+  assert.equal(legacy.fixers[0].gear.giftEye.name,'적안');
+  assert.equal(legacy.inventory.length,0);
+});
