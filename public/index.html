@@ -1687,9 +1687,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/bloodfiend-preview/contracts.js?rev=10"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
-<script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
+<script src="/abnormality-management-preview/engine.js?rev=lethal-warning-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=gift-slots-1"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=lethal-warning-1"></script>
 <script src="/cloud-save.js"></script>
 <script>
 "use strict";
@@ -7708,10 +7708,12 @@ function mgCombat(ctx){
       party.forEach(activateBattleShin);
       phase = "skill"; const me = party[act], sup = support(), deck=handOf(me);
       renderFoeForecast(me);
+      const lethalTurn=foe.hp>0 && ((turn>=3 && (foe.lampMark?.hp>0 || foe.erlChild?.hp>0)) ||
+        (AB?.id==="ruin-meltinglove" && ruinsSign && turn%3===2 && party.some(p=>p.hp>0 && q.previewRuins.infection[p.f.id]===1)));
       m.info.innerHTML = `<div class="pk-text"><b>${turn}턴</b> · ${esc(me.name)} — <b style="color:${WOUND_COL[woundOf(me.hp,me.max)]}">${WOUND[woundOf(me.hp,me.max)]}</b> · 정신력 ${me.sp>=0?"+":""}${me.sp}
         <span class="muted">· 투지 ${me.resolve}/100${me.clashLosses>=2?" · 다음 공격 합에 반격 기회 준비":""}${me.resolveBoost?` · 다음 공격 기본 위력 +${me.resolveBoost}`:""}</span>
         ${sup.length ? `<br><span class="muted">동료 지원: ${sup.map(p=>{const k=supportKind(p),g=supportGun(p);return `${esc(p.name)} — ${supportLabel[k]||"지원 효과 없음"}${k==="gun"?(g?` (탄창 ${g.mag}발)`:" (탄창 없음)"):""}${firstSupportUsed&&(k==="gun"||k==="tool")?" (첫 합 사용 완료)":""}`;}).join(" / ")}</span>` : ""}${plannedSuppress().length?`<br><b style="color:#ff9a8a">이번 턴 견제 예고: ${plannedSuppress().map(p=>esc(p.name)).join(", ")}</b>`:""}
-        ${statusLine()}<br><span class="muted">능력치 효과: 근력 기본 위력 +${statClashBasePlus(me.f)} · 재주 코인 위력 +${statClashCoinPlus(me.f)} · 재주 앞면 확률 +${statClashHeadPlus(me.f).toFixed(2)}%p · 민첩 방어 고정 감소 ${statGuardMinus(me.f)} · 최대 체력 +${statHpPlus(me.f)} · 최대 정신력 +${statMpPlus(me.f)}</span>${tick ? `<br><span style="color:#ffb35a">${tick}</span>` : ""}</div>`; tick = "";
+        ${lethalTurn?abnoFatalWarning("이번 턴에 대응에 실패하면 누군가가 죽거나 사라질 수도 있다."):""}${statusLine()}<br><span class="muted">능력치 효과: 근력 기본 위력 +${statClashBasePlus(me.f)} · 재주 코인 위력 +${statClashCoinPlus(me.f)} · 재주 앞면 확률 +${statClashHeadPlus(me.f).toFixed(2)}%p · 민첩 방어 고정 감소 ${statGuardMinus(me.f)} · 최대 체력 +${statHpPlus(me.f)} · 최대 정신력 +${statMpPlus(me.f)}</span>${tick ? `<br><span style="color:#ffb35a">${tick}</span>` : ""}</div>`; tick = "";
       const ak = basicAtkCards(me), tk = techSkill(me), defense = techOf(me,true);
       const ammoGun = ammoMagazine(wGear(me.f));
       const hasBullet = !ammoGun || ammoGun.mag>0;
@@ -8441,7 +8443,7 @@ function mgCombat(ctx){
     if(AB && AB.fx==="lamp"){ const mk = party.slice().sort((x,y)=>x.f.hpMax - y.f.hpMax)[0];
       if(party.length < 2){ foe.lampMark = mk; tick = (tick ? tick+"<br>" : "") + `<b style="color:#ff8a7a">일대가 어둠에 잠겼다. 등불이 ${esc(jo(mk.name,"을"))} 부른다 — 3턴 안에 쓰러뜨리지 못하면 끌려간다</b>`; }
       else { foe.lampPick = mk; setTimeout(()=>{ phase = "lamp"; m.info.innerHTML = `<div class="pk-text">${tick ? tick+"<br>" : ""}<b style="color:#ff8a7a">일대가 어둠에 잠겼다. 등불이 ${esc(jo(mk.name,"을"))} 홀린다.</b> 3턴이 끝날 때까지 큰 새를 쓰러뜨리지 못하면 그는 끌려가 머리가 떨어진다.</div>`;
-        m.ctrl.innerHTML = `<div class="pk-moves"><button data-lamp="out"><b>${esc(jo(mk.name,"을"))} 빼낸다</b><small>어둠 밖으로 데리고 나간다 — 남은 이들만 싸운다</small></button><button data-lamp="keep"><b>그대로 싸운다</b><small>함께 거들지만, 3턴 안에 끝내야 한다</small></button></div>`; }, 1400); } }
+        m.ctrl.innerHTML = `<div class="pk-moves"><button data-lamp="out"><b>${esc(jo(mk.name,"을"))} 빼낸다</b><small>어둠 밖으로 데리고 나간다 — 남은 이들만 싸운다</small></button><button data-lamp="keep"><b>그대로 싸운다</b><small>함께 거들지만, 3턴 안에 끝내야 한다${abnoFatalWarning("제때 쓰러뜨리지 못하면 등불에 홀린 해결사가 죽는다.")}</small></button></div>`; }, 1400); } }
     m.info.innerHTML = `<div class="pk-text">${AB ? `${jo(foe.name,"이")} 덮쳐 온다. ${AB.kill ? "죄종은 사살해야만 공격을 멈춘다." : AB.enrage ? "정해진 시간 동안 버티면 스스로 알로 돌아간다." : "쓰러뜨려 알로 되돌려야 한다."}` : `${jo(foe.name,"이")} 앞을 막아섰다. ${esc(foeArmsText(foe))}. `}${AB ? "" : foe.aug ? (augCount(foe.aug) > 1 ? `<b style="color:#ffb35a">강화·시술 상태 ${augCount(foe.aug)}개</b> — ${foe.aug.n.split(" + ").join(", ")}. ${foe.aug.desc}.` : `<b style="color:#ffb35a">${foe.aug.n}</b> — ${foe.aug.desc}.`) : "신체를 개조한 흔적은 보이지 않는다."}${foe.passive ? ` <b style="color:#c9b0ff">${FOE_PASSIVE[foe.passive].n}</b> — ${FOE_PASSIVE[foe.passive].d}.` : ""}</div>`;
     if(!(AB && AB.fx==="lamp" && party.length >= 2)) setTimeout(skillMenu, 1400);
   });

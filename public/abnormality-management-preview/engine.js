@@ -305,17 +305,22 @@ const PreviewManagement=(()=>{
        break;
    }
  }
+ function fatalWork(c){
+   const {id,f,k,prev,passed}=c;
+   if(id==="armor"&&!threshold(c,"str",.5))return "근력이 부족해 갑옷의 검에 베였다";
+   if(id==="porccubus"&&passed&&!threshold(c,"tec",.7))return "쾌감을 견디지 못했다";
+   if(id==="lonefairy"&&f.hp<=f.hpMax*.15)return "요정에게 잡아먹혔다";
+   if(id==="nothing"&&(!passed||!threshold(c,"agi",.7)))return "가죽을 빼앗겼다";
+   if(id==="spiderbud"&&(k==="agi"||c.stat("tec")<c.req*.5))return "새끼 거미를 밟아 고치가 되었다";
+   if(id==="teddy"&&prev===f.id)return "인형에게 질식했다";
+   return "";
+ }
  function step(c){
  const {id,G,f,k,prev,team,sign,passed}=c,r=rules[id];
- let valid=Boolean(passed&&r.ok(c)),fatal="",force=false;
+ let valid=Boolean(passed&&r.ok(c)),force=false;
+ const fatal=fatalWork(c);
  const out={finish:false,extraFailure:false,bonusGain:0};
- if(id==="armor"&&!threshold(c,"str",.5))fatal="근력이 부족해 갑옷의 검에 베였다";
- if(id==="porccubus"&&passed&&!threshold(c,"tec",.7))fatal="쾌감을 견디지 못했다";
- if(id==="lonefairy"&&f.hp<=f.hpMax*.15)fatal="요정에게 잡아먹혔다";
- if(id==="nothing"&&(!passed||!threshold(c,"agi",.7)))fatal="가죽을 빼앗겼다";
  if(id==="wall"&&c.stat("tec")<c.req*.5){f.mp=0;valid=false;}
- if(id==="spiderbud"&&(k==="agi"||c.stat("tec")<c.req*.5))fatal="새끼 거미를 밟아 고치가 되었다";
- if(id==="teddy"&&prev===f.id)fatal="인형에게 질식했다";
  if(id==="stitchbear"&&G.repair==null)G.repair=f.id;
  if(fatal)valid=false;
  if(sign&&!valid)for(const target of r.teamDamage?team:[f])damage(target,r.hp,r.mp);
@@ -364,5 +369,9 @@ const PreviewManagement=(()=>{
    f.hp+=hp;f.mp+=mp;
    return {hp,mp,sleep:false};
  }
- return Object.freeze({rules,choices,damage,step,ruinsCue,ruinsFailure,drinkSoda});
+ return Object.freeze({rules,choices,damage,fatalWork,step,ruinsCue,ruinsFailure,drinkSoda});
 })();
+
+function abnoFatalWarning(text="이 선택을 잘못 고르면 누군가가 죽거나 사라질 수도 있다."){
+  return `<b class="abno-fatal-warning" style="display:block;color:#ff6b6b;margin-top:4px">${text}</b>`;
+}

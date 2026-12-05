@@ -139,7 +139,7 @@ function observeAbnormality(ctx){
       const scene = `<div class="aleph-scene"><b>${esc(shown)}</b><p>${esc(G.sign?.txt || a.look)}</p><p>${esc(f.name)} · ${ATTR_NAME[stat]} ${power(f,[stat])} · 성공 ${chance}%</p></div>`;
       G.choiceShown = true;
       offer([
-        {v:"try",t:action,warn:true,d:`성공하면 기분이 최대 12 오른다${rewards.length?` · ${Math.round(AB_GIFT_RATE.choice*100)}% 확률로 선택 기프트 [${rewards.map(g=>esc(g.n)).join(", ")}] 중 1개 획득`:""}. 실패하면 ${esc(f.name)}의 최대 체력과 최대 정신력의 5%를 잃는다(체력 -${hp} · 정신력 -${mp}).`},
+        {v:"try",t:action,warn:true,lethal:f.hp<=hp,d:`성공하면 기분이 최대 12 오른다${rewards.length?` · ${Math.round(AB_GIFT_RATE.choice*100)}% 확률로 선택 기프트 [${rewards.map(g=>esc(g.n)).join(", ")}] 중 1개 획득`:""}. 실패하면 ${esc(f.name)}의 최대 체력과 최대 정신력의 5%를 잃는다(체력 -${hp} · 정신력 -${mp}).`},
         {v:"pass",t:pass,d:"판정 없이 넘긴다. 추가 피해와 보상은 없다."}
       ], value=>{
         if(value==="try"){
@@ -164,20 +164,34 @@ function observeAbnormality(ctx){
       },scene);
       return true;
     }
+    function lethalButton(){
+      return ctx.team.some(f=>f.hp<=Math.floor(f.hpMax*.30));
+    }
+    function lethalWork(k,f=workerFor(k)){
+      if(!f || benched(f) || blessedF(f) || a.pref[k]==="불가")return false;
+      if((k==="tec" && flameOf(f)) || (a.id!=="fairy" && f.ab?.feast && S.day<=f.ab.feast) || f.ab?.giftMark)return true;
+      if(!revised)return false;
+      const work={id:a.id,f,k,prev:G.last,req:q.req,stat:key=>power(f,[key])};
+      if(PreviewManagement.fatalWork({...work,passed:false}) || PreviewManagement.fatalWork({...work,passed:true}))return true;
+      if(a.id==="greenboots" && ctx.team.length===1 && (G.boots===f.id || G.boots==null && work.stat("agi")<q.req*.6))return true;
+      if(a.id==="donttouch" && G.ctr<=1 && lethalButton())return true;
+      if(a.id==="headlessmantis" && (k==="str" || k==="wil") && f.hp<=Math.floor(f.hpMax*.40))return true;
+      return !!G.sign && (revised.teamDamage?ctx.team:[f]).some(target=>revised.hp>0 && target.hp<=Math.floor(target.hpMax*revised.hp/100));
+    }
     function menu(){ if(G.signDue || (q.__signNow && !G.signForced)){ const fc = q.__signNow && !G.signForced; G.signDue = false; G.signForced = true; signSpawn(fc); }
       if(!PreviewManagement.choices[a.id] && !G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
       menuBase();
-      if(revised&&PreviewManagement.choices[a.id])m.ctrl.insertAdjacentHTML("beforeend", `<div class="pk-moves">${PreviewManagement.choices[a.id].map(([label,act])=>`<button data-pm-choice="${act}">${esc(label)}</button>`).join("")}</div>`);
+      if(revised&&PreviewManagement.choices[a.id])m.ctrl.insertAdjacentHTML("beforeend", `<div class="pk-moves">${PreviewManagement.choices[a.id].map(([label,act])=>`<button data-pm-choice="${act}">${esc(label)}${(act==="press"?lethalButton():act!=="retreat"&&lethalWork(act))?abnoFatalWarning():""}</button>`).join("")}</div>`);
       if(aleph) m.ctrl.insertAdjacentHTML("beforeend", '<button data-aleph-retreat="1">철수한다</button>');
       if(G.sign)m.ctrl.insertAdjacentHTML('afterbegin', '<div class="muted" style="flex:1 1 100%;color:#ffb35a">징후: '+esc(G.sign.txt)+'</div>'); }
     function menuBase(){
       const chips = `<div class="pk-who"><span class="muted">행동할 해결사</span><button class="${G.pick==null?"on":""}" data-pk="auto">자동(관련 능력치가 높은 해결사)</button>${ctx.team.map(f=>`<button class="${G.pick===f.id?"on":""}" data-pk="${f.id}">${esc(f.name)}${tagOf(f)}</button>`).join("")}</div>`;
       const merc = a.fx==="mercenary" && G.ctr > 0 ? `<button data-merc="list"><b>하청을 맡긴다</b><small>게시판의 물리 의뢰 하나를 보수의 ${abHigh(a)?28:40}%를 떼고 대신 처리해 준다<br><span style="color:#ff8a7a">그 대가로 광폭 카운터 -${ctrStep}</span></small></button>` : "";
       const mb = a.fx==="bullet" && !G.bullet ? `<button data-mb="1"><b>마탄을 의뢰한다</b><small>자금의 10%(${won(bulletCost())}) · 다음 전투가 시작될 때 적을 꿰뚫는다<br>지금까지 의뢰한 마탄: ${abRec().frei}발</small></button>` : "";
-      if(a.rule==="watch"){ const f = workerFor("wil"); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}</small></button></div>`; return; }
+      if(a.rule==="watch"){ const f = workerFor("wil"); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}${lethalWork("wil",f)?abnoFatalWarning():""}</small></button></div>`; return; }
       const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","틀리면 모두가 갚는다","최고가 아니면 졸작이다","누군가 엿듣는다 — 반응이 보이지 않는다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
       m.ctrl.innerHTML = chips + ntc + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
-        const lc = WORK_COLOR[lv] || "#8a8490", warn = w.k==="tec" && flameOf(f) ? `<br><b style="color:#ff8a7a">용기의 불꽃을 지닌 이 — 재주 행동을 하면 목이 떨어진다</b>` : blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : "";
+        const lc = WORK_COLOR[lv] || "#8a8490", warn = w.k==="tec" && flameOf(f) ? `<br><b style="color:#ff8a7a">용기의 불꽃을 지닌 이 — 재주 행동을 하면 목이 떨어진다</b>` : blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : lethalWork(w.k,f) ? abnoFatalWarning() : "";
         return `<button data-w="${w.k}"><b>${w.n} 행동</b><small>${w.d}<br>${esc(f.name)} · ${ATTR_NAME[w.k]} ${power(f,[w.k])} · <span style="color:${lc}">반응 ${lv}</span>${know(3) ? ` · 성공 ${Math.round(prefP(w.k, f, lv)*100)}%` : ""}${warn}</small></button>`; }).join("")}${mb}${merc}</div>`;
     }
     function mercList(){ const cand = (S.requests||[]).filter(r=>r.id!==q.id && r.kind==="일반" && r.attrs[0]==="str" && r.boss!=="forgotten" && forgottenAllowed(r));
@@ -398,7 +412,7 @@ function observeAbnormality(ctx){
     const hasCoat = f => !!f.gear.armor && !(f.ab && f.ab.coatOff && S.day <= f.ab.coatOff);
     function offer(buttons, fn, narrative=""){
       G.offerFn = fn;
-      m.ctrl.innerHTML = narrative ? narrative+`<div class="aleph-choices">${buttons.map(b=>`<div><button data-of="${b.v}"><b>${b.t}</b></button><details ${b.warn?"open":""}><summary>예상 결과</summary><p>${b.d}</p></details></div>`).join("")}</div>` : `<div class="pk-moves">${buttons.map(b=>`<button data-of="${b.v}"><b>${b.t}</b><small>${b.d||""}</small></button>`).join("")}</div>`;
+      m.ctrl.innerHTML = narrative ? narrative+`<div class="aleph-choices">${buttons.map(b=>`<div><button data-of="${b.v}"><b>${b.t}</b>${b.lethal?abnoFatalWarning():""}</button><details ${b.warn?"open":""}><summary>예상 결과</summary><p>${b.d}</p></details></div>`).join("")}</div>` : `<div class="pk-moves">${buttons.map(b=>`<button data-of="${b.v}"><b>${b.t}</b><small>${b.d||""}${b.lethal?abnoFatalWarning():""}</small></button>`).join("")}</div>`;
     }
     function settle(f){ if(G.ctr > 0 && G.mood >= 100){ G.state = "egg"; G.flash = 1; codexNote(a.vid, "ctrl"); say(`<b style="color:#e8d27a">${esc(josa(shown,"이","가"))} 스스로 알로 잠들었다.</b>`);
         end({win:true, score:1, how:"ctrl", mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin, last:G.last}, "알로 잠재웠다 — 통제 성공"); return true; }
@@ -448,7 +462,7 @@ function observeAbnormality(ctx){
       const kind = pick(["clear","clear","clear","yellow","yellow","black"]), sharp = power(f,["wil"]) >= q.req*.6;
       const desc = !sharp ? "잔 속이 거품에 가려 잘 보이지 않는다" : kind==="clear" ? "청량한 빛이 도는 탄산수다" : kind==="yellow" ? "끈적한 노란 무언가가 잔 바닥에 비친다" : "검은 액체만 가득하다. 거품조차 보이지 않는다";
       say(`검은 탄산이 ${esc(f.name)}에게 탄산수 한 잔을 떠 내밀었다 — <b>${desc}</b>`);
-      m.ctrl.innerHTML = `<div class="pk-moves"><button data-dr="1"><b>마신다</b><small>${esc(jo(f.name,"이"))} 잔을 비운다 · 기분이 오른다</small></button><button data-dr="0"><b>거절한다</b><small>잔을 내려놓는다</small></button></div>`;
+      m.ctrl.innerHTML = `<div class="pk-moves"><button data-dr="1"><b>마신다</b><small>${esc(jo(f.name,"이"))} 잔을 비운다 · 기분이 오른다${kind==="black"||!sharp?abnoFatalWarning("이 잔을 마시면 해결사가 사라질 수도 있다."):""}</small></button><button data-dr="0"><b>거절한다</b><small>잔을 내려놓는다</small></button></div>`;
       G.drink = {f, kind};
     }
     function drink(yes){ const {f, kind} = G.drink; G.drink = null;
