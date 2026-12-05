@@ -57,7 +57,7 @@ test('이름 없는 물길은 네 번 기다려야 통과하고 금기를 어기
 
 test('대항해는 고유 호수만 세고 콜 미 이스마엘은 대호수 업적 전체를 요구한다',()=>{
   const starts=preview.indexOf('const lakeUniqueCount =');
-  const ends=preview.indexOf('const ACHIEVEMENTS =',starts);
+  const ends=preview.indexOf('ACH_RAW.push(...bfAchievements());',starts);
   const ACH_RAW=[], lt={set:{lakeUnique:[1,1,2,51]}};
   vm.runInNewContext(preview.slice(starts,ends),{ACH_RAW,ltLoad:()=>lt});
   assert.equal(ACH_RAW.length,17);

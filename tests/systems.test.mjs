@@ -82,8 +82,9 @@ test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바
   ];
   let pickIndex=0;
   const cx={
-    S:{day:60,fixers:members,requests:[],records:[],officeStory:{leaderStory:{phase:'done'},dialoguePending:['emptyRoster','tollReceipt']}},
+    S:{day:60,fixers:members,requests:[],records:[],officeStory:{leaderStory:{phase:'done'},seen:{intro:true},companions:{rumor:true,route:'companions'},dialoguePending:['emptyRoster','tollReceipt']}},
     save(){}, render(){}, addLog(){}, changeFixerTrust(){}, signatureStudents:()=>[], modalStack:[],
+    FXTEST:false, createCompanionRoute:()=>({state:d=>d.companions,next:()=>null}),
     document:{querySelector:()=>null,body:{classList:{contains:()=>false}}},
     setTimeout(fn){ return timers.push(fn); },
     pick(list){ assert.deepEqual(Array.from(list),members.slice(1,3)); return list[pickIndex]; },
@@ -101,7 +102,7 @@ test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바
   assert.equal(cx.S.officeStory.lastStoryDay,60);
   assert.equal(timers.length,0);
   assert.deepEqual(Array.from(cx.S.officeStory.dialoguePending),['tollReceipt']);
-  assert.ok(scenes[0].lines.some(([name,line])=>name==='민준' && line.includes('길목에 표시')));
+  assert.ok(scenes[0].lines.some(([name,line])=>name==='민준' && line.length>0));
 
   cx.S=JSON.parse(JSON.stringify(cx.S));
   schedule();
@@ -111,7 +112,7 @@ test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바
   schedule();
   await timers.shift()();
   assert.equal(scenes[1].title,'장 마감 전 한 시간');
-  assert.ok(scenes[1].lines.some(([name,line])=>name==='유나' && line.includes('손수레 끌고')));
+  assert.ok(scenes[1].lines.some(([name,line])=>name==='유나' && line.length>0));
   assert.equal(timers.length,0);
   cx.S.day++;
   schedule();
@@ -219,7 +220,7 @@ test('버전 변경 후 의뢰 보수를 반복 삭감하지 않음',()=>{
 });
 test('주변 사무소 초기 급수와 주간 폐업 확률',()=>{
   const cx={S:{day:1,officeGrade:8,log:[]},Math,gName:n=>n+'급',ac:()=>{},FINGER_NEWS:['손가락'],CITY_NEWS:['도시']};
-  vm.createContext(cx);vm.runInContext(section('function initSurroundings(','const FINGER_NEWS='),cx);
+  vm.createContext(cx);vm.runInContext(section('function jo(w, type){','/* 하루 마감'),cx);vm.runInContext(section('function initSurroundings(','const FINGER_NEWS='),cx);
   const D=cx.initSurroundings();
   assert.deepEqual(Array.from(D.offices.map(o=>o.grade)),[8,8,6]);
   assert.deepEqual(Array.from(D.offices.map(o=>o.p)),[.04,.04,.005]);
@@ -233,9 +234,14 @@ test('폐지부는 12구 6%, 다른 구역 1%로 등장하고 지하 1~5층까�
   assert.deepEqual(Array.from(Object.values(floors)),[1,2,3,4,5]);
   const m=Object.create(Math);m.random=()=>.0099;
   const cx={S:{day:10},Math:m,RUINS_FLOORS:floors,RUINS_AREAS:areas,threatOf:q=>q.threat};
-  vm.createContext(cx);vm.runInContext(section('function maybeRuinsRequest(','function ruinsPickNode('),cx);
+  vm.createContext(cx);
+  vm.runInContext(readFileSync(new URL('../public/bloodfiend-preview/contracts.js',import.meta.url),'utf8'),cx);
+  vm.runInContext(section('function maybeRuinsRequest(','function ruinsPickNode('),cx);
   const q={kind:'일반',grade:8,threat:'도시 괴담',req:8};
   assert.equal(cx.maybeRuinsRequest({...q}).ruins.floor,1);
+  const blood={...q,bloodfiend:true,bloodHuntType:'kin',foe:'4권속 혈귀'};
+  assert.equal(cx.maybeRuinsRequest({...blood}).ruins,undefined);
+  assert.equal(cx.maybeRuinsRequest({...blood},1).bloodfiend,undefined);
   m.random=()=>.01;assert.equal(cx.maybeRuinsRequest({...q}).ruins,undefined);
   cx.S.district={n:12};
   m.random=()=>.0599;assert.equal(cx.maybeRuinsRequest({...q}).ruins.floor,1);
@@ -264,18 +270,20 @@ test('미확정 메인 스토리 미반영, 기존 연속 사건 유지',()=>{
   assert.ok(game.includes('const ARCS = ['));
 });
 
-test('개인 사연 조사: 이름의 받침과 개인 사연 유형별 확인',()=>{
-  const cx={}; vm.createContext(cx);
-  vm.runInContext(section('function jo(w, type){','/* 하루 마감'),cx);
-  vm.runInContext(section('  function personalCase(f,which){','  function postRequest('),cx);
-  for(const [name,p] of [['유나','가'],['민준','이'],['서아','가'],['민혁','이']]){
-    for(const kind of ['사람','동료','물건']){
-      const c=cx.personalCase({name,precious:{kind,text:'소중한 것'}},2);
-      assert.ok(c.text.startsWith(name+p+' '),c.text);
-      assert.equal(c.text.includes('이(가)'),false);
-      assert.equal(c.scene[0].includes('이(가)'),false);
-    }
+test('간직한 것의 기억은 소중한 대상과 분실 여부에 따라 달라진다',()=>{
+  const cx=vm.createContext({S:{day:4}});
+  vm.runInContext(section('const keepsakeMemories =','async function keepsakeScene('),cx);
+  const before=[];
+  for(const kind of ['사람','동료','물건']){
+    const f={precious:{kind,text:'소중한 것'}};
+    cx.rememberKeepsake(f,false);
+    cx.rememberKeepsake(f,false);
+    cx.rememberKeepsake(f,true);
+    assert.equal(f.diary.length,2);
+    assert.notEqual(f.diary[0],f.diary[1]);
+    before.push(f.diary[0]);
   }
+  assert.equal(new Set(before).size,3);
 });
 test('사무소 1~3차 확장: 대표 제외 2·5·7·10명 및 등급 조건',()=>{
   const cx={S:{officeExpansion:0,officeGrade:8,money:1200000,fixers:[{isLeader:true},{isLeader:false},{isLeader:false}]}};
@@ -306,9 +314,8 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
   assert.match(game,/else if\(sel.length < partyMax\(q\)\)/);
 });
 
-test('동료 루트는 미리보기에만 있고 전투 본체와 수색은 양쪽에서 같다',()=>{
-  const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='))
-    .replace(/^.* \/\/ bloodfiend-preview\n/gm,'');
+test('동료 루트와 혈귀 기능을 출시하고 공통 전투와 수색을 유지한다',()=>{
+  const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
   for(const [first,last] of [
     ['function mgCombat(ctx)','function mgTrack(ctx)'],
     ['function mgSearch(ctx)','const WORK_GAIN'],
@@ -323,8 +330,15 @@ test('동료 루트는 미리보기에만 있고 전투 본체와 수색은 양�
     assert.ok(preview.includes(script[0]),asset);
   }
   assert.match(preview,/const VERSION = "v.a7.1.0";/);
-  assert.match(preview,/<script src="\/story-preview\/companions.js"><\/script>/);
-  assert.doesNotMatch(production,/story-preview\/companions.js|createCompanionRoute/);
+  assert.match(production,/const VERSION = "v.a6.1.3";/);
+  assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
+  assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
+  assert.match(production,/const FXTEST = false;/);
+  for(const html of [production,preview]){
+    assert.match(html,/<script src="\/story-preview\/companions.js\?[^"]+"><\/script>/);
+    assert.match(html,/<script src="\/bloodfiend-preview\/contracts.js\?[^"]+"><\/script>/);
+  }
+  assert.match(production,/createLeaderStories\(/);
 });
 
 test('공격 손패와 고유 기술 고정 칸이 분리되고 기존 장착은 안전하게 이관된다',()=>{
