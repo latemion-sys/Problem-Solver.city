@@ -12,13 +12,13 @@ async function bloodCombat(ctx){
   const type=bloodEncounterType(q);
   if(type)bfEncounter(q);
   if(type && q.kind==="일반"){
-    const rank=q.foe?.match(/^(\d+)권속/)?.[1];
+    const rank=q.bloodRank||q.foe?.match(/^(\d+)권속/)?.[1];
     const intro=type==="kin" || type==="family"
-      ? ["", "“"+(q.bloodFamily&&q.bloodFamily!=="떠돌이"?q.bloodFamily+" 가문, ":"")+(rank?"제"+rank+"권속 ":"")+"혈귀다.” 상대는 그렇게 자신을 소개했다."]
+      ? [q.foe,bfSpeech(q.bloodFamily,"intro",(rank?"제"+rank+"권속 ":"")+"혈귀다.",rank)]
       : type==="stray" ? ["","“혈귀야. 지금은 어느 집안에도 돌아갈 데가 없고.”"] : null;
-    await vnPlay("현장 조우",[q.story?.[1] ? ["",q.story[1]] : null,intro].filter(Boolean),null,null);
+    await vnPlay("현장 조우",[...bfHuntScene(q,type),intro].filter(Boolean),null,null);
   }
-  if(type&&type!=="bag"){const kin=team.find(f=>f.bloodkin&&f.bloodKnown);if(kin&&q.bloodFamily!=="떠돌이"&&bfState(kin,S.day).family!==q.bloodFamily&&Math.random()<.12){const a=await vnPlay("친척",[[q.foe,"네 집안 이야기는 들었어. 오늘은 그냥 돌아가렴."]],"어떻게 할까?",[{k:"leave",t:"무기를 거둔다."},{k:"fight",t:"의뢰를 계속한다."}]);if(a?.k==="leave"){bfMark("relative");if(q.bloodRank===1)bfMark("elderSurvive");return {win:false,score:.1,outcome:null,battle:[],bloodPeace:true};}}}
+  if(type&&type!=="bag"){const kin=team.find(f=>f.bloodkin&&f.bloodKnown);if(kin&&q.bloodFamily!=="떠돌이"&&bfState(kin,S.day).family!==q.bloodFamily&&Math.random()<.12){const a=await vnPlay("친척",[[q.foe,bfSpeech(q.bloodFamily,"peace","네 집안 이야기는 들었어. 오늘은 그냥 돌아가렴.")]],"어떻게 할까?",[{k:"leave",t:"무기를 거둔다."},{k:"fight",t:"의뢰를 계속한다."}]);if(a?.k==="leave"){bfMark("relative");if(q.bloodRank===1)bfMark("elderSurvive");return {win:false,score:.1,outcome:null,battle:[],bloodPeace:true};}}}
   const armed=team.filter(f=>f.bloodkin && !egoHasWeapon(f.ego));
   armed.forEach(f=>activeBloodWeapons.set(f,rollBloodWeapon(f.grade)));
   try{return await mgCombat({...ctx,bloodPrepared:true});}
@@ -129,10 +129,10 @@ async function bloodDefeatOffer(q,combat,team,roll=Math.random){
       [speaker,"내 자식이 되겠나? 네가 지금껏 먹던 것들은 포기해야겠지만, 목숨은 건질 수 있지."]
     ]
   };
-  const familyLine=BF_FAMILY_LINES[BF_FAMILIES.indexOf(q.bloodFamily)];if(familyLine)scenes[offer.type].splice(1,0,[speaker,familyLine]);
+  const voice=bfProfile(q.bloodFamily);if(voice&&offer.type!=="stray"){scenes[offer.type].splice(1,2,[speaker,voice.evaluate],[speaker,voice.offer]);}
   const answer=await vnPlay("새 식구",scenes[offer.type],jo(f.name,"은")+" 어떻게 답할까?",[
-    {k:"accept",t:"제안을 받아들인다.",after:[["","상대가 몸을 숙였다. "+jo(f.name,"은")+" 잠시 의식을 잃었다. 눈을 떴을 때 입안에 남은 피의 맛이 이전과 달랐다."],[speaker,"이제 우리 식구야. 굶지 말고 다녀."]]},
-    {k:"refuse",t:"제안을 거절한다.",after:[[speaker,"그래. 강요할 생각은 없었네."],["","상대는 더 이상 말을 걸지 않았다. 발소리가 멀어졌다."]]}
+    {k:"accept",t:"제안을 받아들인다.",after:[["","상대가 몸을 숙였다. "+jo(f.name,"은")+" 잠시 의식을 잃었다. 눈을 떴을 때 입안에 남은 피의 맛이 이전과 달랐다."],[speaker,bfSpeech(q.bloodFamily,"accept","이제 우리 식구야. 굶지 말고 다녀.")]]},
+    {k:"refuse",t:"제안을 거절한다.",after:[[speaker,bfSpeech(q.bloodFamily,"refuse","그래. 강요할 생각은 없었네.")],["","상대는 더 이상 말을 걸지 않았다. 발소리가 멀어졌다."]]}
   ]);
   if(answer?.k==="accept"&&q.bloodRank===1)q.bloodElderSlots--;
   return answer?.k==="accept"?f:null;
@@ -196,7 +196,388 @@ async function revealBloodkin(f){
 
 const BF_FAMILIES=["아메리아","벨모트","로젠펠트","카르데나","오르비안","베르단","클라벤","에르바스","몬테르","알바레스","세르반","라브네","도르망","헤르몬","아르델","바스텔","니베른","칼데론","레비앙","모르덴","이르벤","페르니에","발테르","가르시아","메르시아"];
 const BF_TRAITS=["다정함","거만함","소심함","냉담함","낙천적","헌신적","신경질적","집착적","양심적","비굴함"];
-const BF_FAMILY_LINES=["집에서는 밖에서 쓰는 이름이 따로 있단다. 너도 하나 정해 두렴.","네가 살 곳은 알려 주마. 아무에게도 주소를 말하지 않는다고 약속해.","우리 아이들 옷을 고르는 것도 일이지. 네게는 어떤 색이 어울릴까.","아까 네가 휘두른 검 말이다. 누가 가르쳐 주었니?","우리 집에는 낮에 일하는 아이도 있어. 하던 일을 그만둘 필요는 없단다.","어른들 말씀을 잘 듣는 아이였으면 좋겠구나.","우리 집에서 아이가 굶는 일은 없어야지. 그건 내 책임이란다.","이름은 그대로 써도 좋아. 네가 살아온 세월까지 없앨 필요는 없잖니.","우리 집안에 해결사가 여럿 있단다. 네게 일을 가르쳐 줄 아이도 있어.","사람들하고 어울리는 건 나도 좋아해. 식사 때만 좀 곤란하지.","네가 실수하더라도 식구들끼리 해결할 일이야. 밖에 알려지지만 않으면 돼.","처음에는 혼자 돌아다니면 안 돼. 네 형제에게 길을 익히렴.","내가 한참 잠들어 있는 동안 집에 누가 왔는지 궁금하더구나.","네 재주라면 우리 아이들 앞에서 자랑할 만하겠어.","이렇게 다쳤는데도 데리러 오는 사람이 없구나. 우리 집으로 가자.","너도 배가 많이 고프게 되겠지. 처음 식사는 내가 준비해 주마.","우리 집 문 앞에 세워 둔 것들은 걱정 마. 손님을 들이는 일을 맡긴 것들이니.","네가 죽었다고 생각하는 이들이 있겠지. 인사라도 하고 와도 된단다.","우리 집은 멀리서 찾아온 혈귀에게도 자리를 내준단다.","네가 나를 부를 이름부터 정해 두자. 식구끼리 남처럼 지내선 안 되지.","나는 아이를 아무나 데려다 만드는 사람이 아니란다. 한 번 더 생각해 보렴.","네가 출동하고 나면 누가 집을 지키니? 혼자 남는 아이가 없었으면 좋겠어.","지금껏 즐겨 하던 일이 있니? 우리 집에서 계속 해도 좋아.","네가 해결사 일을 하는 건 집안 어른과 먼저 상의해야겠구나.","사람들을 해치지 않고 살겠다는 아이도 있어. 얼마나 어려운 일인지 곧 알게 될 거야."];
+// Legacy BF_FAMILIES values are stable save identifiers; profiles provide the actual names and voices.
+const BF_FAMILY_PROFILES=[
+  {
+    "name": "상귀스",
+    "origin": "라틴어 sanguis(피)",
+    "intro": "상귀스의 제{rank}권속이오. 그대는 어느 분의 명을 받들고 왔소?",
+    "hunt": "청하건대 길을 비켜 주시오. 집안 어른께 올릴 몫이오.",
+    "evaluate": "그만한 솜씨를 이 거리에서 썩히기엔 아깝소. 집에서 부를 이름도 하나 지어 드리리다.",
+    "offer": "내 피를 받아 상귀스의 자제가 되겠소?",
+    "accept": "일어나시오. 이제 그대도 내 집안 사람이오.",
+    "refuse": "그대의 뜻이라면 더 권하지 않겠소.",
+    "peace": "어느 집안 자제인지 알겠소. 오늘 일은 여기까지 합시다.",
+    "greet": "상귀스의 아이가 이곳에 있다 들었소. 늦게나마 인사를 올리리다.",
+    "reprimand": "어른의 윤허도 없이 자식을 두었다 들었소. 함께 가서 말씀을 드립시다.",
+    "meeting": "어른들께서 그대를 보고자 하시오. 저녁에 뵙겠소."
+  },
+  {
+    "name": "노스페라투",
+    "origin": "흡혈귀를 가리키는 전승·영화의 명칭",
+    "intro": "노스페라투, {rank}권속. 그것 말고는 알 것 없어.",
+    "hunt": "문 닫아. 안에 누가 있는지는 묻지 말고.",
+    "evaluate": "나한테서 세 번이나 벗어났지. 제법이야. 숨을 곳은 내가 안다.",
+    "offer": "혈귀가 될래? 네가 돌아갈 곳 하나는 만들어 줄게.",
+    "accept": "주소는 아무에게도 말하지 마. 따라와.",
+    "refuse": "싫으면 됐어. 여기서 날 봤다는 말도 하지 마.",
+    "peace": "네 부모가 누군지 알아. 못 본 걸로 할 테니 가.",
+    "greet": "이 근처에 우리 식구가 들어왔다던데. 너 맞지?",
+    "reprimand": "허락 없이 만들었어? 누가 봤는지부터 말해.",
+    "meeting": "오늘 밤에 와. 오는 길에 따라붙는 놈 없는지 확인하고."
+  },
+  {
+    "name": "카르밀라",
+    "origin": "고전 흡혈귀 소설의 이름",
+    "intro": "카르밀라의 제{rank}권속이에요. 이름쯤은 여쭤봐도 될까요?",
+    "hunt": "손님을 모시러 왔는데, 이렇게 맞아 주실 줄은 몰랐네요.",
+    "evaluate": "세상에, 옷이 다 찢어졌군요. 그렇게까지 싸운 분을 두고 갈 수야 없죠.",
+    "offer": "제 아이가 되시겠어요? 새 옷도 한 벌 맞춰 드릴게요.",
+    "accept": "잘 생각하셨어요. 우선 그 상처부터 봅시다.",
+    "refuse": "아쉽네요. 그래도 싫다는 분을 붙들어 둘 순 없죠.",
+    "peace": "다른 집안 분이셨군요. 모처럼 만났는데 얼굴 붉힐 일은 없잖아요?",
+    "greet": "어머, 새 식구가 해결사였네요. 잠깐 얼굴 보러 왔어요.",
+    "reprimand": "그 아이를 먼저 만나 봐도 될까요? 어른들께 뭐라고 말씀드릴지는 그다음에 생각해요.",
+    "meeting": "이번에는 꼭 오세요. 다른 아이들이 당신 얘기를 하더군요."
+  },
+  {
+    "name": "스트리고이",
+    "origin": "루마니아 민간전승의 흡혈귀",
+    "intro": "스트리고이 {rank}권속이다. 꼬우면 덤벼 봐.",
+    "hunt": "야, 그거 내려놔. 우리가 먼저 찜했어.",
+    "evaluate": "씨발, 그 몸으로 또 덤비더라? 그 깡은 마음에 들어.",
+    "offer": "죽을래, 내 새끼 할래? 둘 중 하나 골라.",
+    "accept": "그래. 인마, 일어나. 밥부터 먹자.",
+    "refuse": "안 한다고? 그래, 알았다. 가라.",
+    "peace": "네가 어디 새낀지 알아. 피곤하게 굴지 말고 꺼져.",
+    "greet": "야, 너 스트리고이 맞지? 얼굴 좀 보자.",
+    "reprimand": "허락도 안 받고 새끼를 쳐 만들었냐? 나와, 새끼야.",
+    "meeting": "야, 오늘 집에 와. 윗대가리들이 너 보잔다."
+  },
+  {
+    "name": "베스페르",
+    "origin": "라틴어 vesper(저녁)",
+    "intro": "베스페르 소속, 제{rank}권속입니다. 의뢰 받고 오셨나요?",
+    "hunt": "이쪽 일 때문에 나오셨으면 담당자한테 먼저 연락하시죠.",
+    "evaluate": "전투 감각이 좋네요. 지금 사무소에서 일은 계속하셔도 돼요.",
+    "offer": "혈귀가 되는 건 어떠세요? 저희 가족으로 들어오시는 조건입니다.",
+    "accept": "좋아요. 출근 문제는 나중에 같이 정리하죠.",
+    "refuse": "네, 거절로 알겠습니다. 더 말씀드리진 않을게요.",
+    "peace": "다른 가문이시네요. 오늘 건 서로 없던 일로 하죠.",
+    "greet": "베스페르 새 식구 맞으시죠? 연락처부터 교환할까요?",
+    "reprimand": "권속을 만드셨다면서요. 사전에 허락받으셨어야죠. 같이 가시죠.",
+    "meeting": "가족 모임 일정 잡혔습니다. 오늘 저녁에 시간 괜찮으세요?"
+  },
+  {
+    "name": "녹스",
+    "origin": "라틴어 nox(밤)",
+    "intro": "녹스의 제{rank}권속이다. 무릎은 꿇지 않아도 좋다.",
+    "hunt": "내게 주어진 일이 있다. 막아서면 그대부터 벨 것이다.",
+    "evaluate": "칼을 놓을 때를 알고도 끝까지 버텼구나. 그 점을 높이 산다.",
+    "offer": "내 자식이 되거라. 어른의 말씀을 따를 수 있겠느냐?",
+    "accept": "고개를 들거라. 집안 사람에게 두 번 절할 필요는 없다.",
+    "refuse": "네 뜻은 들었다. 물러가거라.",
+    "peace": "네 윗사람과는 안면이 있다. 돌아가라.",
+    "greet": "녹스의 아이구나. 앞으로 네 윗사람들을 뵈어야 한다.",
+    "reprimand": "윗대의 허락 없이 새 권속을 만들었다지. 나와 함께 가자.",
+    "meeting": "어른들께서 부르신다. 늦지 말거라."
+  },
+  {
+    "name": "베나",
+    "origin": "라틴어 vena(정맥)",
+    "intro": "베나에서 왔어요. {rank}권속이고요. 어디 다치셨어요?",
+    "hunt": "미안해요. 집에 굶는 아이가 있어서 빈손으로는 못 가겠어요.",
+    "evaluate": "손이 많이 떨리네요. 여태 제대로 쉬지도 못했죠?",
+    "offer": "우리 집에 와서 제 아이로 살래요? 적어도 굶겨 두진 않을게요.",
+    "accept": "잘됐네요. 눈 감아요. 다 끝나면 곁에 있을 테니까.",
+    "refuse": "그럴 수 있죠. 적어도 살아서 돌아가요.",
+    "peace": "다른 집안 아이군요. 오늘은 싸우지 말아요. 어서 가요.",
+    "greet": "베나 식구가 생겼다고 해서 와 봤어요. 밥은 먹었어요?",
+    "reprimand": "아이를 혼자 돌볼 수는 없잖아요. 허락 문제는 같이 얘기해 봐요.",
+    "meeting": "다들 저녁에 모여요. 먹을 건 준비해 둘게요."
+  },
+  {
+    "name": "모로이",
+    "origin": "루마니아 민간전승의 흡혈귀",
+    "intro": "모로이. 제{rank}권속일세. 어디서 본 얼굴 같기도 하군.",
+    "hunt": "일을 오래 끌어서 좋을 게 없네. 비켜 주게.",
+    "evaluate": "이름도 모르는 사람에게 이렇게 얻어맞기는 오랜만이군. 이름이 뭔가?",
+    "offer": "내 자식이 되어 볼 텐가? 지금 쓰는 이름은 그대로 두게.",
+    "accept": "좋네. 나중에 네 이야기도 들려주게.",
+    "refuse": "알겠네. 이 일로 다시 찾아오진 않겠어.",
+    "peace": "그 집안 아이였나. 오늘은 서로 빚지지 않은 셈 치세.",
+    "greet": "모로이 집안이라고 들었네. 얼굴이나 한번 보러 왔지.",
+    "reprimand": "어쩌자고 허락도 없이 권속을 만들었나. 일단 함께 가세.",
+    "meeting": "모두 모인다네. 자네 얼굴도 보고 싶다는군."
+  },
+  {
+    "name": "루스벤",
+    "origin": "존 폴리도리의 고전 흡혈귀 소설 속 인물",
+    "intro": "루스벤, 제{rank}권속입니다. 명함은 필요 없겠군요.",
+    "hunt": "일을 방해하실 작정이면 저도 그에 맞춰 대처하겠습니다.",
+    "evaluate": "실력이 좋습니다. 마침 집안에도 해결사가 몇 있지요.",
+    "offer": "제 직계 권속이 되실 의향이 있습니까? 일자리에는 지장이 없도록 하겠습니다.",
+    "accept": "현명한 선택입니다. 나머지는 제가 맡죠.",
+    "refuse": "알겠습니다. 이 제안은 없던 것으로 하죠.",
+    "peace": "다른 가문 분이셨습니까. 오늘은 각자 돌아가는 게 좋겠군요.",
+    "greet": "루스벤의 새 일원이라고 들었습니다. 인사드립니다.",
+    "reprimand": "권속을 새로 두셨더군요. 절차를 밟지 않은 건 설명하셔야겠습니다.",
+    "meeting": "가족들께서 참석을 요청하셨습니다. 오늘 저녁입니다."
+  },
+  {
+    "name": "크루오르",
+    "origin": "라틴어 cruor(흘러나온 피·핏덩이)",
+    "intro": "크루오르 {rank}권속! 반갑다. 너도 여기서 한판 뜨려고 왔냐?",
+    "hunt": "에이, 오늘 다들 기다린다고. 좀 보내 주라!",
+    "evaluate": "하하! 너 진짜 질기다. 우리 식구들이 보면 좋아하겠는데?",
+    "offer": "야, 내 자식 할래? 같이 살면 꽤 재미있을 거야.",
+    "accept": "좋아! 집에 가서 네 소개부터 해야지.",
+    "refuse": "그래? 뭐, 다음엔 안 싸우고 만나자!",
+    "peace": "어? 다른 집안 사람이었어? 진작 말하지. 가 봐!",
+    "greet": "너 우리 집안 새 식구라며? 이야, 반갑다!",
+    "reprimand": "야, 새 식구를 만들었으면 얘길 해야지! 어른들 난리 났어.",
+    "meeting": "저녁에 다 모인다! 늦으면 네 몫까지 먹는다?"
+  },
+  {
+    "name": "엑상귀스",
+    "origin": "라틴어 exsanguis(피가 없는·창백한)",
+    "intro": "엑상귀스의 제{rank}권속입니다. 용건만 말씀하시죠.",
+    "hunt": "가족의 몫입니다. 다른 분께 알릴 이유는 없겠지요.",
+    "evaluate": "당신이 버틴 시간은 충분히 봤습니다. 더 다칠 필요는 없습니다.",
+    "offer": "제 권속이 되시겠습니까? 집안일은 외부에 발설하지 않으셔야 합니다.",
+    "accept": "그럼 이 일은 우리끼리 처리하죠.",
+    "refuse": "거절하셨으니 이 이야기는 여기까지입니다.",
+    "peace": "가문이 다르군요. 오늘 일은 밖에 알리지 마십시오.",
+    "greet": "엑상귀스 소속이시군요. 확인하러 왔습니다.",
+    "reprimand": "허가 없이 권속을 만드셨습니다. 외부에 알려지기 전에 돌아오십시오.",
+    "meeting": "가족회의가 있습니다. 참석 여부를 지금 말씀해 주십시오."
+  },
+  {
+    "name": "브리콜라카스",
+    "origin": "그리스 민간전승의 되살아난 망자·흡혈귀",
+    "intro": "브리콜라카스 제{rank}권속이외다. 무슨 일로 왔소?",
+    "hunt": "어서 물러서시오. 집안으로 가져가야 할 것이 있소.",
+    "evaluate": "보아하니 목숨 아끼는 법을 배우지 못했구려. 형제들과 지내면 나아지겠지.",
+    "offer": "내 아해가 되어 보겠소? 처음에는 형제를 따라다니면 되오.",
+    "accept": "그래, 내 손을 잡으시오. 이리로 오면 되오.",
+    "refuse": "싫거든 그만두시오. 더 묻지 않겠소.",
+    "peace": "그 댁 자제였구려. 서로 낯 붉힐 일 없이 헤어집시다.",
+    "greet": "우리 집안에 새 아해가 들었다 하여 와 보았소.",
+    "reprimand": "어른께 아뢰지도 않고 아이를 들였단 말이오? 함께 갑시다.",
+    "meeting": "오늘 집안사람들이 모인다오. 빠지지 마시오."
+  },
+  {
+    "name": "레버넌트",
+    "origin": "죽은 뒤 돌아오는 망자 revenant",
+    "intro": "레버넌트의 제{rank}권속이라 하오. 잠을 깨운 게 그대인가.",
+    "hunt": "어른께서 기다리시오. 내 걸음을 붙들지 마오.",
+    "evaluate": "그대가 몇 번이나 일어섰는지 세다가 그만두었소. 실로 오랜만이군.",
+    "offer": "내 자식이 될 생각은 없소? 죽기에는 아직 이르지 않소.",
+    "accept": "눈을 감으시오. 다시 뜨면 한 식구일 테니.",
+    "refuse": "그러시오. 남의 목숨을 대신 정할 수는 없지.",
+    "peace": "그 집안은 아직 건재하오? 그렇다면 돌아가시오.",
+    "greet": "내가 잠들어 있는 새 새 식구가 들었다 하더군. 그대요?",
+    "reprimand": "내가 자는 동안 그런 일이 있었소? 일어나 함께 갑시다.",
+    "meeting": "모처럼 어른들이 깨어 계시오. 오늘은 얼굴을 보이시오."
+  },
+  {
+    "name": "라미아",
+    "origin": "그리스 신화에서 아이 등을 잡아먹는 괴물",
+    "intro": "라미아의 {rank}권속이란다. 겁낼 것 없어. 이리 오렴.",
+    "hunt": "아이들이 저녁을 기다려. 금방 끝내 줄 테니 저리 비키렴.",
+    "evaluate": "잘 싸우더구나. 우리 애들한테도 가르쳐 주면 좋겠어.",
+    "offer": "네가 내 아이가 되면 좋겠구나. 싫니?",
+    "accept": "착하기도 하지. 자, 엄마 손을 잡으렴.",
+    "refuse": "그래. 마음이 내키지 않는 걸 어쩌겠니.",
+    "peace": "어느 집 아이인지 알겠다. 오늘은 네 부모에게 가렴.",
+    "greet": "어쩜, 우리 집 아이였구나. 얼굴 좀 가까이 보여 주겠니?",
+    "reprimand": "허락도 없이 아이를 만들었니? 혼나기 전에 나와 함께 가자.",
+    "meeting": "오늘은 아이들이 다 모이는 날이야. 너도 오렴."
+  },
+  {
+    "name": "팔리두스",
+    "origin": "라틴어 pallidus(창백한)",
+    "intro": "팔리두스. {rank}권속이야. 놀랐으면 미안해.",
+    "hunt": "집에서 기다리고 있어. 조금만 비켜 줄 수 있겠니?",
+    "evaluate": "그렇게 다쳤는데 아무도 데리러 오지 않는구나.",
+    "offer": "우리 집에 갈래? 내 자식이 되면 돌아갈 곳은 생길 거야.",
+    "accept": "고마워. 조금만 더 참자. 혼자 두지 않을게.",
+    "refuse": "응. 네가 싫다면 그만할게.",
+    "peace": "너도 가족이 기다리겠지. 먼저 돌아가.",
+    "greet": "네가 우리 집안 사람이구나. 괜찮으면 잠깐 얘기할래?",
+    "reprimand": "허락을 받지 못했다며. 혼자 가기 무서우면 같이 갈게.",
+    "meeting": "다들 너를 기다리고 있어. 괜찮으면 같이 가자."
+  },
+  {
+    "name": "히루도",
+    "origin": "라틴어 hirudo(거머리)",
+    "intro": "히루도, {rank}권속. 야, 너 먹을 거 들고 왔냐?",
+    "hunt": "이거 내 거니까 건들지 마. 배고파 죽겠는데 뭔 말이 많아.",
+    "evaluate": "쫄쫄 굶었을 텐데 용케도 일어났네. 뭐 좀 먹고 다니냐?",
+    "offer": "내 새끼 할래? 배는 채워 줄 테니까.",
+    "accept": "오냐. 첫 끼는 내가 챙겨 줄게. 가자.",
+    "refuse": "싫어? 그럼 됐고. 난 밥 먹으러 간다.",
+    "peace": "아, 다른 집 새끼냐? 재수 없게. 됐어, 가.",
+    "greet": "너 우리 집 새끼라며. 밥은 처먹고 다니냐?",
+    "reprimand": "야! 새끼를 만들면 먹일 것부터 생각해야 할 거 아냐. 따라와.",
+    "meeting": "집에 먹을 거 들어왔다. 윗사람도 보잔다. 와라."
+  },
+  {
+    "name": "세풀크룸",
+    "origin": "라틴어 sepulcrum(무덤)",
+    "intro": "세풀크룸 제{rank}권속. 여기까지 오다니 수고했군.",
+    "hunt": "어른께서 받으실 몫이다. 물러서라.",
+    "evaluate": "이제 그만 움직여라. 네 손은 아직 쓸 만하다.",
+    "offer": "내 권속이 되겠나. 그렇다면 집으로 데려가겠다.",
+    "accept": "문 앞에 서 있는 것들은 건드리지 마라. 집을 지키고 있다.",
+    "refuse": "그런가. 알았다.",
+    "peace": "그 집안 사람인가. 돌려보내지.",
+    "greet": "세풀크룸 사람으로 확인했다. 인사하러 왔다.",
+    "reprimand": "허락을 어겼군. 집으로 간다.",
+    "meeting": "어른들이 기다리신다. 지금 와라."
+  },
+  {
+    "name": "모르수스",
+    "origin": "라틴어 morsus(물기·이빨 자국)",
+    "intro": "모르수스 제{rank}권속이오. 아직 내 이빨을 본 적 없겠군.",
+    "hunt": "거기 서 있지 마시오. 손쓸 일이 남았소.",
+    "evaluate": "이 정도로 망가진 몸을 다시 일으키다니 꽤 독하군.",
+    "offer": "내 자식이 되시오. 죽은 줄 아는 지인들에게 인사하고 와도 좋소.",
+    "accept": "그럼 물겠소. 몸에 힘을 빼시오.",
+    "refuse": "물러가시오. 내 쪽에서 다시 권하진 않겠소.",
+    "peace": "타 가문의 권속이군. 오늘은 손대지 않겠소.",
+    "greet": "모르수스의 새 권속이 여기에 있다 들었소.",
+    "reprimand": "허가도 없이 권속을 물었소? 함께 어른께 가시오.",
+    "meeting": "집안 어른들이 얼굴을 보자고 하시오."
+  },
+  {
+    "name": "담피르",
+    "origin": "발칸 전승의 인간과 흡혈귀 사이에서 태어난 존재(가문명에만 차용)",
+    "intro": "담피르 쪽 {rank}권속이에요. 일 때문에 왔어요?",
+    "hunt": "우리 집에도 사정이 있어요. 잠깐만 지나갈게요.",
+    "evaluate": "혼자서 꽤 오래 버텼네요. 우리 집에도 갈 곳 없이 찾아온 사람들이 많아요.",
+    "offer": "제 권속이 되어 볼래요? 같이 살 사람이 필요하면요.",
+    "accept": "좋아요. 일단 집으로 가서 쉬어요.",
+    "refuse": "알겠어요. 제안은 이것으로 끝낼게요.",
+    "peace": "다른 가문 사람이군요. 굳이 여기서 싸울 필요 없잖아요. 가요.",
+    "greet": "새 식구라고 해서 들렀어요. 지내는 건 괜찮고요?",
+    "reprimand": "허락 문제 때문에 어른들이 찾고 있어요. 같이 가면 설명해 드릴게요.",
+    "meeting": "오늘 가족들이 모여요. 부담 갖지 말고 오세요."
+  },
+  {
+    "name": "녹투아",
+    "origin": "라틴어 noctua(올빼미), 야행성의 상징",
+    "intro": "녹투아, {rank}권속. 밤늦게도 일하는군.",
+    "hunt": "조용히 좀 해. 눈에 띄어서 좋을 게 없으니까.",
+    "evaluate": "너 꽤 끈질겨. 나중에 이름을 어떻게 부르면 좋겠어?",
+    "offer": "내 자식으로 들어올래? 그럼 서로 이름 부를 일도 생기겠지.",
+    "accept": "응. 나머진 해가 지고 나서 이야기하자.",
+    "refuse": "됐어. 그냥 돌아가.",
+    "peace": "그 집 사람이지? 너랑은 싸울 생각 없어.",
+    "greet": "녹투아 식구라고 들었어. 잠깐 이야기 좀 하지.",
+    "reprimand": "몰래 권속을 만들었다고? 어른들 귀에 들어갔어. 따라와.",
+    "meeting": "밤에 식구들이 모여. 그때 와."
+  },
+  {
+    "name": "헤마",
+    "origin": "그리스어 haima(피)",
+    "intro": "헤마 가문의 제{rank}권속입니다. 귀하의 소속을 알려 주시겠습니까?",
+    "hunt": "이곳에서 가져갈 분량은 이미 정해져 있습니다. 방해하지 마십시오.",
+    "evaluate": "상처에 비해 움직임이 좋군요. 그 능력이면 가문에서도 인정할 겁니다.",
+    "offer": "제 직계 권속이 될 것을 권합니다. 다만 서두르지 말고 결정하십시오.",
+    "accept": "좋습니다. 제가 책임지고 돌보겠습니다.",
+    "refuse": "그렇다면 더 권유하지 않겠습니다.",
+    "peace": "다른 가문 소속이셨군요. 이번에는 물러나셔도 좋습니다.",
+    "greet": "헤마의 새 식구인지 확인하고 싶습니다. 잠시 실례하겠습니다.",
+    "reprimand": "직계 권속을 두었다는 보고를 받았습니다. 허락부터 받았어야 합니다.",
+    "meeting": "집안의 요청입니다. 오늘 회합에 참석하십시오."
+  },
+  {
+    "name": "테네브라에",
+    "origin": "라틴어 tenebrae(어둠)",
+    "intro": "테네브라에의 제{rank}권속. 자네 이름은 묻지 않겠네.",
+    "hunt": "일이 있어서 왔네. 더는 가까이 오지 말게.",
+    "evaluate": "자네가 출동할 때마다 혼자 남는 사람은 없나? 꽤 오래 버티는군.",
+    "offer": "내 식구가 되어 볼 생각이 있나. 집에 남겨 둘 사람도 생기겠지.",
+    "accept": "좋아. 오늘은 푹 쉬게.",
+    "refuse": "그럴 줄 알았네. 무리해서 권하지는 않지.",
+    "peace": "그 집안 자네였나. 오늘 일은 없었던 걸로 하지.",
+    "greet": "테네브라에의 아이가 이 사무소에 있다더군. 잠깐 들렀네.",
+    "reprimand": "허락받지 않았나 보군. 집에 먼저 들르게.",
+    "meeting": "어른들이 모인다네. 자네도 들르게."
+  },
+  {
+    "name": "카르민",
+    "origin": "진홍색 색소 carmine, 피의 색을 차용",
+    "intro": "카르민, 제{rank}권속! 혹시 해결사세요?",
+    "hunt": "아, 이쪽은 저희 집 식사 준비 때문에요. 일 좀 보고 갈게요!",
+    "evaluate": "진짜 멋지게 싸우시네요. 평소에 무슨 취미 있으세요?",
+    "offer": "우리 집 식구 해 보실래요? 좋아하던 건 계속 하셔도 되고요.",
+    "accept": "좋아요! 일단 집 가서 소개부터 해 드릴게요.",
+    "refuse": "아, 그렇군요. 괜찮아요. 그럼 이만!",
+    "peace": "다른 집안 분이셨네요! 오늘은 그냥 가셔도 돼요.",
+    "greet": "와, 새 식구가 여기서 일하시네요! 인사하러 왔어요.",
+    "reprimand": "어, 허락 안 받으셨어요? 큰일 났네요. 일단 같이 가요!",
+    "meeting": "오늘 식구들 모여요. 시간 되시죠? 꼭 오세요!"
+  },
+  {
+    "name": "체페슈",
+    "origin": "블라드 3세의 별칭 Țepeș(말뚝형 집행자), 드라큘라 문학 연관",
+    "intro": "체페슈의 제{rank}권속이오. 나를 막아설 셈이오?",
+    "hunt": "집안의 명으로 왔소. 비켜 주지 않으면 베겠소.",
+    "evaluate": "끝까지 검을 놓지 않았군. 그 정도면 내 아래에서 배울 만하오.",
+    "offer": "내 자식이 되겠소? 해결사 일을 계속할지는 어른께 여쭙도록 하지.",
+    "accept": "좋소. 어른들 앞에서 제대로 인사하시오.",
+    "refuse": "그 뜻을 존중하리다. 일어나면 가시오.",
+    "peace": "그 집안과는 척질 이유가 없소. 돌아가시오.",
+    "greet": "체페슈의 자제라 들었소. 인사차 왔으니 잠깐 시간을 내시오.",
+    "reprimand": "어른의 허락을 거치지 않았소. 직접 말씀을 올리러 갑시다.",
+    "meeting": "집안 어른들이 기다리시오. 예를 갖추고 오시오."
+  },
+  {
+    "name": "비탈리스",
+    "origin": "라틴어 vitalis(생명에 관한), 피와 생명의 연관",
+    "intro": "비탈리스의 제{rank}권속입니다. 가능하면 싸우지 않았으면 합니다.",
+    "hunt": "저도 이러고 싶진 않습니다. 가족들이 기다리고 있어서요.",
+    "evaluate": "그렇게까지 목숨을 붙들고 있군요. 살아갈 이유가 있나 봅니다.",
+    "offer": "제 자식이 되어 보시겠습니까? 사람을 해치지 않고 살 길도 같이 찾아볼 수 있겠지요.",
+    "accept": "쉽지는 않을 겁니다. 그래도 제가 곁에 있겠습니다.",
+    "refuse": "네. 그런 선택이라면 이해합니다.",
+    "peace": "다른 가문 분이군요. 오늘은 아무도 더 다치지 않았으면 합니다. 돌아가십시오.",
+    "greet": "비탈리스의 새 식구라고 들었습니다. 잘 지내시는지 궁금해서 왔습니다.",
+    "reprimand": "허락 없이 권속을 만드셨다고요? 그분까지 책임질 수 있는지 먼저 생각해 봅시다.",
+    "meeting": "가족들이 모인다고 합니다. 괜찮으시면 함께 가시지요."
+  }
+];
+function bfProfile(id){const i=BF_FAMILIES.indexOf(id);return i>=0?BF_FAMILY_PROFILES[i]:BF_FAMILY_PROFILES.find(p=>p.name===id);}
+function bfFamilyName(id){return bfProfile(id)?.name||id||"떠돌이";}
+function bfSpeech(id,kind,fallback,rank){return (bfProfile(id)?.[kind]||fallback).replaceAll("{rank}",String(rank||"?"));}
+// Case-specific facts stay intact; only the bloodfiend's direct speech is selected by family.
+const BF_HUNT_NARRATION={
+ kin:[
+  "적재함 앞에 선 혈귀가 이번에는 어머니의 몫으로 사람을 데려가야 한다며 운송원을 찾았다.",
+  "혈귀는 아버지가 직접 손님을 맞을 예정이라며 채혈 담당자를 찾았다. 빈손으로 가면 형제들까지 꾸중을 듣는 모양이었다.",
+  "혈귀는 병실 명단을 손가락으로 짚었다. 어머니에게 데려갈 사람은 걸을 수 있기를 바라는 눈치였다.",
+  "혈귀는 지난번에 데려간 사람을 아우에게 줬다고 했다. 오늘은 자기 몫을 찾으러 온 모양이었다.",
+  "혈귀가 철문 앞에서 멈췄다. 아버지가 한 명으로는 부족하다고 하여 이번에는 두 명을 데려갈 참이었다."
+ ],
+ family:[
+  "계단 아래서 징수인이 손짓했다. 벽에 붙어 있던 피주머니들이 일제히 움직였다. 어버이에게 바칠 몫부터 챙기는 모양이었다.",
+  "징수인이 명단에 손을 얹었다. 집안 어른들이 굶고 있다는 이유로 사람이 부족하다는 항변을 받아들이지 않았다.",
+  "혈귀가 채혈실 안의 피주머니를 불렀다. 그들은 한쪽 벽에 늘어섰다. 집안 어른에게 데려갈 몫이었다.",
+  "징수인이 현관에서 입주 명단을 살폈다. 이제 혈액만으로는 어버이를 만족시킬 수 없다고 했다.",
+  "운전석에 앉은 피주머니가 시동을 걸었다. 징수인은 가족들의 식사에 쓸 차량을 늦지 않게 보내려는 듯 차창을 두드렸다."
+ ]
+};
+function bfHuntScene(q,type){
+ const original=q.story?.[1];if(!original)return [];
+ const profile=bfProfile(q.bloodFamily);if(!profile||!BF_HUNT_NARRATION[type])return [["",original]];
+ const i=BLOOD_HUNT_CASES[type].findIndex(c=>c[3][1]===original||c[0]===q.client);
+ if(i>=0)return [["",BF_HUNT_NARRATION[type][i]],[q.foe,profile.hunt]];
+ if(q.bloodParentId!=null)return [[q.foe,profile.reprimand]];
+ return [["",original]];
+}
+
 const BF_THIRST_LINES=["손 좀 내밀어 봐. 많이 다쳤구나. ……미안해, 오늘은 다른 사람한테 치료받으렴.","오늘은 사람 얼굴을 보고 싶지 않군.","혹시 오늘은 제가 혼자 있어도 될까요?","오늘 출동 명단에서 내 이름을 빼 줘. 이유는 없어.","재미있던 일도 오늘따라 하나도 재미가 없네요.","내 몫은 됐으니 우리 애들 것부터 챙겨 주렴.","누가 다쳤어? 피 냄새가 여기까지 나잖아.","오늘은 어디로 출동하니? 몇 시에 돌아오고?","오늘은 저를 출동 명단에서 빼 주십시오. 부탁드립니다.","집에 가면 한 모금쯤 나눠 주실까요. 아니면 또 혼날 텐데."];
 function bfMark(k){acSet("bloodMarks",k);}
 function bfNum(x,min,max){return Math.max(min,Math.min(max,Number.isFinite(+x)?Math.floor(+x):min));}
@@ -258,20 +639,20 @@ function bfAssign(f,q,parent){
 function bfManage(f){
   if(!f?.bloodkin||!f.bloodKnown)return "";
   const b=bfState(f,S.day),live=bfLive(f,S.day);
-  return '<span>혈귀</span><b>'+esc(b.family)+(b.family==="떠돌이"?"":" 가문")+' · 제'+b.rank+'권속 · '+esc(b.trait)+'</b><span>갈증</span><b>'+b.thirst+'/100</b><span>피주머니</span><b>생존 '+live.length+'마리 · 누적 '+b.bagUsed+'/3'+(live.length?'<br><small>'+live.map(x=>esc(x.name)+' ('+(14-(S.day-x.day))+'일 남음)').join(' · ')+'</small>':'')+'</b><span>권속</span><b>누적 '+b.childUsed+'/2 · '+(b.permit?'허가 있음':'허가 없음')+' <button data-bloodkinmake="1" '+(b.childUsed>=2?'disabled':'')+'>권속 제안</button></b>';
+  return '<span>혈귀</span><b>'+esc(bfFamilyName(b.family))+(b.family==="떠돌이"?"":" 가문")+' · 제'+b.rank+'권속 · '+esc(b.trait)+'</b><span>갈증</span><b>'+b.thirst+'/100</b><span>피주머니</span><b>생존 '+live.length+'마리 · 누적 '+b.bagUsed+'/3'+(live.length?'<br><small>'+live.map(x=>esc(x.name)+' ('+(14-(S.day-x.day))+'일 남음)').join(' · ')+'</small>':'')+'</b><span>권속</span><b>누적 '+b.childUsed+'/2 · '+(b.permit?'허가 있음':'허가 없음')+' <button data-bloodkinmake="1" '+(b.childUsed>=2?'disabled':'')+'>권속 제안</button></b>';
 }
 async function bfMakeChild(f){
   const b=bfState(f,S.day);if(!b||!f.bloodKnown||b.childUsed>=2)return;
   const candidates=S.fixers.filter(x=>x!==f&&!x.bloodkin&&!x.originBody&&(b.together[x.id]||0)>=5&&(x.isLeader||fixerTrust(x)>=75));
   if(!candidates.length){toast("함께 의뢰를 5회 이상 성공하고 신뢰가 75 이상인 인간 동료가 필요합니다.");return;}
-  const chosen=await vnPlay("내 아이",[[f.name,"내 아이가 되면 좋겠구나."]],"누구에게 제안할까?",candidates.map(x=>({k:String(x.id),t:x.name})).concat([{k:"cancel",t:"그만둔다."}]));
+  const chosen=await vnPlay("내 아이",[[f.name,"함께 지낼 아이를 한 명 더 맞고 싶어."]],"누구에게 제안할까?",candidates.map(x=>({k:String(x.id),t:x.name})).concat([{k:"cancel",t:"그만둔다."}]));
   const child=candidates.find(x=>String(x.id)===chosen?.k);if(!child||child.bloodkin)return;
   let illegal=false;
   if(!b.permit&&b.family!=="떠돌이"){
     const a=await vnPlay("부모님의 허락",[[f.name,"아직 집안의 허락을 받지 못했어."]],"어떻게 할까?",[{k:"permit",t:"허락을 구한다."},{k:"illegal",t:"허락 없이 제안한다."},{k:"cancel",t:"그만둔다."}]);
     if(a?.k==="permit"){if((b.permitAfter||0)>S.day){toast("아직 재신청할 수 없습니다.");return;}if(b.recognized&&Math.random()<.65){b.permit=true;}else{b.permitAfter=S.day+7;toast("허가 보류. 7일 후 재신청.");return;}}else if(a?.k==="illegal")illegal=true;else return;
   }
-  const a=await vnPlay("새 식구",[[f.name,"내 자식으로 살아 볼 생각이 있니?"],[child.name,"……지금 답을 드려야 합니까?"]],"제안을 받아들일까?",[{k:"yes",t:"받아들인다."},{k:"no",t:"거절한다."}]);
+  const a=await vnPlay("새 식구",[[f.name,bfSpeech(b.family,"offer","내 자식으로 살아 볼 생각이 있니?")],[child.name,"……지금 답을 드려야 합니까?"]],"제안을 받아들일까?",[{k:"yes",t:"받아들인다."},{k:"no",t:"거절한다."}]);
   if(a?.k!=="yes"||!S.fixers.includes(f)||!S.fixers.includes(child)||b.childUsed>=2||child.bloodkin)return;
   if(!turnFixerBloodkin(child,null,f))return;
   b.childUsed++;b.children.push(child.id);b.thirst=Math.max(0,b.thirst-25);b.permit=false;
@@ -303,8 +684,8 @@ async function bfDailyEvent(f,b){
   }
   if(!b.events.water&&S.day-b.knownDay>=1){b.events.water=true;await vnPlay("마실 것",[[f.name,"그 컵 좀 치워 줘. 제발."],["","동료가 물컵을 가져가자 겨우 의자에 앉았다."]],null,null);bfMark("water");return;}
   if(!b.events.count&&b.thirst>=25&&Math.random()<.12){b.events.count=true;await vnPlay("머릿수",[[f.name,"하나, 둘, 셋…… 잠깐. 다시 세야겠네."]],null,null);bfMark("count");return;}
-  if(!b.recognized&&b.family!=="떠돌이"&&S.day-b.knownDay>=7&&Math.random()<.15){const a=await vnPlay("어디 집안 사람이니?",[["손님","네가 "+b.family+" 집안 아이로구나. 인사하러 왔단다."]],"어떻게 답할까?",[{k:"yes",t:"가문의 일원으로 인사한다."},{k:"no",t:"지금은 사무소 일이 먼저다."}]);if(a?.k==="yes"){b.recognized=true;bfMark("family");}return;}
-  if(b.wanted!=null&&!b.events.visitor&&S.day-b.wanted>=3){b.events.visitor=true;const a=await vnPlay("아이를 데리러 왔다.",[["상위 권속","허락도 없이 아이를 만들었다지? 집에 가서 얘기 좀 하자꾸나."]],"어떻게 답할까?",[{k:"sorry",t:"용서를 구한다."},{k:"hide",t:"사무소를 떠나지 않겠다."}]);if(a?.k==="sorry")b.wanted=null;return;}
+  if(!b.recognized&&b.family!=="떠돌이"&&S.day-b.knownDay>=7&&Math.random()<.15){const a=await vnPlay("어디 집안 사람이니?",[["손님",bfSpeech(b.family,"greet","네가 "+bfFamilyName(b.family)+" 집안 아이로구나. 인사하러 왔단다.")]],"어떻게 답할까?",[{k:"yes",t:"가문의 일원으로 인사한다."},{k:"no",t:"지금은 사무소 일이 먼저다."}]);if(a?.k==="yes"){b.recognized=true;bfMark("family");}return;}
+  if(b.wanted!=null&&!b.events.visitor&&S.day-b.wanted>=3){b.events.visitor=true;const a=await vnPlay("아이를 데리러 왔다.",[["상위 권속",bfSpeech(b.family,"reprimand","허락도 없이 아이를 만들었다지? 집에 가서 얘기 좀 하자꾸나.")]],"어떻게 답할까?",[{k:"sorry",t:"용서를 구한다."},{k:"hide",t:"사무소를 떠나지 않겠다."}]);if(a?.k==="sorry")b.wanted=null;return;}
   if(b.wanted!=null&&b.parentKey&&!b.events.parentFight&&S.day-b.wanted>=7&&b.thirst>=90&&Math.random()<.12){
     const a=await vnPlay("패륜",[[f.name,"나를 집으로 데려가겠다고 하셨습니다."],["","무기를 쥔 손이 떨렸다."]],"어떻게 할까?",[{k:"fight",t:"상위 권속과 맞선다."},{k:"leave",t:"돌아가지 않는다."}]);
     if(a?.k==="fight"){b.events.parentFight=true;f.mp=Math.max(1,f.mp-Math.floor(f.mpMax*.5));const q=makeRequest(Math.max(1,f.grade-1),{kind:"일반",attrs:["str"],goal:"사살",noAnomaly:true,noRelic:true});Object.assign(q,{bloodfiend:true,bloodHuntType:"family",bloodFamily:b.family,bloodRank:Math.max(1,b.rank-1),bloodParentId:f.id,foe:Math.max(1,b.rank-1)+"권속 혈귀",client:"가문의 전갈",text:"가문에서 찾아온 상위 권속과의 대면.",storyAuth:true,story:["상위 권속이 기다리고 있다.","“이리 오렴. 집으로 돌아가자.”"]});S.requests.push(q);}
@@ -313,7 +694,7 @@ async function bfDailyEvent(f,b){
   if(b.children.length===2&&b.deadChildren?.length===2&&!b.events.emptyTable){b.events.emptyTable=true;await vnPlay("혼자 남은 식탁",[[f.name,"밥 먹을 시간이야."],["","혈액팩 세 개를 식탁에 올려놓았다. 두 개는 뜯지 않은 채 냉장고로 돌아갔다."]],null,null);return;}
   const hungry=S.fixers.find(x=>b.children.includes(x.id)&&x.bloodkin&&bfState(x,S.day).thirst>=75);
   if(hungry&&(b.childMealDay||0)<=S.day-7&&Math.random()<.1){b.childMealDay=S.day;const cb=bfState(hungry,S.day);const a=await vnPlay("밥은 먹었니?",[[f.name,"이거라도 먹으렴."],[hungry.name,"이걸 먹어 봤자 똑같잖아요."]],"어떻게 할까?",[{k:"talk",t:"곁에 앉아 함께 이야기한다."},{k:"alone",t:"혼자 있을 시간을 준다."}]);if(a?.k==="talk"){b.thirst=Math.max(0,b.thirst-10);cb.thirst=Math.max(0,cb.thirst-10);}else if(a?.k==="alone")cb.thirst=Math.min(100,cb.thirst+5);return;}
-  if(b.recognized&&!b.events.meeting&&S.day-b.knownDay>=14&&Math.random()<.1){const a=await vnPlay("가족회의",[["상위 권속","이번에는 네 얼굴도 좀 보자꾸나. 다들 기다린다."]],"소집에 응할까?",[{k:"yes",t:"가족들을 만나러 간다."},{k:"no",t:"다음에 찾아뵙겠다."}]);if(a?.k==="yes"){b.events.meeting=true;bfMark("meeting");b.thirst=Math.max(0,b.thirst-10);}return;}
+  if(b.recognized&&!b.events.meeting&&S.day-b.knownDay>=14&&Math.random()<.1){const a=await vnPlay("가족회의",[["상위 권속",bfSpeech(b.family,"meeting","이번에는 네 얼굴도 좀 보자꾸나. 다들 기다린다.")]],"소집에 응할까?",[{k:"yes",t:"가족들을 만나러 간다."},{k:"no",t:"다음에 찾아뵙겠다."}]);if(a?.k==="yes"){b.events.meeting=true;bfMark("meeting");b.thirst=Math.max(0,b.thirst-10);}return;}
   if(b.thirst>=75&&(b.reliefDay||0)<=S.day-7){b.reliefDay=S.day;const a=await vnPlay("목이 마르다.",[[f.name,BF_THIRST_LINES[BF_TRAITS.indexOf(b.trait)]||"오늘은 혼자 있고 싶습니다."],["","책상 위에는 아직 뜯지 않은 혈액팩이 놓여 있었다."]],"어떻게 할까?",[{k:"talk",t:"동료와 이야기를 나눈다."},{k:"wish",t:"간직한 것을 떠올린다."},{k:"rest",t:"하루 쉬게 한다."}]);if(a?.k==="talk")b.thirst=Math.max(0,b.thirst-10);else if(a?.k==="wish")b.thirst=Math.max(0,b.thirst-15);else if(a?.k==="rest"){f.unavailUntil=Math.max(f.unavailUntil||0,S.day+1);b.thirst=Math.max(0,b.thirst-30);}}
 }
 function bfAchievements(){
