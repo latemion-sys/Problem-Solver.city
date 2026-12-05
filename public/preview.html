@@ -1682,6 +1682,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=management74-5"></script>
+<script src="/cloud-save.js"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
@@ -19456,7 +19457,7 @@ function buildShell(){
      <div class="panel"><h2>의뢰 게시판 <small>해결사 1명은 하루 1건 · 강행군으로 1건 더</small></h2><div class="req-filters" id="reqfilters"></div><div class="req-sorts" id="reqsorts"></div><div class="reqs" id="reqs"></div></div>
      <div class="panel"><h2>해결사 <small>★ 대표</small></h2><div class="fixers" id="fxs"></div></div>
    </div>
-   <div class="nav"><button data-nav="recruit">영입</button><button data-nav="manage">관리</button><button data-nav="shop">공방</button><button data-nav="records">기록</button><button data-nav="ach">업적</button><button data-nav="repay">상환</button><button data-nav="settings" aria-haspopup="dialog">설정</button><button id="endday" class="primary">하루 끝내기</button></div>
+   <div class="nav"><button data-nav="recruit">영입</button><button data-nav="manage">관리</button><button data-nav="shop">공방</button><button data-nav="records">기록</button><button data-nav="ach">업적</button><button data-nav="repay">상환</button><button data-nav="cloud">기기 간 저장</button><button data-nav="settings" aria-haspopup="dialog">설정</button><button id="endday" class="primary">하루 끝내기</button></div>
    <div id="save-warning" class="warn" hidden></div><div class="panel log" id="log"></div>`;
   initStage();
   if(shellBound) return; shellBound=true;
@@ -19483,7 +19484,7 @@ function buildShell(){
     if(d.rewind){ if(scene || document.querySelector(".modal-bg")) return; const f = S.fixers.find(x=>x.id===+d.rewind); if(f) useRewind(f); return; }
     if(d.color){ if(scene || document.querySelector(".modal-bg")) return; const f = S.fixers.find(x=>x.id===+d.color); if(f) (async()=>{ await colorAttend(f, !!d.retry); save(); render(); })(); return; }
     if(d.go){ if(scene || document.querySelector(".modal-bg")) return; const sel = teamSel[d.go]||[], req = S.requests.find(x=>x.id===+d.go); if(sel.length && req && req.accepted) dispatch(+d.go, sel.slice(), directOnly(req) ? "play" : (gamesFor(req).length ? modePref() : null)); }
-    if(d.nav==="recruit") openRecruit(); if(d.nav==="manage") openManage(); if(d.nav==="shop") openShop(); if(d.nav==="records") openRecords(); if(d.nav==="ach") openAchievements(); if(d.nav==="repay") openRepay(); if(d.nav==="settings") openSettings();
+    if(d.nav==="recruit") openRecruit(); if(d.nav==="manage") openManage(); if(d.nav==="shop") openShop(); if(d.nav==="records") openRecords(); if(d.nav==="ach") openAchievements(); if(d.nav==="repay") openRepay(); if(d.nav==="settings") openSettings(); if(d.nav==="cloud" && !scene && !S.ending) cloudSave.open();
     if(e.target.id==="endday"){ (async()=>{ if(S.requests.length && S.fixers.some(canGo)){ if(!await confirmBox("하루 끝내기","아직 처리하지 않은 의뢰가 있고, 나갈 수 있는 해결사도 남아 있다. 오늘은 여기까지 할까?")) return; } await endDay("하루를 마쳤다."); })(); }
   });
 }
@@ -19932,6 +19933,7 @@ function renderStart(){
         <button class="mbtn" data-t="ach">업적</button>
         <button class="mbtn" data-t="records">기록</button>
         <button class="mbtn" data-t="settings" aria-haspopup="dialog">설정</button>
+        <button class="mbtn" data-t="cloud">코드로 로그인</button>
         <button class="mbtn" data-t="backup">저장 파일 불러오기</button>
         <input type="file" id="title-savefile" accept=".json,application/json" hidden>
       </div>
@@ -19985,6 +19987,7 @@ function renderStart(){
     if(t==="ach") return openAchievements();
     if(t==="records") return openReferenceRecords();
     if(t==="settings") return openSettings();
+    if(t==="cloud") return cloudSave.open();
     if(t==="backup"){ts.querySelector("#title-savefile").click();return;}
     if(t==="cont"){ S = load(); if(!S)return; if(!await ensureOfficeKeywords())return; leaveTitle(); render(); achCheck(); spawnRumors(); playFx("아침", `${S.day}일차`, `${districtOf().name} — 사무소에 돌아왔다.`, true); return; }
     if(t==="new"){ ts.querySelector("#tui").classList.add("hide"); ts.querySelector("#np").hidden=false; Title.focus(1); return; }
