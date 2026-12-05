@@ -502,6 +502,7 @@ test('고유 무기와 개화 무기형·일체형의 공격력·합 위력·고
   vm.runInContext(section('const egoHasWeapon','function egoStatBonus')+
     section('const egoExtraDamage','const egoShieldBase')+
     section('const AMMO_RULES =','const ammoKey =')+
+    section('const sealScale =','const sealPct =')+
     section('function weaponTierBonus','function normalAttackCards'),cx);
   const actual=vm.runInContext(`(()=>{
     const old={slot:"weapon",id:"m12",wtype:"blade",unique:true,power:10};
@@ -519,11 +520,11 @@ test('고유 무기와 개화 무기형·일체형의 공격력·합 위력·고
       egos,
       workshop:[weaponAttack(workshop),weaponClashBonus(workshop)],
       gun:[weaponAttack(gun),weaponAttack(gun,AMMO_BY.normal),weaponAttack(gun,AMMO_BY.logic)],
-      relic:weaponAttack(relic)
+      relic:[weaponAttack(relic),weaponAttack({...relic,seal:1}),weaponAttack({...relic,seal:2}),weaponAttack({...relic,slot:"armor",power:undefined})]
     };
   })()`,cx);
   assert.deepEqual(JSON.parse(JSON.stringify(actual)),{
-    unique:[25,5,3],egos:[[30,6,6],[27,4,4]],workshop:[24,4],gun:[0,25,30],relic:27
+    unique:[25,5,3],egos:[[30,6,6],[27,4,4]],workshop:[24,4],gun:[0,25,30],relic:[31,23,16,0]
   });
 });
 
