@@ -1676,7 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js"></script>
-<script src="/bloodfiend-preview/contracts.js?rev=8"></script>
+<script src="/bloodfiend-preview/contracts.js?rev=9"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
 <script src="/abnormality-management-preview/engine.js?rev=management74-3"></script>
@@ -10575,7 +10575,7 @@ async function dispatch(qid, fids, modeArg){
   const names = team.map(f=>f.name).join(", ");
   let lines = [ ...(mgLine?[mgLine]:[]), decisive!=null ? `${team.length}명 출동 → <b>${success?"성공":"실패"}</b>` : `${team.length}명 출동 · 성공률 ${pr}% → <b>${success?"성공":"실패"}</b>`];
   // 현장 사건: 환상체 의뢰를 뺀 의뢰에서 가끔 — 성공했으면 보수에, 실패했으면 위로금 등으로 남는다
-  { const fe = await fieldEvent(q, team, success, pay); if(!S || S.over) return;
+  { const fe = combat?.bloodPeace ? null : await fieldEvent(q, team, success, pay); if(!S || S.over) return;
     if(fe){ lines.push(fe.line); if(success) pay = Math.max(0, (q.personalNom ? Math.round(pay*fe.payMul) : Math.round(pay*fe.payMul/100)*100) + fe.payAdd); else if(fe.payAdd){ S.money += fe.payAdd; S.todayIncome = (S.todayIncome||0) + fe.payAdd; lines.push(`받은 돈 +${won(fe.payAdd)}`); } } }
   // 의뢰가 끝나면 체력(정신 의뢰는 정신력)이 최대치의 일정 비율만큼 깎인다.
   // 성공: 부상 단계에 따라 10~25% · 실패: 35~60%. 직접 싸운 사람은 전투 끝의 부상 단계, 아니면 무작위
@@ -10585,7 +10585,7 @@ async function dispatch(qid, fids, modeArg){
     abLost = abnoApply(q, team, Object.assign({}, abnoR, {battle: combat && combat.battle}), lines);
     lines.push(abnoR.retreat ? "현장에서 철수했다. 의뢰 보수는 없다." : abnoR.how==="ctrl" ? "환상체를 알로 잠재웠다(통제)" : abnoR.how==="sup" ? (A && A.kill ? "죄종을 사살했다" : "전투 끝에 환상체를 알로 되돌렸다(제압)") : "환상체를 처리하지 못했다"); }
   team.forEach(f=>{
-    if(abnoR?.retreat){ f._w=0; return; }
+    if(abnoR?.retreat||combat?.bloodPeace){ f._w=0; return; }
     const b = combat?.battle?.find(x=>x.f===f), realBattle = Number.isFinite(b?.hp);
     const w = b && (b.fought || realBattle) ? b.wound : mode==="play" || combat ? 0 : (success ? 0 : autoWound(f));   // 자동 진행: 성공 = 안정, 실패 = 등급별 부상
     // 감소량은 항상 최대치의 정수 %: 방어구로 줄어든 비율의 소수점은 버린다(16.8% → 16%), 깎이는 양도 소수점을 버린다
@@ -10618,7 +10618,7 @@ async function dispatch(qid, fids, modeArg){
     if(victim.isLeader){await gameOver("피주머니","대표가 피주머니로 변했다. 그날 이후 사무소의 문은 열리지 않았다.");return;}
     const former=makeRequest(Math.max(1,victim.grade),{kind:"일반",attrs:["str"],goal:"사살",noAnomaly:true,noRelic:true});
     Object.assign(former,{bloodHuntType:"bag",bloodFormer:true,foe:victim.name+" (피주머니)",client:"인근 주민",text:"사람을 습격하는 전직 해결사의 처치를 부탁합니다.",story:["예전에 사무소에서 일하던 사람입니다.","상대는 사무소에서 보았던 무기를 쥐고 있었다."],storyAuth:true});
-    S.requests.push(former);removeFixer(victim,"사망","혈귀에게 패배하여 피주머니가 되었다.");team.splice(team.indexOf(victim),1);lines.push(esc(victim.name)+" · 피주머니가 되어 돌아오지 못했다.");}
+    S.requests.push(former);removeFixer(victim,"사망","혈귀에게 패배하여 피주머니가 되었다.");lines.push(esc(victim.name)+" · 피주머니가 되어 돌아오지 못했다.");}
   }
   team.forEach(f=>{ const k = weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1; });
   // 신(心) · 망(望)을 쓴 대가: 정신력. 신을 쓴 횟수가 쌓이면 무기에 망을 감을 수 있다
@@ -10689,7 +10689,7 @@ async function dispatch(qid, fids, modeArg){
   }
   if(bloodOfferFixer && S.fixers.includes(bloodOfferFixer) && turnFixerBloodkin(bloodOfferFixer,q)) lines.push(`<span style="color:#e7a07c">${esc(bloodOfferFixer.name)}: 혈귀가 되었다. 매일 혈액팩 구입비 10,000안이 발생한다.</span>`);
   if(success){bfSuccess(q,team,combat);rememberCityJob(q);}
-  if(q.bloodfiend&&q.bloodRank===1&&mode==="play"&&team.some(f=>S.fixers.includes(f)&&f.hp>0))bfMark("elderSurvive");
+
   stageLog(`[${q.kind} 의뢰 ${success?"성공":"실패"}]`, `${names} · ${q.client}`, success);
   addLog(`[${q.kind}] ${names}: [${requestTitle(q)}] → ${success?"성공":"실패"}${success?" (+"+won(pay)+")":""}${mode==="play"?" · 직접 수행":hasGame?" · 자동":""}`);
   await modal(`${q.kind} 결과`, `<div class="muted">${esc(q.client)} — ${esc(q.text)}</div><p>${lines.join("<br>")}</p>`, [{t:"확인",primary:true}]);
@@ -10713,6 +10713,7 @@ async function dispatch(qid, fids, modeArg){
   await flushLoss();
   if(S && !S.over) team.forEach(f=>{ if(S.fixers.includes(f)) checkOmen(f); });
   if(!S) return;
+  if(!S.over&&q.bloodfiend&&q.bloodRank===1&&mode==="play"&&team.some(f=>S.fixers.includes(f)&&f.hp>0))bfMark("elderSurvive");
   officeStoryModule.starAfter(q, team, success);
   delete teamSel[qid]; q.accepted = false;
   openQ = nextOpenable(); if(openQ!=null){ const nq = S.requests.find(x=>x.id===openQ); if(nq && !(teamSel[openQ]||[]).length) autoPick(nq); }

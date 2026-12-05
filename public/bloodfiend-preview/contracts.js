@@ -18,7 +18,7 @@ async function bloodCombat(ctx){
       : type==="stray" ? ["","“혈귀야. 지금은 어느 집안에도 돌아갈 데가 없고.”"] : null;
     await vnPlay("현장 조우",[q.story?.[1] ? ["",q.story[1]] : null,intro].filter(Boolean),null,null);
   }
-  if(type&&type!=="bag"){const kin=team.find(f=>f.bloodkin&&f.bloodKnown);if(kin&&q.bloodFamily!=="떠돌이"&&bfState(kin,S.day).family!==q.bloodFamily&&Math.random()<.12){const a=await vnPlay("친척",[[q.foe,"네 집안 이야기는 들었어. 오늘은 그냥 돌아가렴."]],"어떻게 할까?",[{k:"leave",t:"무기를 거둔다."},{k:"fight",t:"의뢰를 계속한다."}]);if(a?.k==="leave"){bfMark("relative");if(q.bloodRank===1)bfMark("elderSurvive");return {win:false,score:.1,outcome:null,battle:[]};}}}
+  if(type&&type!=="bag"){const kin=team.find(f=>f.bloodkin&&f.bloodKnown);if(kin&&q.bloodFamily!=="떠돌이"&&bfState(kin,S.day).family!==q.bloodFamily&&Math.random()<.12){const a=await vnPlay("친척",[[q.foe,"네 집안 이야기는 들었어. 오늘은 그냥 돌아가렴."]],"어떻게 할까?",[{k:"leave",t:"무기를 거둔다."},{k:"fight",t:"의뢰를 계속한다."}]);if(a?.k==="leave"){bfMark("relative");if(q.bloodRank===1)bfMark("elderSurvive");return {win:false,score:.1,outcome:null,battle:[],bloodPeace:true};}}}
   const armed=team.filter(f=>f.bloodkin && !egoHasWeapon(f.ego));
   armed.forEach(f=>activeBloodWeapons.set(f,rollBloodWeapon(f.grade)));
   try{return await mgCombat({...ctx,bloodPrepared:true});}
@@ -110,6 +110,7 @@ function bloodOfferCandidate(q, combat, team, roll=Math.random){
 async function bloodDefeatOffer(q,combat,team,roll=Math.random){
   const offer=bloodOfferCandidate(q,combat,team,roll);
   if(!offer)return null;
+  if(q.bloodRank===1){if(q.bloodElderSlots==null)q.bloodElderSlots=Math.random()<.2?1:0;if(q.bloodElderSlots<=0)return null;}
   const f=offer.f, speaker="???";
   const scenes={
     kin:[
@@ -128,10 +129,12 @@ async function bloodDefeatOffer(q,combat,team,roll=Math.random){
       [speaker,"내 자식이 되겠나? 네가 지금껏 먹던 것들은 포기해야겠지만, 목숨은 건질 수 있지."]
     ]
   };
+  const familyLine=BF_FAMILY_LINES[BF_FAMILIES.indexOf(q.bloodFamily)];if(familyLine)scenes[offer.type].splice(1,0,[speaker,familyLine]);
   const answer=await vnPlay("새 식구",scenes[offer.type],jo(f.name,"은")+" 어떻게 답할까?",[
     {k:"accept",t:"제안을 받아들인다.",after:[["","상대가 몸을 숙였다. "+jo(f.name,"은")+" 잠시 의식을 잃었다. 눈을 떴을 때 입안에 남은 피의 맛이 이전과 달랐다."],[speaker,"이제 우리 식구야. 굶지 말고 다녀."]]},
     {k:"refuse",t:"제안을 거절한다.",after:[[speaker,"그래. 강요할 생각은 없었네."],["","상대는 더 이상 말을 걸지 않았다. 발소리가 멀어졌다."]]}
   ]);
+  if(answer?.k==="accept"&&q.bloodRank===1)q.bloodElderSlots--;
   return answer?.k==="accept"?f:null;
 }
 function turnFixerBloodkin(f,q=null,parent=null){
@@ -193,6 +196,8 @@ async function revealBloodkin(f){
 
 const BF_FAMILIES=["아메리아","벨모트","로젠펠트","카르데나","오르비안","베르단","클라벤","에르바스","몬테르","알바레스","세르반","라브네","도르망","헤르몬","아르델","바스텔","니베른","칼데론","레비앙","모르덴","이르벤","페르니에","발테르","가르시아","메르시아"];
 const BF_TRAITS=["다정함","거만함","소심함","냉담함","낙천적","헌신적","신경질적","집착적","양심적","비굴함"];
+const BF_FAMILY_LINES=["집에서는 밖에서 쓰는 이름이 따로 있단다. 너도 하나 정해 두렴.","네가 살 곳은 알려 주마. 아무에게도 주소를 말하지 않는다고 약속해.","우리 아이들 옷을 고르는 것도 일이지. 네게는 어떤 색이 어울릴까.","아까 네가 휘두른 검 말이다. 누가 가르쳐 주었니?","우리 집에는 낮에 일하는 아이도 있어. 하던 일을 그만둘 필요는 없단다.","어른들 말씀을 잘 듣는 아이였으면 좋겠구나.","우리 집에서 아이가 굶는 일은 없어야지. 그건 내 책임이란다.","이름은 그대로 써도 좋아. 네가 살아온 세월까지 없앨 필요는 없잖니.","우리 집안에 해결사가 여럿 있단다. 네게 일을 가르쳐 줄 아이도 있어.","사람들하고 어울리는 건 나도 좋아해. 식사 때만 좀 곤란하지.","네가 실수하더라도 식구들끼리 해결할 일이야. 밖에 알려지지만 않으면 돼.","처음에는 혼자 돌아다니면 안 돼. 네 형제에게 길을 익히렴.","내가 한참 잠들어 있는 동안 집에 누가 왔는지 궁금하더구나.","네 재주라면 우리 아이들 앞에서 자랑할 만하겠어.","이렇게 다쳤는데도 데리러 오는 사람이 없구나. 우리 집으로 가자.","너도 배가 많이 고프게 되겠지. 처음 식사는 내가 준비해 주마.","우리 집 문 앞에 세워 둔 것들은 걱정 마. 손님을 들이는 일을 맡긴 것들이니.","네가 죽었다고 생각하는 이들이 있겠지. 인사라도 하고 와도 된단다.","우리 집은 멀리서 찾아온 혈귀에게도 자리를 내준단다.","네가 나를 부를 이름부터 정해 두자. 식구끼리 남처럼 지내선 안 되지.","나는 아이를 아무나 데려다 만드는 사람이 아니란다. 한 번 더 생각해 보렴.","네가 출동하고 나면 누가 집을 지키니? 혼자 남는 아이가 없었으면 좋겠어.","지금껏 즐겨 하던 일이 있니? 우리 집에서 계속 해도 좋아.","네가 해결사 일을 하는 건 집안 어른과 먼저 상의해야겠구나.","사람들을 해치지 않고 살겠다는 아이도 있어. 얼마나 어려운 일인지 곧 알게 될 거야."];
+const BF_THIRST_LINES=["손 좀 내밀어 봐. 많이 다쳤구나. ……미안해, 오늘은 다른 사람한테 치료받으렴.","오늘은 사람 얼굴을 보고 싶지 않군.","혹시 오늘은 제가 혼자 있어도 될까요?","오늘 출동 명단에서 내 이름을 빼 줘. 이유는 없어.","재미있던 일도 오늘따라 하나도 재미가 없네요.","내 몫은 됐으니 우리 애들 것부터 챙겨 주렴.","누가 다쳤어? 피 냄새가 여기까지 나잖아.","오늘은 어디로 출동하니? 몇 시에 돌아오고?","오늘은 저를 출동 명단에서 빼 주십시오. 부탁드립니다.","집에 가면 한 모금쯤 나눠 주실까요. 아니면 또 혼날 텐데."];
 function bfMark(k){acSet("bloodMarks",k);}
 function bfNum(x,min,max){return Math.max(min,Math.min(max,Number.isFinite(+x)?Math.floor(+x):min));}
 function bfState(f,day){
@@ -253,10 +258,10 @@ function bfAssign(f,q,parent){
 function bfManage(f){
   if(!f?.bloodkin||!f.bloodKnown)return "";
   const b=bfState(f,S.day),live=bfLive(f,S.day);
-  return '<span>혈귀</span><b>'+esc(b.family)+(b.family==="떠돌이"?"":" 가문")+' · 제'+b.rank+'권속 · '+esc(b.trait)+'</b><span>갈증</span><b>'+b.thirst+'/100</b><span>피주머니</span><b>생존 '+live.length+'마리 · 누적 '+b.bagUsed+'/3'+(live.length?'<br><small>'+live.map(x=>esc(x.name)+' ('+(14-(S.day-x.day))+'일 남음)').join(' · ')+'</small>':'')+'</b><span>권속</span><b>누적 '+b.childUsed+'/2 · '+(b.permit?'허가 있음':'허가 없음')+' <button data-bloodkinmake="1" '+(b.childUsed>=2||b.rank>=9?'disabled':'')+'>권속 제안</button></b>';
+  return '<span>혈귀</span><b>'+esc(b.family)+(b.family==="떠돌이"?"":" 가문")+' · 제'+b.rank+'권속 · '+esc(b.trait)+'</b><span>갈증</span><b>'+b.thirst+'/100</b><span>피주머니</span><b>생존 '+live.length+'마리 · 누적 '+b.bagUsed+'/3'+(live.length?'<br><small>'+live.map(x=>esc(x.name)+' ('+(14-(S.day-x.day))+'일 남음)').join(' · ')+'</small>':'')+'</b><span>권속</span><b>누적 '+b.childUsed+'/2 · '+(b.permit?'허가 있음':'허가 없음')+' <button data-bloodkinmake="1" '+(b.childUsed>=2?'disabled':'')+'>권속 제안</button></b>';
 }
 async function bfMakeChild(f){
-  const b=bfState(f,S.day);if(!b||!f.bloodKnown||b.childUsed>=2||b.rank>=9)return;
+  const b=bfState(f,S.day);if(!b||!f.bloodKnown||b.childUsed>=2)return;
   const candidates=S.fixers.filter(x=>x!==f&&!x.bloodkin&&!x.originBody&&(b.together[x.id]||0)>=5&&(x.isLeader||fixerTrust(x)>=75));
   if(!candidates.length){toast("함께 의뢰를 5회 이상 성공하고 신뢰가 75 이상인 인간 동료가 필요합니다.");return;}
   const chosen=await vnPlay("내 아이",[[f.name,"내 아이가 되면 좋겠구나."]],"누구에게 제안할까?",candidates.map(x=>({k:String(x.id),t:x.name})).concat([{k:"cancel",t:"그만둔다."}]));
@@ -279,7 +284,7 @@ function bfSuccess(q,team,combat){
     if(b.children.length===2&&b.children.every(id=>team.some(x=>x.id===id)))bfMark("familyPhoto");
     if(q.bloodParentId===f.id&&combat?.outcome==="사살")bfMark("patricide");
   }
-  if(q.bloodfiend&&combat?.outcome==="사살"&&team.some(f=>f.bloodkin&&bfState(f,S.day).family!==q.bloodFamily))ac("bloodRivalKill");
+  if(q.bloodfiend&&BF_FAMILIES.includes(q.bloodFamily)&&combat?.outcome==="사살"&&team.some(f=>f.bloodkin&&BF_FAMILIES.includes(bfState(f,S.day).family)&&bfState(f,S.day).family!==q.bloodFamily))ac("bloodRivalKill");
 }
 function bfLoss(f,what){
   if(!f.bloodkin||what!=="사망")return;
@@ -300,13 +305,16 @@ async function bfDailyEvent(f,b){
   if(!b.events.count&&b.thirst>=25&&Math.random()<.12){b.events.count=true;await vnPlay("머릿수",[[f.name,"하나, 둘, 셋…… 잠깐. 다시 세야겠네."]],null,null);bfMark("count");return;}
   if(!b.recognized&&b.family!=="떠돌이"&&S.day-b.knownDay>=7&&Math.random()<.15){const a=await vnPlay("어디 집안 사람이니?",[["손님","네가 "+b.family+" 집안 아이로구나. 인사하러 왔단다."]],"어떻게 답할까?",[{k:"yes",t:"가문의 일원으로 인사한다."},{k:"no",t:"지금은 사무소 일이 먼저다."}]);if(a?.k==="yes"){b.recognized=true;bfMark("family");}return;}
   if(b.wanted!=null&&!b.events.visitor&&S.day-b.wanted>=3){b.events.visitor=true;const a=await vnPlay("아이를 데리러 왔다.",[["상위 권속","허락도 없이 아이를 만들었다지? 집에 가서 얘기 좀 하자꾸나."]],"어떻게 답할까?",[{k:"sorry",t:"용서를 구한다."},{k:"hide",t:"사무소를 떠나지 않겠다."}]);if(a?.k==="sorry")b.wanted=null;return;}
-  if(b.wanted!=null&&b.parentKey&&!b.events.parentFight&&S.day-b.wanted>=7&&Math.random()<.12){
+  if(b.wanted!=null&&b.parentKey&&!b.events.parentFight&&S.day-b.wanted>=7&&b.thirst>=90&&Math.random()<.12){
     const a=await vnPlay("패륜",[[f.name,"나를 집으로 데려가겠다고 하셨습니다."],["","무기를 쥔 손이 떨렸다."]],"어떻게 할까?",[{k:"fight",t:"상위 권속과 맞선다."},{k:"leave",t:"돌아가지 않는다."}]);
     if(a?.k==="fight"){b.events.parentFight=true;f.mp=Math.max(1,f.mp-Math.floor(f.mpMax*.5));const q=makeRequest(Math.max(1,f.grade-1),{kind:"일반",attrs:["str"],goal:"사살",noAnomaly:true,noRelic:true});Object.assign(q,{bloodfiend:true,bloodHuntType:"family",bloodFamily:b.family,bloodRank:Math.max(1,b.rank-1),bloodParentId:f.id,foe:Math.max(1,b.rank-1)+"권속 혈귀",client:"가문의 전갈",text:"가문에서 찾아온 상위 권속과의 대면.",storyAuth:true,story:["상위 권속이 기다리고 있다.","“이리 오렴. 집으로 돌아가자.”"]});S.requests.push(q);}
     return;
   }
+  if(b.children.length===2&&b.deadChildren?.length===2&&!b.events.emptyTable){b.events.emptyTable=true;await vnPlay("혼자 남은 식탁",[[f.name,"밥 먹을 시간이야."],["","혈액팩 세 개를 식탁에 올려놓았다. 두 개는 뜯지 않은 채 냉장고로 돌아갔다."]],null,null);return;}
+  const hungry=S.fixers.find(x=>b.children.includes(x.id)&&x.bloodkin&&bfState(x,S.day).thirst>=75);
+  if(hungry&&(b.childMealDay||0)<=S.day-7&&Math.random()<.1){b.childMealDay=S.day;const cb=bfState(hungry,S.day);const a=await vnPlay("밥은 먹었니?",[[f.name,"이거라도 먹으렴."],[hungry.name,"이걸 먹어 봤자 똑같잖아요."]],"어떻게 할까?",[{k:"talk",t:"곁에 앉아 함께 이야기한다."},{k:"alone",t:"혼자 있을 시간을 준다."}]);if(a?.k==="talk"){b.thirst=Math.max(0,b.thirst-10);cb.thirst=Math.max(0,cb.thirst-10);}else if(a?.k==="alone")cb.thirst=Math.min(100,cb.thirst+5);return;}
   if(b.recognized&&!b.events.meeting&&S.day-b.knownDay>=14&&Math.random()<.1){const a=await vnPlay("가족회의",[["상위 권속","이번에는 네 얼굴도 좀 보자꾸나. 다들 기다린다."]],"소집에 응할까?",[{k:"yes",t:"가족들을 만나러 간다."},{k:"no",t:"다음에 찾아뵙겠다."}]);if(a?.k==="yes"){b.events.meeting=true;bfMark("meeting");b.thirst=Math.max(0,b.thirst-10);}return;}
-  if(b.thirst>=75&&(b.reliefDay||0)<=S.day-7){b.reliefDay=S.day;const a=await vnPlay("목이 마르다.",[[f.name,b.trait==="거만함"?"오늘은 사람 얼굴을 보고 싶지 않군.":"오늘은 혼자 있고 싶습니다."],["","책상 위에는 아직 뜯지 않은 혈액팩이 놓여 있었다."]],"어떻게 할까?",[{k:"talk",t:"동료와 이야기를 나눈다."},{k:"wish",t:"간직한 것을 떠올린다."},{k:"rest",t:"하루 쉬게 한다."}]);if(a?.k==="talk")b.thirst=Math.max(0,b.thirst-10);else if(a?.k==="wish")b.thirst=Math.max(0,b.thirst-15);else if(a?.k==="rest"){f.unavailUntil=Math.max(f.unavailUntil||0,S.day+1);b.thirst=Math.max(0,b.thirst-30);}}
+  if(b.thirst>=75&&(b.reliefDay||0)<=S.day-7){b.reliefDay=S.day;const a=await vnPlay("목이 마르다.",[[f.name,BF_THIRST_LINES[BF_TRAITS.indexOf(b.trait)]||"오늘은 혼자 있고 싶습니다."],["","책상 위에는 아직 뜯지 않은 혈액팩이 놓여 있었다."]],"어떻게 할까?",[{k:"talk",t:"동료와 이야기를 나눈다."},{k:"wish",t:"간직한 것을 떠올린다."},{k:"rest",t:"하루 쉬게 한다."}]);if(a?.k==="talk")b.thirst=Math.max(0,b.thirst-10);else if(a?.k==="wish")b.thirst=Math.max(0,b.thirst-15);else if(a?.k==="rest"){f.unavailUntil=Math.max(f.unavailUntil||0,S.day+1);b.thirst=Math.max(0,b.thirst-30);}}
 }
 function bfAchievements(){
  const rows=[
