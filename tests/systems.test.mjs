@@ -84,7 +84,7 @@ test('사무소 이야기는 하루에 한 편만 열리고 참여 동료가 바
   const cx={
     S:{day:60,fixers:members,requests:[],records:[],officeStory:{leaderStory:{phase:'done'},seen:{intro:true},companions:{rumor:true,route:'companions'},dialoguePending:['emptyRoster','tollReceipt']}},
     save(){}, render(){}, addLog(){}, changeFixerTrust(){}, signatureStudents:()=>[], modalStack:[],
-    FXTEST:false, createCompanionRoute:()=>({state:d=>d.companions,next:()=>null}),
+    FXTEST:false, previewExpansion:{nextFactionStory:()=>null}, createCompanionRoute:()=>({state:d=>d.companions,next:()=>null}),
     document:{querySelector:()=>null,body:{classList:{contains:()=>false}}},
     setTimeout(fn){ return timers.push(fn); },
     pick(list){ assert.deepEqual(Array.from(list),members.slice(1,3)); return list[pickIndex]; },

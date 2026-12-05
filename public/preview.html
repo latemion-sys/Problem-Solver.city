@@ -1676,7 +1676,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
-<script src="/story-preview/office-expansion.js?v=3"></script>
+<script src="/story-preview/office-expansion.js?v=4"></script>
 <script src="/bloodfiend-preview/contracts.js?rev=10"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
@@ -3352,6 +3352,8 @@ const officeStoryModule = (function buildOfficeStoryModule(){
     const canShow = id=>cityCases[id] && (!cityCases[id].prescript || !(S.idx?.closed || S.idx?.cur || S.idx?.done>=3 || S.requests.some(q=>q.prescript)));
     const pending = d.dialoguePending?.find(canShow);
     if(pending) return {kind:"city",id:pending};
+    const factionStory=previewExpansion.nextFactionStory();
+    if(factionStory)return factionStory;
     for(const [day,id] of calendar){
       if(S.day>=day && !d.seen[id]) return {kind:"calendar",id};
     }
@@ -3475,6 +3477,10 @@ const officeStoryModule = (function buildOfficeStoryModule(){
   async function show(event){
     if(!S||S.over) return;
     const d=state(), id=event.id;
+    if(event.kind==="officeFaction" || event.kind==="officeFactionFollowup"){
+      beginStory(d);
+      return event.kind==="officeFaction" ? previewExpansion.startFaction(event.key) : previewExpansion.factionFollowup(event.key);
+    }
     if(event.kind==="keepsake"){
       beginStory(d);
       const f=event.actor;
