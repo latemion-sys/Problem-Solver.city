@@ -15,7 +15,7 @@ for (const file of ['index.html','preview.html']) {
     const a={id:'a',vid:'a',n:'시험',risk:'HE',gifts:{a:{n:'시험'}}}, q={grade:3};
     cx.roll=.02; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02),false);
     cx.roll=.019; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02),true);
-    assert.equal((file==='preview.html'?f1.gear.giftBrooch:f1.gear.acc).gift.recipientId,1);
+    assert.equal(f1.gear.giftBrooch.gift.recipientId,1);
     cx.roll=0;
     cx.awardAbnoCompletion(a,JSON.parse(JSON.stringify(q)),S.fixers,{win:true,how:'ctrl'});
     assert.equal(S.inventory.length,0);
@@ -31,13 +31,13 @@ for (const file of ['index.html','preview.html']) {
     cx.awardAbnoCompletion(b,{grade:3},[f1],control,undefined,resumed);
     cx.awardAbnoCompletion(c,{grade:3},[f2,f1],control,undefined,resumed);
     assert.deepEqual(Array.from(resumed.abnoGiftIds),['a','b','c']);
-    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),file==='preview.html'?[2,2]:[2,2,2]);
-    assert.deepEqual(S.inventory.map(g=>g.name),file==='preview.html'?['시험','두 번째 기프트']:['시험','두 번째 기프트','세 번째 기프트']);
-    if(file==='preview.html')assert.equal(f2.gear.giftBrooch.name,'세 번째 기프트');
+    assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2,2]);
+    assert.deepEqual(S.inventory.map(g=>g.name),['시험','두 번째 기프트']);
+    assert.equal(f2.gear.giftBrooch.name,'세 번째 기프트');
     cx.awardAbnoCompletion({...a,risk:'죄종'},q,S.fixers,{win:true,how:'sup'});
     cx.awardAbnoCompletion(a,q,S.fixers,{win:false,how:'ctrl'});
     assert.equal(cx.grantAbnoGift(a,'ctrl',{grade:3,abnoGiftAwarded:true},f1,1),false);
-    assert.equal(S.inventory.length,file==='preview.html'?2:3);
+    assert.equal(S.inventory.length,2);
     // 실제 폐지부 탐사 루프에서 방마다 상대 의뢰가 새로 생성된다.
     const encounters=[a,b,a,c];
     let visited=0;
@@ -55,13 +55,13 @@ for (const file of ['index.html','preview.html']) {
     Object.assign(f2,{hp:100,hpMax:100,mp:100,mpMax:100});
     vm.runInContext(html.slice(expeditionStart,expeditionEnd),cx);
     S.inventory=[];
-    if(file==='preview.html')f2.gear.giftBrooch=null;
+    f2.gear.giftBrooch=null;
     const route={grade:3,ruins:{floor:3}};
     const result=await cx.mgRuins({q:route,team:[f2]});
     assert.equal(result.win,true);
     assert.equal(visited,4);
-    assert.deepEqual(S.inventory.map(g=>g.gift.abno),file==='preview.html'?['a','b']:['a','b','c']);
-    if(file==='preview.html')assert.equal(f2.gear.giftBrooch.gift.abno,'c');
+    assert.deepEqual(S.inventory.map(g=>g.gift.abno),['a','b']);
+    assert.equal(f2.gear.giftBrooch.gift.abno,'c');
 
     const encounter=readFileSync(new URL('../public/abnormality-management-preview/encounter.js',import.meta.url),'utf8');
     assert.match(encounter,/grantAbnoGift\(a,"ctrl",q,f,AB_GIFT_RATE\.action,say\)/);
@@ -91,17 +91,17 @@ for (const file of ['index.html','preview.html']) {
     assert.match(lines.at(-1),/얻지 못했다/);
     roll=.4999;
     cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
-    assert.equal(S.inventory.length,file==='preview.html'?0:1);
-    if(file==='preview.html')assert.equal(f.gear.giftHand.name,'꿈 밖의 옥가루');
+    assert.equal(S.inventory.length,0);
+    assert.equal(f.gear.giftHand.name,'꿈 밖의 옥가루');
     assert.equal(cx.pendingChoiceGifts(jade).length,1);
     assert.equal(cx.grantAbnoGift(jade,"ctrl",q,f,1),false);
-    assert.ok((file==='preview.html'?[f.gear.giftHand]:S.inventory).every(g=>g.gift.kind==='선택 기프트' && g.hpRed>0 && g.mpRed>0));
+    assert.ok(([f.gear.giftHand]).every(g=>g.gift.kind==='선택 기프트' && g.hpRed>0 && g.mpRed>0));
     const count=S.inventory.length;
     cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
     assert.equal(S.inventory.length,count);
     f.gear.acc={slot:'acc',name:'침묵의 박자',mpRed:.08,giftV2:3,gift:{abno:'orchestra',kind:'선택 기프트'}};
     cx.pruneOldGifts(S);
-    const slot=file==='preview.html'?'giftEye':'acc';
+    const slot='giftEye';
     assert.equal(f.gear[slot].hpRed,.14);
     assert.ok(f.gear[slot].mpRed>.08);
     const migrated=JSON.stringify(f.gear[slot]);

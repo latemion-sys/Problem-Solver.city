@@ -329,8 +329,8 @@ test('동료 루트와 혈귀 기능을 출시하고 공통 전투와 수색을 
     assert.ok(script,asset);
     assert.ok(preview.includes(script[0]),asset);
   }
-  assert.match(preview,/const VERSION = "v.a7.1.0";/);
-  assert.match(production,/const VERSION = "v.a6.1.3";/);
+  assert.match(preview,/const VERSION = "v.a6.10.7";/);
+  assert.match(production,/const VERSION = "v.a6.10.7";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);
