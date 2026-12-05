@@ -8229,7 +8229,11 @@ function mgCombat(ctx){
     // 소프트웨어 렌더러에서는 기존 2D 경로를 사용한다.
     let G = null; if(useCombat3D && !softGL()){ try { G = CombatGL.make(glc, W, H); } catch(e){ console.warn(e); G = null; } }
     let SFX = null; if(useCombat3D && (!mobile || !softGL())){ try { SFX = SlashFX.make(W,H,mobile?0.85:undefined); } catch(e){ SFX = null; } }
-    if(!G){ glc.remove(); m.cvs.classList.remove("mg-over"); }
+    const detachCombatCanvas=()=>{
+      glc.remove();
+      m.cvs.classList.remove("mg-over");
+    };
+    if(!G)detachCombatCanvas();
     const FX_COL = { blade:[0.8,0.9,1], great:[0.85,0.9,1], spear:[0.8,0.92,1], blunt:[1,0.72,0.42], drill:[1,0.66,0.3], gun:[1,0.85,0.5], tool:[0.95,0.85,0.7], twin:[0.8,0.92,1], fist:[1,0.78,0.5], none:[1,0.85,0.7] };
     let clock = 0, last = performance.now(); st.ev = []; st.fx = []; st.waves = []; st.pop = [];
     const chestOf = who => who==="foe" ? [POS.foe.x, POS.foe.gy - POS.foe.h*0.52] : [POS.me.x + 6, POS.me.gy - POS.me.h*0.52];
@@ -8404,6 +8408,10 @@ function mgCombat(ctx){
       const renderStart = performance.now();
       // 포즈에서 더 이상 참조하지 않는 동작은 두 인물을 그리기 전에 한 번만 버린다.
       while(st.ev.length && clock-st.ev[0].t0>1200) st.ev.shift();
+      if(G?.gl.isContextLost()){
+        G=null;
+        detachCombatCanvas();
+      }
       if(G){
         const gd = fcv.width/W; fctx.setTransform(1,0,0,1,0,0); fctx.clearRect(0,0,fcv.width,fcv.height); fctx.setTransform(gd,0,0,gd,0,0);
         drawFighters(fctx, now);
@@ -22068,9 +22076,15 @@ const RTW = (()=>{
   function sh(t, s){ const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if(!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
   function prog(vs, fs){ const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
   function init(){
-    if(ok===true || (ok===false && performance.now()<retryContextAt)) return ok;
+    if(ok===true && gl && !gl.isContextLost())return true;
+    if(ok===true){
+      ok=false;
+      retryContextAt=performance.now()+3000;
+    }
+    if(ok===false && performance.now()<retryContextAt)return false;
     try{
       if(!cv || ok===false){
+        meshes={}; texs={}; packs={}; RING=null;
         const canvas = cv = document.createElement("canvas");
         cv.width = cv.height = 4;
         canvas.addEventListener("webglcontextlost", e=>{
@@ -22081,7 +22095,9 @@ const RTW = (()=>{
           retryContextAt=performance.now()+3000;
         });
         canvas.addEventListener("webglcontextrestored", ()=>{
-          if(cv===canvas) ok=null;
+          if(cv!==canvas)return;
+          meshes={}; texs={}; packs={}; RING=null;
+          ok=null;
         });
       }
       retryContextAt=performance.now()+3000;
@@ -22210,18 +22226,47 @@ const RTW = (()=>{
     const R = IDX.mesh[key]; if(!R) return false;
     const P = pack(R[0]); if(P===null) return null; if(!P){ meshes[key] = {st:3}; return false; }
     try{ const D = decodeMesh(P.slice(R[1], R[1]+R[2]).buffer), m = upload(D); m.prof = profOf(D); meshes[key] = {st:2, m}; return m; }catch(err){ console.warn("RTW mesh", key, err); meshes[key] = {st:3}; return false; } }
-  function tex(path){ let e = texs[path];
-    if(e?.retryAt && performance.now()>=e.retryAt) e=null;
-    if(!e){ e = texs[path] = {st:0}; const im = new Image(); im.decoding = "async";
-      im.onload = ()=>{ if(texs[path]!==e || !ok || gl.isContextLost()) return; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-        const f = path.startsWith("d/") ? gl.NEAREST : gl.LINEAR;
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        e.t = t; e.st = 2; };
-      im.onerror = ()=>retrySprite(e); im.src = BASE + path; }
-    return e.st===2 ? e.t : e.st===3 ? false : null; }
+  function tex(path){
+    let entry=texs[path];
+    const now=performance.now();
+    if(entry?.retryAt && now>=entry.retryAt)entry=null;
+    if(!entry){
+      const texture={lastUsed:now};
+      texs[path]=entry=texture;
+      const im=new Image();
+      im.decoding="async";
+      im.onload=()=>{
+        if(texs[path]!==texture || !ok || gl.isContextLost())return;
+        const handle=gl.createTexture();
+        try{
+          gl.bindTexture(gl.TEXTURE_2D,handle);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+          if(!handle || gl.getError()!==gl.NO_ERROR)throw new Error("Sprite texture upload failed");
+          const filter=path.startsWith("d/")?gl.NEAREST:gl.LINEAR;
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+          texture.t=handle;
+          const ready=Object.keys(texs).filter(key=>texs[key].t);
+          if(ready.length>24){
+            const oldest=ready.filter(key=>key!==path).reduce((old,key)=>texs[key].lastUsed<texs[old].lastUsed?key:old);
+            gl.deleteTexture(texs[oldest].t);
+            delete texs[oldest];
+          }
+        }catch(_){
+          if(handle)gl.deleteTexture(handle);
+          retrySprite(texture);
+        }
+      };
+      im.onerror=()=>retrySprite(texture);
+      im.src=BASE+path;
+    }
+    entry.lastUsed=now;
+    return entry.t || null;
+  }
   const lin = h => { const n = parseInt(String(h||"#aab5b1").replace("#","").slice(0,6),16); return [n>>16&255, n>>8&255, n&255].map(x=>{ x/=255; return x>0.04045 ? Math.pow((x+0.055)/1.055,2.4) : x/12.92; }); };
   const s01 = h => { const n = parseInt(String(h||"#888888").replace("#","").slice(0,6),16); return [(n>>16&255)/255, (n>>8&255)/255, (n&255)/255]; };
   // 4x4(행 우선 12개 = 위 3줄) → 열 우선 Float32Array
@@ -22339,6 +22384,7 @@ const RTW = (()=>{
       gl.bindVertexArray(null); gl.disable(gl.CULL_FACE);
     }
     // 3) 화면에 옮기기
+    if(gl.isContextLost())return false;
     const put = () => c.drawImage(cv, 0, CH - H, W, H, -gxE*k, -gyE*k, Wr*k, Hr*k);
     const gxE = R.gx + mx, gyE = R.gy + myT, t = o.t!=null ? o.t : performance.now()/1000;
     c.save(); c.translate(x, gy); if(o.rot) c.rotate(o.rot); if(o.alpha!=null) c.globalAlpha *= o.alpha;
