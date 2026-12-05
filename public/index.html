@@ -9969,15 +9969,19 @@ function abnoChoiceChance(stat, req){
 const CODEX_KEY = "problem-solver-codex-v1";
 // 저장 파일에서 지금 목록에 없는 예전 기프트를 지운다(보관함 · 착용 중인 장신구 모두)
 function giftOk(g){ if(!g || !g.gift) return true; const A = ABNO_BY[String(g.gift.abno).split("~")[0]]; return g.gift.kind==="선택 기프트" ? choiceGiftsFor(g.gift.abno).some(x=>x.n===g.name) : !!(A && A.gifts && [A.gifts.a, A.gifts.b].some(x=>x && x.n===g.name)); }
-const GIFT_STAT_BY_RISK = {ZAYIN:1, TETH:4, HE:8, WAW:15};
-const GIFT_V = 6;
+const GIFT_STAT_MAX = {ZAYIN:3, TETH:6, HE:9, WAW:12};
+const GIFT_V = 7;
 function giftRisk(g){
   return ABNO_BY[String(g.gift.abno).split("~")[0]]?.risk || RISK(g.gift.grade);
 }
 function giftStats(a, G){
   if(a.risk!=="ALEPH"){
-    const bonus=GIFT_STAT_BY_RISK[a.risk] ?? 1;
-    return {bonus:{str:bonus,agi:bonus,tec:bonus,wil:bonus}};
+    const attributes=["str","agi","tec","wil"];
+    const seed=Array.from(G.n||"").reduce((value,ch)=>Math.imul(value,31)+ch.codePointAt(0)|0,0)>>>0;
+    const original=attributes.filter(key=>G.bonus?.[key]>0).sort((x,y)=>G.bonus[y]-G.bonus[x]);
+    const attr=original[0] || attributes[seed%attributes.length];
+    const max=GIFT_STAT_MAX[a.risk] ?? 3;
+    return {bonus:{[attr]:max-2+Math.floor(seed/attributes.length)%3}};
   }
   const reduction=v=>Math.ceil(Math.round(v*3.25*10000)/100)/100;
   const o={hpRed:Math.max(0.14,reduction(G.hpRed||0)),mpRed:Math.max(0.14,reduction(G.mpRed||0))};

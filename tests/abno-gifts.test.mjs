@@ -111,7 +111,7 @@ for (const file of ['index.html','preview.html']) {
     cx.pruneOldGifts(S);
     assert.equal(oldJade.hpRed,undefined);
     assert.equal(oldJade.mpRed,undefined);
-    assert.equal(oldJade.giftV2,6);
+    assert.equal(oldJade.giftV2,7);
     const migrated=JSON.stringify(f.gear[slot]);
     cx.pruneOldGifts(S);
     assert.equal(JSON.stringify(f.gear[slot]),migrated);
@@ -120,8 +120,14 @@ for (const file of ['index.html','preview.html']) {
       const stats=cx.giftStats(a,definition);
       if(a.risk==='ALEPH')assert.ok(stats.hpRed>=.14 && stats.mpRed>=.14,definition.n);
       else{
-        const expected={ZAYIN:1,TETH:4,HE:8,WAW:15}[a.risk];
-        assert.deepEqual({...stats.bonus},{str:expected,agi:expected,tec:expected,wil:expected},definition.n);
+        const max={ZAYIN:3,TETH:6,HE:9,WAW:12}[a.risk];
+        const entries=Object.entries(stats.bonus);
+        assert.equal(entries.length,1,definition.n);
+        const [[attr,value]]=entries;
+        assert.ok(['str','agi','tec','wil'].includes(attr),definition.n);
+        assert.ok(value>=max-2 && value<=max,definition.n);
+        if(definition.bonus?.[attr]>0)
+          assert.equal(definition.bonus[attr],Math.max(...Object.values(definition.bonus)));
         assert.equal(stats.hpRed,undefined);
         assert.equal(stats.mpRed,undefined);
       }
