@@ -170,6 +170,11 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .fx-companion>summary.n::-webkit-details-marker{display:none}
 .fx-companion>summary.n::after{content:"펼치기 ▾";font-size:12px;color:var(--accent);white-space:nowrap}
 .fx-companion[open]>summary.n::after{content:"접기 ▴"}
+.fx .n:has(.abno-fixer-conditions){flex-wrap:wrap}
+.fx .n .abno-fixer-conditions{order:2;flex:1 0 100%;display:grid;gap:4px;margin:4px 0;color:#d8c6eb;font-size:12px}
+.fx .n .abno-fixer-condition{border-left:2px solid #9b82b5;padding-left:7px;color:inherit}
+.fx .n .abno-fixer-condition.fatal{border-color:#ff6b6b;color:#ff9a9a}
+.modal-bg.abno-danger-modal{z-index:99}
 .fx-companion[open]>summary.n{margin-bottom:6px}
 .fx .n .fx-stat-summary{order:1;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 10px;font-variant-numeric:tabular-nums}
 .fx-stat-summary>span{white-space:nowrap}
@@ -1681,9 +1686,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/bloodfiend-preview/contracts.js?rev=10"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js"></script>
-<script src="/abnormality-management-preview/engine.js?rev=lethal-warning-1"></script>
+<script src="/abnormality-management-preview/engine.js?rev=fixer-danger-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=lethal-warning-1"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=fixer-danger-1"></script>
 <script src="/cloud-save.js"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -7686,16 +7691,38 @@ function mgCombat(ctx){
         ${dangerousFoeSkill(foeSkill) && abPressure?`<small>강공 피해를 입으면 체력과 정신력이 함께 깎인다.</small>`:""}
         ${response?`<small><b>${esc(response)}</b></small>`:""}`;
     }
+    function abnoCombatDanger(){
+      if(foe.hp<=0)return [];
+      const warnings=[];
+      const add=(p,condition)=>warnings.push(`${esc(p.name)} — ${condition}`);
+      if(turn>=3 && foe.lampMark?.hp>0)add(foe.lampMark,"이번 턴에 큰 새를 쓰러뜨리지 못하면 등불에 이끌려 즉사한다.");
+      if(turn>=3 && foe.erlChild?.hp>0)add(foe.erlChild,"이번 턴에 마왕을 쓰러뜨리지 못하면 부름에 이끌려 죽을 수 있다.");
+      if(AB?.id==="ruin-meltinglove" && ruinsSign && turn%3===2){
+        party.filter(p=>p.hp>0 && q.previewRuins.infection[p.f.id]===1).forEach(p=>add(p,"이번 턴에 감염을 막지 못하면 전투에서 이탈한다. 제압에 실패하면 실종될 수 있다."));
+      }
+      const fuse=foe.fuseMark;
+      if(AB?.fuse && turn>=AB.fuse && fuse?.hp>0 && fuse.hp<=abDamage(AB,80)-(fuse.shinLive?SHIN_CUT:0)){
+        add(fuse,"이번 턴에 적을 쓰러뜨리지 못하면 성냥불 폭발로 사망할 수 있다.");
+      }
+      if(AB?.fx==="spiral"){
+        party.filter(p=>p.hp>0 && p.grasp===1 && p.hp<=abDamage(AB,50)).forEach(p=>add(p,"이번 턴에 검은 돌손에서 벗어나지 못하면 사망할 수 있다."));
+      }
+      if(AB?.id==="ruin-queenbee" && ruinsSign){
+        party.filter(p=>{
+          const count=Math.min(2,(q.previewRuins.spores[p.f.id]||0)+(turn%3===2?1:0));
+          return p.hp>0 && p.hp<=Math.floor(p.max*count*.05);
+        }).forEach(p=>add(p,"이번 턴이 끝날 때 포자 피해로 사망할 수 있다."));
+      }
+      return warnings;
+    }
     function skillMenu(){
       party.forEach(activateBattleShin);
       phase = "skill"; const me = party[act], sup = support(), deck=handOf(me);
       renderFoeForecast(me);
-      const lethalTurn=foe.hp>0 && ((turn>=3 && (foe.lampMark?.hp>0 || foe.erlChild?.hp>0)) ||
-        (AB?.id==="ruin-meltinglove" && ruinsSign && turn%3===2 && party.some(p=>p.hp>0 && q.previewRuins.infection[p.f.id]===1)));
       m.info.innerHTML = `<div class="pk-text"><b>${turn}턴</b> · ${esc(me.name)} — <b style="color:${WOUND_COL[woundOf(me.hp,me.max)]}">${WOUND[woundOf(me.hp,me.max)]}</b> · 정신력 ${me.sp>=0?"+":""}${me.sp}
         <span class="muted">· 투지 ${me.resolve}/100${me.clashLosses>=2?" · 다음 공격 합에 반격 기회 준비":""}${me.resolveBoost?` · 다음 공격 기본 위력 +${me.resolveBoost}`:""}</span>
         ${sup.length ? `<br><span class="muted">동료 지원: ${sup.map(p=>{const k=supportKind(p),g=supportGun(p);return `${esc(p.name)} — ${supportLabel[k]||"지원 효과 없음"}${k==="gun"?(g?` (탄창 ${g.mag}발)`:" (탄창 없음)"):""}${firstSupportUsed&&(k==="gun"||k==="tool")?" (첫 합 사용 완료)":""}`;}).join(" / ")}</span>` : ""}${plannedSuppress().length?`<br><b style="color:#ff9a8a">이번 턴 견제 예고: ${plannedSuppress().map(p=>esc(p.name)).join(", ")}</b>`:""}
-        ${lethalTurn?abnoFatalWarning("이번 턴에 대응에 실패하면 누군가가 죽거나 사라질 수도 있다."):""}${statusLine()}<br><span class="muted">능력치 효과: 근력 기본 위력 +${statClashBasePlus(me.f)} · 재주 코인 위력 +${statClashCoinPlus(me.f)} · 재주 앞면 확률 +${statClashHeadPlus(me.f).toFixed(2)}%p · 민첩 방어 고정 감소 ${statGuardMinus(me.f)} · 최대 체력 +${statHpPlus(me.f)} · 최대 정신력 +${statMpPlus(me.f)}</span>${tick ? `<br><span style="color:#ffb35a">${tick}</span>` : ""}</div>`; tick = "";
+        ${abnoCombatDanger().map(abnoFatalWarning).join("")}${statusLine()}<br><span class="muted">능력치 효과: 근력 기본 위력 +${statClashBasePlus(me.f)} · 재주 코인 위력 +${statClashCoinPlus(me.f)} · 재주 앞면 확률 +${statClashHeadPlus(me.f).toFixed(2)}%p · 민첩 방어 고정 감소 ${statGuardMinus(me.f)} · 최대 체력 +${statHpPlus(me.f)} · 최대 정신력 +${statMpPlus(me.f)}</span>${tick ? `<br><span style="color:#ffb35a">${tick}</span>` : ""}</div>`; tick = "";
       const ak = basicAtkCards(me), tk = techSkill(me), defense = techOf(me,true);
       const ammoGun = ammoMagazine(wGear(me.f));
       const hasBullet = !ammoGun || ammoGun.mag>0;
@@ -8162,9 +8189,16 @@ function mgCombat(ctx){
       setTimeout(()=>{ mgResult(m, res.score, text, res.win).then(()=>resolve(res)); }, outcome ? 1500 : 600);
     }
     m.ctrl.onchange=e=>{if(phase!=="skill")return;const me=party[act];if(e.target.dataset.basicChoice){me.basicChoice=+e.target.value;skillMenu();}else if(e.target.dataset.guardMode&&guardModes[e.target.value]){me.guardMode=e.target.value;skillMenu();}};
-    m.ctrl.onclick = e=>{ const b=e.target.closest("button"); if(!b||done) return;
-
-      if(b.disabled) return;
+    let confirmingAbnoTurn=false;
+    m.ctrl.onclick = async e=>{ const b=e.target.closest("button"); if(!b||done||b.disabled||confirmingAbnoTurn) return;
+      const warning=phase==="skill" && b.dataset.sk!==undefined && b.dataset.sk!=="4" ? abnoCombatDanger()
+        : phase==="lamp" && b.dataset.lamp==="keep" ? [`${esc(foe.lampPick.name)} — 3턴 안에 큰 새를 쓰러뜨리지 못하면 즉사한다.`] : [];
+      if(warning.length){
+        confirmingAbnoTurn=true;
+        try {
+          if(!await confirmAbnoDanger(warning.join("<br>"))||done||!b.isConnected)return;
+        } finally { confirmingAbnoTurn=false; }
+      }
       if(b.dataset.teamSwap!==undefined || b.dataset.teamCover!==undefined) teamAction(b.dataset);
       else if(b.dataset.boss && BOSS){ if(phase==="skill"){ const t2 = b.dataset.boss==="yes" ? BOSS.accept() : BOSS.refuse(); tick = [t2].concat(tick ? [tick] : []).join("<br>"); skillMenu(); } }
       else if(b.dataset.hold!==undefined&&phase==="skill"){const d=handOf(party[act]),c=d.hand.find(c=>c.id===Number(b.dataset.hold));if(c&&c.id!==d.held){d.carry=d.carry?.id===c.id?null:c;skillMenu();}}
@@ -8187,7 +8221,7 @@ function mgCombat(ctx){
         if(b.dataset.lamp==="out"){ party.splice(party.indexOf(mk), 1); act = 0; tick = `${esc(jo(mk.name,"을"))} 어둠 밖으로 빼냈다. 남은 이들이 싸운다.`; }
         else { foe.lampMark = mk; tick = `${esc(jo(mk.name,"을"))} 그대로 두었다 — 3턴 안에 쓰러뜨려야 한다.`; }
         skillMenu(); } };
-    m.quit.onclick = ()=>{ if(done) return; done=true; m.close(); resolve({win:false, score:0, outcome:null, battle: battleResults()}); };
+    m.quit.onclick = ()=>{ if(done||confirmingAbnoTurn) return; done=true; m.close(); resolve({win:false, score:0, outcome:null, battle: battleResults()}); };
     /* ---- 연출: 포켓몬식 구도(적은 오른쪽 위 먼 발판, 우리는 왼쪽 아래 가까운 발판) ---- */
     const W = 720, H = 380;
     const POS = { foe:{x:528, gy:182, h:116, face:-1, z:0.62}, me:{x:178, gy:352, h:176, face:1, z:0.3} };
@@ -10260,13 +10294,11 @@ async function confessLure(ended){
     if(go){ f.unavailUntil = Math.max(f.unavailUntil||0, ended+1); const v = Math.floor(f.mpMax*0.1); f.mp = Math.min(f.mpMax, f.mp + v); addLog(`${f.name}: 해골 앞에서 고해했다 — 다음 날 출동 불가, 정신력 +${v}`); }
     else { const v = Math.floor(f.mpMax*0.06); f.mp = Math.max(1, f.mp - v); addLog(`${f.name}: 해골의 부름을 외면했다 — 정신력 -${v}`); } }
 }
-const abnoTags = f => { const A = f.ab || {}, t = [];
-  if(A.cat) t.push("고양이의 주인"); if(A.mark && S.day <= A.mark.until) t.push("고해의 표식"); if(A.fairy) t.push("요정의 보살핌"); if(A.echo) t.push("머릿속 울림"); if(A.scorch) t.push("그을림");
-  if(A.flame) t.push(`${["푸른","주황","붉은"][A.flame.lv-1]} 용기의 불꽃`); if(A.bless && S.day <= A.bless.until) t.push("기사의 축복"); if(A.feast && S.day <= A.feast) t.push("요정의 축제");
-  if(A.prick) t.push(A.prick.n > 0 ? "가시의 쾌감" : "금단"); if(A.solitude) t.push("고독");
-  if(A.coatOff && S.day <= A.coatOff) t.push("외투를 벗음"); if(A.seed) t.push(`몸속의 씨앗(${A.seed.n})`); if(A.erl) t.push("마왕의 부름"); if(A.kin) t.push("피를 나눈 자식");
-  if(A.jade) t.push("푸른 옥"); if(A.wing){ const mt = S.fixers.find(x=>x.id===A.wing.mate); if(mt) t.push(`비익조의 짝: ${mt.name}`); }
-  return t.length ? `<div class="title" style="color:#c9b7e8">${t.join(" · ")}</div>` : ""; };
+function abnoTags(f){
+  const conditions=abnoFixerConditions(f,S.day,S.fixers);
+  return conditions.length ? `<span class="abno-fixer-conditions" aria-label="환상체 영향">${conditions.map(({name,detail,fatal})=>
+    `<span class="abno-fixer-condition${fatal?" fatal":""}"><strong>${esc(name)}${fatal?" · 즉사 위험":""}</strong> — ${esc(detail)}</span>`).join("")}</span>` : "";
+}
 /* 환상체 의뢰 미니게임 — 관측과 대응. (연출·이펙트는 차후에 따로 다듬는다)
    원작 규칙을 이 게임 방식으로 옮긴 것: rule
    heal(좋은 결과 → 행동하는 이 정신력 회복) · healHp(요정의 치유) · button(행동마다 누르고 싶은 충동, 의지로 버틴다)
@@ -18287,21 +18319,18 @@ async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
       const stat=power(actor,[k]);
       const bonus=a.id==="ruin-meltinglove"&&G.marked===actor.id?10:0;
       const chance=clamp(Math.round(base+20*(stat/Math.max(1,foe.req)-1))+bonus,15,95);
-      return {t:`${n} 행동 · ${actor.name}${seen>=3?` (${chance}%)`:""}`,v:{actor,k,chance,base,stat}};
+      const danger=abnoWorkDanger(actor,S.day,a.id,k,true);
+      return {t:`${n} 행동 · ${actor.name}${seen>=3?` (${chance}%)`:""}${danger?" · 즉사 위험":""}`,danger,v:{actor,k,chance,base,stat,danger}};
     });
     const cue=PreviewManagement.ruinsCue(a,G);
-    const choice=await modal(esc(a.n),`<p>${esc(a.look)}</p>${cue?`<p>징후 · ${esc(cue)}</p>`:""}<p>${a.noFight?"실수 허용":"광폭 카운터"} <b>${G.ctr}</b> · 기분 ${G.mood}</p>`,[...options,{t:"철수",v:false}]);
+    const warnings=[...new Set(options.filter(option=>option.danger).map(({v})=>`${esc(v.actor.name)} — ${esc(v.danger)}`))];
+    const choice=await modal(esc(a.n),`<p>${esc(a.look)}</p>${cue?`<p>징후 · ${esc(cue)}</p>`:""}<p>${a.noFight?"실수 허용":"광폭 카운터"} <b>${G.ctr}</b> · 기분 ${G.mood}</p>${warnings.map(abnoFatalWarning).join("")}`,[...options,{t:"철수",v:false}]);
     if(!choice)return {win:false,battle:[],worked:true};
     const {actor:f,k,chance,base,stat}=choice, ratio=stat/Math.max(1,foe.req);
     const level=WORK_LEVEL.find(l=>WORK_PCT[l]<=base)||"나쁨";
-    if(f.ab?.feast&&S.day<=f.ab.feast){
-      await abnoLose(f,"사망","요정이 붙어 있는 채 다른 환상체 작업에 나섰다");
-      if(!S||S.over)return {win:false,battle:[],worked:true};
-      team.splice(team.indexOf(f),1);
-      continue;
-    }
-    if(f.ab?.giftMark&&a.id!=="ruin-laetitia"){
-      await abnoLose(f,"사망","래티씨아의 선물을 지닌 채 다른 환상체 작업에 나섰다");
+    if(choice.danger){
+      if(!await confirmAbnoDanger(`${esc(f.name)} — ${esc(choice.danger)}`))continue;
+      await abnoLose(f,"사망","환상체가 남긴 위험 상태를 지닌 채 다른 환상체를 관리했다");
       if(!S||S.over)return {win:false,battle:[],worked:true};
       team.splice(team.indexOf(f),1);
       continue;
@@ -19552,8 +19581,8 @@ function render(){
     const statSummary = f.isLeader ? "" : `<span class="fx-stat-summary">${stats.map(([label,value])=>`<span>${label} <strong>${value}</strong></span>`).join("")}</span>`;
     const headerTag = f.isLeader ? "div" : "summary";
     const cardStart = f.isLeader ? '<div class="fx">' : `<details class="fx fx-companion" data-fixer="${esc(String(f.id))}"${openedFixers.has(String(f.id)) ? " open" : ""}>`;
-    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${bloodOriginTag(f)}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
-      ${f.gear && needsRepair(f.gear.weapon) ? `<div class="title need-fix-tag" title="${esc(f.gear.weapon.name)} — 내구도 ${f.gear.weapon.dur}/${f.gear.weapon.durMax}. [관리]에서 고칠 수 있다">${f.gear.weapon.durMax<=1 ? "무기 부서짐" : "무기 수리 필요"}</div>` : ""}${colorBtn(f)}${omenTag(f)}${f.ego?`<div class="title">${esc(egoLabel(f.ego))}</div>`:""}${abnoTags(f)}${f.shin?`<div class="title">${esc(shinLabel(f.shin.name ? f.shin : {name:givenName(f.name)}))}</div>`:""}${f.distEye?`<div class="title" style="color:#c9b0ff" title="${esc(distEyeText)}">뒤틀림을 보는 눈</div>`:""}${distExp(f)?`<div class="title muted">뒤틀림 경험 — ${distExp(f).n}(처치 ${f.dk})</div>`:""}${needsRepair(f.gear.weapon)?`<div class="title" style="color:#e7a07c">무기 수리 필요 — 맨손으로 나선다</div>`:""}${f.addict?`<div class="title" style="color:#ff8a7a">엔케팔린 중독 — 회복량 절반</div>`:""}${accFx(f,"rewind")?`<button class="hana-btn" data-rewind="${f.id}" ${f.rw && f.rw.length ? "" : "disabled"}>시간 되돌림 장치 사용</button>`:""}
+    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${bloodOriginTag(f)}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}${abnoTags(f)}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
+      ${f.gear && needsRepair(f.gear.weapon) ? `<div class="title need-fix-tag" title="${esc(f.gear.weapon.name)} — 내구도 ${f.gear.weapon.dur}/${f.gear.weapon.durMax}. [관리]에서 고칠 수 있다">${f.gear.weapon.durMax<=1 ? "무기 부서짐" : "무기 수리 필요"}</div>` : ""}${colorBtn(f)}${omenTag(f)}${f.ego?`<div class="title">${esc(egoLabel(f.ego))}</div>`:""}${f.shin?`<div class="title">${esc(shinLabel(f.shin.name ? f.shin : {name:givenName(f.name)}))}</div>`:""}${f.distEye?`<div class="title" style="color:#c9b0ff" title="${esc(distEyeText)}">뒤틀림을 보는 눈</div>`:""}${distExp(f)?`<div class="title muted">뒤틀림 경험 — ${distExp(f).n}(처치 ${f.dk})</div>`:""}${needsRepair(f.gear.weapon)?`<div class="title" style="color:#e7a07c">무기 수리 필요 — 맨손으로 나선다</div>`:""}${f.addict?`<div class="title" style="color:#ff8a7a">엔케팔린 중독 — 회복량 절반</div>`:""}${accFx(f,"rewind")?`<button class="hana-btn" data-rewind="${f.id}" ${f.rw && f.rw.length ? "" : "disabled"}>시간 되돌림 장치 사용</button>`:""}
       <div style="font-size:12px">체력 ${f.hp}/${f.hpMax}<span class="lv ${lh[1]}">${lh[0]}</span></div>${bar(f.hp,f.hpMax,hc[lh[1]]==="#8a8a8a"?"#7fb069":hc[lh[1]])}
       <div style="font-size:12px">정신력 ${f.mp}/${f.mpMax}<span class="lv ${lm[1]}">${lm[0]}</span></div>${bar(f.mp,f.mpMax,hc[lm[1]]==="#8a8a8a"?"#6aa0c9":hc[lm[1]])}
       ${!f.isLeader?`<div style="font-size:12px">신뢰 ${fixerTrust(f)}/100</div>${bar(fixerTrust(f),100,fixerTrust(f)>=70?"#7fb069":fixerTrust(f)>=35?"#d8b24a":"#c94a4a")}`:""}

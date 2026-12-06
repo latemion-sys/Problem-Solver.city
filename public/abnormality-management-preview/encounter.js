@@ -169,7 +169,7 @@ function observeAbnormality(ctx){
     }
     function lethalWork(k,f=workerFor(k)){
       if(!f || benched(f) || blessedF(f) || a.pref[k]==="불가")return false;
-      if((k==="tec" && flameOf(f)) || (a.id!=="fairy" && f.ab?.feast && S.day<=f.ab.feast) || f.ab?.giftMark)return true;
+      if(abnoWorkDanger(f,S.day,a.id,k))return true;
       if(!revised)return false;
       const work={id:a.id,f,k,prev:G.last,req:q.req,stat:key=>power(f,[key])};
       if(PreviewManagement.fatalWork({...work,passed:false}) || PreviewManagement.fatalWork({...work,passed:true}))return true;
@@ -191,7 +191,7 @@ function observeAbnormality(ctx){
       if(a.rule==="watch"){ const f = workerFor("wil"); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}${lethalWork("wil",f)?abnoFatalWarning():""}</small></button></div>`; return; }
       const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","틀리면 모두가 갚는다","최고가 아니면 졸작이다","누군가 엿듣는다 — 반응이 보이지 않는다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
       m.ctrl.innerHTML = chips + ntc + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
-        const lc = WORK_COLOR[lv] || "#8a8490", warn = w.k==="tec" && flameOf(f) ? `<br><b style="color:#ff8a7a">용기의 불꽃을 지닌 이 — 재주 행동을 하면 목이 떨어진다</b>` : blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : lethalWork(w.k,f) ? abnoFatalWarning() : "";
+        const lc = WORK_COLOR[lv] || "#8a8490", warn = blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : lethalWork(w.k,f) ? abnoFatalWarning(esc(abnoWorkDanger(f,S.day,a.id,w.k))||undefined) : "";
         return `<button data-w="${w.k}"><b>${w.n} 행동</b><small>${w.d}<br>${esc(f.name)} · ${ATTR_NAME[w.k]} ${power(f,[w.k])} · <span style="color:${lc}">반응 ${lv}</span>${know(3) ? ` · 성공 ${Math.round(prefP(w.k, f, lv)*100)}%` : ""}${warn}</small></button>`; }).join("")}${mb}${merc}</div>`;
     }
     function mercList(){ const cand = (S.requests||[]).filter(r=>r.id!==q.id && r.kind==="일반" && r.attrs[0]==="str" && r.boss!=="forgotten" && forgottenAllowed(r));
@@ -244,7 +244,8 @@ function observeAbnormality(ctx){
     function previewWork(k){
       if(G.done||G.fighting||G.breaching)return;
       const f=workerFor(k);if(!f||benched(f)||blessedF(f)||a.pref[k]==="불가")return;
-      if(a.id!=="fairy"&&f.ab?.feast&&S.day<=f.ab.feast||f.ab?.giftMark){
+      const markDanger=abnoWorkDanger(f,S.day,a.id,null);
+      if(markDanger){
         if(!killWorker(f,"표식을 지닌 채 다른 환상체 작업에 나섰다"))menu();
         return;
       }
@@ -517,7 +518,23 @@ function observeAbnormality(ctx){
         }
       });
     }
-    m.ctrl.addEventListener("click", e=>{ const dr = e.target.closest("button[data-dr]"); if(dr && G.drink){ drink(dr.dataset.dr==="1"); return; }
+    let confirmingDanger=false;
+    m.ctrl.addEventListener("click", async e=>{
+      const choice=e.target.closest("button");
+      if(!choice||confirmingDanger||choice.disabled)return;
+      const warning=choice.querySelector(".abno-fatal-warning");
+      if(warning){
+        const {w,watch,pmChoice}=choice.dataset;
+        const k=w||(watch?"wil":pmChoice);
+        const f=WORKS.some(work=>work.k===k)?workerFor(k):null;
+        const danger=f&&abnoWorkDanger(f,S.day,a.id,k);
+        confirmingDanger=true;
+        try {
+          const message=danger?`${esc(f.name)} — ${esc(danger)}`:esc(warning.textContent);
+          if(!await confirmAbnoDanger(message)||!choice.isConnected||G.done)return;
+        } finally { confirmingDanger=false; }
+      }
+      const dr = e.target.closest("button[data-dr]"); if(dr && G.drink){ drink(dr.dataset.dr==="1"); return; }
       if(e.target.closest("button[data-aleph-retreat]")){ retreatAleph(); return; }
       const of = e.target.closest("button[data-of]"); if(of && G.offerFn){ const fn = G.offerFn; G.offerFn = null; fn(of.dataset.of); return; }
       const sd = e.target.closest("button[data-sd]"); if(sd && G.soda){ drinkSoda(sd.dataset.sd==="1"); return; }
@@ -530,7 +547,7 @@ function observeAbnormality(ctx){
       if(G.done||G.fighting||G.breaching) return;
       end({win:false, score:0, retreat:true, mpLoss:G.mpLoss, dead:G.dead}, "현장에서 철수했다. 입은 피해는 남고 보수는 받지 않는다.");
     }
-    m.quit.onclick = ()=>{ if(aleph) return retreatAleph(); if(G.done||G.fighting||G.breaching||G.lake) return; G.done = true; cancelAnimationFrame(raf); m.close(); resolve({win:false, score:0, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin, fxOut:G.out}); };
+    m.quit.onclick = ()=>{ if(confirmingDanger)return; if(aleph) return retreatAleph(); if(G.done||G.fighting||G.breaching||G.lake) return; G.done = true; cancelAnimationFrame(raf); m.close(); resolve({win:false, score:0, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin, fxOut:G.out}); };
     const lead = a.risk==="ALEPH" ? 5300 : 0; if(lead) alephIntro(shown);
     if(a.id==="littlered")for(const f of ctx.team)(f.ab||={}).metRedRidingHood=S.day;
     let intro = abnoMeetFx(a, ctx.team, G);

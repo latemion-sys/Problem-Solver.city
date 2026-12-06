@@ -375,3 +375,46 @@ const PreviewManagement=(()=>{
 function abnoFatalWarning(text="이 선택을 잘못 고르면 누군가가 죽거나 사라질 수도 있다."){
   return `<b class="abno-fatal-warning" style="display:block;color:#ff6b6b;margin-top:4px">${text}</b>`;
 }
+
+/* Persistent effects belong to the fixer. Encounter counters stay with their encounter. */
+function abnoFixerConditions(f, day, fixers=[]){
+  const a=f.ab||{}, rows=[];
+  const add=(name,detail,fatal=false)=>rows.push({name,detail,fatal});
+  if(a.feast && day<=a.feast) add("요정의 축제", "축제가 끝나기 전에 다른 환상체를 관리하면 즉사한다.", true);
+  if(a.giftMark) add("래티씨아의 선물", "선물을 지닌 채 다른 환상체를 관리하면 즉사한다. 래티씨아에게 재주 행동을 성공하면 제거할 수 있다.", true);
+  if(a.flame?.lv){
+    add(`${["푸른","주황","붉은"][a.flame.lv-1]} 용기의 불꽃`, "일반 환상체 관리에서 재주 행동을 하면 즉사한다."+(a.flame.lv>=2?" 밤마다 체력도 잃는다.":""), true);
+  }
+  if(a.cat) add("고양이의 주인", "밤마다 정신력을 회복하지만, 고양이가 떠나면 받은 만큼 정신력을 잃는다.");
+  if(a.catDebt) add("고양이가 남긴 빚", `다음 의뢰 정산 때 정신력 -${a.catDebt}.`);
+  if(a.catSplit?.days>0) add("고양이가 남긴 울음", `앞으로 ${a.catSplit.days}밤에 걸쳐 정신력 -${a.catSplit.left}.`);
+  if(a.mark && day<=a.mark.until) add("고해의 표식", a.mark.sin?"오늘 밤 해골이 고해를 요구한다. 외면하면 정신력을 잃는다.":"표식이 있는 동안 사살하면 그날 밤 해골이 고해를 요구한다.");
+  if(a.fairy && day<=a.fairy) add("요정의 보살핌", "밤마다 체력이 회복된다.");
+  if(a.echo && day<=a.echo) add("머릿속 울림", "밤마다 정신력을 잃는다.");
+  if(a.scorch && day<=a.scorch) add("그을림", "밤마다 체력을 잃는다.");
+  if(a.bless && day<=a.bless.until) add("기사의 축복", "받는 피해가 줄어들지만 일반 환상체 관리 행동을 할 수 없다. 쓰러지면 절망의 기사가 나타난다.");
+  if(a.prick) add(a.prick.n>0?"가시의 쾌감":"가시의 금단", a.prick.n>0?`정신력이 ${a.prick.n}밤 동안 회복된다. 그 뒤 금단으로 정신력을 잃는다.`:"오늘 밤 금단으로 정신력을 잃는다.");
+  if(a.solitude?.n>0) add("고독", `앞으로 ${a.solitude.n}밤 동안 정신력을 잃는다.`);
+  if(a.coatOff && day<=a.coatOff) add("외투를 벗음", "장비한 방어구의 효과를 받지 못한다.");
+  if(a.seed?.n>0) add(`몸속의 씨앗 (${a.seed.n}밤)`, "밤마다 체력을 잃는다. 씨앗이 싹트면 사무소 근처에 기생 사과가 열린다.");
+  if(a.erl && day<=a.erl) add("마왕의 부름", "밤마다 정신력을 잃는다.");
+  if(a.kin && day<=a.kin) add("피를 나눈 자식", "밤마다 체력을 회복하고 정신력을 잃는다.");
+  if(a.jade?.n>0) add("푸른 옥", "단꿈을 꾸는 동안 정신력이 회복된다. 옥이 사라지는 밤에 정신력을 잃는다.");
+  const mate=a.wing && day<=a.wing.until && fixers.find(x=>x.id===a.wing.mate);
+  if(mate) add(`비익조의 짝: ${mate.name}`, "짝 중 한 사람만 그날 출동하면 둘 다 밤에 정신력을 잃는다.");
+  return rows;
+}
+
+function abnoWorkDanger(f, day, id, kind, ruins=false){
+  const a=f.ab||{};
+  if(a.feast && day<=a.feast && id!=="fairy") return "요정의 축제가 남아 있다. 다른 환상체를 관리하면 즉사한다.";
+  if(a.giftMark && id!=="ruin-laetitia") return "래티씨아의 선물을 지니고 있다. 다른 환상체를 관리하면 즉사한다.";
+  if(!ruins && kind==="tec" && a.flame?.lv) return "용기의 불꽃을 지닌 채 재주 행동을 하면 즉사한다.";
+  return "";
+}
+
+function confirmAbnoDanger(message){
+  return modal("환상체 위험 경고", abnoFatalWarning(message), [
+    {t:"취소",v:false,primary:true},{t:"위험을 감수한다",v:true,danger:true},
+  ], undefined, root=>root.classList.add("abno-danger-modal"));
+}

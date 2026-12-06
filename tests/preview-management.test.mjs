@@ -4,7 +4,34 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const scripts=['data','engine'].map(name=>readFileSync(new URL(`../public/abnormality-management-preview/${name}.js`,import.meta.url),'utf8'));
-const {data,engine}=vm.runInNewContext(scripts.join('\n')+';({data:PreviewAbnoData,engine:PreviewManagement})');
+const {data,engine,abnoFixerConditions,abnoWorkDanger}=vm.runInNewContext(
+  scripts.join('\n')+';({data:PreviewAbnoData,engine:PreviewManagement,abnoFixerConditions,abnoWorkDanger})'
+);
+
+test('해결사 카드에는 즉사 표식과 남은 피해가 표시되고 만료된 상태는 숨긴다',()=>{
+  const fixer={ab:{feast:9,giftMark:true,flame:{lv:2},catDebt:20,catSplit:{left:9,days:2},echo:8,wing:{mate:2,until:10}}};
+  const rows=Array.from(abnoFixerConditions(fixer,9,[{id:2,name:"유나"}]));
+  assert.deepEqual(rows.filter(row=>row.fatal).map(row=>row.name),["요정의 축제","래티씨아의 선물","주황 용기의 불꽃"]);
+  assert.ok(rows.some(row=>row.name==="고양이가 남긴 빚"&&row.detail.includes("20")));
+  assert.ok(rows.some(row=>row.name==="고양이가 남긴 울음"&&row.detail.includes("2밤")));
+  assert.ok(rows.some(row=>row.name==="비익조의 짝: 유나"));
+  assert.ok(!rows.some(row=>row.name==="머릿속 울림"));
+});
+
+test('추가 즉사 경고는 작업과 표식이 실제 발동 조건을 만족할 때만 반환한다',()=>{
+  const feast={ab:{feast:4}};
+  assert.match(abnoWorkDanger(feast,4,"apple","wil"),/요정의 축제/);
+  assert.equal(abnoWorkDanger(feast,5,"apple","wil"),"");
+  assert.equal(abnoWorkDanger(feast,4,"fairy","wil"),"");
+  assert.match(abnoWorkDanger(feast,4,"ruin-icequeen","wil",true),/요정의 축제/);
+  const gift={ab:{giftMark:true}};
+  assert.match(abnoWorkDanger(gift,4,"ruin-icequeen","tec",true),/래티씨아/);
+  assert.equal(abnoWorkDanger(gift,4,"ruin-laetitia","tec",true),"");
+  const flame={ab:{flame:{lv:1}}};
+  assert.match(abnoWorkDanger(flame,4,"apple","tec"),/용기의 불꽃/);
+  assert.equal(abnoWorkDanger(flame,4,"apple","str"),"");
+  assert.equal(abnoWorkDanger(flame,4,"ruin-icequeen","tec",true),"");
+});
 
 function trial(id,k){
   const worker={id:1,grade:7,hp:100,mp:100,hpMax:100,mpMax:100};
