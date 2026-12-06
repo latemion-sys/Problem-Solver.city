@@ -38,6 +38,7 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .badge.threat{font-weight:700}
 .chip.march{border-color:#a8703e;color:#e8b07a;border-style:dashed}
 .fx .ctitle{font-weight:700;font-size:12px;letter-spacing:.02em}
+.fx .n .blood-origin-tag,.kv .blood-origin-tag{color:#ff4d60;font-size:12px;font-weight:700;white-space:nowrap}
 .hana-btn{width:100%;margin:4px 0 2px;font-size:12px}
 .relic-name{background:linear-gradient(100deg,#8a6a2a 0%,#f2d27a 22%,#fff6d8 30%,#d8b45a 40%,#7fd8c8 55%,#f2d27a 70%,#8a6a2a 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:relicShine 4s linear infinite;font-weight:800}
 @keyframes relicShine{from{background-position:0% 0}to{background-position:250% 0}}
@@ -1684,6 +1685,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=lethal-warning-1"></script>
 <script src="/cloud-save.js"></script>
+<script src="/achievement-storage.js?rev=1"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
@@ -2872,6 +2874,10 @@ function founderStats(values){
   const remaining=values.slice();
   return Object.fromEntries(ATTRS.map(attr=>[attr,remaining.splice(rnd(0,remaining.length-1),1)[0]]));
 }
+function bloodOriginTag(f){
+  return f.isLeader && f.bloodOrigin==="가문없는 떠돌이 혈귀" ? ' <span class="blood-origin-tag">가문없는 혈귀</span>' : "";
+}
+
 function newGame(leaderName, officeName, partnerName, lead){
   S = { v:VERSION, day:1, money:20000, debt:START_DEBT, scars:0, officeName, officeGrade:8,
         runKey:`사무소-${Date.now()}-${Math.random().toString(36).slice(2,9)}`, runIndex:(ltLoad().n.runs||0)+1, formerFixers:[],
@@ -12910,7 +12916,7 @@ async function openManage(){
     <div class="item" style="margin:12px 0;display:block"><b>외형</b><p class="d" style="line-height:1.6">${esc(previewExpansion.appearance(f))}</p>${f.grade===0&&!egoOccupies(f,"armor")?`<button style="margin-top:8px" data-forgego="1">고유 방어구 제작</button>`:""}</div>
     <div class="kv">
       ${f.isLeader?`<span>성별</span><b>${esc(genderText(f))}</b>`:f.originBody?`<span>신체 특성</span><b>전신 의체 출신 · 정신력 피해 -1 · 체력 피해 +1</b>`:""}
-      <span>이름</span><b>${esc(f.name)} ${f.isLeader?"(대표)":""} ${f.renamed ? `<small class="muted">(이름은 정해졌다)</small>` : `<button data-rename="1" style="padding:2px 8px" title="이름은 한 번만 바꿀 수 있다">이름 정하기 (1회)</button>`}</b>
+      <span>이름</span><b>${esc(f.name)}${bloodOriginTag(f)} ${f.isLeader?"(대표)":""} ${f.renamed ? `<small class="muted">(이름은 정해졌다)</small>` : `<button data-rename="1" style="padding:2px 8px" title="이름은 한 번만 바꿀 수 있다">이름 정하기 (1회)</button>`}</b>
       <span>등급</span><b>${gName(f.grade)}${f.title?" · "+esc(f.title):""}</b>
       <span>성격</span><b>${f.personality}</b>
       ${(()=>{const p=previewExpansion.profile(f);return `<span>나이(설정)</span><b>${p.age}세</b><span>강점</span><b>${esc(p.talent)}</b>${!f.isLeader?`<span>이전 생활</span><b>${esc(p.past)}</b><span>개인 목표</span><b>${esc(p.goal)}</b>`:""}`;})()}
@@ -13766,8 +13772,7 @@ async function openRecords(){
         if(!await confirmBox("저장 파일 불러오기",`<b>${esc(restored.officeName)}</b> · ${restored.day}일차로 현재 사무소를 교체하시겠습니까?`))return;
         S=restored;
         if(obj.format==="problem-solver-backup"){
-          if(obj.achievements&&typeof obj.achievements==="object"){ACH_LT=obj.achievements;ltSave();}
-          if(obj.unlocked&&typeof obj.unlocked==="object")achSave(obj.unlocked);
+          restoreAchievementBackup(obj);
           if(obj.codex&&typeof obj.codex==="object")codexSave(obj.codex);
           if(obj.city&&typeof obj.city==="object"){try{localStorage.setItem(CITY_KEY,JSON.stringify(obj.city));}catch(_){}}
         }
@@ -19547,7 +19552,7 @@ function render(){
     const statSummary = f.isLeader ? "" : `<span class="fx-stat-summary">${stats.map(([label,value])=>`<span>${label} <strong>${value}</strong></span>`).join("")}</span>`;
     const headerTag = f.isLeader ? "div" : "summary";
     const cardStart = f.isLeader ? '<div class="fx">' : `<details class="fx fx-companion" data-fixer="${esc(String(f.id))}"${openedFixers.has(String(f.id)) ? " open" : ""}>`;
-    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
+    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${bloodOriginTag(f)}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
       ${f.gear && needsRepair(f.gear.weapon) ? `<div class="title need-fix-tag" title="${esc(f.gear.weapon.name)} — 내구도 ${f.gear.weapon.dur}/${f.gear.weapon.durMax}. [관리]에서 고칠 수 있다">${f.gear.weapon.durMax<=1 ? "무기 부서짐" : "무기 수리 필요"}</div>` : ""}${colorBtn(f)}${omenTag(f)}${f.ego?`<div class="title">${esc(egoLabel(f.ego))}</div>`:""}${abnoTags(f)}${f.shin?`<div class="title">${esc(shinLabel(f.shin.name ? f.shin : {name:givenName(f.name)}))}</div>`:""}${f.distEye?`<div class="title" style="color:#c9b0ff" title="${esc(distEyeText)}">뒤틀림을 보는 눈</div>`:""}${distExp(f)?`<div class="title muted">뒤틀림 경험 — ${distExp(f).n}(처치 ${f.dk})</div>`:""}${needsRepair(f.gear.weapon)?`<div class="title" style="color:#e7a07c">무기 수리 필요 — 맨손으로 나선다</div>`:""}${f.addict?`<div class="title" style="color:#ff8a7a">엔케팔린 중독 — 회복량 절반</div>`:""}${accFx(f,"rewind")?`<button class="hana-btn" data-rewind="${f.id}" ${f.rw && f.rw.length ? "" : "disabled"}>시간 되돌림 장치 사용</button>`:""}
       <div style="font-size:12px">체력 ${f.hp}/${f.hpMax}<span class="lv ${lh[1]}">${lh[0]}</span></div>${bar(f.hp,f.hpMax,hc[lh[1]]==="#8a8a8a"?"#7fb069":hc[lh[1]])}
       <div style="font-size:12px">정신력 ${f.mp}/${f.mpMax}<span class="lv ${lm[1]}">${lm[0]}</span></div>${bar(f.mp,f.mpMax,hc[lm[1]]==="#8a8a8a"?"#6aa0c9":hc[lm[1]])}
@@ -19693,10 +19698,10 @@ function buildShell(){
    달성 기록과 누적 기록은 게임을 새로 시작해도 이 브라우저에 남는다. */
 const ACH_TIER = {일반:"#b8bcc4", 드묾:"#7fd18b", 희귀:"#6aa8ff", 영웅:"#c58bff", 전설:"#ffb347", 신화:"#ff6a7a", 유일:"#ffe27a"};
 const ACH_CAT = ["사무소 · 의뢰", "해결사 · 공방", "환상체 · 도감 · 기프트", "기타"];
-const ACH_LT_KEY = "problem-solver-ach-lt-v1-preview";
+const ACH_ARCHIVE = achievementStorage.open(() => localStorage, true);
 let ACH_LT = null;
-function ltLoad(){ if(ACH_LT) return ACH_LT; if(FXTEST){ ACH_LT={n:{},set:{}}; return ACH_LT; } try{ ACH_LT = JSON.parse(localStorage.getItem(ACH_LT_KEY)) || {}; }catch(_){ ACH_LT = {}; } ACH_LT.n = ACH_LT.n || {}; ACH_LT.set = ACH_LT.set || {}; return ACH_LT; }
-function ltSave(){ if(FXTEST) return; try{ localStorage.setItem(ACH_LT_KEY, JSON.stringify(ACH_LT)); }catch(_){} }
+function ltLoad(){ if(ACH_LT) return ACH_LT; if(FXTEST){ ACH_LT={n:{},set:{}}; return ACH_LT; } ACH_LT = ACH_ARCHIVE.load("progress"); ACH_LT.n = ACH_LT.n || {}; ACH_LT.set = ACH_LT.set || {}; return ACH_LT; }
+function ltSave(){ if(FXTEST) return; ACH_ARCHIVE.save("progress", ACH_LT); }
 // 누적(이 브라우저) + 이번 게임 기록을 함께 올린다
 function ac(k, n=1){ const L = ltLoad(); L.n[k] = (L.n[k]||0) + n; if(S){ S.st = S.st || {}; S.st[k] = (S.st[k]||0) + n; } ltSave(); }
 function acMax(k, v){ const L = ltLoad(); if(v > (L.n[k]||0)){ L.n[k] = v; ltSave(); } if(S){ S.st = S.st || {}; if(v > (S.st[k]||0)) S.st[k] = v; } }
@@ -19874,7 +19879,7 @@ const ACH_RAW = [
 [3,"신화","백육십 개의 기록","업적을 160개 이룬다.", X=>X.achN>=160],
 [3,"신화","천오백 일","모두 합쳐 1,500일을 보낸다.", X=>X.L.days>=1500],
 [3,"유일","도시의 이야기","다른 업적을 모두 이룬다.", X=>X.achN>=ACHIEVEMENTS.length-1],
-// ── 추가(뒤에 붙인다: 업적 id가 순서로 매겨지므로 기존 순서를 지킨다)
+// ── 추가 업적
 [0,"일반","뒷골목 청소","뒷골목 조직 의뢰를 처음 해낸다.", X=>X.L.synd>=1],
 [0,"일반","현장의 변수","의뢰 현장에서 뜻밖의 일을 처음 겪는다.", X=>X.L.field>=1],
 [3,"일반","골목의 얼굴들","도시 일람에 조직 3곳이 오른다.", X=>X.citySeen>=3],
@@ -19894,7 +19899,7 @@ const ACH_RAW = [
 [3,"신화","도시를 다 아는 사람","도시 일람을 빈칸 없이 채우고, 특수 엔딩을 모두 본다.", X=>X.cityLore>=SYNDICATES.length && X.cityFix>=CITY_FIXERS.length && X.specialEnd>=ACH_ENDINGS.length-1],
 ];
 const ACH_ENDINGS = ["다음 손님","둥지로","물려준 열쇠","빈 책상","마지막 손님","소문이 된 색","공방의 도면","지령","협회 직속 사무소",FORGOTTEN_END];
-// V.a1.2.6.3 확장 업적: 기존 업적 고유 ID를 보존하기 위해 맨 뒤에 덧붙인다.
+// V.a1.2.6.3 확장 업적
 ACH_RAW.push(
 [0,"일반","제때 온 주급","고용 해결사에게 주급을 한 번 전액 지급한다.",X=>X.L.wagePaid>=1],
 [0,"드묾","밀려 버린 봉급","주급을 지급하지 못한다.",X=>X.L.wageLate>=1],
@@ -19939,11 +19944,19 @@ const LAKE_ACH = [
 ACH_RAW.push(...LAKE_ACH,[2,"유일","콜 미 이스마엘","대호수 관련 업적을 모두 달성한다.",X=>LAKE_ACH.every(a=>a[4](X))]);
 
 ACH_RAW.push(...bfAchievements());
-const ACHIEVEMENTS = ACH_RAW.map((r,i)=>({id:"a"+r[0]+"_"+i, cat:r[0], tier:r[1], name:r[2], desc:r[3], test:r[4], progress:r[5], hidden: r[1]==="유일"}));
-const ACH_KEY = "problem-solver-achievements-v1-preview";
+const ACHIEVEMENTS = ACH_RAW.map(r=>({id:achievementStorage.idFor(r), cat:r[0], tier:r[1], name:r[2], desc:r[3], test:r[4], progress:r[5], hidden: r[1]==="유일"}));
 let ACH_TEST=null;
-function achLoad(){ if(FXTEST) return ACH_TEST||(ACH_TEST={}); try{ return JSON.parse(localStorage.getItem(ACH_KEY))||{}; }catch(_){ return {}; } }
-function achSave(d){ if(FXTEST){ ACH_TEST=d; return; } try{ localStorage.setItem(ACH_KEY, JSON.stringify(d)); }catch(_){} }
+function achLoad(){ if(FXTEST) return ACH_TEST||(ACH_TEST={}); return ACH_ARCHIVE.load("unlocks"); }
+function achSave(d){ if(FXTEST){ ACH_TEST=d; return; } ACH_ARCHIVE.save("unlocks", d); }
+function restoreAchievementBackup(backup){
+  if(backup.achievements && typeof backup.achievements==="object"){
+    ACH_LT = achievementStorage.mergeProgress(ltLoad(), backup.achievements);
+    ltSave();
+  }
+  if(backup.unlocked && typeof backup.unlocked==="object"){
+    achSave(achievementStorage.mergeUnlocks(achLoad(), backup.unlocked));
+  }
+}
 function unlockAch(id){
   const d = achLoad(); if(d[id]) return;
   const a = ACHIEVEMENTS.find(x=>x.id===id); if(!a) return;
@@ -20165,8 +20178,7 @@ function renderStart(){
       const obj=JSON.parse(await file.text()), d=obj&&obj.format==="problem-solver-backup"?obj.game:obj;
       S=prepareSavedGame(d);
       if(obj.format==="problem-solver-backup"){
-        if(obj.achievements&&typeof obj.achievements==="object"){ ACH_LT=obj.achievements;ltSave(); }
-        if(obj.unlocked&&typeof obj.unlocked==="object")achSave(obj.unlocked);
+        restoreAchievementBackup(obj);
         if(obj.codex&&typeof obj.codex==="object")codexSave(obj.codex);
         if(obj.city&&typeof obj.city==="object")citySave(obj.city);
       }
