@@ -40,6 +40,31 @@ function trial(id,k){
   return {id,G,f:worker,k,prev:null,day:1,team:[worker,partner],sign:true,passed:true,repeat:false,req:100,stat:()=>100,armored:false,level:'보통',gain:14};
 }
 
+test('벽을 보는 여인은 재주 연속 행동에서만 비명을 지르고, 담당자 교대는 연속을 끊지 않는다',()=>{
+  const c={...trial('wall','tec'),stat:()=>1};
+  assert.equal(engine.step(c).valid,true);
+  assert.equal(c.G.ctr,c.G.max);
+  assert.equal(c.f.mp,100);
+  assert.equal(engine.step({...c,k:'agi',passed:false}).valid,false);
+  assert.equal(c.G.ctr,c.G.max);
+  assert.equal(c.f.mp,100);
+  assert.equal(engine.step(c).valid,true);
+  const next=engine.step({...c,f:c.team[1],repeat:true,passed:false,sign:false});
+  assert.equal(next.wallScream,true);
+  assert.equal(next.valid,false);
+  assert.equal(c.G.ctr,0);
+});
+
+test('차원굴절변이체는 민첩·재주 세 번 성공으로 네 번째 작업 전에 통제된다',()=>{
+  const c=trial('ruin-refraction','agi');
+  for(const k of ['tec','agi','tec']){
+    assert.equal(engine.step({...c,k}).valid,true);
+    c.G.turn++;
+  }
+  assert.equal(c.G.mood,100);
+  assert.equal(c.G.ctr,c.G.max);
+});
+
 test('74종은 작업 종류와 성공·실패 및 징후 상태를 모두 판정한다',()=>{
   assert.equal(Object.keys(data).length,74);
   assert.deepEqual(Object.keys(engine.rules).sort(),Object.keys(data).sort());

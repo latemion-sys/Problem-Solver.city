@@ -5,7 +5,7 @@ const PreviewManagement=(()=>{
  onesin:{cue:"해골이 고개를 숙인다.",ok:c=>["tec","wil"].includes(c.k),mp:3,need:3},
  donttouch:{cue:"버튼이 빛나며 도움 요청 문구가 떠오른다.",ok:c=>c.k==="wil",mp:10,need:2},
  oldlady:{cue:"노파가 이야기를 멈춘다.",ok:c=>(c.prev==null||c.prev===c.f.id)&&(!c.sign||c.k==="tec"),mp:8},
- wall:{cue:"등 뒤에서 이름을 부르는 소리가 난다.",ok:c=>["str","wil"].includes(c.k)&&c.stat("tec")>=c.req*.5,mp:10},
+ wall:{cue:"벽 너머로 흐느낌이 들린다.",ok:c=>c.k!=="tec"||!c.repeat},
  spiderbud:{cue:"바닥의 새끼 거미들이 몰려든다.",ok:c=>c.k!=="agi"&&c.stat("tec")>=c.req*.5&&(!c.sign||["str","tec"].includes(c.k)),hp:10},
  headlessmantis:{cue:"사마귀가 낫다리를 높이 든다.",ok:c=>["agi","tec"].includes(c.k),hp:15},
  carousel:{cue:"목마가 흔들리며 가시가 바깥쪽으로 향한다.",ok:c=>c.k!=="agi"&&(!c.sign||c.k==="wil"||c.k==="str"&&c.armored),hp:10},
@@ -279,6 +279,9 @@ const PreviewManagement=(()=>{
      case "ruin-queenbee":
        if(!valid)G.spores[f.id]=Math.min(2,(G.spores[f.id]||0)+1);
        break;
+     case "ruin-refraction":
+       if(valid)out.finish=(G.successes||0)>=2;
+       break;
      case "ruin-badwolf":
        if(!valid){if(!G.swallowed.includes(f.id))G.swallowed.push(f.id);}
        else if(k==="str")G.swallowed.length=0;
@@ -320,15 +323,16 @@ const PreviewManagement=(()=>{
  let valid=Boolean(passed&&r.ok(c)),force=false;
  const fatal=fatalWork(c);
  const out={finish:false,extraFailure:false,bonusGain:0};
- if(id==="wall"&&c.stat("tec")<c.req*.5){f.mp=0;valid=false;}
+ const wallScream=id==="wall"&&k==="tec"&&c.repeat;
  if(id==="stitchbear"&&G.repair==null)G.repair=f.id;
  if(fatal)valid=false;
  if(sign&&!valid)for(const target of r.teamDamage?team:[f])damage(target,r.hp,r.mp);
  if(id==="headlessmantis"&&["str","wil"].includes(k))damage(f,40,0);
  if(id==="carousel"&&!c.protectedByArmor)damage(f,5,0);
  applyWorkState(c,valid,out);
- if(!valid||out.extraFailure)G.ctr=Math.max(0,G.ctr-1);
- else{
+ if(wallScream)G.ctr=0;
+ else if((!valid||out.extraFailure)&&id!=="wall")G.ctr=Math.max(0,G.ctr-1);
+ else if(valid){
  G.successes=(G.successes||0)+1;G.mood=Math.min(id==="apple"?105:100,G.mood+c.gain+out.bonusGain);
  if(id==="oldlady"&&prev===f.id&&k==="tec")G.ctr=Math.min(G.max,G.ctr+1);
  if(id==="onesin")heal(f,k==="wil"&&f.mp<=f.mpMax*.5?20:k==="tec"?10:0);
@@ -337,7 +341,7 @@ const PreviewManagement=(()=>{
  else if(["bari","tornmail","lantern","ruin-witchhat","ruin-labyrinthos","ruin-hiddenvortex"].includes(id))G.mood=Math.min(99,G.mood);
  if(r.need){const finish=(G.successes||0)>=r.need;G.mood=finish?100:Math.min(99,G.mood);if(finish&&id==="onesin")team.forEach(x=>heal(x,10));}
  if(id==="teddy"&&team.length===1&&valid)force=true;
- return {valid,fatal,force};
+ return {valid,fatal,force,wallScream};
  }
  function ruinsCue(a,G){
    if(a.id==="ruin-meltinglove"&&G.turn===0)return "";
@@ -345,6 +349,18 @@ const PreviewManagement=(()=>{
    if(a.id==="ruin-hiddenvortex")return phase?"물이 거꾸로 솟구친다.":"발밑의 물이 사라진다.";
    if(a.id==="ruin-typhondragon")return phase?"뱀 머리들이 울고 열기가 밀려든다.":"검은 날개가 접히고 바람이 빨려 들어간다.";
    return a.look;
+ }
+ function ruinsWorkActors(id,G,available,k,stat,req){
+   let eligible=available;
+   if(id==="ruin-smilingmountain")eligible=available.filter(f=>f.hp>=f.hpMax);
+   if(id==="ruin-meltinglove"&&G.marked!=null){
+     if(k==="tec")eligible=available.filter(f=>f.id===G.marked);
+     if(k==="wil")eligible=available.filter(f=>f.id!==G.marked);
+   }
+   if(id==="ruin-singmachine"&&(k==="tec"||k==="wil")){
+     eligible=available.filter(f=>stat(f,"str")<req*1.3&&stat(f,"tec")>=req*.6);
+   }
+   return eligible.length?eligible:available;
  }
  function ruinsFailure(a,G,team,worker){
    switch(a.id){
@@ -369,7 +385,7 @@ const PreviewManagement=(()=>{
    f.hp+=hp;f.mp+=mp;
    return {hp,mp,sleep:false};
  }
- return Object.freeze({rules,choices,damage,fatalWork,step,ruinsCue,ruinsFailure,drinkSoda});
+ return Object.freeze({rules,choices,damage,fatalWork,step,ruinsCue,ruinsWorkActors,ruinsFailure,drinkSoda});
 })();
 
 function abnoFatalWarning(text="이 선택을 잘못 고르면 누군가가 죽거나 사라질 수도 있다."){

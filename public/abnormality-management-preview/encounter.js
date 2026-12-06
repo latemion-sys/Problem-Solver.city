@@ -192,7 +192,10 @@ function observeAbnormality(ctx){
       const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","틀리면 모두가 갚는다","최고가 아니면 졸작이다","누군가 엿듣는다 — 반응이 보이지 않는다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
       m.ctrl.innerHTML = chips + ntc + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
         const lc = WORK_COLOR[lv] || "#8a8490", warn = blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : lethalWork(w.k,f) ? abnoFatalWarning(esc(abnoWorkDanger(f,S.day,a.id,w.k))||undefined) : "";
-        return `<button data-w="${w.k}"><b>${w.n} 행동</b><small>${w.d}<br>${esc(f.name)} · ${ATTR_NAME[w.k]} ${power(f,[w.k])} · <span style="color:${lc}">반응 ${lv}</span>${know(3) ? ` · 성공 ${Math.round(prefP(w.k, f, lv)*100)}%` : ""}${warn}</small></button>`; }).join("")}${mb}${merc}</div>`;
+        const wallRepeat=a.id==="wall"&&w.k==="tec"&&G.prevWork==="tec";
+        const reaction=wallRepeat?`<b style="color:#ff8a7a">재주 행동을 연달아 하면 비명이 터진다</b>`
+          : `<span style="color:${lc}">반응 ${lv}</span>${know(3)?` · 성공 ${Math.round(prefP(w.k,f,lv)*100)}%`:""}`;
+        return `<button data-w="${w.k}"><b>${w.n} 행동</b><small>${w.d}<br>${esc(f.name)} · ${ATTR_NAME[w.k]} ${power(f,[w.k])} · ${reaction}${warn}</small></button>`; }).join("")}${mb}${merc}</div>`;
     }
     function mercList(){ const cand = (S.requests||[]).filter(r=>r.id!==q.id && r.kind==="일반" && r.attrs[0]==="str" && r.boss!=="forgotten" && forgottenAllowed(r));
       if(!cand.length){ say("게시판에 맡길 만한 물리 의뢰가 없다."); return menu(); }
@@ -254,7 +257,7 @@ function observeAbnormality(ctx){
       const lv=a.pref[k],ratio=power(f,[k])/Math.max(1,q.req),passed=Math.random()<prefP(k,f,lv);
       const out=PreviewManagement.step({id:a.id,G,f,k,prev,team:ctx.team,day:S.day,level:lv,sign:!!G.sign,passed,repeat:G.prevWork===k,req:q.req,stat:key=>power(f,[key]),armored:!!aGear(f),protectedByArmor:redHP(f)>0,gain:Math.round((WORK_GAIN[lv]||0)*clamp(.55+.45*ratio,.5,1.3))});
       G.sign=null;G.prevWork=k;grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
-      say(esc(f.name)+" · "+esc(out.valid?a.like:a.dislike)+" · "+ctrName+" "+G.ctr);
+      say(esc(f.name)+" · "+esc(out.wallScream?"두 번째 재주 행동에 여인이 돌아보며 비명을 질렀다":out.valid?a.like:a.dislike)+" · "+ctrName+" "+G.ctr);
       if(out.fatal&&killWorker(f,out.fatal))return;
       for(const member of ctx.team.slice())if(member.hp===0&&killWorker(member,"환상체 관리 중 사망했다"))return;
       if(G.boots!=null&&ctx.team.length===1&&ctx.team[0].id===G.boots){
@@ -394,8 +397,6 @@ function observeAbnormality(ctx){
       if(a.fx==="knives"){ const k2 = (f.life && f.life.kill) || 0, v = abDamage(a, Math.max(1, Math.floor(f.hpMax*Math.min(0.15, 0.03 + 0.01*k2)))); f.hp = Math.max(1, f.hp - v); line += ` · 맨발로 칼날을 밟았다(체력 -${v}${k2 ? ` · 업 ${k2}` : ""})`; }
       if(a.rule==="sameWave"){ if(G.lastK===k && G.ctr > 0){ ctrDown(); line += ` · <span style="color:#ff8a7a">같은 물결을 두 번 탔다 — 날치가 물결을 읽었다, 카운터 -1</span>`; } G.lastK = k; }
       if(a.rule==="panic" && f.mp < f.mpMax*0.25 && G.ctr > 0){ ctrDown(); line += ` · <span style="color:#ff8a7a">무너지기 직전인 이를 벌하려 든다 — 카운터 -1</span>`; }
-      if(a.rule==="wallLook"){ if(k==="tec" && G.ctr > 0){ ctrDown(); line += ` · <span style="color:#ff8a7a">등 뒤로 시선이 느껴진다 — 카운터 -1</span>`; }
-        if(power(f,["tec"]) < q.req*0.5){ const v = abDamage(a, Math.floor(f.mpMax*0.3)); f.mp = Math.max(0, f.mp - v); G.mpLoss[f.id] = (G.mpLoss[f.id]||0) + v; line += ` · <b style="color:#ff8a7a">${esc(jo(f.name,"이"))} 돌아서다 그녀와 눈이 마주쳤다 — 정신력 -${v}</b>`; } }
       say(line);
       if(G.killNow){ const v = G.killNow; G.killNow = null; G.skin = {name:v.name}; say(`<b style="color:#ff8a7a">그것이 ${esc(v.name)}의 목소리로 웃었다. ${esc(jo(v.name,"은"))} 그 자리에서 숨졌고, 가죽이 없었다.</b>`);
         if(killWorker(v, "아무것도 없는 것에게 가죽을 빼앗겼다")) return; }

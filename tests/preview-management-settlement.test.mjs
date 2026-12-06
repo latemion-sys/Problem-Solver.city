@@ -114,6 +114,17 @@ test('녹아내리는 사랑: 표식·감염 누적 → 전투 제외 → 승리
   }
 });
 
+test('폐쇄 지부 자동 작업자는 능력치보다 개체별 작업 자격을 먼저 확인한다',()=>{
+  const {engine,team}=fixture('ruin-smilingmountain',[]);
+  const [a,b,c]=team;
+  a.hp=90;
+  const actors=(id,k,state={})=>Array.from(engine.ruinsWorkActors(id,state,team,k,(f,key)=>f.stats[key],100));
+  assert.deepEqual(actors('ruin-smilingmountain','str'),[b,c]);
+  assert.deepEqual(actors('ruin-meltinglove','tec',{marked:b.id}),[b]);
+  assert.deepEqual(actors('ruin-meltinglove','wil',{marked:b.id}),[a,c]);
+  assert.deepEqual(actors('ruin-singmachine','tec'),[b,c]);
+});
+
 test('약공·보통 공격으로 요구된 합에서만 상대 기본 위력이 3 낮아진다',()=>{
   const modify=vm.runInNewContext(battle+';previewAbnoClashSkill');
   const original={name:'환상체 공격',base:15,cp:4,coins:3};
