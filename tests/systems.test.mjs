@@ -512,6 +512,35 @@ test('공방 무기는 구형 저장에서도 공격력이 적용되고 탄약 �
   assert.deepEqual(Array.from(actual),[14,0,4,9,720,7200,24,12]);
 });
 
+test('고유 무기와 방어구는 해제 후 저장을 거쳐 소유자에게만 다시 장착된다',()=>{
+  const store=vm.runInNewContext(section('function isPersonalEquipment','function stowEgoEquipment')+`
+    ;({unequipPersonalEquipment,equipStoredEquipment})`,{
+    egoOccupies:(f,slot)=>f.ego===slot,
+    relicLocked:(f,slot)=>!!f.gear[slot]?.relic,
+  });
+  const weapon={slot:'weapon',unique:true,owner:'1',mag:3,look:{add:['fixture']}};
+  const armor={slot:'armor',unique:true,look:{type:2}};
+  const fixer={id:1,gear:{weapon,armor}};
+  const other={id:2,gear:{}};
+  const state={inventory:[]};
+  assert.equal(store.unequipPersonalEquipment(state,fixer,'weapon'),weapon);
+  assert.equal(store.unequipPersonalEquipment(state,fixer,'armor'),armor);
+  assert.equal(store.unequipPersonalEquipment(state,fixer,'weapon'),null);
+  const saved=JSON.parse(JSON.stringify({state,fixer}));
+  assert.match(store.equipStoredEquipment(saved.state,other,0),/소유자/);
+  assert.match(store.equipStoredEquipment(saved.state,other,1),/소유자/);
+  saved.fixer.gear.weapon={slot:'weapon',name:'교체 무기'};
+  assert.equal(store.equipStoredEquipment(saved.state,saved.fixer,0),'');
+  saved.fixer.ego='armor';
+  assert.match(store.equipStoredEquipment(saved.state,saved.fixer,0),/E.G.O./);
+  saved.fixer.ego=null;
+  assert.equal(store.equipStoredEquipment(saved.state,saved.fixer,0),'');
+  assert.deepEqual(saved.fixer.gear.weapon,weapon);
+  assert.deepEqual(saved.fixer.gear.armor,{...armor,owner:1});
+  assert.equal(saved.state.inventory.length,1);
+  assert.equal(saved.state.inventory[0].name,'교체 무기');
+});
+
 test('고유 무기와 개화 무기형·일체형의 공격력·합 위력·고정 피해를 적용한다',()=>{
   const cx=vm.createContext({SHOP:[],wGear:f=>f.gear.weapon,clamp:(n,lo,hi)=>Math.min(hi,Math.max(lo,n))});
   vm.runInContext(section('const egoHasWeapon','function egoStatBonus')+

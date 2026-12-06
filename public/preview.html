@@ -1961,6 +1961,38 @@ const egoSlot = e => e && e.type==="armor" ? "armor" : "weapon";   // 형상 고
 const egoSpecList = type => type==="weapon" ? EGO_SPECIAL.weapon : type==="armor" ? EGO_SPECIAL.armor : EGO_SPECIAL.weapon.concat(EGO_SPECIAL.armor);
 const egoSpecLabel = type => type==="weapon" ? "특수 공격" : type==="armor" ? "특수 방어" : "특수 능력";
 const egoOccupies = (f,slot) => slot==="weapon" ? egoHasWeapon(f?.ego) : slot==="armor" && egoHasArmor(f?.ego);
+function isPersonalEquipment(g){
+  return !!(g?.unique&&!g.relic&&!g.ego&&["weapon","armor"].includes(g.slot));
+}
+function storeEquipment(state,f,slot){
+  const gear=f.gear[slot];
+  if(!gear)return null;
+  if(isPersonalEquipment(gear))gear.owner??=f.id;
+  (state.inventory||=[]).push(gear);
+  f.gear[slot]=null;
+  return gear;
+}
+function unequipPersonalEquipment(state,f,slot){
+  if(!["weapon","armor"].includes(slot)||!isPersonalEquipment(f?.gear?.[slot])||egoOccupies(f,slot))return null;
+  return storeEquipment(state,f,slot);
+}
+function storedEquipmentBlock(f,g){
+  if(!f||!g||g.gift||g.relic||!["weapon","armor","acc"].includes(g.slot))return "장착할 수 없는 장비입니다.";
+  if(isPersonalEquipment(g)&&g.owner!=null&&String(g.owner)!==String(f.id))return "소유자만 장착할 수 있습니다.";
+  if(egoOccupies(f,g.slot))return "E.G.O. 장착 중인 칸입니다.";
+  if(relicLocked(f,g.slot))return "귀속 유물이 장착된 칸입니다.";
+  return "";
+}
+function equipStoredEquipment(state,f,index){
+  const gear=state.inventory?.[index];
+  const restriction=storedEquipmentBlock(f,gear);
+  if(restriction)return restriction;
+  state.inventory.splice(index,1);
+  storeEquipment(state,f,gear.slot);
+  if(isPersonalEquipment(gear))gear.owner??=f.id;
+  f.gear[gear.slot]=gear;
+  return "";
+}
 function stowEgoEquipment(f,state){
   if(!f.ego) return;
   syncEgoForm(f);
@@ -1970,8 +2002,7 @@ function stowEgoEquipment(f,state){
     if(slot==="weapon" && !f.ego.initialWeapon){
       f.ego.initialWeapon = {kind:weaponTypeOf(gear), look:gear.look};
     }
-    (state.inventory ||= []).push(gear);
-    f.gear[slot] = null;
+    storeEquipment(state,f,slot);
   }
 }
 const egoLabel = e => `${e.unstable ? "불안정 " : ""}개화 E.G.O::${e.name}`;
@@ -12953,9 +12984,22 @@ async function openManage(){
     sel = f.id;
     const inv = (S.inventory||[]);
     const lootCount = inv.filter(g=>!g.gift).length, giftCount = inv.filter(g=>g.gift).length;
+    const storedGearRow = (g,i) => {
+      if(g.gift)return "";
+      const personal=isPersonalEquipment(g);
+      const owner=personal&&g.owner!=null?S.fixers.find(x=>String(x.id)===String(g.owner)):null;
+      const restriction=storedEquipmentBlock(f,g);
+      const equip=g.relic?'<span class="muted">귀속 유물 · 보관 중</span>':g.ruinsItem?'<span class="muted">매각용 전리품</span>'
+        : repairBtn(g,`data-repinv="${i}"`)+`<button data-equipinv="${i}" ${restriction?"disabled":""}>${esc(restriction||f.name+"에게 장착")}</button>`;
+      const pawn=personal||g.relic?"":pawnWorn(g)
+        ? `<button disabled title="최대 내구도가 처음(${g.dur0})의 절반 이하로 줄어 전당포가 받지 않는다">전당포 불가 · 너무 닳음</button>${needsRepair(g)&&g.durMax<=1?"":`<button class="danger" data-discard="${i}">버리기</button>`}`
+        : `<button data-pawn="${i}">전당포 +${won(pawnPrice(g))}</button>`;
+      const ownerLabel=personal?`<div class="d">고유 장비 · ${owner?esc(owner.name):g.owner!=null?"소유자 부재":"장착할 때 소유자 지정"}</div>`:"";
+      return `<div class="item"><div>${esc(g.name)}<div class="d">${gearDesc(g)}</div>${ownerLabel}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${equip}${pawn}</div></div>`;
+    };
     const gearRow = (slot,label) => {
       if(egoOccupies(f,slot)) return `<span class="gear-k">${label}</span><b class="gear-v">${esc(egoLabel(f.ego))} · 장착 중<br><small class="muted">${esc(egoGearSummary(f.ego,slot))}</small></b>`;
-      const g=f.gear[slot], nf = slot==="weapon" && needsRepair(g); return `<span class="gear-k${nf?" need-fix":""}">${label}</span><b class="gear-v${nf?" need-fix":""}">${g?(g.relic ? `<span class="relic-name">${esc(g.name)}</span> <span class="badge" style="color:#d8b45a;border-color:currentColor">유물 · 귀속</span>${g.seal!=null ? (g.sealFree ? ` <span class="fg-seg" style="display:inline-flex;margin-left:4px">${[0,1,2].map(k=>`<button data-seal="${k}" data-sslot="${slot}" class="${(g.seal||0)===k?"on":""}" style="padding:2px 8px">${SEAL_NAME[k]}</button>`).join("")}</span>` : ` <span class="badge">${SEAL_NAME[g.seal]}</span>`) : ""}` : esc(g.name))+" <span class='muted' style='"+(needsRepair(g)?"color:#e7a07c":"")+"'>"+gearDesc(g)+"</span>"+(slot==="weapon" ? " "+repairBtn(g, 'data-repair="1"')+(g.unique ? ` <button data-retouch="1" style="padding:2px 8px">손질</button>` : "") : ""):"<span class='muted'>없음</span>"}</b>`; };
+      const g=f.gear[slot], nf = slot==="weapon" && needsRepair(g); return `<span class="gear-k${nf?" need-fix":""}">${label}</span><b class="gear-v${nf?" need-fix":""}">${g?(g.relic ? `<span class="relic-name">${esc(g.name)}</span> <span class="badge" style="color:#d8b45a;border-color:currentColor">유물 · 귀속</span>${g.seal!=null ? (g.sealFree ? ` <span class="fg-seg" style="display:inline-flex;margin-left:4px">${[0,1,2].map(k=>`<button data-seal="${k}" data-sslot="${slot}" class="${(g.seal||0)===k?"on":""}" style="padding:2px 8px">${SEAL_NAME[k]}</button>`).join("")}</span>` : ` <span class="badge">${SEAL_NAME[g.seal]}</span>`) : ""}` : esc(g.name))+" <span class='muted' style='"+(needsRepair(g)?"color:#e7a07c":"")+"'>"+gearDesc(g)+"</span>"+(slot==="weapon" ? " "+repairBtn(g, 'data-repair="1"')+(g.unique ? ` <button data-retouch="1" style="padding:2px 8px">손질</button>` : "") : "")+(isPersonalEquipment(g)?` <button data-unequip-personal="${slot}" style="padding:2px 8px">장착 해제</button>`:""):"<span class='muted'>없음</span>"}</b>`; };
     const hc = healCost(f), relicTechnique = relicAttackOf(f);
     return `<div class="tabs">${S.fixers.map(x=>`<button data-sel="${x.id}" class="${x.id===f.id?"on":""}${x.gear && needsRepair(x.gear.weapon) ? " need-fix" : ""}">${esc(x.name)}${x.gear && needsRepair(x.gear.weapon) ? " ⚠" : ""}</button>`).join("")}</div>
     <div class="item" style="margin:8px 0;align-items:center;flex-wrap:wrap"><div><b>상담 휴식</b> <span class="muted" style="font-size:12px">무료 · 3일에 1회</span><div class="d">선택 대상: ${esc(f.name)}${f.isLeader?" (대표 제외)":""} · 체력 ${f.hp}/${f.hpMax} · 정신력 ${f.mp}/${f.mpMax}</div><div class="d">최대 체력 및 정신력 각각 10% 회복 · 사무소 전체 1명${counselRestRemaining(S)>0?" · "+counselRestRemaining(S)+"일 후 사용 가능":""}</div></div>
@@ -13003,7 +13047,7 @@ async function openManage(){
     </div>
     ${reviewProgressHtml()}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start;margin-top:14px">
-      <section style="min-width:0">${lootCount?`<h4 style="margin:0 0 6px">보관 중인 전리품 · 전당포 <span class="muted" style="font-weight:400;font-size:12px">— 쓸모없어진 물건은 전당포에 맡기고 값의 ${Math.round(PAWN_K*100)}%를 받는다</span></h4><div class="list">${inv.map((g,i)=>g.gift?"":`<div class="item"><div>${esc(g.name)}<div class="d">${gearDesc(g)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">${g.relic?`<span class="muted">귀속 유물 · 보관 중</span>`:g.ruinsItem?`<span class="muted">매각용 전리품</span>`:repairBtn(g, `data-repinv="${i}"`)+`<button data-equipinv="${i}" ${egoOccupies(f,g.slot)?"disabled":""}>${egoOccupies(f,g.slot)?"E.G.O. 장착 중":esc(f.name)+"에게 장착"}</button>`}${g.relic ? "" : pawnWorn(g) ? `<button disabled title="최대 내구도가 처음(${g.dur0})의 절반 이하로 줄어 전당포가 받지 않는다">전당포 불가 · 너무 닳음</button>${needsRepair(g) && g.durMax <= 1 ? "" : `<button class="danger" data-discard="${i}">버리기</button>`}` : `<button data-pawn="${i}">전당포 +${won(pawnPrice(g))}</button>`}</div></div>`).join("")}</div>`:`<p class="muted">보관 중인 전리품 없음</p>`}</section>
+      <section style="min-width:0"><h4 style="margin:0 0 6px">장비·전리품 보관함</h4>${lootCount?`<p class="muted" style="font-size:12px;margin:6px 0">고유 장비는 소유자가 다시 장착할 수 있습니다. 일반 보관품은 전당포에 맡겨 값의 ${Math.round(PAWN_K*100)}%를 받을 수 있습니다.</p><div class="list">${inv.map(storedGearRow).join("")}</div>`:`<p class="muted">보관 중인 장비·전리품 없음</p>`}</section>
       <details data-gift-storage${giftOpen?" open":""} style="min-width:0;border:1px solid currentColor;border-color:var(--line,#555);border-radius:6px;padding:8px"><summary style="cursor:pointer;font-weight:700">E.G.O. 기프트 보관함 (${giftCount})</summary><p class="muted" style="font-size:12px;margin:6px 0">E.G.O. 기프트는 획득 즉시 해당 부위에 장착되며, 같은 부위의 다른 기프트로만 교체할 수 있습니다. 잠긴 부위의 보상은 획득자에게 장착할 수 있도록 이곳에 보관됩니다. 판매하거나 직접 해제할 수 없습니다.</p><div class="list">${giftCount?inv.map((g,i)=>!g.gift?"":`<div class="item" style="flex-wrap:wrap"><div>${esc(g.name)}<div class="d">${gearDesc(g)}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button data-equipinv="${i}" ${canEquipStoredGift(f,g)?"":"disabled"}>${esc(f.name)}에게 ${GIFT_SLOTS[giftSlot(g)]} 장착</button>${g.pendingGift?`<span class="muted">획득자 장착 대기 · ${esc(g.gift.recipientName||"")}</span>`:""}</div></div>`).join(""):`<div class="muted">보관 중인 기프트 없음</div>`}</div></details>
     </div>
     ${!f.isLeader?`<div style="margin-top:14px"><button class="danger" data-fire="1">해고</button></div>`:""}`;
@@ -13040,6 +13084,12 @@ async function openManage(){
       else if(d.repair && f){ if(!repairWeapon(f.gear.weapon, f)) return; }
       else if(d.repinv!==undefined){ if(!repairWeapon((S.inventory||[])[+d.repinv], null)) return; }
       else if(d.retouch && f){ await openForge(f, "weapon", "retouch"); }
+      else if(d.unequipPersonal && f){
+        const gear=unequipPersonalEquipment(S,f,d.unequipPersonal);
+        if(!gear)return;
+        syncStatVitals(f);
+        addLog(`${f.name}: ${gear.name} 장착 해제 · 보관함으로 이동`);
+      }
       else if(d.seal!==undefined && f && f.gear[d.sslot||"weapon"] && f.gear[d.sslot||"weapon"].relic && f.gear[d.sslot||"weapon"].sealFree){ const sl = d.sslot||"weapon", g = f.gear[sl], R = RELICS.find(r=>"relic-"+r.id===g.id); if(R){ const it = relicItem(R, {id:g.bound, name:g.boundName}, +d.seal); it.sealFree = true; f.gear[sl] = it; } save(); }
       else if(d.egoforge && f){ if(egoFormLocked(f.ego)){toast("이미 확정한 E.G.O. 형상은 변경할 수 없습니다.");return;} await openForge(f, null, "ego"); }
       else if(d.egonames && f){ await nameEgoSkills(f); }
@@ -13068,16 +13118,25 @@ async function openManage(){
         const n = (f.mang||0) + 1;
         if(!await confirmBox("망(望)", `${esc(jo(f.name,"은"))} 소망을 실처럼 꼬아 ${esc(w.name||"무기")}에 한 겹 더 감는다.<br><b style="color:#ffd27a">망 ${n}</b> — 전투 위력 +${n}(신과 따로), 대신 쓸 때 정신력 -${MANG_MP[n-1]}${n>1 ? ` (지금 -${MANG_MP[n-2]})` : ""}.`)) return;
         f.mangPending = Math.max(0,mangPending(f)-1); f.mang = n; ac("mang"); S.records.push({day:S.day, name:f.name, what:"망(望)", note:`${w.name||"무기"}에 망 ${n}`}); addLog(`${f.name}: ${w.name||"무기"}에 망(望)을 감았다 — 망 ${n}`); }
-      else if(d.discard!==undefined){ const i = +d.discard, g = S.inventory[i]; if(!g || g.gift || g.relic || !pawnWorn(g)) return;
+      else if(d.discard!==undefined){ const i = +d.discard, g = S.inventory[i]; if(!g || g.gift || g.relic || isPersonalEquipment(g) || !pawnWorn(g)) return;
         if(!await confirmBox("버리기", `<b>${esc(jo(g.name,"을"))}</b> 버린다. 받는 돈은 없고, 되찾을 수 없다.`)) return;
         if(S.inventory[i]!==g) return;
         S.inventory.splice(i, 1); addLog(`${g.name}을(를) 버렸다 — 너무 닳아 전당포도 받지 않았다`.replace(`${g.name}을(를)`, jo(g.name,"을"))); }
-      else if(d.pawn!==undefined){ const i = +d.pawn, g = S.inventory[i]; if(!g || g.relic) return; if(g.gift){ toast("E.G.O. 기프트는 판매할 수 없습니다."); return; } if(pawnWorn(g)){ toast("전당포 주인이 고개를 저었다. 이만큼 닳은 무기는 받지 않는다고."); return; } const v = pawnPrice(g);
+      else if(d.pawn!==undefined){ const i = +d.pawn, g = S.inventory[i]; if(!g || g.relic || isPersonalEquipment(g)) return; if(g.gift){ toast("E.G.O. 기프트는 판매할 수 없습니다."); return; } if(pawnWorn(g)){ toast("전당포 주인이 고개를 저었다. 이만큼 닳은 무기는 받지 않는다고."); return; } const v = pawnPrice(g);
         if(!await confirmBox("전당포", `<b>${esc(jo(g.name,"을"))}</b> 전당포에 맡긴다. 받는 돈 <b>${won(v)}</b> — 되찾을 수 없다.`)) return;
         if(S.inventory[i]!==g || g.gift) return;
         S.inventory.splice(i, 1); S.money += v; ac("pawn"); if(g.ruinsItem)ac("ruinsSold"); addLog(`전당포: ${g.name} → +${won(v)}`); }
       else if(d.giftlock && f){if(!Object.hasOwn(GIFT_SLOTS,d.giftlock)||!f.gear[d.giftlock]?.gift)return;const g=f.gear[d.giftlock];g.giftLocked=!g.giftLocked;}
-      else if(d.equipinv!==undefined && f){ const i=+d.equipinv; const g=S.inventory[i]; if(g?.gift){if(!equipStoredGift(S,f,i)){toast("기프트 부위가 잠겨 있거나 획득자가 아닙니다.");return;}box.innerHTML=draw();prev();save();render();return;} if(!g||g.relic||!["weapon","armor","acc"].includes(g.slot))return; if(egoOccupies(f,g.slot)){toast("E.G.O. 장착 중인 칸입니다.");return;} if(relicLocked(f, g.slot)){ toast("귀속된 유물은 다른 장비로 바꿀 수 없다"); return; } const old=f.gear[g.slot]; f.gear[g.slot]=g; S.inventory.splice(i,1); if(old) S.inventory.push(old); }
+      else if(d.equipinv!==undefined && f){
+        const i=+d.equipinv, gear=S.inventory?.[i];
+        if(gear?.gift){
+          if(!equipStoredGift(S,f,i)){toast("기프트 부위가 잠겨 있거나 획득자가 아닙니다.");return;}
+        }else{
+          const restriction=equipStoredEquipment(S,f,i);
+          if(restriction){toast(restriction);return;}
+          syncStatVitals(f);
+        }
+      }
       else if(d.fire && f){ if(await confirmBox("해고", `${jo(esc(f.name),"을")} 내보낸다. 되돌릴 수 없다.`)){ removeFixer(f,"해고","사무소를 떠남"); sel=S.fixers[0]?.id; } }
       else return;
       box.innerHTML = draw(); prev(); save(); render();
@@ -13139,7 +13198,8 @@ async function openShop(startTab){
   const tierMax = S.officeGrade<=3?2 : S.officeGrade<=6?1 : 0;
   const colors = () => S.fixers.filter(x=>x.grade===0);
   let who = S.fixers[0]?.id, tab = startTab!=null ? startTab : 0, expansionBusy = false;
-  const uniqs = () => S.fixers.filter(x=>x.grade===0 || (x.gear.weapon && x.gear.weapon.unique));
+  const storedPersonal=(f,slot)=>(S.inventory||[]).find(g=>isPersonalEquipment(g)&&g.slot===slot&&String(g.owner)===String(f.id));
+  const uniqs = () => S.fixers.filter(x=>x.grade===0||isPersonalEquipment(x.gear.weapon)||storedPersonal(x,"weapon"));
   const lockMsg = t => t===1 ? (tierMax<1 ? "6급 사무소부터 거래할 수 있다." : "") : t===2 ? (tierMax<2 ? "3급 사무소부터 거래할 수 있다." : "") : t===3 ? (uniqs().length ? "" : "고유 무기를 받거나 특색이 된 해결사가 생기면 열린다.") : "";
   const draw = () => {
     const f = S.fixers.find(x=>x.id===who);
@@ -13173,9 +13233,9 @@ async function openShop(startTab){
     if(tab===3){
       const cs = uniqs();
       return tabs + `<p class="muted" style="font-size:12px"><b>고유 무기</b>는 살 수 없다. 정식 공방 이상의 무기를 최대 내구도만큼 쓴 4급 이상 해결사에게, 드물게 공방이 그 사람만의 무기로 다시 벼려 준다. 능력치는 넷 다 고르게 오르고, 공방마다 다른 특수 능력이 하나 붙는다. 받은 뒤에는 생김새를 손질할 수 있다(이름은 받을 때만 짓는다).<br><b>고유 방어구</b>는 특색이 된 해결사만 주문 제작한다.</p>
-        ${cs.length ? `<div class="list">${cs.map(x=>{ const w = x.gear.weapon, a = x.gear.armor, u = x.unique||{};
+        ${cs.length ? `<div class="list">${cs.map(x=>{ const w = x.gear.weapon, a = x.gear.armor, u = x.unique||{}, storedW=storedPersonal(x,"weapon"), storedA=storedPersonal(x,"armor");
           return `<div class="item"><div><b>${esc(x.name)}</b> <span class="badge">${gName(x.grade)}${x.title ? " · "+esc(x.title) : ""}</span>
-            <div class="d">고유 무기: ${w && w.unique ? esc(w.name) : "<span class='muted'>없음</span>"}${x.grade===0 ? ` · 고유 방어구: ${u.armor && a && a.unique ? esc(a.name) : "<span style='color:var(--accent)'>제작 가능</span>"}` : ""}</div></div>
+            <div class="d">고유 무기: ${isPersonalEquipment(w) ? esc(w.name) : storedW ? esc(storedW.name)+" (보관 중)" : "<span class='muted'>없음</span>"}${x.grade===0 ? ` · 고유 방어구: ${isPersonalEquipment(a) ? esc(a.name) : storedA ? esc(storedA.name)+" (보관 중)" : "<span style='color:var(--accent)'>제작 가능</span>"}` : ""}</div></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">${w && w.unique ? `<button data-forge="${x.id}" data-slot="weapon" data-mode="retouch">무기 손질</button>` : ""}${x.grade===0 ? `<button class="primary" data-forge="${x.id}" data-slot="armor">${u.armor?"방어구 다시 만들기":"방어구 제작"}</button>` : ""}</div></div>`; }).join("")}</div>`
           : `<p class="muted">${lockMsg(3)}</p>`}`;
     }
@@ -13221,7 +13281,7 @@ async function openShop(startTab){
        else if(d.buy){ const it=SHOP.find(i=>i.id===d.buy), f=S.fixers.find(x=>x.id===who); if(!it||!f||S.money<it.price) return;
         if(egoOccupies(f,it.slot)){toast("E.G.O. 장착 중인 칸입니다.");return;}
         if(relicLocked(f, it.slot)){ toast(`${f.name}의 ${f.gear[it.slot].name}은(는) 귀속된 유물이라 바꿀 수 없다`.replace(`${f.gear[it.slot].name}은(는)`, jo(f.gear[it.slot].name,"은"))); return; }
-        S.money-=it.price; ac("buy"); const old=f.gear[it.slot]; f.gear[it.slot]=initDur(JSON.parse(JSON.stringify(it))); if(gunKind(f.gear[it.slot]))ammoMagazine(f.gear[it.slot]); if(old){ S.inventory=S.inventory||[]; S.inventory.push(old);} addLog(`${f.name}: ${it.name} 장착${it.slot==="weapon" ? ` (내구도 ${f.gear[it.slot].durMax})` : ""}`); }
+        S.money-=it.price; ac("buy"); storeEquipment(S,f,it.slot); f.gear[it.slot]=initDur(JSON.parse(JSON.stringify(it))); if(gunKind(f.gear[it.slot]))ammoMagazine(f.gear[it.slot]); addLog(`${f.name}: ${it.name} 장착${it.slot==="weapon" ? ` (내구도 ${f.gear[it.slot].durMax})` : ""}`); }
       else if(d.forge){ const f = S.fixers.find(x=>x.id===+d.forge); if(f) await openForge(f, d.slot, d.mode); }
       else if(d.part || d.full || d.aug || d.service){ const f = S.fixers.find(x=>x.id===who); if(f) await bodyAction(f, d); }
       else return;
@@ -13654,7 +13714,7 @@ async function openForge(f, slot0, mode){
           root.querySelector(".mf button").click(); return;
         }
         f.unique = f.unique || {};
-        ac("forge"); const g = {slot:"armor", unique:true, name, look:Object.assign({}, st.a), hpRed:UNIQUE_ARMOR.hpRed, mpRed:UNIQUE_ARMOR.mpRed, bonus};
+        ac("forge"); const g = {slot:"armor", unique:true, owner:f.id, name, look:Object.assign({}, st.a), hpRed:UNIQUE_ARMOR.hpRed, mpRed:UNIQUE_ARMOR.mpRed, bonus};
         const old = f.gear.armor; f.gear.armor = g; if(old && !old.unique){ S.inventory = S.inventory||[]; S.inventory.push(old); }
         f.unique.armor = true;
         S.records.push({day:S.day, name:f.name, what:"고유 방어구 제작", note:name});
@@ -13968,7 +14028,7 @@ function gearScore(g){ const b = g.bonus ? Object.values(g.bonus).reduce((a,v)=>
 function pawnValue(g){ if(!g || g.gift) return 0; if(g.price) return g.price; const sc = gearScore(g), peers = SHOP.filter(it=>it.slot===g.slot && it.price);
   if(!peers.length) return 0; return peers.slice().sort((a,b)=>Math.abs(gearScore(a)-sc) - Math.abs(gearScore(b)-sc))[0].price; }
 const pawnWorn = g => !!(g && isWornable(g) && g.durMax && Number.isFinite(g.dur0) && g.durMax <= Math.floor(g.dur0/2));
-const pawnPrice = g => !g || g.gift || g.relic ? 0 : g.ruinsItem ? Math.max(0,Number(g.pawnFixed)||0) : Math.floor(pawnValue(g)*PAWN_K);
+const pawnPrice = g => !g || g.gift || g.relic || isPersonalEquipment(g) ? 0 : g.ruinsItem ? Math.max(0,Number(g.pawnFixed)||0) : Math.floor(pawnValue(g)*PAWN_K);
 function addLog(t, cls){ S.log.unshift({d:S.day,t,cls}); S.log = S.log.slice(0,60); }
 
 /* ================= 모달 ================= */
@@ -14080,8 +14140,9 @@ async function relicTry(q, team){
     addLog(`유물 「${R.name}」${jo(R.name,"이").slice(R.name.length)} ${jo(f.name,"을")} 거부했다 — 적성이 없는 손을 태웠다 (적합도 ${fit.v}, 체력 -${v})`);
     S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name} — 적합도 ${fit.v}, 거부당했다`}); ac("relicMiss"); save(); render(); return; }
   if(egoOccupies(f,R.slot)) return;
-  const it = relicItem(R, f, fit.tier), old = f.gear[R.slot]; f.gear[R.slot] = it; it.sealFree = fit.tier===0;
-  if(old && !old.relic){ S.inventory = S.inventory || []; S.inventory.push(old); }
+  const it = relicItem(R, f, fit.tier);
+  if(!relicLocked(f,R.slot))storeEquipment(S,f,R.slot);
+  f.gear[R.slot] = it; it.sealFree = fit.tier===0;
   S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name}(${R.origin}) — ${RELIC_FIND_NOTE[X.mode]}, 적합도 ${fit.v}, 귀속 · ${SEAL_NAME[it.seal]}`}); addLog(`유물 획득 — ${f.name}: ${R.name}`); ac("relic"); if(TECHS["r_"+R.id])acSet("relicTechDiscovered",R.id);
   try{ rememberCityRumor("fixer", `${S.officeName}의 ${jo(f.name,"이")} 유적에서 올라온 진짜 유물을 손에 넣었다는 말이 돈다.`); }catch(_){}
   save(); render();
