@@ -40,11 +40,9 @@ function observeAbnormality(ctx){
     function best(k){
       const team=freeT().length?freeT():ctx.team;
       const ready=team.filter(f=>!blessedF(f)&&!abnoWorkDanger(f,S.day,a.id,k));
-      const eligible=revised?ready.filter(f=>{
-        const work=workContext(k,f);
-        return revised.ok(work)&&!PreviewManagement.fatalWork({...work,passed:true});
-      }):ready;
-      const pool=eligible.length?eligible:ready.length?ready:team;
+      const safe=revised?ready.filter(f=>!PreviewManagement.fatalWorkWarning(workContext(k,f))):ready;
+      const eligible=revised?safe.filter(f=>revised.ok(workContext(k,f))):safe;
+      const pool=eligible.length?eligible:safe.length?safe:ready.length?ready:team;
       return pool.slice().sort((x,y)=>power(y,[k])-power(x,[k]))[0];
     }
     const workerFor = k => { if(G.babel!=null){ const b = ctx.team.find(f=>f.id===G.babel && !benched(f)); if(b) return b; }
@@ -182,35 +180,45 @@ function observeAbnormality(ctx){
     function lethalButton(){
       return ctx.team.some(f=>f.hp<=Math.floor(f.hpMax*.30));
     }
-    function lethalWork(k,f=workerFor(k)){
-      if(!f || benched(f) || blessedF(f) || a.pref[k]==="불가")return false;
-      if(abnoWorkDanger(f,S.day,a.id,k))return true;
-      if(!revised)return false;
+    function workWarning(k,f=workerFor(k)){
+      if(!f || benched(f) || blessedF(f) || a.pref[k]==="불가")return "";
+      const condition=abnoWorkDanger(f,S.day,a.id,k);
+      if(condition)return condition;
+      if(!revised)return "";
       const work=workContext(k,f);
-      if(PreviewManagement.fatalWork({...work,passed:false}) || PreviewManagement.fatalWork({...work,passed:true}))return true;
-      if(a.id==="greenboots" && ctx.team.length===1 && (G.boots===f.id || G.boots==null && work.stat("agi")<q.req*.6))return true;
-      if(a.id==="donttouch" && G.ctr<=1 && lethalButton())return true;
-      if(a.id==="headlessmantis" && (k==="str" || k==="wil") && f.hp<=Math.floor(f.hpMax*.40))return true;
-      return !!G.sign && (revised.teamDamage?ctx.team:[f]).some(target=>revised.hp>0 && target.hp<=Math.floor(target.hpMax*revised.hp/100));
+      const fatal=PreviewManagement.fatalWorkWarning(work);
+      if(fatal)return fatal;
+      if(a.id==="greenboots" && ctx.team.length===1 && (G.boots===f.id || G.boots==null && work.stat("agi")<q.req*.6))return "장화를 신으면 혼자서는 벗을 수 없어 실종된다.";
+      if(a.id==="donttouch" && G.ctr<=1 && lethalButton())return "이번 행동에 실패하면 버튼의 재앙으로 누군가 죽을 수 있다.";
+      if(a.id==="headlessmantis" && (k==="str" || k==="wil") && f.hp<=Math.floor(f.hpMax*.40))return "사마귀의 낫에 베이면 현재 체력으로는 버틸 수 없다.";
+      const lethalDamage=G.sign&&(revised.teamDamage?ctx.team:[f]).some(target=>revised.hp>0 && target.hp<=Math.floor(target.hpMax*revised.hp/100));
+      return lethalDamage?"이번 행동에 실패하면 징후 피해로 누군가 죽을 수 있다.":"";
     }
     function menu(){ if(G.signDue || (q.__signNow && !G.signForced)){ const fc = q.__signNow && !G.signForced; G.signDue = false; G.signForced = true; signSpawn(fc); }
       if(!PreviewManagement.choices[a.id] && !G.choiceShown && (G.sign || (a.noFight && pendingChoiceGifts(a).length)) && fieldChoice()) return;
       menuBase();
-      if(revised&&PreviewManagement.choices[a.id])m.ctrl.insertAdjacentHTML("beforeend", `<div class="pk-moves">${PreviewManagement.choices[a.id].map(([label,act])=>`<button data-pm-choice="${act}">${esc(label)}${(act==="press"?lethalButton():act!=="retreat"&&lethalWork(act))?abnoFatalWarning():""}</button>`).join("")}</div>`);
+      if(revised&&PreviewManagement.choices[a.id])m.ctrl.insertAdjacentHTML("beforeend", `<div class="pk-moves">${PreviewManagement.choices[a.id].map(([label,act])=>{
+        const warning=act==="press"?(lethalButton()?"버튼을 누르면 누군가 죽을 수 있다.":""):act==="retreat"?"":workWarning(act);
+        return `<button data-pm-choice="${act}">${esc(label)}${warning?abnoFatalWarning(esc(warning)):""}</button>`;
+      }).join("")}</div>`);
       if(aleph) m.ctrl.insertAdjacentHTML("beforeend", '<button data-aleph-retreat="1">철수한다</button>');
       if(G.sign)m.ctrl.insertAdjacentHTML('afterbegin', '<div class="muted" style="flex:1 1 100%;color:#ffb35a">징후: '+esc(G.sign.txt)+'</div>'); }
     function menuBase(){
       const chips = `<div class="pk-who"><span class="muted">행동할 해결사</span><button class="${G.pick==null?"on":""}" data-pk="auto">자동(관리 조건에 맞는 해결사 우선)</button>${ctx.team.map(f=>`<button class="${G.pick===f.id?"on":""}" data-pk="${f.id}">${esc(f.name)}${G.out.primaryWorker===f.id?" · 대표 작업자":""}${tagOf(f)}</button>`).join("")}</div>`;
       const merc = a.fx==="mercenary" && G.ctr > 0 ? `<button data-merc="list"><b>하청을 맡긴다</b><small>게시판의 물리 의뢰 하나를 보수의 ${abHigh(a)?28:40}%를 떼고 대신 처리해 준다<br><span style="color:#ff8a7a">그 대가로 광폭 카운터 -${ctrStep}</span></small></button>` : "";
       const mb = a.fx==="bullet" && !G.bullet ? `<button data-mb="1"><b>마탄을 의뢰한다</b><small>자금의 10%(${won(bulletCost())}) · 다음 전투가 시작될 때 적을 꿰뚫는다<br>지금까지 의뢰한 마탄: ${abRec().frei}발</small></button>` : "";
-      if(a.rule==="watch"){ const f = workerFor("wil"); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}${lethalWork("wil",f)?abnoFatalWarning():""}</small></button></div>`; return; }
+      if(a.rule==="watch"){ const f = workerFor("wil"), warning=workWarning("wil",f); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}${warning?abnoFatalWarning(esc(warning)):""}</small></button></div>`; return; }
       const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","의지 행동으로 버틴다","최고가 아니면 졸작이다","재주 행동을 삼간다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
       m.ctrl.innerHTML = chips + ntc + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
-        const lc = WORK_COLOR[lv] || "#8a8490", warn = blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : lethalWork(w.k,f) ? abnoFatalWarning(esc(abnoWorkDanger(f,S.day,a.id,w.k))||undefined) : "";
+        const lc=WORK_COLOR[lv]||"#8a8490";
+        const warning=workWarning(w.k,f);
+        const work=workContext(w.k,f);
+        const blocked=a.pref[w.k]==="불가"||blessedF(f)||benched(f);
+        const warn=blessedF(f)?`<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>`:warning?abnoFatalWarning(esc(warning)):"";
         const wallRepeat=a.id==="wall"&&w.k==="tec"&&G.prevWork==="tec";
         const reaction=wallRepeat?`<b style="color:#ff8a7a">재주 행동을 연달아 하면 비명이 터진다</b>`
-          : `<span style="color:${lc}">반응 ${lv}</span>${know(3)?` · 성공 ${Math.round(prefP(w.k,f,lv)*100)}%`:""}`;
-        return `<button data-w="${w.k}"><b>${w.n} 행동</b><small>${w.d}<br>${esc(f.name)} · ${ATTR_NAME[w.k]} ${power(f,[w.k])} · ${reaction}${warn}</small></button>`; }).join("")}${mb}${merc}</div>`;
+          : `<span style="color:${lc}">반응 ${lv}</span>${blocked||warning?"":know(4)&&revised&&!revised.ok(work)?" · 현재 관리 조건 불충족":know(3)?` · 기본 성공률 ${Math.round(prefP(w.k,f)*100)}%`:""}`;
+        return `<button data-w="${w.k}" ${blocked?"disabled":""}><b>${w.n} 행동</b><small>${w.d}<br>${esc(f.name)} · ${ATTR_NAME[w.k]} ${power(f,[w.k])} · ${reaction}${warn}</small></button>`; }).join("")}${mb}${merc}</div>`;
     }
     function mercList(){ const cand = (S.requests||[]).filter(r=>r.id!==q.id && r.kind==="일반" && r.attrs[0]==="str" && r.boss!=="forgotten" && forgottenAllowed(r));
       if(!cand.length){ say("게시판에 맡길 만한 물리 의뢰가 없다."); return menu(); }
@@ -276,7 +284,8 @@ function observeAbnormality(ctx){
       const out=PreviewManagement.step({...workContext(k,f,prev),passed,gain:Math.round((WORK_GAIN[lv]||0)*clamp(.55+.45*ratio,.5,1.3))});
       if(newCatOwner&&G.owner===f.id)abnoAdoptCat(f,say);
       if(a.fx==="nails")nextNail();
-      G.sign=null;G.prevWork=k;grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
+      G.sign=null;G.prevWork=k;
+      if(!out.fatal&&f.hp>0)grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
       say(esc(f.name)+" · "+esc(out.wallScream?"두 번째 재주 행동에 여인이 돌아보며 비명을 질렀다":out.valid?a.like:a.dislike)+" · "+ctrName+" "+G.ctr);
       if(out.fatal){
         if(a.id==="nothing")G.skin={name:f.name};
@@ -551,7 +560,7 @@ function observeAbnormality(ctx){
         const {w,watch,pmChoice}=choice.dataset;
         const k=w||(watch?"wil":pmChoice);
         const f=WORKS.some(work=>work.k===k)?workerFor(k):null;
-        const danger=f&&abnoWorkDanger(f,S.day,a.id,k);
+        const danger=f&&workWarning(k,f);
         confirmingDanger=true;
         try {
           const message=danger?`${esc(f.name)} — ${esc(danger)}`:esc(warning.textContent);

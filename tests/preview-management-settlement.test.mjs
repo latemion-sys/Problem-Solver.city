@@ -123,6 +123,10 @@ test('폐쇄 지부 자동 작업자는 능력치보다 개체별 작업 자격�
   assert.deepEqual(actors('ruin-meltinglove','tec',{marked:b.id}),[b]);
   assert.deepEqual(actors('ruin-meltinglove','wil',{marked:b.id}),[a,c]);
   assert.deepEqual(actors('ruin-singmachine','tec'),[b,c]);
+  assert.deepEqual(actors('ruin-cyclopsvillage','tec',{target:b.id}),[a,c]);
+  assert.deepEqual(actors('ruin-cyclopsvillage','wil',{target:b.id}),[b]);
+  a.ab={giftMark:true};
+  assert.deepEqual(Array.from(engine.ruinsWorkActors('ruin-queenbee',{},team,'tec',(f,k)=>f.stats[k],100,12)),[b,c]);
 });
 
 test('약공·보통 공격으로 요구된 합에서만 상대 기본 위력이 3 낮아진다',()=>{

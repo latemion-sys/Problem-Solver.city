@@ -40,6 +40,38 @@ function trial(id,k){
   return {id,G,f:worker,k,prev:null,day:1,team:[worker,partner],sign:true,passed:true,repeat:false,req:100,stat:()=>100,armored:false,level:'보통',gain:14};
 }
 
+test('거미봉오리에서 재주 기준 경계와 일반 실패, 즉사 경고가 일치한다',()=>{
+  const passing={...trial('spiderbud','str'),stat:k=>k==='tec'?50:100};
+  assert.equal(engine.fatalWorkWarning(passing),'');
+  assert.equal(engine.step(passing).valid,true);
+  assert.equal(passing.G.ctr,2);
+  const missed=engine.step({...passing,k:'tec',passed:false});
+  assert.equal(missed.fatal,'');
+  assert.equal(passing.G.ctr,1);
+  assert.equal(passing.f.hp,90);
+
+  const below={...trial('spiderbud','tec'),stat:()=>49};
+  assert.match(engine.fatalWorkWarning(below),/재주가 49.*50 미만/);
+  assert.match(engine.step({...below,passed:false}).fatal,/고치/);
+  const forbidden=trial('spiderbud','agi');
+  assert.match(engine.fatalWorkWarning(forbidden),/민첩 행동.*즉사/);
+  assert.match(engine.step(forbidden).fatal,/고치/);
+});
+
+test('포큐버스는 가시에 닿는 작업에만 즉사를 판정하고 고기 초롱은 민첩만 진전시킨다',()=>{
+  const safe={...trial('porccubus','wil'),stat:()=>69};
+  assert.equal(engine.fatalWorkWarning(safe),'');
+  const rejected=engine.step(safe);
+  assert.equal(rejected.valid,false);
+  assert.equal(rejected.fatal,'');
+  const risky={...trial('porccubus','str'),stat:()=>69};
+  assert.match(engine.fatalWorkWarning(risky),/70.*성공하는 순간 즉사/);
+  assert.match(engine.step(risky).fatal,/쾌감/);
+  const lantern=trial('lantern','str');
+  assert.equal(engine.step({...lantern,sign:false}).valid,false);
+  assert.equal(lantern.G.ctr,0);
+});
+
 test('단독 기수와 테디는 적절한 행동으로 통제를 이어 갈 수 있다',()=>{
   const lance=trial('brokenlance','wil');
   lance.team=[lance.f];

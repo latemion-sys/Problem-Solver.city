@@ -98,7 +98,8 @@ const PreviewManagement=(()=>{
    lonefairy:c=>c.f.hp>c.f.hpMax*.15,
    pbird:c=>c.f.mp>=c.f.mpMax*.25,
    armor:c=>threshold(c,"str",.5),
-   lantern:c=>threshold(c,"agi",.6),
+   lantern:signRules.lantern,
+   porccubus:signRules.porccubus,
    echo:c=>threshold(c,"wil",.6),
    greenboots:c=>c.G.boots!=null||threshold(c,"agi",.6),
    creed:signRules.creed,
@@ -336,12 +337,23 @@ const PreviewManagement=(()=>{
  function fatalWork(c){
    const {id,f,k,prev,passed}=c;
    if(id==="armor"&&!threshold(c,"str",.5))return "근력이 부족해 갑옷의 검에 베였다";
-   if(id==="porccubus"&&passed&&!threshold(c,"tec",.7))return "쾌감을 견디지 못했다";
+   if(id==="porccubus"&&any(c,"str","tec")&&passed&&!threshold(c,"tec",.7))return "쾌감을 견디지 못했다";
    if(id==="lonefairy"&&f.hp<=f.hpMax*.15)return "요정에게 잡아먹혔다";
    if(id==="nothing"&&c.sign&&!any(c,"str","wil"))return "가죽을 빼앗겼다";
-   if(id==="spiderbud"&&(k==="agi"||c.stat("tec")<c.req*.5))return "새끼 거미를 밟아 고치가 되었다";
+   if(id==="spiderbud"&&(k==="agi"||!threshold(c,"tec",.5)))return "새끼 거미를 밟아 고치가 되었다";
    if(id==="teddy"&&c.team.length>1&&prev===f.id)return "인형에게 질식했다";
    return "";
+ }
+ function fatalWorkWarning(c){
+   const onMiss=fatalWork({...c,passed:false});
+   const onPass=fatalWork({...c,passed:true});
+   if(!onMiss&&!onPass)return "";
+   if(c.id==="spiderbud"){
+     if(c.k==="agi")return "민첩 행동으로 새끼 거미를 건드리면 즉사한다.";
+     return `작업자의 재주가 ${c.stat("tec")}이다. 요구치의 절반인 ${c.req*.5} 미만으로 접근하면 즉사한다.`;
+   }
+   if(c.id==="porccubus")return `작업자의 재주가 ${c.stat("tec")}이다. 요구치의 70%인 ${Number((c.req*.7).toFixed(1))} 미만이면 작업 판정에 성공하는 순간 즉사한다.`;
+   return "이대로 진행하면 해결사가 즉사할 수 있다.";
  }
  function step(c){
  const {id,G,f,k,prev,team,sign,passed}=c,r=rules[id];
@@ -377,10 +389,14 @@ const PreviewManagement=(()=>{
    if(a.id==="ruin-typhondragon")return phase?"뱀 머리들이 울고 열기가 밀려든다.":"검은 날개가 접히고 바람이 빨려 들어간다.";
    return a.look;
  }
- function ruinsWorkActors(id,G,available,k,stat,req){
+ function ruinsWorkActors(id,G,available,k,stat,req,day){
    let eligible=available;
    if(id==="ruin-smilingmountain")eligible=available.filter(f=>f.hp>=f.hpMax);
    if(id==="ruin-laetitia"&&k==="tec")eligible=available.filter(f=>f.ab?.giftMark);
+   if(id==="ruin-cyclopsvillage"&&available.length>1){
+     if(k==="tec")eligible=available.filter(f=>f.id!==G.target);
+     if(k==="wil")eligible=available.filter(f=>f.id===G.target);
+   }
    if(id==="ruin-meltinglove"&&G.marked!=null){
      if(k==="tec")eligible=available.filter(f=>f.id===G.marked);
      if(k==="wil")eligible=available.filter(f=>f.id!==G.marked);
@@ -388,7 +404,9 @@ const PreviewManagement=(()=>{
    if(id==="ruin-singmachine"&&(k==="tec"||k==="wil")){
      eligible=available.filter(f=>stat(f,"str")<req*1.3&&stat(f,"tec")>=req*.6);
    }
-   return eligible.length?eligible:available;
+   const pool=eligible.length?eligible:available;
+   const safe=pool.filter(f=>!abnoWorkDanger(f,day,id,k,true));
+   return safe.length?safe:pool;
  }
  function ruinsFailure(a,G,team,worker){
    switch(a.id){
@@ -413,7 +431,7 @@ const PreviewManagement=(()=>{
    f.hp+=hp;f.mp+=mp;
    return {hp,mp,sleep:false};
  }
- return Object.freeze({rules,choices,claimWorker,damage,fatalWork,step,ruinsCue,ruinsWorkActors,ruinsFailure,drinkSoda});
+ return Object.freeze({rules,choices,claimWorker,damage,fatalWorkWarning,step,ruinsCue,ruinsWorkActors,ruinsFailure,drinkSoda});
 })();
 
 function abnoFatalWarning(text="이 선택을 잘못 고르면 누군가가 죽거나 사라질 수도 있다."){
