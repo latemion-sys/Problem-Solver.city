@@ -14,6 +14,7 @@ async function mgAbno(ctx){
 function observeAbnormality(ctx){
   return new Promise(resolve=>{
     const {q} = ctx, a = abnoOf(q); if(!a){ resolve({win:false, score:0}); return; }
+    if(!a.kill)noteAbnoDispatch(ctx.team,S.day);
     const seen = codexMeet(a.vid), know = n => seen >= n;
     const shown = know(1) ? a.n : "정체불명의 환상체", riskTxt = know(2) ? a.risk + (a.sin ? ` · ${a.sin}` : "") : "???";
     const aleph = a.risk==="ALEPH";
@@ -22,18 +23,30 @@ function observeAbnormality(ctx){
     // ALEPH는 배회 상태에서 만나 통제할 기회를 준다. 통제 도중 카운터가 바닥나면 폭주한다.
     const rampP = a.noFight || aleph ? 0 : abRate(a,({죄종:0.25, ZAYIN:0.2, TETH:0.4, HE:0.5, WAW:0.6}[a.risk] || 0.25));
     const G = {mood:20, ctr:a.ctr, max:a.ctr, state: a.noFight ? "calm" : q.__state || (a.id!=="knight" && Math.random() < rampP ? "rage" : "calm"), log:[], mpLoss:{}, hurt:{}, turn:0, done:false, shake:0, flash:0, pick:null, last:null, blessed:null, embers:0, tongue:0, sac:0, dead:[], gaze:{},
-      bench:[], out:{}, heat:{}, coatAsked:{}, frost:{}, flowers:[], lure:0, dream:0, floor:0, babel:null, nailSeq:null, nailPos:0, order:null};
+      bench:[], out:{}, heat:{}, coatAsked:{}, frost:{}, flowers:[], lure:0, dream:0, floor:0, babel:null, order:null};
     const ctrStep=abHigh(a)?0.7:1, ctrDown=(n=1)=>{G.ctr=Math.round((G.ctr-n*ctrStep)*10)/10;};
     const NAILS = ["엄지","검지","중지","약지","새끼"];
-    const nextNail = () => { if(!G.nailSeq || G.nailPos >= 5){ G.nailSeq = [0,1,2,3,4].sort(()=>Math.random()-0.5); G.nailPos = 0; } G.nail = G.nailSeq[G.nailPos++]; G.order = G.nail===1 ? pick(["str","agi","tec","wil"]) : null; };
+    const nextNail = () => { G.nail = ((G.nail??-1)+1)%5; G.order = G.nail===1 ? pick(["str","agi","tec","wil"]) : null; };
     if(a.fx==="nails") nextNail();
     if(a.fx==="mercenary"){ const cut = Math.floor(abRec().sup/5); if(cut){ G.ctr = Math.max(1, G.ctr - cut*ctrStep); } }
     const W = 720, H = 300, t0 = performance.now(); let raf;
     // 오래 남는 기믹: 기사의 축복을 받은 이는 행동할 수 없다 · 용기의 불꽃을 지닌 이가 재주 행동을 하면 목이 떨어진다
     const blessedF = f => f.ab && f.ab.bless && S.day <= f.ab.bless.until, flameOf = f => f.ab && f.ab.flame ? f.ab.flame.lv : 0;
     const benched = f => G.bench.includes(f.id), freeT = () => ctx.team.filter(f=>!benched(f));
-    const best = k => { const T = freeT().length ? freeT() : ctx.team, ok = T.filter(f=>!blessedF(f) && !(k==="tec" && flameOf(f)) && !(a.rule==="teddy" && T.length > 1 && G.last!=null && (a.id==="stitchbear"?f.id!==G.last:f.id===G.last))), pool = ok.length ? ok : T.filter(f=>!blessedF(f)).length ? T.filter(f=>!blessedF(f)) : T;
-      return pool.slice().sort((x,y)=>power(y,[k]) - power(x,[k]))[0]; };
+    function workContext(k,f,prev=G.last){
+      return {id:a.id,G,f,k,prev,team:ctx.team,day:S.day,level:a.pref[k],sign:!!G.sign,
+        repeat:G.prevWork===k,req:q.req,stat:key=>power(f,[key]),armored:!!aGear(f),protectedByArmor:redHP(f)>0};
+    }
+    function best(k){
+      const team=freeT().length?freeT():ctx.team;
+      const ready=team.filter(f=>!blessedF(f)&&!abnoWorkDanger(f,S.day,a.id,k));
+      const eligible=revised?ready.filter(f=>{
+        const work=workContext(k,f);
+        return revised.ok(work)&&!PreviewManagement.fatalWork({...work,passed:true});
+      }):ready;
+      const pool=eligible.length?eligible:ready.length?ready:team;
+      return pool.slice().sort((x,y)=>power(y,[k])-power(x,[k]))[0];
+    }
     const workerFor = k => { if(G.babel!=null){ const b = ctx.team.find(f=>f.id===G.babel && !benched(f)); if(b) return b; }
       const p = G.pick!=null ? ctx.team.find(f=>f.id===G.pick && !benched(f)) : null; return p || best(k); };
     // 관측 화면 왼쪽 위에 띄우는 기믹 상태
@@ -90,7 +103,9 @@ function observeAbnormality(ctx){
     // 표시와 실제 판정은 같은 함수를 사용한다. 기존 전용 기프트 보정도 함께 표시한다.
     const prefP = (k, f, lv) => { f=f||workerFor(k); const g=f.gear&&f.gear.acc;
       const selfG=typeof equippedGifts==="function"?Math.max(0,...equippedGifts(f).filter(item=>String(item.gift.abno).split("~")[0]===a.id).map(item=>item.selfUp||0)):(g&&g.selfUp&&g.gift&&String(g.gift.abno).split("~")[0]===a.id?g.selfUp:0);
-      const p=workChance(lv||a.pref[k],power(f,[k]),selfG); return abHigh(a)?1-abRate(a,1-p):p; };
+      const p=workChance(lv||a.pref[k],power(f,[k]),selfG);
+      if(a.id==="blackwater"&&k==="wil"&&G.sign)return Math.max(.7,p);
+      return abHigh(a)?1-abRate(a,1-p):p; };
     const tagOf = f => benched(f) ? ` · ${a.fx==="frost" ? "얼어붙음" : a.fx==="tower" ? "탑을 짊어짐" : a.fx==="jade" ? "꿈에 빠짐" : a.fx==="erl" ? "정신을 놓음" : "행동 불가"}` : blessedF(f) ? " · 축복(행동 불가)" : flameOf(f) ? ` · ${["푸른","주황","붉은"][flameOf(f)-1]} 불꽃` : "";
     // 고유 기믹: 징후 → 대응(추가 행동) · 놓치면 카운터 -1
     const revised=PreviewManagement.rules[a.id]; const SG = signOf(a), WORKMK=AB_WORK_ACTION[a.id]; G.signLast = 0;
@@ -171,7 +186,7 @@ function observeAbnormality(ctx){
       if(!f || benched(f) || blessedF(f) || a.pref[k]==="불가")return false;
       if(abnoWorkDanger(f,S.day,a.id,k))return true;
       if(!revised)return false;
-      const work={id:a.id,f,k,prev:G.last,req:q.req,stat:key=>power(f,[key])};
+      const work=workContext(k,f);
       if(PreviewManagement.fatalWork({...work,passed:false}) || PreviewManagement.fatalWork({...work,passed:true}))return true;
       if(a.id==="greenboots" && ctx.team.length===1 && (G.boots===f.id || G.boots==null && work.stat("agi")<q.req*.6))return true;
       if(a.id==="donttouch" && G.ctr<=1 && lethalButton())return true;
@@ -185,11 +200,11 @@ function observeAbnormality(ctx){
       if(aleph) m.ctrl.insertAdjacentHTML("beforeend", '<button data-aleph-retreat="1">철수한다</button>');
       if(G.sign)m.ctrl.insertAdjacentHTML('afterbegin', '<div class="muted" style="flex:1 1 100%;color:#ffb35a">징후: '+esc(G.sign.txt)+'</div>'); }
     function menuBase(){
-      const chips = `<div class="pk-who"><span class="muted">행동할 해결사</span><button class="${G.pick==null?"on":""}" data-pk="auto">자동(관련 능력치가 높은 해결사)</button>${ctx.team.map(f=>`<button class="${G.pick===f.id?"on":""}" data-pk="${f.id}">${esc(f.name)}${tagOf(f)}</button>`).join("")}</div>`;
+      const chips = `<div class="pk-who"><span class="muted">행동할 해결사</span><button class="${G.pick==null?"on":""}" data-pk="auto">자동(관리 조건에 맞는 해결사 우선)</button>${ctx.team.map(f=>`<button class="${G.pick===f.id?"on":""}" data-pk="${f.id}">${esc(f.name)}${G.out.primaryWorker===f.id?" · 대표 작업자":""}${tagOf(f)}</button>`).join("")}</div>`;
       const merc = a.fx==="mercenary" && G.ctr > 0 ? `<button data-merc="list"><b>하청을 맡긴다</b><small>게시판의 물리 의뢰 하나를 보수의 ${abHigh(a)?28:40}%를 떼고 대신 처리해 준다<br><span style="color:#ff8a7a">그 대가로 광폭 카운터 -${ctrStep}</span></small></button>` : "";
       const mb = a.fx==="bullet" && !G.bullet ? `<button data-mb="1"><b>마탄을 의뢰한다</b><small>자금의 10%(${won(bulletCost())}) · 다음 전투가 시작될 때 적을 꿰뚫는다<br>지금까지 의뢰한 마탄: ${abRec().frei}발</small></button>` : "";
       if(a.rule==="watch"){ const f = workerFor("wil"); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}${lethalWork("wil",f)?abnoFatalWarning():""}</small></button></div>`; return; }
-      const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","틀리면 모두가 갚는다","최고가 아니면 졸작이다","누군가 엿듣는다 — 반응이 보이지 않는다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
+      const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","의지 행동으로 버틴다","최고가 아니면 졸작이다","재주 행동을 삼간다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
       m.ctrl.innerHTML = chips + ntc + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
         const lc = WORK_COLOR[lv] || "#8a8490", warn = blessedF(f) ? `<br><b style="color:#9ad0ff">축복받은 이는 행동할 수 없다</b>` : lethalWork(w.k,f) ? abnoFatalWarning(esc(abnoWorkDanger(f,S.day,a.id,w.k))||undefined) : "";
         const wallRepeat=a.id==="wall"&&w.k==="tec"&&G.prevWork==="tec";
@@ -252,23 +267,30 @@ function observeAbnormality(ctx){
         if(!killWorker(f,"표식을 지닌 채 다른 환상체 작업에 나섰다"))menu();
         return;
       }
-      G.turn++;G.signDue=true;const prev=G.last;G.last=f.id;
+      const prev=G.last;
+      G.turn++;G.signDue=true;G.last=f.id;
       if(k==="tec"&&flameOf(f)){if(killWorker(f,"용기의 불꽃을 지닌 채 재주 행동을 했다"))return;G.ctr=Math.max(0,G.ctr-1);return G.ctr<=0?previewFailure(f):menu();}
       const lv=a.pref[k],ratio=power(f,[k])/Math.max(1,q.req),passed=Math.random()<prefP(k,f,lv);
-      const out=PreviewManagement.step({id:a.id,G,f,k,prev,team:ctx.team,day:S.day,level:lv,sign:!!G.sign,passed,repeat:G.prevWork===k,req:q.req,stat:key=>power(f,[key]),armored:!!aGear(f),protectedByArmor:redHP(f)>0,gain:Math.round((WORK_GAIN[lv]||0)*clamp(.55+.45*ratio,.5,1.3))});
+      abnoApplyOpeningEffect(a,G,f,say);
+      const newCatOwner=a.fx==="cat"&&G.owner==null;
+      const out=PreviewManagement.step({...workContext(k,f,prev),passed,gain:Math.round((WORK_GAIN[lv]||0)*clamp(.55+.45*ratio,.5,1.3))});
+      if(newCatOwner&&G.owner===f.id)abnoAdoptCat(f,say);
+      if(a.fx==="nails")nextNail();
       G.sign=null;G.prevWork=k;grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.action,say);
       say(esc(f.name)+" · "+esc(out.wallScream?"두 번째 재주 행동에 여인이 돌아보며 비명을 질렀다":out.valid?a.like:a.dislike)+" · "+ctrName+" "+G.ctr);
-      if(out.fatal&&killWorker(f,out.fatal))return;
+      if(out.fatal){
+        if(a.id==="nothing")G.skin={name:f.name};
+        if(killWorker(f,out.fatal))return;
+      }
       for(const member of ctx.team.slice())if(member.hp===0&&killWorker(member,"환상체 관리 중 사망했다"))return;
       if(G.boots!=null&&ctx.team.length===1&&ctx.team[0].id===G.boots){
         return killWorker(ctx.team[0],"초록 장화를 신은 채 홀로 사라졌다","실종");
       }
       if(!freeT().length)return previewFailure(f);
-      if(out.force)return retreatAleph();
       if(G.ctr<=0)return previewFailure(f);
       if(out.valid&&a.id==="wellcheers")return offerSoda(f,k,false);
       if(out.valid&&a.id==="blackwater"&&k==="tec")return offerDrink(f);
-      if(out.valid&&a.id==="apple")return offerApple(f);
+      if(out.valid&&a.id==="apple"&&G.out.primaryWorker==null&&!f.ab?.seed)return offerApple(f);
       if(out.valid&&a.id==="knight"&&!G.blessAsked)return offerBlessing(f);
       if(!settle(f))menu();
     }
@@ -427,7 +449,7 @@ function observeAbnormality(ctx){
       ],v=>{
         if(v==="yes"){
           G.blessed=f.id;
-          (f.ab||={}).bless={until:S.day+1};
+          if(PreviewManagement.claimWorker(G,f))(f.ab||={}).bless={until:S.day+1};
           say(esc(f.name)+"에게 기사의 가호가 내렸다.");
         }
         if(settle(f))return;
@@ -437,7 +459,7 @@ function observeAbnormality(ctx){
     }
     function offerApple(f){ say(`사과가 제 몸을 한 조각 떼어 ${esc(f.name)}에게 내밀었다. 과즙이 붉게 반짝인다.`);
       offer([{v:"eat", t:"먹는다", d:"체력이 크게 차오른다 · 몸속에 씨앗이 남는다"},{v:"no", t:"거절한다", d:"사과가 조금 시무룩해진다(기분 -5)"}], v=>{
-        if(v==="eat"){ const h = Math.min(f.hpMax-f.hp,Math.floor(f.hpMax*.25)); f.hp += h; const seeds=(G.out.seed||=[]); if(!seeds.includes(f.id)&&!f.ab?.seed)seeds.push(f.id); say(`<span style="color:#8fd6a0">달다.</span> ${esc(f.name)} 체력 +${h} · <span style="color:#ff8a7a">혀끝에 작고 단단한 씨앗 하나가 걸렸다가 넘어갔다</span>`); }
+        if(v==="eat"&&PreviewManagement.claimWorker(G,f)){ const h = Math.min(f.hpMax-f.hp,Math.floor(f.hpMax*.25)); f.hp += h; G.out.seed=[f.id]; say(`<span style="color:#8fd6a0">달다.</span> ${esc(f.name)} 체력 +${h} · <span style="color:#ff8a7a">혀끝에 작고 단단한 씨앗 하나가 걸렸다가 넘어갔다</span>`); }
         else { G.mood = Math.max(0, G.mood - 5); say(`${esc(jo(f.name,"이"))} 조각을 돌려주었다. (기분 -5)`); }
         G.mood=Math.min(100,G.mood);
         if(!settle(f)) menu(); }); }
@@ -501,6 +523,7 @@ function observeAbnormality(ctx){
       if(G.done||G.fighting)return;
       G.fighting=true;m.quit.disabled=true;
       if(a.rule2==="ranged" && !ctx.team.some(f=>weaponTypeOf(wGear(f))==="gun")) return doom(ctx.team.slice().sort((x,y)=>power(y,["str"]) - power(x,["str"]))[0]);
+      abnoApplyOpeningEffect(a,G,lead||ctx.team[0],say);
       return requestCombat({
         kind:"standard",lead,pendant:G.pendant,tongue:G.tongue,embers:G.embers
       }, {rage:G.state==="rage",mpLoss:G.mpLoss,erased:G.erased,dead:G.dead,skin:G.skin,fxOut:G.out});

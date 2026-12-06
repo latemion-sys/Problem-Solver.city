@@ -4,8 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const scripts=['data','engine'].map(name=>readFileSync(new URL(`../public/abnormality-management-preview/${name}.js`,import.meta.url),'utf8'));
-const {data,engine,abnoFixerConditions,abnoWorkDanger}=vm.runInNewContext(
-  scripts.join('\n')+';({data:PreviewAbnoData,engine:PreviewManagement,abnoFixerConditions,abnoWorkDanger})'
+const {data,engine,abnoFixerConditions,abnoWorkDanger,noteAbnoDispatch,expireIdleAbnoEffects}=vm.runInNewContext(
+  scripts.join('\n')+';({data:PreviewAbnoData,engine:PreviewManagement,abnoFixerConditions,abnoWorkDanger,noteAbnoDispatch,expireIdleAbnoEffects})'
 );
 
 test('해결사 카드에는 즉사 표식과 남은 피해가 표시되고 만료된 상태는 숨긴다',()=>{
@@ -39,6 +39,85 @@ function trial(id,k){
   const G={mood:20,ctr:data[id].ctr,max:data[id].ctr,turn:1,bench:[],out:{},frost:{},flowers:[],gaze:{},swallowed:[],kisses:{},spores:{},infection:{},sac:0};
   return {id,G,f:worker,k,prev:null,day:1,team:[worker,partner],sign:true,passed:true,repeat:false,req:100,stat:()=>100,armored:false,level:'보통',gain:14};
 }
+
+test('단독 기수와 테디는 적절한 행동으로 통제를 이어 갈 수 있다',()=>{
+  const lance=trial('brokenlance','wil');
+  lance.team=[lance.f];
+  assert.equal(engine.step(lance).valid,true);
+  assert.equal(lance.G.protege,lance.f.id);
+  assert.equal(engine.step({...lance,prev:lance.f.id,repeat:true}).valid,true);
+  const teddy=trial('teddy','tec');
+  teddy.team=[teddy.f];
+  assert.equal(engine.step(teddy).valid,true);
+  assert.equal(engine.step({...teddy,k:'agi',prev:teddy.f.id}).valid,true);
+  const repeat=engine.step({...teddy,prev:teddy.f.id,repeat:true});
+  assert.equal(repeat.valid,false);
+  assert.equal(repeat.fatal,'');
+});
+
+test('정답 확률 실패, 못의 금기, 피눈물 대상의 카운터 판정을 구분한다',()=>{
+  const hat={...trial('ruin-witchhat','tec'),passed:false};
+  assert.equal(engine.step(hat).valid,false);
+  assert.equal(hat.G.lostWorker,undefined);
+  engine.step({...hat,k:'agi'});
+  assert.equal(hat.G.lostWorker,hat.f.id);
+
+  const nothing={...trial('nothing','str'),passed:false};
+  assert.equal(engine.step(nothing).fatal,'');
+  assert.equal(nothing.G.ctr,1);
+  assert.match(engine.step({...nothing,k:'tec',passed:true}).fatal,/가죽/);
+
+  const star={...trial('bluestar','wil'),stat:k=>({tec:60,wil:70,agi:10})[k]};
+  assert.equal(engine.step(star).valid,true);
+  const nails=trial('nails','agi');
+  nails.G.nail=2;
+  assert.equal(engine.step(nails).valid,false);
+  assert.equal(engine.step({...nails,k:'wil'}).valid,true);
+  nails.G.nail=4;
+  assert.equal(engine.step({...nails,k:'tec'}).valid,false);
+  const blood=trial('bloodtear','wil');
+  assert.equal(engine.step(blood).valid,true);
+  engine.step({...blood,passed:false});
+  assert.equal(blood.G.ctr,0);
+});
+
+test('래티씨아의 선물과 지속 효과는 조우당 대표 작업자 한 명에게 남긴다',()=>{
+  for(const [id,k,key] of [
+    ['ruin-laetitia','str','giftMark'],['armor','wil','flame'],
+    ['fairy','str','feast'],['porccubus','tec','prick'],['confession','tec','mark'],
+  ]){
+    const c=trial(id,k);
+    const other=c.team[1];
+    engine.step(c);
+    engine.step({...c,f:other,prev:c.f.id});
+    assert.ok(c.f.ab?.[key],id);
+    assert.equal(other.ab?.[key],undefined,id);
+    assert.equal(c.G.out.primaryWorker,c.f.id);
+  }
+  const c=trial('ruin-laetitia','str');
+  engine.step(c);
+  engine.step({...c,k:'tec'});
+  engine.step({...c,f:c.team[1]});
+  assert.equal(c.f.ab.giftMark,undefined);
+  assert.equal(c.team[1].ab?.giftMark,undefined);
+});
+
+test('환상체 미출동 사흘은 각자 계산하고 출동하면 유예를 갱신한다',()=>{
+  const worker={ab:{giftMark:true,flame:{lv:2},metRedRidingHood:9}};
+  const mate={ab:{mark:{until:18}}};
+  noteAbnoDispatch([worker,mate],10);
+  assert.equal(expireIdleAbnoEffects(worker,12),false);
+  noteAbnoDispatch([mate],13);
+  assert.equal(expireIdleAbnoEffects(worker,13),true);
+  assert.equal(worker.ab.giftMark,undefined);
+  assert.equal(worker.ab.flame,undefined);
+  assert.equal(worker.ab.metRedRidingHood,9);
+  assert.equal(expireIdleAbnoEffects(mate,13),false);
+  assert.equal(expireIdleAbnoEffects(mate,16),true);
+  const oldSave={ab:{giftMark:true}};
+  assert.equal(expireIdleAbnoEffects(oldSave,100),false);
+  assert.equal(expireIdleAbnoEffects(oldSave,102),true);
+});
 
 test('벽을 보는 여인은 재주 연속 행동에서만 비명을 지르고, 담당자 교대는 연속을 끊지 않는다',()=>{
   const c={...trial('wall','tec'),stat:()=>1};

@@ -47,7 +47,7 @@ for (const file of ['index.html','preview.html']) {
       RUINS_AREAS:{3:['시험','시험']},PreviewManagement:{rules:{}},
       makeRuinsMap:()=>encounters.map(()=>[{kind:'abno',n:'격리실',sub:''}]),
       ruinsEnemy:()=>({grade:3,req:25,foe:'격리실',risk:'HE',abnoFoe:encounters[visited++]}),
-      abnoOf:foe=>foe.abnoFoe,codexMeet:()=>1,
+      abnoOf:foe=>foe.abnoFoe,codexMeet:()=>1,noteAbnoDispatch:()=>{},
       modal:async(title,_body,options)=>title==='폐쇄 L사 지부 탐사'?true:options[0].v,
       alertBox:async()=>{},
       runPreviewAbnormalityCombat:async()=>({win:true,battle:[]}),

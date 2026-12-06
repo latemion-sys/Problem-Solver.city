@@ -10,7 +10,7 @@ const PreviewManagement=(()=>{
  headlessmantis:{cue:"사마귀가 낫다리를 높이 든다.",ok:c=>["agi","tec"].includes(c.k),hp:15},
  carousel:{cue:"목마가 흔들리며 가시가 바깥쪽으로 향한다.",ok:c=>c.k!=="agi"&&(!c.sign||c.k==="wil"||c.k==="str"&&c.armored),hp:10},
  flyingfish:{cue:"날치의 비늘이 번쩍인다.",ok:c=>!c.repeat,hp:8},
- teddy:{cue:"곰 인형이 두 팔을 벌린다.",ok:c=>c.prev!==c.f.id,hp:10},
+ teddy:{cue:"곰 인형이 두 팔을 벌린다.",ok:c=>c.team.length===1?!c.repeat:c.prev!==c.f.id,hp:10},
  stitchbear:{cue:"인형의 벌어진 솔기에서 솜이 흘러나온다.",ok:c=>(c.G.repair==null||c.G.repair===c.f.id)&&(!c.sign||c.k==="tec"),hp:10},
  mothwedding:{cue:"나방들이 마른 날개를 비빈다.",ok:c=>c.stat("str")<=c.req*1.5&&(!c.sign||c.k==="wil"),mp:10},
  pbird:{cue:"작은 새가 횃대에서 내려온다.",ok:c=>c.f.mp>=c.f.mpMax*.25&&(!c.sign||c.k==="agi"),hp:5}
@@ -24,7 +24,7 @@ const PreviewManagement=(()=>{
  const byId=(c,id)=>c.team.find(f=>f.id===id);
  const signRules={
    wellcheers:c=>!c.G.purpleCount||any(c,"str","agi"),
-   fairy:c=>!c.f.ab?.feast&&any(c,"str","tec"),
+   fairy:c=>any(c,"str","tec")||c.k==="wil"&&c.G.out.primaryWorker!=null,
    toad:c=>c.team.length===1?c.k==="agi":!sameActor(c)&&c.k==="tec",
    tornmail:c=>!c.repeat&&any(c,"agi","tec"),
    twotail:c=>byId(c,c.G.owner)&&!c.G.bench.includes(c.G.owner)?c.f.id===c.G.owner&&c.k==="str":c.k==="wil",
@@ -38,7 +38,7 @@ const PreviewManagement=(()=>{
    lavaingot:c=>any(c,"tec","wil"),
    creed:c=>hasFlame(c)?c.k==="str":c.k==="wil",
    shepherd:c=>c.k===(c.G.mood>60?"agi":"tec"),
-   apple:c=>!c.f.ab?.seed&&!c.G.out.seed?.includes(c.f.id)&&any(c,"tec","wil"),
+   apple:c=>any(c,"tec","wil"),
    frozenbible:c=>c.k==="wil",
    bari:c=>c.k===["str","agi","wil"][c.G.flowers.length],
    ichthys:c=>c.k===(c.G.sac?"str":"tec"),
@@ -54,16 +54,22 @@ const PreviewManagement=(()=>{
    littlered:c=>!c.f.ab?.metWolf&&any(c,"agi","wil"),
    moth:c=>c.k===(c.G.embers?"agi":"tec"),
    spiral:c=>c.team.length===1?c.k==="tec":c.k==="wil"&&c.G.sign?.f!==c.f.id,
-   brokenlance:c=>c.G.protege!==c.f.id&&c.f.hp>=c.f.hpMax*.7&&c.k==="wil",
+   brokenlance:c=>(c.team.length===1||c.G.protege!==c.f.id)&&c.f.hp>=c.f.hpMax*.7&&c.k==="wil",
    onegram:c=>threshold(c,"tec",.6)&&c.k==="tec",
    bluereception:c=>c.team.length===1?c.k==="wil":c.G.target!==c.f.id&&c.k==="tec",
    ashfly:c=>c.k===(c.G.ash?"str":"wil"),
    dosan:c=>lowestKills(c)&&any(c,"str","wil"),
    bloodtear:c=>c.k==="wil"&&(c.G.child==null||c.G.child===c.f.id),
    jade:c=>c.k===(c.G.dream?"wil":"tec"),
-   nails:c=>c.G.nail===0?c.f.grade===Math.min(...c.team.map(f=>f.grade)):c.G.nail===1?c.k===c.G.order:c.G.nail===3?c.level==="최고":true,
+   nails:c=>[
+     ()=>c.f.grade===Math.min(...c.team.map(f=>f.grade)),
+     ()=>c.k===c.G.order,
+     ()=>c.k==="wil",
+     ()=>c.level==="최고",
+     ()=>c.k!=="tec"
+   ][c.G.nail]?.()??true,
    orchestra:c=>c.k==="agi",
-   bluestar:c=>c.k==="wil"&&threshold(c,"wil",.8)&&threshold(c,"agi",.6),
+   bluestar:c=>c.k==="wil"&&threshold(c,"wil",.7)&&threshold(c,"tec",.6),
    nothing:c=>threshold(c,"agi",.7)&&any(c,"str","wil"),
    sun:c=>c.k==="wil"||!c.armored&&c.k==="tec",
    eternity:c=>c.G.bearer!==c.f.id&&any(c,"tec","wil"),
@@ -101,11 +107,12 @@ const PreviewManagement=(()=>{
    freischutz:c=>threshold(c,"agi",.7),
    redshoes:c=>threshold(c,"tec",.7),
    grudgeshooter:signRules.grudgeshooter,
+   nails:signRules.nails,
    biik:c=>c.team.length===1||!sameActor(c),
    skel:c=>c.k!=="agi",
    bluereception:signRules.bluereception,
    orchestra:c=>c.k!=="tec",
-   bluestar:c=>threshold(c,"wil",.8)&&threshold(c,"agi",.6),
+   bluestar:c=>threshold(c,"wil",.7)&&threshold(c,"tec",.6),
    "ruin-schaden":signRules["ruin-schaden"],
    "ruin-alriune":c=>c.k!=="tec",
    "ruin-refraction":c=>c.G.turn<4&&c.k!=="str",
@@ -144,13 +151,19 @@ const PreviewManagement=(()=>{
  };
  function damage(f,hp=0,mp=0){f.hp=Math.max(0,f.hp-Math.floor(f.hpMax*hp/100));f.mp=Math.max(0,f.mp-Math.floor(f.mpMax*mp/100));}
  function heal(f,mp){f.mp=Math.min(f.mpMax,f.mp+Math.floor(f.mpMax*mp/100));}
+ function claimWorker(G,f){
+   G.out.primaryWorker??=f.id;
+   return G.out.primaryWorker===f.id;
+ }
  function applyWorkState(c,valid,out){
    const {id,G,f,k,prev,team,day}=c;
    switch(id){
      case "fairy":
-       if(valid&&any(c,"str","tec")&&!f.ab?.feast){
-         (f.ab||={}).feast=day+1;
-         f.hp=Math.min(f.hpMax,f.hp+Math.floor(f.hpMax*.15));
+       if(valid&&any(c,"str","tec")&&claimWorker(G,f)){
+         if(!(f.ab?.feast>=day)){
+           (f.ab||={}).feast=day+1;
+           f.hp=Math.min(f.hpMax,f.hp+Math.floor(f.hpMax*.15));
+         }
          if(team.length===1)out.finish=true;
        }
        break;
@@ -163,17 +176,20 @@ const PreviewManagement=(()=>{
        if(!valid&&!c.sign&&c.repeat)damage(f,0,8);
        break;
      case "twotail":
-       if(valid&&G.owner==null){G.owner=f.id;heal(f,10);}
+       if(valid&&G.owner==null){claimWorker(G,f);G.owner=f.id;heal(f,10);}
        if(G.owner!=null){
          G.ownerAway=f.id===G.owner?0:(G.ownerAway||0)+1;
          if(G.ownerAway===2){const owner=byId(c,G.owner);if(owner)damage(owner,0,10);out.extraFailure=true;}
        }
        break;
      case "confession":
-       if(valid&&G.marked==null){G.marked=f.id;G.out.mark=f.id;}
+       if(valid&&G.marked==null&&claimWorker(G,f)){
+         G.marked=f.id;
+         (f.ab||={}).mark={until:day+7,sin:f.ab?.mark?.sin||false};
+       }
        break;
      case "armor":
-       if(valid&&k==="wil"){
+       if(valid&&k==="wil"&&claimWorker(G,f)){
          f.ab||={};f.ab.flame={lv:Math.min(3,(f.ab.flame?.lv||0)+1)};
        }
        break;
@@ -212,7 +228,7 @@ const PreviewManagement=(()=>{
      case "porccubus":
        if(valid&&any(c,"str","tec")){
          G.ctr=Math.min(G.max,G.ctr+1);
-         (f.ab||={}).prick={n:3};
+         if(claimWorker(G,f))(f.ab||={}).prick={n:3};
        }
        break;
      case "echo":
@@ -233,7 +249,10 @@ const PreviewManagement=(()=>{
        else if(!valid&&!c.sign)damage(f,20);
        break;
      case "biik":
-       if(valid&&!G.pair&&team.length>1)G.pair=[f.id,team.find(x=>x!==f).id];
+       if(valid&&!G.pair&&team.length>1){
+         const mate=team.find(x=>x!==f&&!G.bench.includes(x.id));
+         if(mate){claimWorker(G,f);G.pair=[f.id,mate.id];G.out.pair=G.pair.slice();}
+       }
        if(valid&&G.pair?.includes(f.id)&&G.pair.includes(prev)&&prev!==f.id)out.bonusGain=Math.round(c.gain*.5);
        break;
      case "moth":
@@ -248,6 +267,12 @@ const PreviewManagement=(()=>{
      case "onegram":
        if(!valid&&!c.sign)damage(f,8);
        break;
+     case "blackwater":
+       if(valid&&c.sign&&k==="wil")out.bonusGain=Math.max(0,26-c.gain);
+       break;
+     case "nothing":
+       if(valid&&any(c,"str","wil"))out.bonusGain=Math.max(0,40-c.gain);
+       break;
      case "bluereception":
        if(valid&&team.length===1&&k==="wil")out.finish=true;
        break;
@@ -260,7 +285,7 @@ const PreviewManagement=(()=>{
        break;
      }
      case "bloodtear":
-       if(valid&&G.child==null){G.child=f.id;G.out.kin=f.id;}
+       if(valid&&G.child==null&&claimWorker(G,f)){G.child=f.id;G.out.kin=f.id;}
        break;
      case "jade":
        G.dream=Math.max(0,(G.dream||0)+(!valid&&c.sign?1:valid?(k==="wil"?-1:1):0));
@@ -270,7 +295,7 @@ const PreviewManagement=(()=>{
        if(valid&&k==="str"&&G.frozen!==f.id)G.frozen=null;
        break;
      case "ruin-laetitia":
-       if(any(c,"str","agi")||!valid&&c.sign){
+       if((any(c,"str","agi")||!valid&&c.sign)&&claimWorker(G,f)){
          if(f.ab?.giftMark)damage(f,10);
          (f.ab||={}).giftMark=true;
        }
@@ -289,7 +314,7 @@ const PreviewManagement=(()=>{
      case "ruin-witchhat":
        if(valid&&k==="tec")G.exitAligned=true;
        else if(valid&&k==="agi")out.finish=true;
-       else if(!valid)G.lostWorker=f.id;
+       else if(!signRules[id](c))G.lostWorker=f.id;
        break;
      case "ruin-labyrinthos":
        if(valid&&k==="tec")G.thread=true;
@@ -313,14 +338,14 @@ const PreviewManagement=(()=>{
    if(id==="armor"&&!threshold(c,"str",.5))return "근력이 부족해 갑옷의 검에 베였다";
    if(id==="porccubus"&&passed&&!threshold(c,"tec",.7))return "쾌감을 견디지 못했다";
    if(id==="lonefairy"&&f.hp<=f.hpMax*.15)return "요정에게 잡아먹혔다";
-   if(id==="nothing"&&(!passed||!threshold(c,"agi",.7)))return "가죽을 빼앗겼다";
+   if(id==="nothing"&&c.sign&&!any(c,"str","wil"))return "가죽을 빼앗겼다";
    if(id==="spiderbud"&&(k==="agi"||c.stat("tec")<c.req*.5))return "새끼 거미를 밟아 고치가 되었다";
-   if(id==="teddy"&&prev===f.id)return "인형에게 질식했다";
+   if(id==="teddy"&&c.team.length>1&&prev===f.id)return "인형에게 질식했다";
    return "";
  }
  function step(c){
  const {id,G,f,k,prev,team,sign,passed}=c,r=rules[id];
- let valid=Boolean(passed&&r.ok(c)),force=false;
+ let valid=Boolean(passed&&r.ok(c));
  const fatal=fatalWork(c);
  const out={finish:false,extraFailure:false,bonusGain:0};
  const wallScream=id==="wall"&&k==="tec"&&c.repeat;
@@ -331,7 +356,10 @@ const PreviewManagement=(()=>{
  if(id==="carousel"&&!c.protectedByArmor)damage(f,5,0);
  applyWorkState(c,valid,out);
  if(wallScream)G.ctr=0;
- else if((!valid||out.extraFailure)&&id!=="wall")G.ctr=Math.max(0,G.ctr-1);
+ else if((!valid||out.extraFailure)&&id!=="wall"){
+   const loss=id==="bloodtear"&&!valid&&G.child===f.id?2:1;
+   G.ctr=Math.max(0,G.ctr-loss);
+ }
  else if(valid){
  G.successes=(G.successes||0)+1;G.mood=Math.min(id==="apple"?105:100,G.mood+c.gain+out.bonusGain);
  if(id==="oldlady"&&prev===f.id&&k==="tec")G.ctr=Math.min(G.max,G.ctr+1);
@@ -340,8 +368,7 @@ const PreviewManagement=(()=>{
  if(out.finish)G.mood=100;
  else if(["bari","tornmail","lantern","ruin-witchhat","ruin-labyrinthos","ruin-hiddenvortex"].includes(id))G.mood=Math.min(99,G.mood);
  if(r.need){const finish=(G.successes||0)>=r.need;G.mood=finish?100:Math.min(99,G.mood);if(finish&&id==="onesin")team.forEach(x=>heal(x,10));}
- if(id==="teddy"&&team.length===1&&valid)force=true;
- return {valid,fatal,force,wallScream};
+ return {valid,fatal,wallScream};
  }
  function ruinsCue(a,G){
    if(a.id==="ruin-meltinglove"&&G.turn===0)return "";
@@ -353,6 +380,7 @@ const PreviewManagement=(()=>{
  function ruinsWorkActors(id,G,available,k,stat,req){
    let eligible=available;
    if(id==="ruin-smilingmountain")eligible=available.filter(f=>f.hp>=f.hpMax);
+   if(id==="ruin-laetitia"&&k==="tec")eligible=available.filter(f=>f.ab?.giftMark);
    if(id==="ruin-meltinglove"&&G.marked!=null){
      if(k==="tec")eligible=available.filter(f=>f.id===G.marked);
      if(k==="wil")eligible=available.filter(f=>f.id!==G.marked);
@@ -375,7 +403,7 @@ const PreviewManagement=(()=>{
    }
  }
  function drinkSoda(G,f,kind){
-   if(kind==="포도"&&(G.purpleCount=(G.purpleCount||0)+1)>1){
+   if(kind==="포도"&&(G.purpleCount=(G.purpleCount||0)+1)>1&&!G.out.lakeSleepers?.length){
      if(!G.bench.includes(f.id))G.bench.push(f.id);
      (G.out.lakeSleepers||=[]).push(f);
      return {sleep:true};
@@ -385,7 +413,7 @@ const PreviewManagement=(()=>{
    f.hp+=hp;f.mp+=mp;
    return {hp,mp,sleep:false};
  }
- return Object.freeze({rules,choices,damage,fatalWork,step,ruinsCue,ruinsWorkActors,ruinsFailure,drinkSoda});
+ return Object.freeze({rules,choices,claimWorker,damage,fatalWork,step,ruinsCue,ruinsWorkActors,ruinsFailure,drinkSoda});
 })();
 
 function abnoFatalWarning(text="이 선택을 잘못 고르면 누군가가 죽거나 사라질 수도 있다."){
@@ -427,6 +455,23 @@ function abnoWorkDanger(f, day, id, kind, ruins=false){
   if(a.giftMark && id!=="ruin-laetitia") return "래티씨아의 선물을 지니고 있다. 다른 환상체를 관리하면 즉사한다.";
   if(!ruins && kind==="tec" && a.flame?.lv) return "용기의 불꽃을 지닌 채 재주 행동을 하면 즉사한다.";
   return "";
+}
+
+const ABNO_IDLE_CLEAR_KEYS=Object.freeze([
+  "cat","catDebt","catSplit","mark","fairy","echo","scorch","flame","bless","feast",
+  "prick","solitude","coatOff","seed","erl","kin","jade","wing","giftMark",
+]);
+function noteAbnoDispatch(team,day){
+  for(const f of team)(f.ab||={}).lastWorkDay=day;
+}
+function expireIdleAbnoEffects(f,day){
+  const a=f.ab;
+  if(!a||!ABNO_IDLE_CLEAR_KEYS.some(key=>a[key]))return false;
+  a.lastWorkDay??=day-1;
+  if(day-a.lastWorkDay<3)return false;
+  for(const key of ABNO_IDLE_CLEAR_KEYS)delete a[key];
+  delete a.scorchHigh;
+  return true;
 }
 
 function confirmAbnoDanger(message){
