@@ -18356,7 +18356,8 @@ async function ruinsAbnormality(foe,team,giftRequest=foe){
     if(state)await settlePreviewRuinsCombat(a,team,state,false);
     return {win:false,battle:[],worked:true};
   }
-  await alertBox(work?"격리 실패":"조우",`<b>${esc(combatFoe.foe)}</b> 제압에 돌입한다.`);
+  const missingRisk=state?.blocked?.length&&["ruin-badwolf","ruin-meltinglove"].includes(a.id);
+  await alertBox(work?"격리 실패":"조우",`<b>${esc(combatFoe.foe)}</b> 제압에 돌입한다.${missingRisk?abnoFatalWarning("제압에 실패하면 현장에 남은 해결사가 실종됩니다."):""}`);
   const r=await runPreviewAbnormalityCombat({kind:"ruins",q:combatFoe,team:active,idx:1,total:1});
   if(state){
     if(a.id==="ruin-meltinglove")r.battle=(r.battle||[]).filter(b=>!state.blocked.includes(b.f.id));
@@ -18376,6 +18377,19 @@ async function ruinsAbnormality(foe,team,giftRequest=foe){
     if(lines.length)await alertBox("회수한 기프트",lines.join("<br>"));
   }
   return r;
+}
+function ruinsFatalNotice(id,G){
+  switch(id){
+    case "ruin-singmachine": return "음악에 매혹된 해결사를 구하지 못하면 사망자가 나올 수 있습니다.";
+    case "ruin-icequeen": return "같은 해결사가 두 번째 입맞춤을 받으면 얼어붙습니다. 구출하지 못하면 실종됩니다.";
+    case "ruin-badwolf": return "늑대에게 삼켜진 해결사를 구하지 못하면 실종됩니다. 단독 출동 중 삼켜지면 즉시 실종됩니다.";
+    case "ruin-witchhat":
+    case "ruin-labyrinthos": return "작업 순서를 어기면 길을 잃을 수 있습니다. 돌아올 길을 찾지 못하면 실종됩니다.";
+    case "ruin-hiddenvortex": return G.ctr<=1 ? "이번 작업에 실패하면 작업자가 소용돌이에 휩쓸려 실종됩니다." : "실수 허용이 0이 되면 작업자가 실종됩니다.";
+    case "ruin-meltinglove": return "감염이 누적된 해결사는 제압전에 참가할 수 없습니다. 제압에 실패하면 실종될 수 있습니다.";
+    case "ruin-queenbee": return "포자가 쌓인 채 전투에 들어가면 턴 종료 시 포자 피해로 사망할 수 있습니다.";
+    default: return "";
+  }
 }
 async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
   const seen=codexMeet(a.vid), rule=PreviewManagement.rules[a.id];
@@ -18407,6 +18421,12 @@ async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
     });
     const cue=PreviewManagement.ruinsCue(a,G);
     const warnings=[...new Set(options.filter(option=>option.danger).map(({v})=>`${esc(v.actor.name)} — ${esc(v.danger)}`))];
+    const notice=ruinsFatalNotice(a.id,G);
+    if(notice)warnings.unshift(`사망·실종 위험 · ${esc(notice)}`);
+    const damageTargets=rule.teamDamage?team:options.map(option=>option.v.actor);
+    if(cue&&rule.hp>0&&damageTargets.some(f=>f.hp<=Math.floor(f.hpMax*rule.hp/100))){
+      warnings.push("현재 체력으로는 작업 실패 시 징후 피해로 사망할 수 있습니다.");
+    }
     const choice=await modal(esc(a.n),`<p>${esc(a.look)}</p>${cue?`<p>징후 · ${esc(cue)}</p>`:""}<p>${a.noFight?"실수 허용":"광폭 카운터"} <b>${G.ctr}</b> · 기분 ${G.mood}</p>${warnings.map(abnoFatalWarning).join("")}`,[...options,{t:"철수",v:false}]);
     if(!choice)return {win:false,battle:[],worked:true};
     const {actor:f,k,chance,base,stat}=choice, ratio=stat/Math.max(1,foe.req);
@@ -18428,7 +18448,7 @@ async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
       if(entranced){
         const rescuer=(team.filter(x=>x!==entranced&&x.hp>0).sort((x,y)=>power(y,["wil"])-power(x,["wil"]))[0]||entranced);
         const victim=G.ctr===0&&rescuer!==entranced?rescuer:entranced;
-        const resist=await modal("투입구로 향하는 해결사",`<p>${esc(entranced.name)}이(가) 음악에 매혹됐다.</p>`,[
+        const resist=await modal("투입구로 향하는 해결사",`<p>${esc(entranced.name)}이(가) 음악에 매혹됐다.</p>${abnoFatalWarning(`대응에 실패하면 ${esc(victim.name)}에게 사망 위험이 있습니다.`)}`,[
           {t:`${rescuer.name} · 의지로 ${rescuer===entranced?"저항한다":"구조한다"}`,v:true}
         ]);
         const chance=clamp(ruinsWorkBase(a,"wil")+20*(power(rescuer,["wil"])/Math.max(1,foe.req)-1),15,95);
@@ -18446,7 +18466,7 @@ async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
       const stat=a.id==="ruin-icequeen"?"str":"tec";
       const rescuer=available.filter(f=>f.id!==rescueId&&f.hp>0).sort((x,y)=>power(y,[stat])-power(x,[stat]))[0];
       const rescuerOrSelf=rescuer||(["ruin-witchhat","ruin-labyrinthos"].includes(a.id)&&team.length===1?victim:null);
-      const rescue=rescuerOrSelf&&await modal(rescuer?"동료 구조":"혼자 돌아오는 길",`<p>${esc(victim.name)}이(가) 돌아오지 못했다.</p>`,[
+      const rescue=rescuerOrSelf&&await modal(rescuer?"동료 구조":"혼자 돌아오는 길",`<p>${esc(victim.name)}이(가) 돌아오지 못했다.</p>${abnoFatalWarning("구조에 실패하거나 철수하면 이 해결사는 실종됩니다.")}`,[
         {t:`${rescuerOrSelf.name} · ${ATTR_NAME[stat]}로 ${rescuer?"구조한다":"출구를 찾는다"}`,v:true},{t:"철수한다",v:false}
       ]);
       const odds=rescuerOrSelf?clamp(ruinsWorkBase(a,stat)+20*(power(rescuerOrSelf,[stat])/Math.max(1,foe.req)-1),15,95):0;
