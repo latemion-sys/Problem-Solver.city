@@ -1,5 +1,33 @@
 "use strict";
 
+const saveFiles = (() => {
+  const limit = 15 * 1024 * 1024;
+  async function encode(text, fallbackType){
+    const plain = new Blob([text],{type:fallbackType});
+    if(typeof CompressionStream !== "function" || typeof DecompressionStream !== "function")return plain;
+    const stream = plain.stream().pipeThrough(new CompressionStream("gzip"));
+    return new Blob([await new Response(stream).arrayBuffer()],{type:"application/gzip"});
+  }
+  async function read(file){
+    if(file.size>limit)throw new Error("파일이 너무 큽니다.");
+    const header = new Uint8Array(await file.slice(0,2).arrayBuffer());
+    if(header[0]!==0x1f || header[1]!==0x8b)return JSON.parse(await file.text());
+    if(typeof DecompressionStream !== "function")throw new Error("이 브라우저에서는 압축 저장 파일을 열 수 없습니다.");
+    const reader = file.stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+    const decoder = new TextDecoder();
+    let size = 0, text = "";
+    for(;;){
+      const {done,value} = await reader.read();
+      if(done)break;
+      size += value.byteLength;
+      if(size>limit){await reader.cancel();throw new Error("압축을 푼 저장 파일이 너무 큽니다.");}
+      text += decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(text+decoder.decode());
+  }
+  return {encode,read};
+})();
+
 const cloudSave = (() => {
   let busy = false;
   const scope = () => SAVE_KEY.endsWith("-preview") ? "preview" : "main";
@@ -11,13 +39,16 @@ const cloudSave = (() => {
   const snapshot = () => S && !S.over ? {...S,ending:undefined} : load();
 
   async function send(action, params){
+    const payload = JSON.stringify({action,scope:scope(),...params});
+    const body = action === "read" ? new Blob([payload],{type:"application/json"})
+      : await saveFiles.encode(payload,"application/json");
     const response = await fetch("/api/cloud-save",{
-      method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({action,scope:scope(),...params})
+      method:"POST",headers:{"Content-Type":body.type},body
     });
     if(response.ok)return response.json();
     const errors = {
-      400:"코드와 저장 파일을 확인해 주세요. 저장 용량은 최대 1MB입니다.",
+      400:"코드와 저장 파일을 확인해 주세요.",
+      413:"서버에 올릴 수 있는 저장 용량을 넘었습니다. 저장 파일을 먼저 내려받아 주세요.",
       404:"이 사이트에서 해당 코드를 찾을 수 없습니다. 대소문자를 확인해 주세요.",
       409:"다른 기기에 더 최근 저장이 있습니다. 로그인으로 먼저 불러오거나 이 진행에 새 코드를 발급하세요.",
       429:"요청이 많습니다. 잠시 뒤 다시 시도해 주세요."

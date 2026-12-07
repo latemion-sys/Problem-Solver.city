@@ -1,5 +1,6 @@
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-const maxBytes = 1024 * 1024;
+const maxUploadBytes = 1024 * 1024;
+const maxSaveBytes = 15 * 1024 * 1024;
 const json = (body, status = 200) => Response.json(body, {status, headers:{"Cache-Control":"no-store"}});
 function makeCode(){
   let code = "";
@@ -9,19 +10,43 @@ function makeCode(){
   }
   return /[0-9]/.test(code) && /[a-z]/i.test(code) ? code : makeCode();
 }
-async function readJSON(request){
-  const reader = request.body?.getReader();
+async function readBytes(stream, limit){
+  const reader = stream?.getReader();
   if(!reader) throw new Error("body");
-  const decoder = new TextDecoder();
-  let size = 0, text = "";
+  const chunks = [];
+  let size = 0;
   for(;;){
     const {done,value} = await reader.read();
     if(done) break;
     size += value.byteLength;
-    if(size > maxBytes){await reader.cancel();throw new Error("size");}
-    text += decoder.decode(value,{stream:true});
+    if(size > limit){await reader.cancel();throw new Error("size");}
+    chunks.push(value);
   }
-  return JSON.parse(text + decoder.decode());
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset += chunk.byteLength;}
+  return bytes;
+}
+async function readJSON(request){
+  const bytes = await readBytes(request.body,maxUploadBytes);
+  const encoding = request.headers.get("Content-Type")?.split(";")[0];
+  const stream = new Blob([bytes]).stream();
+  const decoded = encoding === "application/gzip"
+    ? await readBytes(stream.pipeThrough(new DecompressionStream("gzip")),maxSaveBytes)
+    : bytes;
+  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(decoded));
+}
+async function packSave(data){
+  const stream = new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = await readBytes(stream,maxUploadBytes);
+  let binary = "";
+  for(let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(binary);
+}
+async function unpackSave(packed){
+  const bytes = Uint8Array.from(atob(packed), c=>c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(new TextDecoder().decode(await readBytes(stream,maxSaveBytes)));
 }
 function validSave(data){
   return typeof data?.officeName === "string" && Number.isInteger(data.day) && data.day > 0 &&
@@ -55,7 +80,7 @@ export class CloudSave {
       if(action === "read") return json(current);
       if(current && body.revision !== current.revision) return json({error:"conflict"},409);
       const revision = (current?.revision || 0) + 1;
-      put("save",{data:body.data,revision});
+      put("save",{packed:body.packed,revision});
       return json({revision});
     });
   }
@@ -71,17 +96,28 @@ export default {
     const limit = await invoke("limit:"+ip,"limit",{});
     if(!limit.ok)return limit;
     let input;
-    try{input = await readJSON(request);}catch{return json({error:"body"},400);}
+    try{input = await readJSON(request);}catch(error){return error.message==="size" ? json({error:"size"},413) : json({error:"body"},400);}
     const {action,code,data,revision,scope} = input || {};
     if(!["create","read","write"].includes(action) || !["main","preview"].includes(scope) || (action !== "read" && !validSave(data)))
       return json({error:"body"},400);
+    let packed;
+    if(action !== "read"){
+      try{packed = await packSave(data);}catch(error){
+        if(error.message==="size")return json({error:"size"},413);
+        throw error;
+      }
+    }
     if(action !== "create"){
       if(typeof code !== "string" || !/^[A-Za-z0-9]{8}$/.test(code))return json({error:"code"},400);
-      return invoke(scope+":"+code,action,{data,revision});
+      const result = await invoke(scope+":"+code,action,{packed,revision});
+      if(action !== "read" || !result.ok)return result;
+      const current = await result.json();
+      if(!current.packed)return json(current);
+      return json({data:await unpackSave(current.packed),revision:current.revision});
     }
     for(let i=0;i<5;i++){
       const code = makeCode();
-      const result = await invoke(scope+":"+code,"create",{data});
+      const result = await invoke(scope+":"+code,"create",{packed});
       if(result.ok)return json({code,...await result.json()},201);
       if(result.status!==409)return result;
     }
