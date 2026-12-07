@@ -19,7 +19,7 @@ async function bloodCombat(ctx){
     await vnPlay("현장 조우",[...bfHuntScene(q,type),intro].filter(Boolean),null,null);
   }
   if(type&&type!=="bag"){const kin=team.find(f=>f.bloodkin&&f.bloodKnown);if(kin&&q.bloodFamily!=="떠돌이"&&bfState(kin,S.day).family!==q.bloodFamily&&Math.random()<.12){const a=await vnPlay("친척",[[q.foe,bfSpeech(q.bloodFamily,"peace","네 집안 이야기는 들었어. 오늘은 그냥 돌아가렴.")]],"어떻게 할까?",[{k:"leave",t:"무기를 거둔다."},{k:"fight",t:"의뢰를 계속한다."}]);if(a?.k==="leave"){bfMark("relative");if(q.bloodRank===1)bfMark("elderSurvive");return {win:false,score:.1,outcome:null,battle:[],bloodPeace:true};}}}
-  const armed=team.filter(f=>f.bloodkin && !egoHasWeapon(f.ego));
+  const armed=team.filter(f=>f.bloodkin && !wGear(f));
   armed.forEach(f=>activeBloodWeapons.set(f,rollBloodWeapon(f.grade)));
   try{return await mgCombat({...ctx,bloodPrepared:true});}
   finally{armed.forEach(f=>{activeBloodWeapons.get(f).dur=0;activeBloodWeapons.delete(f);});}

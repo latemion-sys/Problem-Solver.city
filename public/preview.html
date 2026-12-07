@@ -1683,7 +1683,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
 <script src="/story-preview/office-expansion.js?v=5"></script>
-<script src="/bloodfiend-preview/contracts.js?rev=10"></script>
+<script src="/bloodfiend-preview/contracts.js?rev=11"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
@@ -22327,14 +22327,34 @@ const RTW = (()=>{
     if(e?.retryAt && performance.now()>=e.retryAt) e=null;
     if(!e){ e = packs[g] = {st:0}; const im = new Image();
       im.onload = ()=>{ if(packs[g]!==e || !ok || gl.isContextLost()) return;
-        try{ const [W, H] = IDX.packs[g], t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
-          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
-          const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-          const px = new Uint8Array(W*H*4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(t);
-          const out = new Uint8Array(W*H*3); for(let i=0, j=0; i<W*H; i++){ out[j++] = px[i*4]; out[j++] = px[i*4+1]; out[j++] = px[i*4+2]; }
-          e.b = out; e.st = 2; }catch(err){ console.warn("RTW pack", err); retrySprite(e); } };
+        let texture, framebuffer;
+        try{
+          const [W,H] = IDX.packs[g];
+          texture=gl.createTexture();
+          framebuffer=gl.createFramebuffer();
+          if(!texture || !framebuffer)throw new Error("Sprite pack allocation failed");
+          gl.bindTexture(gl.TEXTURE_2D,texture);
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+          gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+          if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error("Sprite pack framebuffer incomplete");
+          const pixels=new Uint8Array(W*H*4);
+          gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+          if(gl.getError()!==gl.NO_ERROR || gl.isContextLost())throw new Error("Sprite pack read failed");
+          const bytes=new Uint8Array(W*H*3);
+          for(let i=0,j=0;i<pixels.length;i+=4){bytes[j++]=pixels[i];bytes[j++]=pixels[i+1];bytes[j++]=pixels[i+2];}
+          e.b=bytes;
+          e.st=2;
+        }catch(err){console.warn("RTW pack",err);retrySprite(e);}
+        finally{
+          gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+          if(framebuffer)gl.deleteFramebuffer(framebuffer);
+          if(texture)gl.deleteTexture(texture);
+        }
+      };
       im.onerror = ()=>retrySprite(e); im.src = BASE + "m/" + g + ".png"; }
     return e.st===2 ? e.b : e.st===3 ? false : null; }
   function mesh(key){ let e = meshes[key];
