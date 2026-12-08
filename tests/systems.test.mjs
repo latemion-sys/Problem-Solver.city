@@ -332,6 +332,7 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
 test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지한다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
   for(const [first,last] of [
+    ['function mgCombat(ctx)','function mgTrack(ctx)'],
     ['function mgSearch(ctx)','const WORK_GAIN'],
     ['function ruinsWorkBase(','function ruinsInjury(']
   ]){
@@ -829,8 +830,7 @@ test('망은 첫 세 겹을 실적으로 확정하고 마지막 두 겹은 적�
 test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신의 하한을 통과한다',()=>{
   const cx=vm.createContext({});
   const effects=section('const SHIN_RATE','const shinRate');
-  assert.ok(preview.includes(section("const MANG_EFFECTS","const shinOn")));
-  assert.doesNotMatch(production,/shinExhausted/);
+  assert.ok(preview.includes(effects));
   vm.runInContext(effects,cx);
   const result=vm.runInContext(`(()=>{
     const out=[1,2,3,4,5].map(i=>Object.values(mangEffects(i)));
@@ -850,11 +850,9 @@ test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신
   });
 });
 
-test('미리보기에서는 망으로 정신력이 소진되면 신과 망이 해당 전투에서 해제된다',()=>{
-  const start=preview.indexOf('const SHIN_RATE');
-  const end=preview.indexOf('const shinRate',start);
+test('망으로 정신력이 소진되면 신과 망이 해당 전투에서 해제된다',()=>{
   const cx=vm.createContext({});
-  vm.runInContext(preview.slice(start,end),cx);
+  vm.runInContext(section('const SHIN_RATE','const shinRate'),cx);
   const result=vm.runInContext(`(()=>{
     const member={f:{shin:true,mp:50},hp:60,max:100,sp:8,mangLive:0};
     trackBattleSpirit(member);
