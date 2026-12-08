@@ -332,7 +332,6 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
 test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지한다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
   for(const [first,last] of [
-    ['function mgCombat(ctx)','function mgTrack(ctx)'],
     ['function mgSearch(ctx)','const WORK_GAIN'],
     ['function ruinsWorkBase(','function ruinsInjury(']
   ]){
@@ -830,7 +829,8 @@ test('망은 첫 세 겹을 실적으로 확정하고 마지막 두 겹은 적�
 test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신의 하한을 통과한다',()=>{
   const cx=vm.createContext({});
   const effects=section('const SHIN_RATE','const shinRate');
-  assert.ok(preview.includes(effects));
+  assert.ok(preview.includes(section("const MANG_EFFECTS","const shinOn")));
+  assert.doesNotMatch(production,/shinExhausted/);
   vm.runInContext(effects,cx);
   const result=vm.runInContext(`(()=>{
     const out=[1,2,3,4,5].map(i=>Object.values(mangEffects(i)));
@@ -848,4 +848,30 @@ test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신
     out:[[0,0,5,2],[0,0,10,4],[1,0,10,8],[1,0,15,14],[2,0,20,20]],
     normal:15,first:14,afterNonMang:1,second:1,final:0
   });
+});
+
+test('미리보기에서는 망으로 정신력이 소진되면 신과 망이 해당 전투에서 해제된다',()=>{
+  const start=preview.indexOf('const SHIN_RATE');
+  const end=preview.indexOf('const shinRate',start);
+  const cx=vm.createContext({});
+  vm.runInContext(preview.slice(start,end),cx);
+  const result=vm.runInContext(`(()=>{
+    const member={f:{shin:true,mp:50},hp:60,max:100,sp:8,mangLive:0};
+    trackBattleSpirit(member);
+    activateBattleShin(member);
+    member.mangLive=3;
+    member.sp-=30;
+    const protectedSp=member.sp;
+    member.payMangSpirit(15);
+    const exhaustedSp=member.sp;
+    member.sp+=20;
+    const damageAfterExhaustion=shinDamage(member,19);
+    const canReactivate=activateBattleShin(member);
+    const outOfReserve={f:{shin:true,mp:0},hp:50,max:100,sp:25,mangLive:1,shinLive:true};
+    trackBattleSpirit(outOfReserve);
+    outOfReserve.payMangSpirit(5);
+    return [protectedSp,exhaustedSp,member.shinUsed,member.shinLive,member.mangLive,
+      damageAfterExhaustion,canReactivate,outOfReserve.shinLive,outOfReserve.mangLive];
+  })()`,cx);
+  assert.deepEqual(Array.from(result),[15,0,true,false,0,19,false,false,0]);
 });

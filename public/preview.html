@@ -5724,11 +5724,16 @@ function trackBattleSpirit(member){
   member.payMangSpirit=cost=>{
     const paid=Math.min(Math.max(0,spirit),cost);
     spirit=Math.max(0,spirit-paid);
+    if(member.shinLive && (spirit===0 || member.f?.mp===0)){
+      member.shinLive=false;
+      member.mangLive=0;
+      member.shinExhausted=true;
+    }
     return paid;
   };
 }
 function activateBattleShin(member){
-  if(!member.f?.shin || member.hp<=0 || member.shinLive ||
+  if(!member.f?.shin || member.f.mp===0 || member.hp<=0 || member.shinLive || member.shinExhausted ||
       (member.hp>member.max*.75 && !shinOn(member.f))) return false;
   member.shinUsed=member.shinLive=true;
   if(Number.isFinite(member.sp)) member.sp=Math.max(SHIN_SP_MIN,member.sp);
@@ -7648,7 +7653,7 @@ function mgCombat(ctx){
     const mangCap = f => f.mangOff === true ? 0 : Math.min(MANG_MAX, f.mang||0);
     function shinBtn(me){ const f=me.f; if(!f.shin) return "";
       const used=me.extraTurn===turn, cap=mangCap(f);
-      if(!me.shinLive || me.mangLive>=cap) return `<button data-sk="4" class="pk-shin" disabled><b>무기에 망(望)을 감는다</b><small>${!me.shinLive?"경상 이상에서 신이 발동하면 사용할 수 있다":cap?"익힌 망을 모두 감았다":"사용할 수 있는 망이 없다"}</small></button>`;
+      if(!me.shinLive || me.mangLive>=cap) return `<button data-sk="4" class="pk-shin" disabled><b>무기에 망(望)을 감는다</b><small>${me.shinExhausted?"정신력이 바닥나 이번 전투의 신과 망이 풀렸다":!me.shinLive?"경상 이상에서 신이 발동하면 사용할 수 있다":cap?"익힌 망을 모두 감았다":"사용할 수 있는 망이 없다"}</small></button>`;
       const c = MANG_MP[me.mangLive], no = used || f.mp<c;
       return `<button data-sk="4" class="pk-shin" ${no?"disabled":""}><b>무기에 망(望)을 감는다</b><small>추가 행동 — 턴을 쓰지 않는다 · 망 ${me.mangLive} → ${me.mangLive+1} · ${mangEffectText(me.mangLive+1)} · 사용 정신력 -${c}${used?"<br>이번 턴에는 이미 썼다":f.mp<c?"<br>사용할 정신력이 부족하다":""}</small></button>`; }
     // 환상체 고유 기믹: 현재 전투원의 행동으로 대응 · 놓치면 턴 종료 시 피해
@@ -7716,9 +7721,12 @@ function mgCombat(ctx){
       f.mp-=cost;
       me.payMangSpirit(Math.max(1,Math.round(cost/Math.max(1,f.mpMax)*30)));
       me.extraTurn=turn;
-      me.mangLive++;
-      me.mangPeak=Math.max(me.mangPeak,me.mangLive);
-      tick=[`<b style="color:#ffe6a8">${esc(me.name)}: 망 ${me.mangLive}겹 · ${mangEffectText(me.mangLive)} · 사용 정신력 -${cost}</b>`,tick].filter(Boolean).join("<br>");
+      if(me.shinLive){
+        me.mangLive++;
+        me.mangPeak=Math.max(me.mangPeak,me.mangLive);
+      }
+      const result=me.shinExhausted?"정신력이 바닥나 신과 망이 풀렸다":`망 ${me.mangLive}겹 · ${mangEffectText(me.mangLive)}`;
+      tick=[`<b style="color:#ffe6a8">${esc(me.name)}: ${result} · 사용 정신력 -${cost}</b>`,tick].filter(Boolean).join("<br>");
       skillMenu();
     }
     const coinStr = sk => "●".repeat(sk.coins);
@@ -8214,7 +8222,11 @@ function mgCombat(ctx){
         const pressure=aleph?"ALEPH":"도시의 별급 뒤틀림";
         tick=[tick,`${pressure} 압박 — 턴 종료마다 아군 정신력 -1`].filter(Boolean).join(" · ");
       }
-      party.forEach(p=>{if(p.hp>0&&p.mangLive){const paid=p.payMangSpirit(mangEffects(p.mangLive).upkeep);tick=[tick,`${esc(p.name)}: 망 ${p.mangLive}겹 — 턴 종료 정신력 -${paid}`].filter(Boolean).join(" · ");}});
+      for(const p of party){
+        if(p.hp<=0 || !p.mangLive)continue;
+        const level=p.mangLive, paid=p.payMangSpirit(mangEffects(level).upkeep);
+        tick=[tick,`${esc(p.name)}: 망 ${level}겹 · 턴 종료 정신력 -${paid}${p.shinExhausted?" · 신과 망이 풀렸다":""}`].filter(Boolean).join(" · ");
+      }
       if(foe.hp<=0 && !revive()) return finishMenu();
        const suppressLines=resolveSuppress(); if(suppressLines.length){tick=[tick,...suppressLines].filter(Boolean).join("<br>"); S2.log=suppressLines.concat(S2.log).slice(0,4);}
       if(party[act].hp<=0){
@@ -13119,7 +13131,7 @@ async function openManage(){
       <span>머리</span><b>${esc(hairText(f.look))}${f.isLeader?` <button data-relook="1" style="padding:2px 8px">외형 변경</button>`:""}</b>
       <span>눈</span><b>${esc(eyeText(f.look))}</b>
       ${f.shin?`<span>신(心)</span><b style="color:#ffd27a">${esc(shinLabel(f.shin.name ? f.shin : Object.assign({name:givenName(f.name)}, f.shin)))} — “${esc(f.shin.wish)}” <span class="muted" style="font-weight:400">· 돌아본 죄: ${esc(f.shin.sin)}</span>
-        <br><span style="font-weight:400;font-size:12px">깨우침: 기본 피해 +${shinAwakeDamage(f)} · 합 기본 위력 +${shinAwakeClash(f)} (상시)<br>신: 성공률 +${SHIN_RATE}% · 경상부터 자동 발동 · 합 기본 위력 +${SHIN_POW} · 받는 체력·정신력 피해 -${SHIN_CUT} · 정신력 하한 ${SHIN_SP_MIN} (망 소모 제외) · 나선 횟수 ${f.shinUses||0}${(f.mang||0) ? ` · <b style="color:#ffd27a">망(望) ${f.mang}</b>(${mangEffectText(f.mang)} · 쓸 때 정신력 -${MANG_MP[f.mang-1]})` : ""}${(f.mang||0) < MANG_MAX ? (mangPending(f)?` · 감을 수 있는 망 ${mangPending(f)}겹`:"") : " · 망을 모두 감았다"}</span>
+        <br><span style="font-weight:400;font-size:12px">깨우침: 기본 피해 +${shinAwakeDamage(f)} · 합 기본 위력 +${shinAwakeClash(f)} (상시)<br>신: 성공률 +${SHIN_RATE}% · 경상부터 자동 발동 · 합 기본 위력 +${SHIN_POW} · 받는 체력·정신력 피해 -${SHIN_CUT} · 정신력 하한 ${SHIN_SP_MIN} (망 소모 제외) · 정신력이 0이면 이번 전투에서 신과 망이 풀림 · 나선 횟수 ${f.shinUses||0}${(f.mang||0) ? ` · <b style="color:#ffd27a">망(望) ${f.mang}</b>(${mangEffectText(f.mang)} · 쓸 때 정신력 -${MANG_MP[f.mang-1]})` : ""}${(f.mang||0) < MANG_MAX ? (mangPending(f)?` · 감을 수 있는 망 ${mangPending(f)}겹`:"") : " · 망을 모두 감았다"}</span>
         ${mangTrainingStatus(f)?`<br><small class="muted">${esc(mangTrainingStatus(f))}</small>`:""}
         <br>${(f.mang||0) ? ` <button data-mangtog="1" style="padding:2px 8px">${f.mangOff ? "망 켜기" : "망 끄기"}</button>` : ""}${mangReady(f) ? ` <button class="primary" data-mangwind="1" style="padding:2px 8px">무기에 망(望)을 감는다</button>` : ""}</b>`:""}
       <span>능력치</span><b>${displayedStatsLine(f,true)}</b>
