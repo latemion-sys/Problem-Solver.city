@@ -1684,7 +1684,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
 <script src="/story-preview/office-expansion.js?v=5"></script>
 <script src="/bloodfiend-preview/preview-contracts.js?rev=2"></script>
-<script src="/bloodfiend-preview/preview-rules.js?rev=3"></script>
+<script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
@@ -5700,11 +5700,11 @@ const SHIN_RATE = 1, SHIN_POW = 2, SHIN_CUT = 12, SHIN_SP_MIN = 15, MANG_MAX = 5
 // 망은 현재 감긴 단계의 효과를 적용한다.
 const MANG_EFFECTS = [
   {base:0, cp:0, damage:0, upkeep:0},
-  {base:0, cp:1, damage:0, upkeep:1},
-  {base:0, cp:2, damage:0, upkeep:2},
-  {base:0, cp:2, damage:5, upkeep:4},
-  {base:2, cp:0, damage:10, upkeep:8},
-  {base:2, cp:0, damage:20, upkeep:16},
+  {base:0, cp:0, damage:5, upkeep:2},
+  {base:0, cp:0, damage:10, upkeep:4},
+  {base:1, cp:0, damage:10, upkeep:8},
+  {base:1, cp:0, damage:15, upkeep:14},
+  {base:2, cp:0, damage:20, upkeep:20},
 ];
 const mangEffects = level => MANG_EFFECTS[level] || MANG_EFFECTS[0];
 function mangEffectText(level){
@@ -7235,15 +7235,6 @@ function coinDamage(base,remaining,original,heads,mul=1){
   const survival=0.55+0.45*remaining/Math.max(1,original), facing=0.9+0.2*(heads.filter(Boolean).length/Math.max(1,heads.length));
   return Math.max(1,Math.round(base*mul*survival*facing));
 }
-// 동급 상위 해결사와의 단독 대치에서 적의 피해 기준을 높인다.
-function peerDuelDamageScale(q,team,foeGrade,isHuman){
-  if(!isHuman || q.kind!=="일반" || q.special || q.storyAuth || q.bloodfiend || q.bloodHuntType || q.bloodHunter || q.hanaStar ||
-      team.length!==1 || team[0].grade!==foeGrade)return 1;
-  return foeGrade===2?2.5:foeGrade===1?1.8:1;
-}
-function peerDuelShinPressure(scale,member,skill){
-  return scale>1 && member.shinLive && !skill.def ? (member.mangLive>=4?1:2) : 0;
-}
 const LATE_COMBAT_THREATS = new Set(["도시 질병","도시 악몽","도시의 별"]);
 function lateClashHeadChance(player, enemy, playerHeads){
   // 합의 24회 제한과 동률 판정을 유지하면서 두 라운드의 배열을 번갈아 쓴다.
@@ -7550,7 +7541,6 @@ function mgCombat(ctx){
     const MOVES = ["기본 공격","방어","기술"];
     const lateFoe=LATE_COMBAT_THREATS.has(threatOf(q))&&!AB?.kill;
     const foeGrade=foeBalanceGrade(q,AB,DF,g0);
-    const peerDamageScale=peerDuelDamageScale(q,ctx.team,foeGrade,humanForecast);
     const neutralClashRates=new Map();
     function lateFoeHeadAdjustment(skill){
       const me=party[act];
@@ -7564,7 +7554,7 @@ function mgCombat(ctx){
       }
       return neutralClashRates.get(key);
     }
-    const foeSk = () => Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base + peerDuelShinPressure(peerDamageScale,party[act],foeSkill) - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
+    const foeSk = () => Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
     // 정신력 → 코인 앞면 확률: 0 이하는 50+정신력%, +15에서 65%, 그 위로는 완만하게 올라 +45에서 90%
     const spHead = sp => sp < 0 ? 50 + Math.max(-45,sp)*0.5 : sp <= 15 ? 50 + sp*0.8 : 62 + (Math.min(sp,45)-15)*23/30;
     const headP = (sp,extra=0) => clamp(spHead(sp)+extra,5,95)/100;
@@ -7983,7 +7973,7 @@ function mgCombat(ctx){
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       // 피해: 남은 코인 재굴림의 잔존율과 앞면 비율을 무기 피해 기준에 곱한다. 합 위력과 피해는 별개다.
       const heads = flip(R.left, won ? (ignoreResolve?Math.max(0,me.sp):me.sp) : 0, won ? 0 : (wSk.headAdj||0)); const clashPower=powOf(wSk, heads);
-      const P=won?coinDamage(equipDamage(me.f,firedRound,bloodStrike),R.left,wSk.coins,heads,1):coinDamage(foe.baseDamage*peerDamageScale,R.left,wSk.coins,heads,1);
+      const P=won?coinDamage(equipDamage(me.f,firedRound,bloodStrike),R.left,wSk.coins,heads,1):coinDamage(foe.baseDamage,R.left,wSk.coins,heads,1);
       const appliedAttack=weaponAttack(wGear(me.f),firedRound);
       let crit=0;
 

@@ -55,7 +55,7 @@ async function bloodHunterFight(q,team,prior){
     ["","골목 입구에 세워 둔 손수레가 길을 막고 있었다. 우리가 돌아서자 이번에는 뒤에서 칼집 여는 소리가 났다."],
     ["혈귀 사냥꾼","의뢰 끝났나? 그럼 너희 뒤에 있는 사람한테 볼일 좀 보지."]
   ],null,null);
-  const fight=await mgCombat({q:{kind:"일반",goal:"제압",grade,req:Math.max(8,Math.round(q.req*.8)),attrs:["str"],foe:"혈귀를 쫓는 해결사",client:"혈귀 사냥꾼의 매복",bloodHunter:true},team:alive,previousBattle:prior?.battle});
+  const fight=await mgCombat({q:{kind:"일반",goal:"제압",grade,req:Math.max(8,Math.round(q.req*.8)),attrs:["str"],foe:"혈귀를 쫓는 해결사",client:"혈귀 사냥꾼의 매복"},team:alive,previousBattle:prior?.battle});
   const current=new Map(fight.battle.map(b=>[b.f,b]));
   for(const before of prior?.battle||[]){
     const next=current.get(before.f);

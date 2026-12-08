@@ -829,7 +829,9 @@ test('망은 첫 세 겹을 실적으로 확정하고 마지막 두 겹은 적�
 
 test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신의 하한을 통과한다',()=>{
   const cx=vm.createContext({});
-  vm.runInContext(section('const SHIN_RATE','const shinRate'),cx);
+  const effects=section('const SHIN_RATE','const shinRate');
+  assert.ok(preview.includes(effects));
+  vm.runInContext(effects,cx);
   const result=vm.runInContext(`(()=>{
     const out=[1,2,3,4,5].map(i=>Object.values(mangEffects(i)));
     const p={sp:20,shinLive:true};
@@ -843,25 +845,7 @@ test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신
     return {out,normal,first,afterNonMang,second,final:p.sp};
   })()`,cx);
   assert.deepEqual(JSON.parse(JSON.stringify(result)),{
-    out:[[0,1,0,1],[0,2,0,2],[0,2,5,4],[2,0,10,8],[2,0,20,16]],
-    normal:15,first:8,afterNonMang:7,second:7,final:0
+    out:[[0,0,5,2],[0,0,10,4],[1,0,10,8],[1,0,15,14],[2,0,20,20]],
+    normal:15,first:14,afterNonMang:1,second:1,final:0
   });
-});
-
-test('동급 단독 1·2급 일반 전투에서만 신에 대응하는 적 보정이 적용된다',()=>{
-  const snippet=section('function peerDuelDamageScale','const LATE_COMBAT_THREATS');
-  assert.ok(preview.includes(snippet));
-  const policies=vm.runInNewContext(snippet+';({peerDuelDamageScale,peerDuelShinPressure})');
-  const q={kind:'일반'}, team=[{grade:2}];
-  assert.equal(policies.peerDuelDamageScale(q,team,2,true),2.5);
-  assert.equal(policies.peerDuelDamageScale(q,[{grade:1}],1,true),1.8);
-  for(const override of [{special:true},{bloodHunter:true},{bloodHuntType:'kin'},{storyAuth:true},{kind:'환상체'}]){
-    assert.equal(policies.peerDuelDamageScale({...q,...override},team,2,true),1);
-  }
-  assert.equal(policies.peerDuelDamageScale(q,[...team,...team],2,true),1);
-  assert.equal(policies.peerDuelDamageScale(q,team,1,true),1);
-  assert.equal(policies.peerDuelDamageScale(q,team,2,false),1);
-  assert.deepEqual([0,1,2,3,4,5].map(mangLive=>policies.peerDuelShinPressure(2.5,{shinLive:true,mangLive},{})),[2,2,2,2,1,1]);
-  assert.equal(policies.peerDuelShinPressure(2.5,{shinLive:false},{}),0);
-  assert.equal(policies.peerDuelShinPressure(2.5,{shinLive:true},{def:true}),0);
 });
