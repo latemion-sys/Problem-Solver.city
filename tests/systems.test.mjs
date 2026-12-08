@@ -344,8 +344,8 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
     assert.ok(script,asset);
     assert.ok(preview.includes(script[0]),asset);
   }
-  assert.match(preview,/const VERSION = "v.a6.10.1";/);
-  assert.match(production,/const VERSION = "v.a6.10.1";/);
+  assert.match(preview,/const VERSION = "v.a6.10.4";/);
+  assert.match(production,/const VERSION = "v.a6.10.4";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);
@@ -556,6 +556,7 @@ test('고유 무기와 개화 무기형·일체형의 공격력·합 위력·고
   const cx=vm.createContext({SHOP:[],wGear:f=>f.gear.weapon,clamp:(n,lo,hi)=>Math.min(hi,Math.max(lo,n))});
   vm.runInContext(section('const egoHasWeapon','function egoStatBonus')+
     section('const egoExtraDamage','const egoShieldBase')+
+    section('const MANG_EFFECTS','const shinOn')+
     section('const AMMO_RULES =','const ammoKey =')+
     section('const sealScale =','const sealPct =')+
     section('function weaponTierBonus','function normalAttackCards'),cx);
@@ -784,9 +785,10 @@ test('4코인 이상인 공격은 3코인으로 줄고 경상부터 신이 피�
   assert.deepEqual(Array.from(results),[19,7,0,true,37,3,3,4,15,15]);
 });
 
-test('미리보기 망은 첫 세 겹을 실적으로 확정하고 마지막 두 겹은 적격 전투에서만 판정한다',()=>{
+test('망은 첫 세 겹을 실적으로 확정하고 마지막 두 겹은 적격 전투에서만 판정한다',()=>{
   const start=preview.indexOf('const mangPending =');
   const end=preview.indexOf('/* 성격별 전문 분야',start);
+  assert.equal(section('const mangPending =','/* 성격별 전문 분야'),preview.slice(start,end));
   const context=vm.createContext({
     MANG_MAX:5,THREAT_GRADES:{뜬소문:[9],"도시 괴담":[8],"도시 전설":[7],"도시 질병":[5],"도시 악몽":[3],"도시의 별":[1]},
     threatOf:q=>q.threat,esc:x=>x,addLog(){}
@@ -807,11 +809,11 @@ test('미리보기 망은 첫 세 겹을 실적으로 확정하고 마지막 두
       countShinUse(f,lines,trial);
       if(mangPending(f)!==1||lines.length!==1)throw Error("확정 획득 혹은 중복 지급");
     }
-    for(const [layer,threat,chance] of [[4,"도시 악몽",.01],[5,"도시의 별",.0035]]){
+    for(const [layer,threat,chance] of [[4,"도시 질병",.01],[5,"도시 악몽",.0035]]){
       const f={name:"해결사",mang:layer-1},lines=[];
       const trial={q:{threat},battle:{frontline:true,hp:1,mangPeak:layer-1}};
       Math.random=()=>{throw Error("하위 의뢰에서 확률 판정");};
-      countShinUse(f,lines,{...trial,q:{threat:"도시 질병"}});
+      countShinUse(f,lines,{...trial,q:{threat:layer===4?"도시 전설":"도시 질병"}});
       Math.random=()=>chance;
       countShinUse(f,lines,trial);
       if(mangPending(f))throw Error("확률 경계");
@@ -823,4 +825,25 @@ test('미리보기 망은 첫 세 겹을 실적으로 확정하고 마지막 두
     countShinUse(saved,[],{q:{threat:"도시의 별"},battle:{frontline:true,hp:1,mangPeak:2}});
     if(mangPending(saved)!==2||saved.shinUses!==96)throw Error("기존 해금 손실");
   })()`,context);
+});
+
+test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신의 하한을 통과한다',()=>{
+  const cx=vm.createContext({});
+  vm.runInContext(section('const SHIN_RATE','const shinRate'),cx);
+  const result=vm.runInContext(`(()=>{
+    const out=[1,2,3,4,5].map(i=>Object.values(mangEffects(i)));
+    const p={sp:20,shinLive:true};
+    trackBattleSpirit(p);
+    p.sp-=20;
+    const normal=p.sp;
+    const first=p.payMangSpirit(mangEffects(4).upkeep);
+    p.sp-=5;
+    const afterNonMang=p.sp;
+    const second=p.payMangSpirit(mangEffects(5).upkeep);
+    return {out,normal,first,afterNonMang,second,final:p.sp};
+  })()`,cx);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)),{
+    out:[[0,1,0,1],[0,2,0,2],[0,2,5,4],[2,0,10,8],[2,0,20,16]],
+    normal:15,first:8,afterNonMang:7,second:7,final:0
+  });
 });
