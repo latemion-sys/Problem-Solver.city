@@ -783,3 +783,44 @@ test('4코인 이상인 공격은 3코인으로 줄고 경상부터 신이 피�
   })()`,cx);
   assert.deepEqual(Array.from(results),[19,7,0,true,37,3,3,4,15,15]);
 });
+
+test('미리보기 망은 첫 세 겹을 실적으로 확정하고 마지막 두 겹은 적격 전투에서만 판정한다',()=>{
+  const start=preview.indexOf('const mangPending =');
+  const end=preview.indexOf('/* 성격별 전문 분야',start);
+  const context=vm.createContext({
+    MANG_MAX:5,THREAT_GRADES:{뜬소문:[9],"도시 괴담":[8],"도시 전설":[7],"도시 질병":[5],"도시 악몽":[3],"도시의 별":[1]},
+    threatOf:q=>q.threat,esc:x=>x,addLog(){}
+  });
+  vm.runInContext(preview.slice(start,end),context);
+  vm.runInContext(`(()=>{
+    for(const [layer,wins,threat,peak] of [[1,5,"뜬소문",0],[2,8,"도시 전설",1],[3,12,"도시 질병",2]]){
+      const f={name:"해결사",mang:layer-1}, lines=[];
+      const trial={q:{threat},battle:{frontline:true,hp:1,mangPeak:peak}};
+      Math.random=()=>{throw Error("확정 수련에서 확률 판정");};
+      countShinUse(f,lines);
+      countShinUse(f,lines,{...trial,battle:{...trial.battle,hp:0}});
+      countShinUse(f,lines,{...trial,battle:{...trial.battle,frontline:false}});
+      if(peak)countShinUse(f,lines,{...trial,battle:{...trial.battle,mangPeak:peak-1}});
+      for(let i=1;i<wins;i++)countShinUse(f,lines,trial);
+      if(mangPending(f)||f.mangTraining.wins!==wins-1)throw Error("확정 실적 과다 적립");
+      countShinUse(f,lines,trial);
+      countShinUse(f,lines,trial);
+      if(mangPending(f)!==1||lines.length!==1)throw Error("확정 획득 혹은 중복 지급");
+    }
+    for(const [layer,threat,chance] of [[4,"도시 악몽",.01],[5,"도시의 별",.0035]]){
+      const f={name:"해결사",mang:layer-1},lines=[];
+      const trial={q:{threat},battle:{frontline:true,hp:1,mangPeak:layer-1}};
+      Math.random=()=>{throw Error("하위 의뢰에서 확률 판정");};
+      countShinUse(f,lines,{...trial,q:{threat:"도시 질병"}});
+      Math.random=()=>chance;
+      countShinUse(f,lines,trial);
+      if(mangPending(f))throw Error("확률 경계");
+      Math.random=()=>chance/2;
+      countShinUse(f,lines,trial);
+      if(mangPending(f)!==1)throw Error("희귀 획득");
+    }
+    const saved={name:"기존 해결사",mang:2,mangPending:2,shinUses:95};
+    countShinUse(saved,[],{q:{threat:"도시의 별"},battle:{frontline:true,hp:1,mangPeak:2}});
+    if(mangPending(saved)!==2||saved.shinUses!==96)throw Error("기존 해금 손실");
+  })()`,context);
+});

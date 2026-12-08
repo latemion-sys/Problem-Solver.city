@@ -5695,7 +5695,7 @@ function redMP(f){ let r=0; gearList(f).forEach(g=>r+=g.mpRed||0); if(f.ego) r +
 // 요구치와 같으면 75%, 넘을수록 높아짐(요구치가 클수록 1점의 무게는 작아짐)
 const tiredPen = team => team.some(f=>f.tired) ? TIRED_RATE : 0;   // 피로한 사람이 끼면 성공률 -7.5%p
 /* 신은 깨우친 해결사가 경상에 이르면 전투에서 자동으로 두른다. 망의 사용 비용은 별도다. */
-const SHIN_RATE = 1, SHIN_POW = 2, SHIN_CUT = 12, SHIN_SP_MIN = 15, MANG_MAX = 5, MANG_MP = [8, 15, 21, 26, 50], MANG_STEP = 5, MANG_CHANCE = 0.10, SHIN_PERIOD = 14;
+const SHIN_RATE = 1, SHIN_POW = 2, SHIN_CUT = 12, SHIN_SP_MIN = 15, MANG_MAX = 5, MANG_MP = [8, 15, 21, 26, 50], SHIN_PERIOD = 14;
 const shinOn = f => !!(f?.shin && f.hp>0 && f.hp<=f.hpMax*.75);
 const shinAwakeDamage = f => f && f.shin ? 5 : 0;
 const shinAwakeClash = f => f && f.shin ? 1 : 0;
@@ -5727,10 +5727,34 @@ const shinCost = f => mangN(f) ? MANG_MP[mangN(f)-1] : 0;
 const shinRate = team => team.filter(shinOn).length * SHIN_RATE;
 const mangPending = f => Math.min(Math.max(0,MANG_MAX-(f.mang||0)),Math.max(0,Math.floor(f.mangPending||0)));
 const mangReady = f => !!(f && f.shin && mangPending(f)>0);
-function countShinUse(f,lines){
+const MANG_TRIALS = [
+  {wins:5, threat:"뜬소문", peak:0},
+  {wins:8, threat:"도시 전설", peak:1},
+  {wins:12, threat:"도시 질병", peak:2},
+  {chance:.01, threat:"도시 악몽", peak:3},
+  {chance:.0035, threat:"도시의 별", peak:4},
+];
+function mangTrainingStatus(f){
+  const layer=(f.mang||0)+1, rule=MANG_TRIALS[layer-1];
+  if(!rule || mangPending(f))return "";
+  const count=f.mangTraining?.layer===layer?f.mangTraining.wins:0;
+  const threat=rule.threat==="뜬소문"?"모든 위협 등급":rule.threat+" 이상";
+  const use=rule.peak?` · 전투에서 ${rule.peak}망까지 사용`:"";
+  return `망 ${layer} 수련 — ${threat}에서 신을 켜고 전열에 서서 승리${use}${rule.wins?` · ${count}/${rule.wins}회`:` · 적격 승리마다 ${Number((rule.chance*100).toFixed(2))}%`}`;
+}
+function countShinUse(f,lines,trial){
   f.shinUses = (f.shinUses||0)+1;
-  if(f.shinUses%MANG_STEP!==0 || (f.mang||0)+mangPending(f)>=MANG_MAX || Math.random()>=MANG_CHANCE) return;
-  f.mangPending=mangPending(f)+1;
+  const layer=(f.mang||0)+1, rule=MANG_TRIALS[layer-1];
+  if(!rule || mangPending(f) || !trial)return;
+  const {q,battle}=trial;
+  const threats=Object.keys(THREAT_GRADES);
+  if(q.kind==="특색 심사" || !battle.frontline || battle.hp<=0 || (battle.mangPeak||0)<rule.peak ||
+      threats.indexOf(threatOf(q))<threats.indexOf(rule.threat))return;
+  if(rule.wins){
+    if(f.mangTraining?.layer!==layer)f.mangTraining={layer,wins:0};
+    if(++f.mangTraining.wins<rule.wins)return;
+  }else if(Math.random()>=rule.chance)return;
+  f.mangPending=1;
   lines.push(`<b style="color:#ffd27a">${esc(f.name)}: 무기에 망(望)을 하나 더 감을 수 있다 (관리)</b>`);
   addLog(`${f.name}: 무기에 망(望)을 감을 수 있게 되었다`);
 }
@@ -10952,7 +10976,7 @@ async function dispatch(qid, fids, modeArg){
   // 신(心) · 망(望)을 쓴 대가: 정신력. 신을 쓴 횟수가 쌓이면 무기에 망을 감을 수 있다
   team.forEach(f=>{ const cb = combat && combat.battle ? combat.battle.find(x=>x.f===f) : null;
     if(cb && f.shin){   // 직접 싸운 전투: 신 · 망은 전투 안에서 두르고 감았고, 정신력도 그때 썼다
-      if(cb.shinUsed){ lines.push(`<span style="color:#ffd27a">${esc(f.name)}: 전투에서 신(心)을 둘렀다${cb.mangPeak ? ` · 망(望) ${cb.mangPeak}겹` : ""}</span>`); countShinUse(f,lines); }
+      if(cb.shinUsed){ lines.push(`<span style="color:#ffd27a">${esc(f.name)}: 전투에서 신(心)을 둘렀다${cb.mangPeak ? ` · 망(望) ${cb.mangPeak}겹` : ""}</span>`); countShinUse(f,lines,mode==="play"&&success&&cb.fought&&!cb.death&&Number.isFinite(cb.hp)?{q,battle:cb}:null); }
       return; }
     if(mode==="play" || !shinOn(f)) return; const c = shinCost(f), m = mangN(f); if(c) f.mp = Math.max(Math.min(SHIN_SP_MIN,f.mpMax), f.mp - c);
     lines.push(`<span style="color:#ffd27a">${esc(f.name)}: 신(心)${m ? ` · 망(望) ${m} — 정신력 -${c}` : ""}</span>`); countShinUse(f,lines); });
@@ -13079,6 +13103,7 @@ async function openManage(){
       <span>눈</span><b>${esc(eyeText(f.look))}</b>
       ${f.shin?`<span>신(心)</span><b style="color:#ffd27a">${esc(shinLabel(f.shin.name ? f.shin : Object.assign({name:givenName(f.name)}, f.shin)))} — “${esc(f.shin.wish)}” <span class="muted" style="font-weight:400">· 돌아본 죄: ${esc(f.shin.sin)}</span>
         <br><span style="font-weight:400;font-size:12px">깨우침: 기본 피해 +${shinAwakeDamage(f)} · 합 기본 위력 +${shinAwakeClash(f)} (상시)<br>신: 성공률 +${SHIN_RATE}% · 경상부터 자동 발동 · 합 기본 위력 +${SHIN_POW} · 받는 체력·정신력 피해 -${SHIN_CUT} · 정신력 최소 ${SHIN_SP_MIN} · 나선 횟수 ${f.shinUses||0}${(f.mang||0) ? ` · <b style="color:#ffd27a">망(望) ${f.mang}</b>(위력 +${f.mang} · 고정 피해 +${f.mang} · 턴 종료 정신력 -${3*f.mang} · 쓸 때 정신력 -${MANG_MP[f.mang-1]})` : ""}${(f.mang||0) < MANG_MAX ? (mangPending(f)?` · 감을 수 있는 망 ${mangPending(f)}겹`:"") : " · 망을 모두 감았다"}</span>
+        ${mangTrainingStatus(f)?`<br><small class="muted">${esc(mangTrainingStatus(f))}</small>`:""}
         <br>${(f.mang||0) ? ` <button data-mangtog="1" style="padding:2px 8px">${f.mangOff ? "망 켜기" : "망 끄기"}</button>` : ""}${mangReady(f) ? ` <button class="primary" data-mangwind="1" style="padding:2px 8px">무기에 망(望)을 감는다</button>` : ""}</b>`:""}
       <span>능력치</span><b>${displayedStatsLine(f,true)}</b>
       <span>성장</span><b class="muted">${(growOf(f), ATTRS.map(a=>`${ATTR_NAME[a]} ${f.grade>1&&growDone(f,a)>=GROW_PER ? "✓" : `${Math.min(f.gc[a]||0, growNeed(f))}/${growNeed(f)}${f.grade>1 && growDone(f,a) ? ` (${growDone(f,a)}/${GROW_PER})` : ""}`}`).join(" · "))}</b>
@@ -13177,9 +13202,10 @@ async function openManage(){
       else if(d.mangtog && f){ f.mangOff = !f.mangOff; }
       else if(d.mangwind && f && mangReady(f)){ const w = wGear(f) || f.gear.weapon;
         if(!w){ toast("망(望)을 감을 무기가 없다"); return; }
-        const n = (f.mang||0) + 1;
+        const n = (f.mang||0) + 1, office=S;
         if(!await confirmBox("망(望)", `${esc(jo(f.name,"은"))} 소망을 실처럼 꼬아 ${esc(w.name||"무기")}에 한 겹 더 감는다.<br><b style="color:#ffd27a">망 ${n}</b> — 전투 위력 +${n}(신과 따로), 대신 쓸 때 정신력 -${MANG_MP[n-1]}${n>1 ? ` (지금 -${MANG_MP[n-2]})` : ""}.`)) return;
-        f.mangPending = Math.max(0,mangPending(f)-1); f.mang = n; ac("mang"); S.records.push({day:S.day, name:f.name, what:"망(望)", note:`${w.name||"무기"}에 망 ${n}`}); addLog(`${f.name}: ${w.name||"무기"}에 망(望)을 감았다 — 망 ${n}`); }
+        if(S!==office || !S.fixers.includes(f) || !mangReady(f) || (f.mang||0)+1!==n)return;
+        f.mangPending = Math.max(0,mangPending(f)-1); delete f.mangTraining; f.mang = n; ac("mang"); S.records.push({day:S.day, name:f.name, what:"망(望)", note:`${w.name||"무기"}에 망 ${n}`}); addLog(`${f.name}: ${w.name||"무기"}에 망(望)을 감았다 — 망 ${n}`); }
       else if(d.discard!==undefined){ const i = +d.discard, g = S.inventory[i]; if(!g || g.gift || g.relic || isPersonalEquipment(g) || !pawnWorn(g)) return;
         if(!await confirmBox("버리기", `<b>${esc(jo(g.name,"을"))}</b> 버린다. 받는 돈은 없고, 되찾을 수 없다.`)) return;
         if(S.inventory[i]!==g) return;
@@ -24158,7 +24184,7 @@ function fxTestPanel(){
             ix.save(); ix.translate(90, 90); ix.rotate(-0.6); const ok = RTW.item(ix, {kind:R.kind, relic:R.id, seal:0, add:[]}, 0, 0, 230, 120, {spin: 0.35 + t*0.6, t, tight: true, line: 1.1}); ix.restore();
             if(!ok){ try{ relicArt(ix, R, 180, 180, 1.2, 0); }catch(e){ console.error(e); } } });
           requestAnimationFrame(tick); }; tick(); }); return; }
-    if(k==="shin80"){ L.shin = true; L.shinOff = false; L.shinUses = Math.max(L.shinUses||0, MANG_STEP); L.mangPending = Math.max(mangPending(L), (L.mang||0)<MANG_MAX?1:0); L.mp = L.mpMax; save(); render(); toast(`${L.name}: 신을 감았고, 망을 감을 수 있다(관리 → 해결사).`); return; }
+    if(k==="shin80"){ L.shin = true; L.shinOff = false; L.shinUses = Math.max(L.shinUses||0, MANG_TRIALS[0].wins); L.mangPending = Math.max(mangPending(L), (L.mang||0)<MANG_MAX?1:0); L.mp = L.mpMax; save(); render(); toast(`${L.name}: 신을 감았고, 망을 감을 수 있다(관리 → 해결사).`); return; }
     if(k==="astrape"){ closeAll(); for(let i=0; i<40 && !(RTW.idx && RTW.idx.relics); i++){ RTW.bbox({kind:"spear", relic:"astrape", seal:0}); await new Promise(r=>setTimeout(r, 100)); }
       const ids = Object.keys((RTW.idx && RTW.idx.relics) || {}), WR = RELICS.filter(r=>r.slot==="weapon" && ids.includes(r.id));
       if(!WR.length){ toast("유물 무기 3D 모형을 아직 읽지 못했다 — 잠시 뒤 다시"); return; }
