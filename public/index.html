@@ -1690,8 +1690,8 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/leader-stories/route.js?v=a5.11.6.8"></script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
 <script src="/story-preview/office-expansion.js?v=5"></script>
-<script src="/bloodfiend-preview/preview-contracts.js?rev=1"></script>
-<script src="/bloodfiend-preview/preview-rules.js?rev=1"></script>
+<script src="/bloodfiend-preview/preview-contracts.js?rev=2"></script>
+<script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
@@ -1937,7 +1937,8 @@ const egoExtraDamage=e=>egoHasWeapon(e)?(e.type==="weapon"?7:3):0;
 const egoFixedDamage=e=>EGO_WEAPON_STATS[e?.type]?.fixed||0;
 const isUniqueWeapon=w=>Boolean(w?.unique&&!w.ego&&!w.relic);
 function combatFixedDamage(f,mang=0){
-  return egoFixedDamage(f.ego)+(isUniqueWeapon(wGear(f))?UNIQUE_WEAPON_STATS.fixed:0)+Math.max(0,mang||0);
+  const weapon=wGear(f);
+  return (weapon?.bloodMimic?0:egoFixedDamage(f.ego))+(isUniqueWeapon(weapon)?UNIQUE_WEAPON_STATS.fixed:0)+Math.max(0,mang||0);
 }
 const egoShieldBase=e=>egoHasArmor(e)?(e.type==="armor"?20:5):0;
 const egoShieldMax=e=>Math.min(30,egoShieldBase(e)+(egoHasArmor(e)&&e.special==="shield"?10:0));
@@ -1986,8 +1987,12 @@ function storeEquipment(state,f,slot){
   f.gear[slot]=null;
   return gear;
 }
-function unequipPersonalEquipment(state,f,slot){
-  if(!["weapon","armor"].includes(slot)||!isPersonalEquipment(f?.gear?.[slot])||egoOccupies(f,slot))return null;
+function canUnequipEquipment(f,slot){
+  const gear=f?.gear?.[slot];
+  return !!gear && ["weapon","armor","acc"].includes(slot) && !gear.gift && !gear.relic && !gear.ego && !egoOccupies(f,slot);
+}
+function unequipEquipment(state,f,slot){
+  if(!canUnequipEquipment(f,slot))return null;
   return storeEquipment(state,f,slot);
 }
 function storedEquipmentBlock(f,g){
@@ -5674,7 +5679,7 @@ function workshopBenefits(g){
     hpRed:scale(g.hpRed,100), mpRed:scale(g.mpRed,100)
   };
 }
-function gearList(f){ return bodyItems(f).concat(augItems(f), [needsRepair(f.gear.weapon) ? null : f.gear.weapon, f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc, ...equippedGifts(f)].filter(Boolean).map(workshopBenefits)); }
+function gearList(f){ return bodyItems(f).concat(augItems(f), [activeBloodWeapons.get(f) || (needsRepair(f.gear.weapon) ? null : f.gear.weapon), f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc, ...equippedGifts(f)].filter(Boolean).map(workshopBenefits)); }
 // 표시 전용: 기존 의뢰 판정에 적용되는 장비별 능력치 보정만 합산한다.
 function equipmentStatBonus(f){
   const bonus=Object.fromEntries(ATTRS.map(a=>[a,0]));
@@ -5698,8 +5703,9 @@ function power(f, attrs){
   let p = attrs.reduce((s,a)=>s+bloodBaseStat(f,a),0)/attrs.length;
   gearList(f).forEach(g=>{ if(g.bonus) p += attrs.reduce((s,a)=>s+(g.bonus[a]||0),0)/attrs.length; });
   if(f.ego){
-    const bonus=egoStatBonus(f.ego);
-    p += ({weapon:8,armor:3,both:6}[f.ego.type]||3)+attrs.reduce((s,a)=>s+(bonus[a]||0),0)/attrs.length;
+    const mimic=Boolean(activeBloodWeapons.get(f));
+    const bonus=egoStatBonus(f.ego,mimic?"armor":undefined);
+    p += (mimic?(egoHasArmor(f.ego)?3:0):({weapon:8,armor:3,both:6}[f.ego.type]||3))+attrs.reduce((s,a)=>s+(bonus[a]||0),0)/attrs.length;
   }
   if(f.ab && f.ab.flame) p += attrs.filter(a=>a==="agi").length*2*f.ab.flame.lv/attrs.length;   // 부서져 가는 갑옷의 용기의 불꽃
   return p;
@@ -7097,10 +7103,10 @@ function foeDmgValue(q,AB,DF,grade){
 }
 function equipDamage(f,round=null,override=null){
   const w=override||wGear(f), spec=w&&WEAPON_KINDS[w.wtype], weights=spec&&spec.prof||{str:.4,agi:.3,tec:.3};
-  const bonus=egoHasWeapon(f.ego)?egoStatBonus(f.ego,"weapon"):{};
+  const bonus=egoHasWeapon(f.ego)&&!w?.bloodMimic?egoStatBonus(f.ego,"weapon"):{};
   const a=Object.entries(weights).reduce((s,[k,v])=>s+(bloodBaseStat(f,k)+(bonus[k]||0)+(w?.bloodMimic?w.bonus[k]||0:0))*v,0);
   const wp=weaponAttack(w,round);
-  return 4+0.3*a+wp+egoExtraDamage(f.ego)+shinAwakeDamage(f);
+  return 4+0.3*a+wp+(w?.bloodMimic?0:egoExtraDamage(f.ego))+shinAwakeDamage(f);
 }
 function capAttackCoins(skill){
   return !skill.def && skill.coins>=4 ? {...skill,coins:3,cp:skill.cp+1} : skill;
@@ -7272,16 +7278,13 @@ function dangerousFoeSkill(skill){
 }
 
 function mgCombat(ctx){
+  if(ctx.q.abnoFoe?.noFight || (ctx.q.abnoFoe && abnoOf(ctx.q)?.noFight))return mgAbno(ctx);
   if(!ctx.bloodPrepared && (bloodEncounterType(ctx.q) || ctx.team.some(f=>f.bloodkin)))return bloodCombat(ctx); // bloodfiend-preview
   return new Promise(resolve=>{
     const q = ctx.q, goal = q.goal || "제압";
-    if(q.abnoFoe?.noFight || (q.abnoFoe && abnoOf(q)?.noFight)){
-      mgAbno(ctx).then(resolve);
-      return;
-    }
     const mobile=isMobileCanvas(), useCombat3D=combat3D;
     const m = mgOpen(`정면 돌파 · ${goal} 의뢰`, `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
-    const party = ctx.team.slice(0,5).map(f=>({f, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && f.ego.special || null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
+    const party = ctx.team.slice(0,5).map(f=>({f, usedEquippedWeapon:!!f.gear.weapon&&wGear(f)===f.gear.weapon, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && (!wGear(f)?.bloodMimic || EGO_SPECIAL.armor.some(x=>x.id===f.ego.special)) ? f.ego.special || null : null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
     if(FXTEST){ const w = document.querySelector("#fxw"); if(w && w.value && !wGear(party[0].f)) party.forEach(p=>{ p.wt = w.value; p.spec = defaultSpec(w.value); }); }
     for(const p of party){const previous=ctx.previousBattle?.find(b=>b.f===p.f);if(previous){p.hp=p.shownHp=Math.max(1,Math.round(p.max*previous.hp/100));}}
     party.forEach(p=>{ p.resolve=0; p.resolveTurn=0; p.resolveBoost=0; p.guardStreak=0; p.guardMode="guard"; p.shinLive = false; p.mangLive = 0; p.shinUsed = false; p.mangPeak = 0; p.extraTurn = 0; });   // 신(心) · 망(望): 전투 안에서 두르고 감는다
@@ -7446,7 +7449,7 @@ function mgCombat(ctx){
     const mySkill = (sk,withFirst=true,charge=false) => { const me = party[act], w = wMod(me, sk); return clashStatSkill(capAttackCoins(sk), me.f, w.base + weaponClashBonus(wGear(me.f)) + shinAwakeClash(me.f) + livePow(me) + (!sk.def?(me.resolveBoost||0):0) - (me.bDown||0) - (me.stagger?.clash?STAGGER_CLASH_CUT:0), (withFirst?firstSupport():0) + w.cp - (me.cpDown||0) + (charge&&(me.charge||0)>=10?1:0)); };
     const mySp = me => me.sp + (me.wsp==="allas" ? 12 : 0);
     const defCard = wt => weaponGuardCard(wt);
-    const basicAtkCards=me=>egoAttackCards(me.f.ego,normalAttackCards(me.wt,wGear(me.f)));
+    const basicAtkCards=me=>{const w=wGear(me.f);return egoAttackCards(w?.bloodMimic?null:me.f.ego,normalAttackCards(me.wt,w));};
     const basicDefCard=me=>egoDefenseCard(me.f.ego,defCard(me.wt));
     const basicTrainingSkill=(me,c)=>{const sk=skillOf(c),t=me.f.hanaTraining||{};return {...sk,base:sk.base+(t.base||0)+(c.removedCoins||0)*(t.cp||0),cp:sk.cp+(t.cp||0)};};
     const basicPick=(me,slot)=>{const a=basicAtkCards(me);return a[Math.min(a.length-1,Math.max(0,slot))]||a[0];};
@@ -7577,6 +7580,7 @@ function mgCombat(ctx){
       awe:{n:"특색의 위압감", d:"받는 모든 피해 -5", cut:5, all:true}};
     if(!AB && !DF && !q.boss && g0 <= 1 && !foe.passive){ const colorFoe = g0 === 0 || q.kind==="특색 심사" || /특색/.test(foe.name||"");
       foe.passive = pick(colorFoe ? ["edge","blunt","gun","awe"] : ["edge","blunt","gun"]); }
+    const canPierceAbno=me=>{const w=wGear(me.f);return me.f.grade<=1&&Boolean(w?.unique||w?.ego);};
     const passiveCut = me => { const P = foe.passive && FOE_PASSIVE[foe.passive]; if(!P) return 0; return P.all || P.kinds.includes(me.wt) ? P.cut : 0; };
     function orchestraStage(t){return Math.floor(((t-1)%17)/4);}
     function humanPlan(kind){
@@ -7799,7 +7803,7 @@ function mgCombat(ctx){
       const listedRound=ammoGun?(AMMO_BY[ammoGun.ammoType]||AMMO_TYPES[0]):null;
       const ammunition=ammoGun?`<br><span style="color:#f2d27a">탄창 ${ammoGun.mag}/${ammoCap(ammoGun)} · ${esc(listedRound.name)} · 공격력 ${ammoAttack(ammoGun,listedRound)}</span>`:"";
       const attackStat=ammoGun?ammoAttack(ammoGun,listedRound):weaponAttack(wGear(me.f));
-      const attackLabel=`${ammoGun?"탄환":"무기"} 공격력 ${attackStat}`;
+      const attackLabel=`${wGear(me.f)?.bloodMimic?"혈류 모방 무기":ammoGun?"탄환":"무기"} 공격력 ${attackStat}`;
       const previewFirst=!(foeSkill.def&&!AB&&!DF), tsk=tk?mySkill(tk.sk,previewFirst||!!tk.T.signature,!!tk.T.signature):null;
       const defenseButton=()=>{
         if(!defense) return '<button data-sk="1"><b>가드</b><small>매 턴 사용 가능 · 보호막 +8 (최대 30) · 정신력 +3, 공격을 막으면 +7 · 합 없음</small></button>';
@@ -8025,20 +8029,20 @@ function mgCombat(ctx){
         if(W==="logic"){ const ex = wSk.cp*2; dmg += ex; wNote.push(`연사 — 한 발 더(+${ex})`); }
         if(W==="crystal" && R.left){ dmg += R.left*2; wNote.push(`쌍 팔시온 — 남은 코인 ${R.left}개(+${R.left*2})`); }
         if(AB&&AB.movement){const allowed=[si===7,si===2||si===6,si===0,si===6,false][foe.allow];if(!allowed){dmg=foe.allow===4?0:Math.round(dmg*(1-abRate(AB,1)));abNote.push(foe.allow===4?"피날레 — 악단에 공격이 닿지 않았다":"이번 악장에는 피해의 70%가 소리에 묻혔다");}}
-        if(AB && AB.immune && !(me.f.grade <= 1 && ((me.f.gear.weapon && me.f.gear.weapon.unique && !needsRepair(me.f.gear.weapon)) || (me.f.ego && me.f.ego.type!=="armor")))){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.95)))); abNote.push(abHigh(AB)?"칼날이 미끄러진다 — 피해 일부만 전달됐다":"칼날이 미끄러진다 — 거의 통하지 않았다"); }
+        if(AB && AB.immune && !canPierceAbno(me)){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.95)))); abNote.push(abHigh(AB)?"칼날이 미끄러진다 — 피해 일부만 전달됐다":"칼날이 미끄러진다 — 거의 통하지 않았다"); }
         if(AB && AB.fx==="spiral"){ if(me.contempt) dmg = Math.round(dmg*(1-abRate(AB,0.3))); else { me.gaze = (me.gaze||0) + 1; dmg = Math.round(dmg*(1 + 0.1*me.gaze)); abNote.push(`시선 ${me.gaze}(피해 +${me.gaze*10}%)`);
             if(me.gaze >= 7){ me.contempt = true; me.hp = Math.max(1, me.hp - battleHealthDamage(me,abDamage(AB,15))); abNote.push(`<b style="color:#ff8a7a">나선이 ${esc(me.name)}의 시선마저 경멸했다 — 출혈, 이후 피해 -${Math.round(abRate(AB,0.3)*100)}%</b>`); } }
           party.forEach(p=>{ if(p.grasp){ p.grasp = 0; abNote.push(`${esc(p.name)}를 쥔 손아귀가 풀렸다`); } }); }
         if(AB && AB.fx==="jade"){ if(turn <= 2){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.5)))); abNote.push(`꿈속이다 — 공격 피해 ${Math.round(abRate(AB,0.5)*100)}% 감소`); } else { dmg = Math.round(dmg*1.2); abNote.push("옥에 금이 갔다(피해 +20%)"); } }
         if(AB && AB.fx==="whale" && (foe.shell||0) < 3){ foe.shell = (foe.shell||0) + 1; dmg = Math.max(1, dmg - abPenalty(AB,3)); abNote.push(foe.shell >= 3 ? "껍데기가 깨져 나갔다" : `껍데기가 칼날을 튕겼다(-${abPenalty(AB,3)}, ${foe.shell}/3)`); }
         if(me.burden){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.4)))); me.burden = false; abNote.push(`<span style="color:#e8d27a">짊어진 탑 탓에 칼끝이 무뎠지만, 그래도 이겨 쳤다. 거인에게 탑을 되돌려 주었다</span>`); }
-        const assist=dmg>0 && !(AB && AB.immune && !(me.f.grade<=1 && ((me.f.gear.weapon && me.f.gear.weapon.unique && !needsRepair(me.f.gear.weapon)) || (me.f.ego && me.f.ego.type!=="armor")))) ? supportDamage(!!fk.def) : 0;
+        const assist=dmg>0 && !(AB && AB.immune && !canPierceAbno(me)) ? supportDamage(!!fk.def) : 0;
         dmg+=assist;
 
         { const pc = passiveCut(me); if(pc && dmg > 0){ const d0 = dmg; dmg = Math.max(1, dmg - pc); rNote.push(`${FOE_PASSIVE[foe.passive].n} — 피해 ${d0}→${dmg}`); } }
         if(BOSS) dmg = BOSS.taken(dmg, {me, T, fk}, bNote);
         const feastReady=foe.bloodFeastReady;
-        if(dmg>0||flash){const blocked=!flash&&AB&&AB.immune&&!(me.f.grade<=1&&((me.f.gear.weapon&&me.f.gear.weapon.unique&&!needsRepair(me.f.gear.weapon))||(me.f.ego&&me.f.ego.type!=="armor")));if(!blocked){const factor=fk.def&&!wSk.def&&!(T&&["mordhau","crush","r_claiomh"].includes(T.id))?.5:1;const clear=Boolean(me.signatureMarks?.clear);
+        if(dmg>0||flash){const blocked=!flash&&AB&&AB.immune&&!canPierceAbno(me);if(!blocked){const factor=fk.def&&!wSk.def&&!(T&&["mordhau","crush","r_claiomh"].includes(T.id))?.5:1;const clear=Boolean(me.signatureMarks?.clear);
           const spentPoise=!flash&&!sk.def&&(spendsKeyword||clear)&&keywordSpend(me,"poise");
           let heat=0;
           if(spentPoise){
@@ -8058,7 +8062,7 @@ function mgCombat(ctx){
           }
           const rareDest=T&&T.hana?hanaApply(T,me,foe,tNote):null;
           onWeaponKeyword(me,si,tNote);
-          dmg+=hanaTriggerMarks(me,foe,factor,tNote);if(rareDest)hanaMark(T,rareDest,tNote);if(me.sp2!=="rupture"&&foe.rupture>0){dmg+=foe.rupture;tNote.push("파열 추가 피해 "+foe.rupture);foe.rupture--;}const ks=keywordSnapshot(foe), extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!egoHasWeapon(me.f.ego)){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
+          dmg+=hanaTriggerMarks(me,foe,factor,tNote);if(rareDest)hanaMark(T,rareDest,tNote);if(me.sp2!=="rupture"&&foe.rupture>0){dmg+=foe.rupture;tNote.push("파열 추가 피해 "+foe.rupture);foe.rupture--;}const ks=keywordSnapshot(foe), extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!wGear(me.f)?.ego){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
           if(!wSk.def && feastReady)dmg=bloodFeastDamage(foe,dmg,tNote);
           dmg=keywordShield(foe,flash?Math.max(1,dmg):dmg,tNote);
         }
@@ -8246,7 +8250,7 @@ function mgCombat(ctx){
       turn++; { const fs = foeShinStep(); if(fs) tick = [tick, fs].filter(Boolean).join(" · "); } { const sg = foeSignSpawn(); if(sg) tick = [tick, sg].filter(Boolean).join("<br>"); } pickFoeSkill(); skillMenu(); }
     const battleResults = () => party.map(p=>({
       f:p.f, hp:Math.floor(100*p.hp/p.max), sp:p.sp, spStart:p.spStart,
-      frontline:!!p.frontline, fought:p.fought, shinUsed:!!p.shinUsed, mangPeak:p.mangPeak||0,
+      frontline:!!p.frontline, fought:p.fought, usedEquippedWeapon:!!p.fought&&p.usedEquippedWeapon, weaponKind:p.wt, shinUsed:!!p.shinUsed, mangPeak:p.mangPeak||0,
       death:p.death||null, wound:p.hp<=0?3:woundOf(p.hp,p.max)
       , peakAttackDamage:p.peakAttackDamage||0 // bloodfiend-preview
     }));
@@ -10760,7 +10764,7 @@ function mgEscort(ctx){
       const sc = win ? clamp(0.5 + G.safe/200, 0, 1) : 0.15;
       setTimeout(()=>{ cancelAnimationFrame(raf); mgResult(m, sc, win ? (G.safe>=70 ? "무사히 데려다주었다" : "다치게 했지만 데려다주었다") : "의뢰인을 지키지 못했다").then(()=>{
         const last = G.fights[G.fights.length-1];
-        if(last){ G.fights.forEach(fr=>fr.battle.forEach(b=>{ const o = last.battle.find(x=>x.f===b.f); if(o && b.wound > o.wound) o.wound = b.wound; if(o && b.fought) o.fought = true; if(o && b.frontline) o.frontline = true;
+        if(last){ G.fights.forEach(fr=>fr.battle.forEach(b=>{ const o = last.battle.find(x=>x.f===b.f); if(o && b.wound > o.wound) o.wound = b.wound; if(o && b.fought){o.fought = true;if(b.usedEquippedWeapon)o.usedEquippedWeapon=true;} if(o && b.frontline) o.frontline = true;
           if(o && Number.isFinite(b.hp)) o.hp = Math.min(o.hp,b.hp);
           if(o && b.spStart-b.sp > o.spStart-o.sp){ o.spStart=b.spStart; o.sp=b.sp; } })); }
         resolve({win, score: sc, combat: last || null}); }); }, 700); };
@@ -10969,7 +10973,7 @@ async function dispatch(qid, fids, modeArg){
     Object.assign(former,{bloodHuntType:"bag",bloodFormer:true,foe:victim.name+" (피주머니)",client:"인근 주민",text:"사람을 습격하는 전직 해결사의 처치를 부탁합니다.",story:["예전에 사무소에서 일하던 사람입니다.","상대는 사무소에서 보았던 무기를 쥐고 있었다."],storyAuth:true});
     S.requests.push(former);removeFixer(victim,"사망","혈귀에게 패배하여 피주머니가 되었다.");lines.push(esc(victim.name)+" · 피주머니가 되어 돌아오지 못했다.");}
   }
-  team.forEach(f=>{ const k = weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1; });
+  team.forEach(f=>{ const k = combat?.battle?.find(b=>b.f===f&&b.fought)?.weaponKind || weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1; });
   // 신(心) · 망(望)을 쓴 대가: 정신력. 신을 쓴 횟수가 쌓이면 무기에 망을 감을 수 있다
   team.forEach(f=>{ const cb = combat && combat.battle ? combat.battle.find(x=>x.f===f) : null;
     if(cb && f.shin){   // 직접 싸운 전투: 신 · 망은 전투 안에서 두르고 감았고, 정신력도 그때 썼다
@@ -10978,7 +10982,7 @@ async function dispatch(qid, fids, modeArg){
     if(mode==="play" || !shinOn(f)) return; const c = shinCost(f), m = mangN(f); if(c) f.mp = Math.max(Math.min(SHIN_SP_MIN,f.mpMax), f.mp - c);
     lines.push(`<span style="color:#ffd27a">${esc(f.name)}: 신(心)${m ? ` · 망(望) ${m} — 정신력 -${c}` : ""}</span>`); countShinUse(f,lines); });
   // 환상체 기믹: 쇳물에 녹는 무기 · 따라붙은 요정 · 고양이의 회수
-  if(abnoR && abnoR.fought && abnoOf(q) && abnoOf(q).fx==="molten") team.forEach(f=>{ const b = combat?.battle?.find(x=>x.f===f), g = f.gear.weapon; if(b && b.fought && isWornable(g) && g.durMax){ g.dur = Math.max(0, g.dur-1); lines.push(`${esc(f.name)}의 ${esc(g.name)}: 쇳물에 날이 녹았다 — 내구도 -1`); } });
+  if(abnoR && abnoR.fought && abnoOf(q) && abnoOf(q).fx==="molten") team.forEach(f=>{ const b = combat?.battle?.find(x=>x.f===f), g = f.gear.weapon; if(b && b.fought && b.usedEquippedWeapon!==false && isWornable(g) && g.durMax){ g.dur = Math.max(0, g.dur-1); lines.push(`${esc(f.name)}의 ${esc(g.name)}: 쇳물에 날이 녹았다 — 내구도 -1`); } });
   team.forEach(f=>{ const A = f.ab; if(!A) return;
     if(A.fairy && Math.random() < 0.3){ const v = Math.floor(f.hpMax*0.12); f.hp = Math.max(1, f.hp - v); lines.push(`${esc(f.name)}: 굶주린 요정이 깨물었다 — 체력 -${v}`); }
     if(A.catDebt){ f.mp = Math.max(0, f.mp - A.catDebt); lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 출동한 길목에서 고양이와 눈이 마주쳤다 — 정신력 -${A.catDebt}</span>`); delete A.catDebt; } });
@@ -10989,7 +10993,7 @@ async function dispatch(qid, fids, modeArg){
   // 무기 내구도: 실제로 전투를 치른 무기만 1씩 닳는다(E.G.O.·고유 무기·수리가 필요한 무기는 빼고)
   team.forEach(f=>{ const g = f.gear.weapon; if(!isWornable(g) || !g.durMax || needsRepair(g) || wGear(f)!==g) return;
     const fb = combat && combat.battle && combat.battle.find(x=>x.f===f), autoFight = !combat && mode!=="play" && !!(q.goal || q.kind==="호위");   // 자동 진행은 전투 의뢰(제압·사살·호위)만 싸운 것으로 본다
-    if(!(fb && fb.fought) && !autoFight) return;
+    if(!(fb && fb.fought && fb.usedEquippedWeapon!==false) && !autoFight) return;
     g.dur = Math.max(0, g.dur-1); g.uses = (g.uses||0) + 1;
     lines.push(`${esc(f.name)}의 ${esc(g.name)}: 내구도 ${g.dur}/${g.durMax}${needsRepair(g) ? (g.durMax<=1 ? " — <b>더는 고칠 수 없다</b>" : " — <b>수리가 필요하다</b>(관리)") : ""}`); });
   S.requests = S.requests.filter(x=>x.id!==qid || (!success && q.kind==="뒤틀림 토벌" && q.boss!=="forgotten"));
@@ -13078,7 +13082,7 @@ async function openManage(){
     };
     const gearRow = (slot,label) => {
       if(egoOccupies(f,slot)) return `<span class="gear-k">${label}</span><b class="gear-v">${esc(egoLabel(f.ego))} · 장착 중<br><small class="muted">${esc(egoGearSummary(f.ego,slot))}</small></b>`;
-      const g=f.gear[slot], nf = slot==="weapon" && needsRepair(g); return `<span class="gear-k${nf?" need-fix":""}">${label}</span><b class="gear-v${nf?" need-fix":""}">${g?(g.relic ? `<span class="relic-name">${esc(g.name)}</span> <span class="badge" style="color:#d8b45a;border-color:currentColor">유물 · 귀속</span>${g.seal!=null ? (g.sealFree ? ` <span class="fg-seg" style="display:inline-flex;margin-left:4px">${[0,1,2].map(k=>`<button data-seal="${k}" data-sslot="${slot}" class="${(g.seal||0)===k?"on":""}" style="padding:2px 8px">${SEAL_NAME[k]}</button>`).join("")}</span>` : ` <span class="badge">${SEAL_NAME[g.seal]}</span>`) : ""}` : esc(g.name))+" <span class='muted' style='"+(needsRepair(g)?"color:#e7a07c":"")+"'>"+gearDesc(g)+"</span>"+(slot==="weapon" ? " "+repairBtn(g, 'data-repair="1"')+(g.unique ? ` <button data-retouch="1" style="padding:2px 8px">손질</button>` : "") : "")+(isPersonalEquipment(g)?` <button data-unequip-personal="${slot}" style="padding:2px 8px">장착 해제</button>`:""):"<span class='muted'>없음</span>"}</b>`; };
+      const g=f.gear[slot], nf = slot==="weapon" && needsRepair(g); return `<span class="gear-k${nf?" need-fix":""}">${label}</span><b class="gear-v${nf?" need-fix":""}">${g?(g.relic ? `<span class="relic-name">${esc(g.name)}</span> <span class="badge" style="color:#d8b45a;border-color:currentColor">유물 · 귀속</span>${g.seal!=null ? (g.sealFree ? ` <span class="fg-seg" style="display:inline-flex;margin-left:4px">${[0,1,2].map(k=>`<button data-seal="${k}" data-sslot="${slot}" class="${(g.seal||0)===k?"on":""}" style="padding:2px 8px">${SEAL_NAME[k]}</button>`).join("")}</span>` : ` <span class="badge">${SEAL_NAME[g.seal]}</span>`) : ""}` : esc(g.name))+" <span class='muted' style='"+(needsRepair(g)?"color:#e7a07c":"")+"'>"+gearDesc(g)+"</span>"+(slot==="weapon" ? " "+repairBtn(g, 'data-repair="1"')+(g.unique ? ` <button data-retouch="1" style="padding:2px 8px">손질</button>` : "") : "")+(canUnequipEquipment(f,slot)?` <button data-unequip="${slot}" style="padding:2px 8px">장착 해제</button>`:""):"<span class='muted'>없음</span>"}</b>`; };
     const hc = healCost(f), relicTechnique = relicAttackOf(f);
     return `<div class="tabs">${S.fixers.map(x=>`<button data-sel="${x.id}" class="${x.id===f.id?"on":""}${x.gear && needsRepair(x.gear.weapon) ? " need-fix" : ""}">${esc(x.name)}${x.gear && needsRepair(x.gear.weapon) ? " ⚠" : ""}</button>`).join("")}</div>
     <div class="item" style="margin:8px 0;align-items:center;flex-wrap:wrap"><div><b>상담 휴식</b> <span class="muted" style="font-size:12px">무료 · 3일에 1회</span><div class="d">선택 대상: ${esc(f.name)}${f.isLeader?" (대표 제외)":""} · 체력 ${f.hp}/${f.hpMax} · 정신력 ${f.mp}/${f.mpMax}</div><div class="d">최대 체력 및 정신력 각각 10% 회복 · 사무소 전체 1명${counselRestRemaining(S)>0?" · "+counselRestRemaining(S)+"일 후 사용 가능":""}</div></div>
@@ -13168,8 +13172,8 @@ async function openManage(){
       else if(d.repair && f){ if(!repairWeapon(f.gear.weapon, f)) return; }
       else if(d.repinv!==undefined){ if(!repairWeapon((S.inventory||[])[+d.repinv], null)) return; }
       else if(d.retouch && f){ await openForge(f, "weapon", "retouch"); }
-      else if(d.unequipPersonal && f){
-        const gear=unequipPersonalEquipment(S,f,d.unequipPersonal);
+      else if(d.unequip && f){
+        const gear=unequipEquipment(S,f,d.unequip);
         if(!gear)return;
         syncStatVitals(f);
         addLog(`${f.name}: ${gear.name} 장착 해제 · 보관함으로 이동`);

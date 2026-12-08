@@ -515,9 +515,9 @@ test('공방 무기는 구형 저장에서도 공격력이 적용되고 탄약 �
   assert.deepEqual(Array.from(actual),[14,0,4,9,720,7200,24,12]);
 });
 
-test('고유 무기와 방어구는 해제 후 저장을 거쳐 소유자에게만 다시 장착된다',()=>{
+test('일반 장비는 해제와 재장착이 가능하고 고유 장비는 저장 후에도 소유자에게 귀속된다',()=>{
   const store=vm.runInNewContext(section('function isPersonalEquipment','function stowEgoEquipment')+`
-    ;({unequipPersonalEquipment,equipStoredEquipment})`,{
+    ;({unequipEquipment,equipStoredEquipment})`,{
     egoOccupies:(f,slot)=>f.ego===slot,
     relicLocked:(f,slot)=>!!f.gear[slot]?.relic,
   });
@@ -526,9 +526,9 @@ test('고유 무기와 방어구는 해제 후 저장을 거쳐 소유자에게�
   const fixer={id:1,gear:{weapon,armor}};
   const other={id:2,gear:{}};
   const state={inventory:[]};
-  assert.equal(store.unequipPersonalEquipment(state,fixer,'weapon'),weapon);
-  assert.equal(store.unequipPersonalEquipment(state,fixer,'armor'),armor);
-  assert.equal(store.unequipPersonalEquipment(state,fixer,'weapon'),null);
+  assert.equal(store.unequipEquipment(state,fixer,'weapon'),weapon);
+  assert.equal(store.unequipEquipment(state,fixer,'armor'),armor);
+  assert.equal(store.unequipEquipment(state,fixer,'weapon'),null);
   const saved=JSON.parse(JSON.stringify({state,fixer}));
   assert.match(store.equipStoredEquipment(saved.state,other,0),/소유자/);
   assert.match(store.equipStoredEquipment(saved.state,other,1),/소유자/);
@@ -542,6 +542,14 @@ test('고유 무기와 방어구는 해제 후 저장을 거쳐 소유자에게�
   assert.deepEqual(saved.fixer.gear.armor,{...armor,owner:1});
   assert.equal(saved.state.inventory.length,1);
   assert.equal(saved.state.inventory[0].name,'교체 무기');
+  const accessory={slot:'acc',name:'공방 장신구'};
+  const bound={slot:'armor',relic:true};
+  const wearer={id:3,bloodkin:true,gear:{acc:accessory,armor:bound}};
+  assert.equal(store.unequipEquipment(saved.state,wearer,'armor'),null);
+  assert.equal(store.unequipEquipment(saved.state,wearer,'acc'),accessory);
+  assert.equal(wearer.gear.acc,null);
+  assert.equal(store.equipStoredEquipment(saved.state,other,1),'');
+  assert.equal(other.gear.acc,accessory);
 });
 
 test('고유 무기와 개화 무기형·일체형의 공격력·합 위력·고정 피해를 적용한다',()=>{

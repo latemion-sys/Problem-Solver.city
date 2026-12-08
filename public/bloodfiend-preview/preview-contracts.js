@@ -25,10 +25,35 @@ async function bloodCombat(ctx){
     await vnPlay("현장 조우",[...bfHuntScene(q,type),intro].filter(Boolean),null,null);
   }
   if(type&&type!=="bag"){const kin=team.find(f=>f.bloodkin&&f.bloodKnown);if(kin&&q.bloodFamily!=="떠돌이"&&bfState(kin,S.day).family!==q.bloodFamily&&Math.random()<.12){const a=await vnPlay("친척",[[q.foe,bfSpeech(q.bloodFamily,"peace","네 집안 이야기는 들었어. 오늘은 그냥 돌아가렴.")]],"어떻게 할까?",[{k:"leave",t:"무기를 거둔다."},{k:"fight",t:"의뢰를 계속한다."}]);if(a?.k==="leave"){bfMark("relative");if(q.bloodRank===1)bfMark("elderSurvive");return {win:false,score:.1,outcome:null,battle:[],bloodPeace:true};}}}
-  const armed=team.filter(f=>f.bloodkin && !wGear(f));
-  armed.forEach(f=>activeBloodWeapons.set(f,rollBloodWeapon(f.grade,f)));
+  const participants=team.slice(0,5).filter(f=>f.bloodkin);
+  const choices=participants.filter(f=>f.bloodKnown && wGear(f));
+  const mimic=new Set(participants.filter(f=>!wGear(f)));
+  if(choices.length){
+    const rows=choices.map((f,i)=>`<label for="blood-weapon-${i}">${esc(f.name)}</label>
+      <select id="blood-weapon-${i}" data-blood-weapon="${i}">
+        <option value="equipped">장착 무기 · ${esc(wGear(f).name)}</option>
+        <option value="mimic">혈류 모방 무기</option>
+      </select>`).join("");
+    await modal("전투 무기 선택",`<p>이번 전투에서 사용할 무기를 고르세요.</p><div class="kv">${rows}</div>`,
+      [{t:"전투 시작",primary:true}],false,root=>{
+        root.addEventListener("change",event=>{
+          const i=event.target.dataset.bloodWeapon;
+          if(i===undefined)return;
+          const f=choices[Number(i)];
+          if(event.target.value==="mimic")mimic.add(f);
+          else mimic.delete(f);
+        });
+      });
+  }
+  const temporary=new Map([...mimic].map(f=>[f,rollBloodWeapon(f.grade,f)]));
+  for(const [f,weapon] of temporary)activeBloodWeapons.set(f,weapon);
   try{return await mgCombat({...ctx,bloodPrepared:true});}
-  finally{armed.forEach(f=>{activeBloodWeapons.get(f).dur=0;activeBloodWeapons.delete(f);});}
+  finally{
+    for(const [f,weapon] of temporary){
+      weapon.dur=0;
+      if(activeBloodWeapons.get(f)===weapon)activeBloodWeapons.delete(f);
+    }
+  }
 }
 function bloodCondition(f){
   if(!f.bloodkin)return "";

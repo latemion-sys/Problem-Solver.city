@@ -60,6 +60,7 @@ async function bloodHunterFight(q,team,prior){
   for(const before of prior?.battle||[]){
     const next=current.get(before.f);
     current.set(before.f,next ? {...next,fought:next.fought||before.fought,frontline:next.frontline||before.frontline,
+      usedEquippedWeapon:next.usedEquippedWeapon||before.usedEquippedWeapon,
       shinUsed:next.shinUsed||before.shinUsed,spStart:before.spStart,mangPeak:Math.max(next.mangPeak,before.mangPeak),
       peakAttackDamage:Math.max(next.peakAttackDamage,before.peakAttackDamage)} : before);
   }
