@@ -329,9 +329,10 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
   assert.match(game,/else if\(sel.length < partyMax\(q\)\)/);
 });
 
-test('동료 루트, 혈귀 미리보기 분리와 공통 수색을 유지한다',()=>{
+test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지한다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
   for(const [first,last] of [
+    ['function mgCombat(ctx)','function mgTrack(ctx)'],
     ['function mgSearch(ctx)','const WORK_GAIN'],
     ['function ruinsWorkBase(','function ruinsInjury(']
   ]){
@@ -341,10 +342,10 @@ test('동료 루트, 혈귀 미리보기 분리와 공통 수색을 유지한다
     const path='/abnormality-management-preview/'+asset+'.js';
     const script=production.match(new RegExp('<script src="('+path+'[^"]*)"></script>'));
     assert.ok(script,asset);
-    assert.ok(preview.includes(asset==='encounter'?path+'?rev=timed-debuff':script[0]),asset);
+    assert.ok(preview.includes(script[0]),asset);
   }
   assert.match(preview,/const VERSION = "v.a6.10.1";/);
-  assert.match(production,/const VERSION = "v.a6.10.7";/);
+  assert.match(production,/const VERSION = "v.a6.10.1";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);
@@ -353,12 +354,13 @@ test('동료 루트, 혈귀 미리보기 분리와 공통 수색을 유지한다
     assert.match(html,/<script src="\/bloodfiend-preview\/(?:preview-)?contracts.js\?[^"]+"><\/script>/);
   }
   assert.match(preview,/bloodfiend-preview\/preview-rules\.js/);
-  assert.doesNotMatch(production,/bloodfiend-preview\/preview-rules\.js/);
+  assert.match(production,/bloodfiend-preview\/preview-rules\.js/);
   assert.match(production,/createLeaderStories\(/);
 });
 
 test('공격 손패와 고유 기술 고정 칸이 분리되고 기존 장착은 안전하게 이관된다',()=>{
   const cx=vm.createContext({TECHS:{brace:{def:true},old:{},allout:{}},Math,document:{addEventListener(){}}});
+  vm.runInContext(readFileSync(new URL("../public/bloodfiend-preview/preview-rules.js",import.meta.url),"utf8"),cx);
   vm.runInContext(section('const KEYWORD_NAMES=','function keywordCap('),cx);
   vm.runInContext(section('const SIGNATURE_TECHS =','function signatureLink('),cx);
   vm.runInContext(section('const MAX_BASIC_TECHS =','function syncAllStatVitals('),cx);

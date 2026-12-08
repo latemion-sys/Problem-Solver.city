@@ -1690,19 +1690,21 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/leader-stories/route.js?v=a5.11.6.8"></script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
 <script src="/story-preview/office-expansion.js?v=5"></script>
-<script src="/bloodfiend-preview/contracts.js?rev=11"></script>
+<script src="/bloodfiend-preview/preview-contracts.js?rev=1"></script>
+<script src="/bloodfiend-preview/preview-rules.js?rev=1"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=work-risk-1"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a6.10.7";
+const VERSION = "v.a6.10.1";
 const CHANGELOG = [
+  ["v.a6.10.1", ["혈귀 출신의 혈액팩 비용, 전투 능력과 혈류 모방 무기를 조정했습니다. 혈귀로 개업하면 의뢰 도중 사냥꾼이 나타날 수 있습니다.", "하나 협회 방문 심사를 추가하고, 일부 환상체 디버프에 사흘 제한을 적용했습니다.", "전투 중 무기 모델을 불러오는 동안 3D 캐릭터가 사라지는 문제를 수정했습니다."]],
   ["v.a6.10.7", ["사무소 목표와 해결사 개인 목표를 추가하고, 성격에 따른 사건 선택지와 조직별 후속 이야기를 보강했습니다.", "해결사의 외형 묘사에 성격과 눈의 특징을 반영했습니다.", "E.G.O 기프트를 신체 부위별로 장착할 수 있도록 개편하고, 기존 기프트의 장착 정보를 이관했습니다.", "마음속에 간직한 것에 새로운 약속과 기억 장면을 추가했습니다."]],
   ["v.a6.1.3", ["혈귀 관련 이벤트 및 의뢰, 업적을 추가했습니다", "드문 확률로 대표가 혈귀로 시작하는 이야기가 존재합니다."]],
   ["v.a5.14.6.1", ["죄종을 제외한 환상체 74종의 관리법을 개편했습니다.", "약공이나 보통 공격으로 징후에 대응하면 그 합에서 환상체의 기본 위력이 낮아집니다.", "폐쇄 지부의 통제 실패와 철수, 환상체 기프트 지급을 정리했습니다."]],
@@ -1803,6 +1805,8 @@ function showNotice(){
     <dd>A. 그렇다. 일개 사무소에 특색이 3명 이상 있는 것도 이상하고, 이정도가 딱 맞다고 생각한다. 더 늘리는 건 개연성이 맞지 않는 것이라 생각하기에 이렇게 정했다.</dd>
     <dt>Q5. 무기 더 추가는 안됨?</dt>
     <dd>A. 불가능한 건 아니다만 만들려면 그거 이펙트 작업 전부 다 해야하는데 지금 개인 사정으로 인해 구독을 못하고 있음 아마 나중에 만들지 않을까 싶음. 일단 그정도로 만족해줬으면 함.</dd>
+    <dt>Q6. 자꾸 3D가 사라짐</dt>
+    <dd>A. 일단 업데이트상 문제는 없다고 하는데, 하드웨어 가속이 꺼져있는지, WebGL 방식에 문제가 없는지 등등 체크해보는 것을 권장. 그래도 안켜지면 2D로 하는 수밖에....</dd>
   </dl>
   <p>피드백은 [제보]를 통해서 넣어주기 바람.</p>
   <p>밸런스 이상하고, 좀 우왕좌왕하게 적힌 거 알고 있으므로 천천히 고쳐가보겠음. 지금 나도 전투 밸런스 계속 신경쓰면서 다듬는중이라 a 딱지를 못떼고 있음. 미안하다.</p>
@@ -2703,12 +2707,15 @@ async function chooseKeywordPlan(f){if(validKeywordPlan(f.keywordPlan))return tr
 async function ensureOfficeKeywords(){if(FXTEST||!S)return true;for(const f of S.fixers){if(!validKeywordPlan(f.keywordPlan)){while(!validKeywordPlan(f.keywordPlan)){if(await chooseKeywordPlan(f)){save();break;}if(await modal("키워드 설정 필요","기존 해결사의 최초 설정을 마쳐야 합니다.",[{t:"다시 설정",v:true,primary:true}])!==true)return false;}}}return true;}
 function keywordCap(id,target){
   const cap=KEYWORD_RULES[id]?.cap??30;
+  if(id==="bleed"&&target?.bloodFeast)return Math.floor(cap*1.5);
   if(id==="charge") return cap+(target?.chargeForm==="primer"?10:target?.chargeForm==="discharge"?-5:0);
   if(id==="burn") return cap+(target?.signatureMarks?.blue?10:target?.signatureMarks?.white?5:0);
   return cap;
 }
 function keywordAdd(target,id,n){
+  const previous=Number(target[id])||0;
   target[id]=Math.min(keywordCap(id,target),Math.max(0,(Number(target[id])||0)+Math.max(0,Number(n)||0)));
+  if(id==="bleed"&&target.bloodFeast&&previous<keywordCap(id,target)&&target[id]>=keywordCap(id,target))target.bloodFeastReady=true;
   if(n>0 && (id==="sink"||id==="tremor")) (target.freshKeywords ||= {})[id]=true;
   return target[id];
 }
@@ -2729,7 +2736,7 @@ function staggerLabel(target){
 function keywordImpact(target,before,defFactor,notes){
   let extra=0;
   if(before.bleed){
-    const b=Math.round(before.bleed*Math.max(0,defFactor));
+    const b=Math.max(0,Math.round(before.bleed*Math.max(0,defFactor)*(target.bloodFeast?1.5:1))-bloodProtection(target.f).bleed);
     extra+=b; notes.push("출혈 추가 피해 "+b);
   }
   if(before.sink){
@@ -2760,18 +2767,19 @@ function newFixer(name, grade, stats, opts={}){
     gear:{weapon:null,armor:null,acc:null}, ego:null, title:null, cap:70,
     lastDispatch:0, unavailUntil:0, starCleared:false, isLeader:false, hiredDay:S?S.day:1, done:0, tech:null, techs:[], wuse:{}
   }, opts);
-  if(!f.isLeader && Math.random()<.01){f.bloodkin=true;f.look={...f.look,eyeL:"선홍빛",eyeR:"선홍빛"};f.stats=Object.fromEntries(Object.entries(f.stats).map(([a,v])=>[a,Math.round(v*1.2)]));}
+  if(!f.isLeader && Math.random()<.01){f.bloodkin=true;bloodPreference(f);f.look={...f.look,eyeL:"선홍빛",eyeR:"선홍빛"};f.stats=Object.fromEntries(Object.entries(f.stats).map(([a,v])=>[a,Math.round(v*1.2)]));}
   if(f.isLeader){if(!GENDERS.includes(f.gender)) f.gender=rollGender();}else{f.originBody=Math.random()<0.10;delete f.gender;}
   return f;
 }
 // 네 능력치의 10 단위 고유 효과. 보너스를 저장해 여러 차례 로드해도 중복 적용하지 않는다.
-const statStep = (f,a) => Math.max(0,Math.floor((Number(f&&f.stats&&f.stats[a])||0)/10));
+const bloodBaseStat = (f,a) => (Number(f?.stats?.[a])||0)*(f?.bloodkin&&f.grade<=3?1.2:1);
+const statStep = (f,a) => Math.max(0,Math.floor(bloodBaseStat(f,a)/10));
 const statHpPlus = f => 5*statStep(f,"str");
 const statMpPlus = f => 5*statStep(f,"wil");
 const statGuardMinus = f => 2*statStep(f,"agi");
 const statClashHeadPlus = f => 0.25*statStep(f,"tec"); // 기존 앞면 확률 효과는 별도로 유지
-const statClashBasePlus = f => Math.max(0,Math.floor((Number(f&&f.stats&&f.stats.str)||0)/15));
-const statClashCoinPlus = f => Math.max(0,Math.floor((Number(f&&f.stats&&f.stats.tec)||0)/15));
+const statClashBasePlus = f => Math.max(0,Math.floor(bloodBaseStat(f,"str")/15));
+const statClashCoinPlus = f => Math.max(0,Math.floor(bloodBaseStat(f,"tec")/15));
 const STAGGER_CLASH_CUT = 2;
 function clashStatSkill(sk,f,baseAdj=0,coinAdj=0){
   return {...sk,base:Math.max(1,sk.base+statClashBasePlus(f)+baseAdj),cp:Math.max(0,sk.cp+statClashCoinPlus(f)+coinAdj)};
@@ -2934,7 +2942,7 @@ function newGame(leaderName, officeName, partnerName, lead){
   if(Math.random()<0.04){
     L.bloodkin=true; L.bloodKnown=true; L.bloodOrigin="가문없는 떠돌이 혈귀"; L.wither=0;
     L.bloodData={family:"떠돌이",since:S.day,knownDay:S.day};
-    bfState(L,S.day);
+    bfState(L,S.day);bloodPreference(L);
     L.look={...L.look,eyeL:"선홍빛",eyeR:"선홍빛"};
     L.stats=Object.fromEntries(Object.entries(L.stats).map(([a,v])=>[a,Math.round(v*1.2)]));
   }
@@ -3927,6 +3935,7 @@ function contractResult(q,success){
   if(!q || q.kind==='특색 심사') return null;
   if(!success) return changeOfficeTrust(-4,`의뢰 실패 · ${q.client}`);
   const base = Math.random()<0.5 ? 1 : 2, extra = officeTrustSpecial(q) ? 2 : 0;
+  if(startedAsBloodfiend())return changeOfficeTrust(Math.max(0,base+extra-1),`계약 이행 · ${q.client} · 혈귀 사무소 보정`);
   return changeOfficeTrust(base+extra,`계약 이행 · ${q.client}${extra?" · 뒤틀림/죄종/환상체 관련 보너스 +2":""}`);
 }
 // Authored contract rows can introduce a senior officer as client, target or escort.
@@ -5675,18 +5684,18 @@ function equipmentStatBonus(f){
   }
   return bonus;
 }
-function displayedStat(f,a,bonus){return (Number(f.stats?.[a])||0)+bonus[a];}
+function displayedStat(f,a,bonus){return Math.round(bloodBaseStat(f,a))+bonus[a];}
 function displayedStatTotal(f,bonus){return ATTRS.reduce((n,a)=>n+displayedStat(f,a,bonus),0);}
 function displayedStatsLine(f,manage=false){
   const bonus=equipmentStatBonus(f);
   return ATTRS.map(a=>{
     const v=bonus[a];
-    const label=manage?(Number(f.stats?.[a])||0)+(v?' <span style="color:'+(v>0?'#7fb069':'#ff8a7a')+';white-space:nowrap">('+(v>0?'+':'')+v+')</span>':''):displayedStat(f,a,bonus);
+    const label=manage?Math.round(bloodBaseStat(f,a))+(v?' <span style="color:'+(v>0?'#7fb069':'#ff8a7a')+';white-space:nowrap">('+(v>0?'+':'')+v+')</span>':''):displayedStat(f,a,bonus);
     return ATTR_NAME[a]+" "+label;
   }).join(" · ")+" (총합 "+displayedStatTotal(f,bonus)+(manage?" · 장비 포함":"")+")";
 }
 function power(f, attrs){
-  let p = attrs.reduce((s,a)=>s+f.stats[a],0)/attrs.length;
+  let p = attrs.reduce((s,a)=>s+bloodBaseStat(f,a),0)/attrs.length;
   gearList(f).forEach(g=>{ if(g.bonus) p += attrs.reduce((s,a)=>s+(g.bonus[a]||0),0)/attrs.length; });
   if(f.ego){
     const bonus=egoStatBonus(f.ego);
@@ -5726,6 +5735,9 @@ function activateBattleShin(member){
 function shinDamage(member, damage){
   activateBattleShin(member);
   return Math.max(0,damage-(member.shinLive?SHIN_CUT:0));
+}
+function battleHealthDamage(member,damage){
+  return shinDamage(member,Math.round(damage*(1-bloodProtection(member.f).hp)));
 }
 const mangN = f => shinOn(f) && f.mangOff !== true ? Math.min(MANG_MAX, f.mang||0) : 0;
 const shinPow = f => (shinOn(f) ? SHIN_POW : 0) + mangN(f);
@@ -5822,7 +5834,7 @@ function weaponTypeOf(g){ if(!g) return null; if(g.wtype) return g.wtype==="dril
 // E.G.O.가 형상을 갖추면 그 무기·방어구 모습으로 나선다(가진 장비 대신)
 function wGear(f){const blood=activeBloodWeapons.get(f); if(blood)return blood; const w=needsRepair(f.gear.weapon)?null:f.gear.weapon;if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look,ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
 function aGear(f){
-  if(!egoHasArmor(f.ego)) return f.gear.armor;
+  if(!egoHasArmor(f.ego)) return (f.ab?.coatOff&&S&&S.day<=f.ab.coatOff)?null:f.gear.armor;
   const e = f.ego;
   const look = e.type==="both" ? {type:2, pad:1, collar:1, trim:e.look?.glow||null, ...e.look2} : e.look || {type:2, pad:1, collar:1};
   return {name:egoLabel(e), look, ego:true};
@@ -6847,13 +6859,14 @@ function knownSignatureTechs(d){
   return new Set([...history,...(d?.fixers||[]).map(knownSignature)].filter(id=>Object.hasOwn(SIGNATURE_TECHS,id)));
 }
 function signatureStudents(d){
-  return (d?.fixers||[]).filter(f=>f.hp>0&&!knownSignature(f));
+  return (d?.fixers||[]).filter(f=>f.hp>0&&!bloodUltimate(f)&&!knownSignature(f));
 }
 function signatureCandidates(f){
   const active=KEYWORD_SLOTS.map((_,slot)=>keywordFor(f,slot)?.id).filter(Boolean);
   return Object.keys(SIGNATURE_TECHS).filter(id=>active.includes(SIGNATURE_TECHS[id].keyword));
 }
 function signatureCanRelearn(f){
+  if(bloodUltimate(f))return false;
   const id=knownSignature(f), candidates=signatureCandidates(f);
   return Boolean(id && !f.signatureRelearned && candidates.length && !candidates.includes(id));
 }
@@ -7082,10 +7095,10 @@ function foeHpValue(q,AB,DF,grade){
 function foeDmgValue(q,AB,DF,grade){
   return q.hanaStar?42:AB?(AB.kill?4:AB_DMG_BALANCE[q.risk||AB.risk]||15):DF&&q.distFoe?(DIST_DMG_BALANCE[DF.th]||16):FOE_DMG_BALANCE[grade]||6;
 }
-function equipDamage(f,round=null){
-  const w=wGear(f), spec=w&&WEAPON_KINDS[w.wtype], weights=spec&&spec.prof||{str:.4,agi:.3,tec:.3};
+function equipDamage(f,round=null,override=null){
+  const w=override||wGear(f), spec=w&&WEAPON_KINDS[w.wtype], weights=spec&&spec.prof||{str:.4,agi:.3,tec:.3};
   const bonus=egoHasWeapon(f.ego)?egoStatBonus(f.ego,"weapon"):{};
-  const a=Object.entries(weights).reduce((s,[k,v])=>s+((Number(f.stats[k])||0)+(bonus[k]||0))*v,0);
+  const a=Object.entries(weights).reduce((s,[k,v])=>s+(bloodBaseStat(f,k)+(bonus[k]||0)+(w?.bloodMimic?w.bonus[k]||0:0))*v,0);
   const wp=weaponAttack(w,round);
   return 4+0.3*a+wp+egoExtraDamage(f.ego)+shinAwakeDamage(f);
 }
@@ -7177,7 +7190,7 @@ function weaponTechniqueShape(kind,T,ctx={}){
   const counter=T.counterFactor!=null;
   return {card,sk:capAttackCoins({...origin,n:T.n,base:base-(counter?1:0),coins,cp:cp-(counter?3:0),def:!!T.def})};
 }
-function specialInterval(id){if(HANA_ARTS[id])return 0;if(TECHS[id]?.def)return 0;if(TECHS[id]?.signature)return 4;return TECHS[id]?.interval??(["r_astrape","r_gyeongui","r_drepanon"].includes(id)?3:2);}
+function specialInterval(id){if(id==="bloodUltimate")return 4;if(HANA_ARTS[id])return 0;if(TECHS[id]?.def)return 0;if(TECHS[id]?.signature)return 4;return TECHS[id]?.interval??(["r_astrape","r_gyeongui","r_drepanon"].includes(id)?3:2);}
 function clashPowerValue(sk,heads){return sk.base+heads.filter(Boolean).length*sk.cp;}
 function missionEnemySkill(skill,grade){
   if(skill.def||grade>6) return skill;
@@ -7270,6 +7283,7 @@ function mgCombat(ctx){
     const m = mgOpen(`정면 돌파 · ${goal} 의뢰`, `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
     const party = ctx.team.slice(0,5).map(f=>({f, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && f.ego.special || null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
     if(FXTEST){ const w = document.querySelector("#fxw"); if(w && w.value && !wGear(party[0].f)) party.forEach(p=>{ p.wt = w.value; p.spec = defaultSpec(w.value); }); }
+    for(const p of party){const previous=ctx.previousBattle?.find(b=>b.f===p.f);if(previous){p.hp=p.shownHp=Math.max(1,Math.round(p.max*previous.hp/100));}}
     party.forEach(p=>{ p.resolve=0; p.resolveTurn=0; p.resolveBoost=0; p.guardStreak=0; p.guardMode="guard"; p.shinLive = false; p.mangLive = 0; p.shinUsed = false; p.mangPeak = 0; p.extraTurn = 0; });   // 신(心) · 망(望): 전투 안에서 두르고 감는다
     const g0 = q.grade!=null ? q.grade : 9, AB = q.abnoFoe || null, DF = AB || q.boss ? null : combatDistortion(q),
       humanForecast = !AB && !DF && !q.boss,
@@ -7314,7 +7328,7 @@ function mgCombat(ctx){
     // 우리 쪽은 전투 중 체력 숫자 대신 부상 단계로만 본다: 안정 → 경상 → 중상 → 치명상 → 쓰러짐(안에서는 버틸 수 있는 양을 깎는다)
     const WOUND = ["안정","경상","중상","치명상"], WOUND_COL = ["#7fd08a","#e0d27f","#e0a35f","#d65a4f"];
     const woundOf = (hp,max=100) => hp/max>0.75 ? 0 : hp/max>0.45 ? 1 : hp/max>0.18 ? 2 : 3;
-    party.forEach(p=>{ p.sp = clamp(Math.round((p.f.mp/Math.max(1,p.f.mpMax) - 0.5)*30), -15, 15); if(p.sp2==="mind") p.sp = Math.max(0, p.sp); p.spStart = p.sp; trackBattleSpirit(p); p.shield = egoShieldMax(p.f.ego); });
+    party.forEach(p=>{ p.sp = clamp(Math.round((p.f.mp/Math.max(1,p.f.mpMax) - 0.5)*30), -15, 15); if(p.sp2==="mind") p.sp = Math.max(0, p.sp); const earlier=ctx.previousBattle?.find(b=>b.f===p.f);if(Number.isFinite(earlier?.sp))p.sp=earlier.sp; p.spStart = p.sp; trackBattleSpirit(p); p.shield = egoShieldMax(p.f.ego); });
     foe.burn = 0; foe.bleed = 0; foe.rupture = 0; foe.tremor = 0; stagger(foe).clash=false; foe.brand = false; let tick = "";
     foe.shieldMax=!AB&&!DF&&!q.boss&&g0<=7&&Math.random()<(g0<=3?0.45:g0<=5?0.35:0.25)?Math.min(24,8+2*(7-g0)):0;foe.shield=foe.shieldMax;
     if(foe.shieldMax){const d=foe.skills.find(c=>c.def);if(d)foe.barrierSkill={...d,n:"보호막 전개",barrier:true};}
@@ -7408,7 +7422,7 @@ function mgCombat(ctx){
         if(d>=p.hp&&p.sp2==="endure"&&!p.endured){p.endured=true;d=Math.max(0,p.hp-1);}
         if(d>=p.hp&&relicFx(p.f,"scarab")&&p.f.scarabDay!==S.day){p.f.scarabDay=S.day;p.hp=Math.max(p.hp,Math.round(p.max*.74));d=0;}
         if(d>0&&p.hp<=20&&accFx(p.f,"bandage")){p.f.gear.acc=null;d=0;}
-        d=shinDamage(p,d);
+        d=battleHealthDamage(p,d);
         p.fought=true;p.hp=Math.max(0,p.hp-d);p.shownHp=p.hp;
         lines.push(`<b style="color:#ff9a8a">동료 견제</b> — ${esc(p.name)}: 피해 ${d}${p.hp<=0?" · 쓰러짐":""}`);
       }return lines;
@@ -7482,6 +7496,7 @@ function mgCombat(ctx){
     }
     function techOf(me, defense=false){
       if(!defense){
+        const blood=bloodUltimate(me.f);if(blood)return blood;
         const relic=relicAttackOf(me.f);
         if(relic)return relic;
       }
@@ -7493,7 +7508,7 @@ function mgCombat(ctx){
     const techReady=(me,T=techOf(me))=>T!==null&&techWait(me,T)===0;
     function techSkill(me,T=techOf(me)){
       if(!T) return null;
-      const shaped=weaponTechniqueShape(me.wt,T,me),sk=shaped.sk,progress=me.f.hanaTraining?.tech||0;
+      const shaped=weaponTechniqueShape(T.kind||me.wt,T,me),sk=shaped.sk,progress=me.f.hanaTraining?.tech||0;
       const training=T.signature?Math.min(2,progress):progress;
       sk.base+=training;
       sk.cp+=training;
@@ -7662,7 +7677,7 @@ function mgCombat(ctx){
     }
     function foeSignMiss(){ if(!FSG || !foe.sign || foe.hp<=0) return ""; foe.sign = false;
       const {sp,hp} = signMissDamage(turn);
-      party.forEach(p=>{ if(p.hp<=0) return; const fb = fullBody(p.f); if(sp) p.sp = clamp(p.sp - shinDamage(p,sp - (fb?1:0)), -45, 45); if(hp) p.hp = Math.max(0, p.hp - shinDamage(p,Math.max(1, Math.round(hp*(1-redHP(p.f)*0.5))) + (fb?1:0))); });
+      party.forEach(p=>{ if(p.hp<=0) return; const fb = fullBody(p.f); if(sp) p.sp = clamp(p.sp - shinDamage(p,sp - (fb?1:0)), -45, 45); if(hp) p.hp = Math.max(0, p.hp - battleHealthDamage(p,Math.max(1, Math.round(hp*(1-redHP(p.f)*0.5))) + (fb?1:0))); });
       return `<b style="color:#ff8a7a">징후를 놓쳤다 — ${esc(FSG.missT)}</b>${sp ? ` (모두 정신력 -${sp})` : ""}${hp ? ` (모두 체력 -${hp})` : ""}`; }
     function foeSignAction(si,me,won,total,def,before=me){if(si===8) si=1; const guard=si===1||(si===2&&def),hit=!!won&&total>0&&!guard&&si!==3;
       const data={si,me,hit,guard,last:lastAbMove,total,foe,party,turn,isBasic,techReady,before};lastAbMove={si,me};
@@ -7684,7 +7699,7 @@ function mgCombat(ctx){
       skillMenu();
     }
     const coinStr = sk => "●".repeat(sk.coins);
-    function statusLine(){ const me = party[act], a = [], b = [];if(foe.defense)a.push(`방어력 ${foe.defense}`);if(foe.keywordId)a.push(`적중 ${KEYWORD_NAMES[foe.keywordId]} +${foe.keywordPower}`);
+    function statusLine(){ const me = party[act], a = [], b = [];if(foe.bloodFeast)a.push(foe.bloodFeastReady?"혈찬 · 다음 공격 피해 1.25배":"혈찬 · 출혈 피해·최대치 1.5배");if(foe.defense)a.push(`방어력 ${foe.defense}`);if(foe.keywordId)a.push(`적중 ${KEYWORD_NAMES[foe.keywordId]} +${foe.keywordPower}`);
       if(foe.clock != null) a.push(`징벌 새의 시간 ${Math.max(0, foe.clock - turn + 1)}턴`);
       if(AB&&AB.movement)a.push(foe.allow===4?"피날레":(foe.allow+1)+"악장");
       if(AB?.fuse&&turn===AB.fuse-1)a.push("불씨가 커진다. 제한 턴 안에 적의 체력을 0으로 만들어야 한다.");
@@ -7798,13 +7813,13 @@ function mgCombat(ctx){
         (me.poise||0)>=10?"유효 적중 → 내 호흡 10 소모 · 피해 +5":""
       ].filter(Boolean);
       const resourceHint=resourceHints.length?" · "+resourceHints.join(" · "):"";
-      const attackButton=(c,i,card)=>{const v=mySkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?" · 합 패배 시 직접 피해 -10%":""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(me.f))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
+      const attackButton=(c,i,card)=>{const v=mySkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?" · 합 패배 시 직접 피해 -10%":""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
       const attackTechniqueButton=(T,sk,attrs,label)=>{
-        const linked=T.signature?signatureLink(T,me,foe,foeSkill):0;
-        const stacks=T.signature?(selfKeyword(T.keyword)?me:foe)[T.keyword]||0:0;
-        const synergy=T.signature?` · ${selfKeyword(T.keyword)?"내":"적"} ${KEYWORD_NAMES[T.keyword]} ${stacks} · ${linked?"연계 가능":"연계 준비 중"}`:"";
+        const linked=T.signature&&!T.bloodUltimate?signatureLink(T,me,foe,foeSkill):0;
+        const stacks=T.signature&&!T.bloodUltimate?(selfKeyword(T.keyword)?me:foe)[T.keyword]||0:0;
+        const synergy=T.signature&&!T.bloodUltimate?` · ${selfKeyword(T.keyword)?"내":"적"} ${KEYWORD_NAMES[T.keyword]} ${stacks} · ${linked?"연계 가능":"연계 준비 중"}`:"";
         const wait=techWait(me,T), cannotPay=(T.signature||T.relic)&&me.sp-techCost(T)<-45;
-        return `<button ${attrs} class="pk-tech" ${!hasBullet||wait||cannotPay?"disabled":""}><b>${label} · ${esc(T.n)}</b><small>${wait?`<span style="color:#ffb35a">재사용까지 ${wait}턴</span><br>`:cannotPay?'정신력 소모 불가<br>':""}기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 피해 계수 ${techDamage(T).toFixed(2)}배 · ${attackLabel} · 평균 합 ${clashMean(sk).toFixed(1)}${T.signature?resourceHint:""}${synergy} · ${esc(signatureDetails(T))} · 정신력 -${techCost(T)} · 사용 간격 ${techCD(T)}턴</small></button>`;
+        return `<button ${attrs} class="pk-tech" ${(!hasBullet&&!T.bloodUltimate)||wait||cannotPay?"disabled":""}><b>${label} · ${esc(T.n)}</b><small>${wait?`<span style="color:#ffb35a">재사용까지 ${wait}턴</span><br>`:cannotPay?'정신력 소모 불가<br>':""}기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 피해 계수 ${techDamage(T).toFixed(2)}배 · ${T.bloodUltimate?"혈류 모방 무기 공격력 23":attackLabel} · 평균 합 ${clashMean(sk).toFixed(1)}${T.signature?resourceHint:""}${synergy} · ${esc(T.bloodUltimate?T.d:signatureDetails(T))} · 정신력 -${techCost(T)} · 사용 간격 ${techCD(T)}턴</small></button>`;
       };
       m.ctrl.innerHTML = `<div class="pk-moves" data-combat-hand>${deck.hand.map(card=>{
         const i=card.sk===0?0:card.sk===6?1:2;
@@ -7815,7 +7830,7 @@ function mgCombat(ctx){
       }).join("")}</div>
       <div class="pk-moves" data-combat-defense style="border-top:1px solid var(--line);padding-top:6px">
         ${defenseButton()}
-        ${attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword?"고유 기술":"공격 기술")}
+        ${attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword||tk.T.bloodUltimate?"고유 기술":"공격 기술")}
       </div>`;
 
       if(sup.length || cover){
@@ -7841,7 +7856,7 @@ function mgCombat(ctx){
       if((chosen?.signature || chosen?.relic) && current.sp-techCost(chosen)<-45) return;
       if(chosen?.hana && current.sp<-33){toast("희귀 기술을 사용하려면 전투 정신력이 필요합니다.");return;}
       if(si===1 && foeSkill.def){ const barrier=barrierAct();const me=party[act];me.fought=true;me.guardStreak++;me.shield=Math.min(30,(me.shield||0)+8);const rec=recoverCombatSpirit(me,3);gainResolve(me,3); const signText=foeSignAction(si,me,false,0,true,signBefore); tick = `${esc(jo(party[act].name,"과"))} ${esc(foe.name)} 모두 방어 태세를 굳혔다 — 합 없음 · 정신력 +${rec}${barrier?" · "+barrier:""}${signText?" · "+signText:""}`; return next(); } // 둘 다 막으면 지나간다
-      const me = party[act], gun=ammoMagazine(wGear(me.f));
+      const me = party[act], gun=chosen?.bloodUltimate?null:ammoMagazine(wGear(me.f));
       const reloading=si===3, tk = chosen ? techSkill(me,chosen) : null, T = tk?.T;
       if(reloading && (!gun || !AMMO_BY[option] || ammoStock(gun,option)<=0))return;
       if(!reloading && gun && (isBasic(si) || (si===2 && !tk.sk.def)) && gun.mag<=0)return;
@@ -7850,6 +7865,9 @@ function mgCombat(ctx){
       if(T?.hana || T?.signature || T?.relic) me.sp=clamp(me.sp-techCost(T),-45,45);
       if(firedRound) gun.mag--;
       if(reloading) loadAmmo(gun,option);
+      const bloodStrike=T?.bloodUltimate?rollBloodWeapon(me.f.grade,me.f,T.kind):null;
+      if(!reloading && si!==1 && !tk?.sk.def)bloodWeaponUse(me.f,bloodStrike||wGear(me.f));
+      me.bloodStrike=bloodStrike?weaponSpecOf(bloodStrike):null;
       phase = "anim"; st.techAnimating = Boolean(tk); m.ctrl.innerHTML = "";
       const guarding = si===1||reloading, mode="guard"; if(si===1){me.guardStreak++;me.shield=Math.min(30,(me.shield||0)+8);}else me.guardStreak=0;
       const spendsKeyword=si===7 || Boolean(T?.signature);
@@ -7932,7 +7950,7 @@ function mgCombat(ctx){
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       // 피해: 남은 코인 재굴림의 잔존율과 앞면 비율을 무기 피해 기준에 곱한다. 합 위력과 피해는 별개다.
       const heads = flip(R.left, won ? (ignoreResolve?Math.max(0,me.sp):me.sp) : 0, won ? 0 : (wSk.headAdj||0)); const clashPower=powOf(wSk, heads);
-      const P=won?coinDamage(equipDamage(me.f,firedRound),R.left,wSk.coins,heads,1):coinDamage(foe.baseDamage,R.left,wSk.coins,heads,1);
+      const P=won?coinDamage(equipDamage(me.f,firedRound,bloodStrike),R.left,wSk.coins,heads,1):coinDamage(foe.baseDamage,R.left,wSk.coins,heads,1);
       const appliedAttack=weaponAttack(wGear(me.f),firedRound);
       let crit=0;
 
@@ -8009,7 +8027,7 @@ function mgCombat(ctx){
         if(AB&&AB.movement){const allowed=[si===7,si===2||si===6,si===0,si===6,false][foe.allow];if(!allowed){dmg=foe.allow===4?0:Math.round(dmg*(1-abRate(AB,1)));abNote.push(foe.allow===4?"피날레 — 악단에 공격이 닿지 않았다":"이번 악장에는 피해의 70%가 소리에 묻혔다");}}
         if(AB && AB.immune && !(me.f.grade <= 1 && ((me.f.gear.weapon && me.f.gear.weapon.unique && !needsRepair(me.f.gear.weapon)) || (me.f.ego && me.f.ego.type!=="armor")))){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.95)))); abNote.push(abHigh(AB)?"칼날이 미끄러진다 — 피해 일부만 전달됐다":"칼날이 미끄러진다 — 거의 통하지 않았다"); }
         if(AB && AB.fx==="spiral"){ if(me.contempt) dmg = Math.round(dmg*(1-abRate(AB,0.3))); else { me.gaze = (me.gaze||0) + 1; dmg = Math.round(dmg*(1 + 0.1*me.gaze)); abNote.push(`시선 ${me.gaze}(피해 +${me.gaze*10}%)`);
-            if(me.gaze >= 7){ me.contempt = true; me.hp = Math.max(1, me.hp - shinDamage(me,abDamage(AB,15))); abNote.push(`<b style="color:#ff8a7a">나선이 ${esc(me.name)}의 시선마저 경멸했다 — 출혈, 이후 피해 -${Math.round(abRate(AB,0.3)*100)}%</b>`); } }
+            if(me.gaze >= 7){ me.contempt = true; me.hp = Math.max(1, me.hp - battleHealthDamage(me,abDamage(AB,15))); abNote.push(`<b style="color:#ff8a7a">나선이 ${esc(me.name)}의 시선마저 경멸했다 — 출혈, 이후 피해 -${Math.round(abRate(AB,0.3)*100)}%</b>`); } }
           party.forEach(p=>{ if(p.grasp){ p.grasp = 0; abNote.push(`${esc(p.name)}를 쥔 손아귀가 풀렸다`); } }); }
         if(AB && AB.fx==="jade"){ if(turn <= 2){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.5)))); abNote.push(`꿈속이다 — 공격 피해 ${Math.round(abRate(AB,0.5)*100)}% 감소`); } else { dmg = Math.round(dmg*1.2); abNote.push("옥에 금이 갔다(피해 +20%)"); } }
         if(AB && AB.fx==="whale" && (foe.shell||0) < 3){ foe.shell = (foe.shell||0) + 1; dmg = Math.max(1, dmg - abPenalty(AB,3)); abNote.push(foe.shell >= 3 ? "껍데기가 깨져 나갔다" : `껍데기가 칼날을 튕겼다(-${abPenalty(AB,3)}, ${foe.shell}/3)`); }
@@ -8019,6 +8037,7 @@ function mgCombat(ctx){
 
         { const pc = passiveCut(me); if(pc && dmg > 0){ const d0 = dmg; dmg = Math.max(1, dmg - pc); rNote.push(`${FOE_PASSIVE[foe.passive].n} — 피해 ${d0}→${dmg}`); } }
         if(BOSS) dmg = BOSS.taken(dmg, {me, T, fk}, bNote);
+        const feastReady=foe.bloodFeastReady;
         if(dmg>0||flash){const blocked=!flash&&AB&&AB.immune&&!(me.f.grade<=1&&((me.f.gear.weapon&&me.f.gear.weapon.unique&&!needsRepair(me.f.gear.weapon))||(me.f.ego&&me.f.ego.type!=="armor")));if(!blocked){const factor=fk.def&&!wSk.def&&!(T&&["mordhau","crush","r_claiomh"].includes(T.id))?.5:1;const clear=Boolean(me.signatureMarks?.clear);
           const spentPoise=!flash&&!sk.def&&(spendsKeyword||clear)&&keywordSpend(me,"poise");
           let heat=0;
@@ -8028,7 +8047,9 @@ function mgCombat(ctx){
             if(clear) delete me.signatureMarks.clear;
             tNote.push(`호흡 10 소모 — ${clear?"명경지수 · ":""}피해 +${bonus} (방어 적용)`);
           }
-          if(T?.signature){
+          if(T?.bloodUltimate){
+            bloodFeast(foe,tNote);
+          }else if(T?.signature){
             prepareSignatureMark(T,foe,tNote);
             const synergy=signatureHit(T,me,foe,{party,enemyMove:fk,factor,lastLost:lastOffensiveLost,link,gainResolve,recoverSpirit:recoverCombatSpirit,notes:tNote});
             dmg+=synergy.extra;
@@ -8038,6 +8059,7 @@ function mgCombat(ctx){
           const rareDest=T&&T.hana?hanaApply(T,me,foe,tNote):null;
           onWeaponKeyword(me,si,tNote);
           dmg+=hanaTriggerMarks(me,foe,factor,tNote);if(rareDest)hanaMark(T,rareDest,tNote);if(me.sp2!=="rupture"&&foe.rupture>0){dmg+=foe.rupture;tNote.push("파열 추가 피해 "+foe.rupture);foe.rupture--;}const ks=keywordSnapshot(foe), extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!egoHasWeapon(me.f.ego)){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
+          if(!wSk.def && feastReady)dmg=bloodFeastDamage(foe,dmg,tNote);
           dmg=keywordShield(foe,flash?Math.max(1,dmg):dmg,tNote);
         }
         if(flashDamage) dmg+=keywordShield(foe,flashDamage,tNote);
@@ -8115,7 +8137,7 @@ function mgCombat(ctx){
             }
           }
         }
-        dmg=shinDamage(me,dmg);
+        dmg=battleHealthDamage(me,dmg);
         if(dmg > 0 && relicFx(me.f,"kavacha") && !me.kavUsed){ me.kavUsed = true; dmg = 0; rNote.push("카바차 — 금 비늘이 칼날을 그대로 튕겨 냈다"); }
         if(dmg >= me.hp && me.hp > 0 && relicFx(me.f,"scarab") && me.f.scarabDay !== S.day){ me.f.scarabDay = S.day; dmg = Math.max(0, me.hp - 1); me.scarabNow = true; }
         if(me.sp2==="endure" && !me.endured && dmg >= me.hp){ dmg = Math.max(0, me.hp - 1); me.endured = true; egoNote.push("인내 — 쓰러질 공격을 버텼다"); }
@@ -8161,7 +8183,7 @@ function mgCombat(ctx){
     }
     function revive(){ if(!(AB && (AB.fx==="bari" || AB.fx==="whale")) || foe.revived) return false; foe.revived = true;
       if(AB.fx==="bari"){ foe.hp = abPenalty(AB,Math.round(foe.max*0.5)); foe.reviveNote = `<b style="color:#ffd0e0">뼈살이 · 살살이 · 피살이 — 쓰러진 몸에 꽃이 피어 다시 일어섰다</b>`; }
-      else { foe.hp = abPenalty(AB,Math.round(foe.max*0.25)); const p = party[act]; if(p && p.hp > 0) p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,25))); foe.reviveNote = `<b style="color:#ff8a7a">죽은 듯 떠 있던 고래가 되살아나 꼬리로 내리쳤다${p ? `(${esc(p.name)} -${abDamage(AB,25)})` : ""}</b>`; }
+      else { foe.hp = abPenalty(AB,Math.round(foe.max*0.25)); const p = party[act]; if(p && p.hp > 0) p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,25))); foe.reviveNote = `<b style="color:#ff8a7a">죽은 듯 떠 있던 고래가 되살아나 꼬리로 내리쳤다${p ? `(${esc(p.name)} -${abDamage(AB,25)})` : ""}</b>`; }
       return true; }
     function next(){
       if(aleph || DF?.th==="도시의 별"){
@@ -8187,33 +8209,33 @@ function mgCombat(ctx){
       const tk = tick ? [tick] : [];
       if(ruinsSign)PreviewRuinsCombat.turnEnd(AB.id,q.previewRuins,foe,party,party[act],turn,tk); // preview-ruins-hook
       const heldFoe=signatureMarkTurnEnd(foe,tk);
-      keywordBurn(foe,tk); party.forEach(p=>keywordBurn(p,tk,shinDamage));
+      keywordBurn(foe,tk); party.forEach(p=>keywordBurn(p,tk,battleHealthDamage));
       { const sm = foeSignMiss(); if(sm) tk.push(sm); } if(BOSS) tk.push(...BOSS.turnEnd());
       party.forEach(p=>{ if(p.hp<=0) return; if(p.sp2==="regen" && p.hp < p.max){ p.hp = Math.min(p.max, p.hp + 6-(q.previewRuins?.spores?.[p.f.id]?3:0)/* preview-ruins-hook */); tk.push(`재생 — ${esc(p.name)}의 상처가 아문다`); } p.shield = Math.floor(Math.min(30,p.shield||0)/2); });
       foe.shield=Math.floor(Math.min(30,foe.shield||0)/2);
       if(AB && AB.aoe && turn % AB.aoe === 0 && foe.hp > 0){ const hung = [];
-        party.forEach(p=>{ if(p.hp<=0) return; let d = Math.max(4, Math.round(26*(1-redHP(p.f)))); if(isBlessed(p)) d = Math.round(d*0.5); p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,d))); if(p.hp<=0){ p.death = "hanged"; hung.push(p.name); } });
+        party.forEach(p=>{ if(p.hp<=0) return; let d = Math.max(4, Math.round(26*(1-redHP(p.f)))); if(isBlessed(p)) d = Math.round(d*0.5); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); if(p.hp<=0){ p.death = "hanged"; hung.push(p.name); } });
         tk.push(`<b style="color:#e8d27a">심판 — 저울이 기울었다. 모두가 깊은 상처를 입었다</b>${hung.length ? ` · <b style="color:#ff8a7a">${hung.map(esc).join(", ")}: 교수대에 매달렸다</b>` : ""}`); }
       if(foe.lampMark && turn >= 3 && foe.hp > 0 && foe.lampMark.hp > 0){ foe.lampMark.hp = 0; foe.lampMark.death = "beheaded"; tk.push(`<b style="color:#ff8a7a">등불에 홀린 ${esc(jo(foe.lampMark.name,"이"))} 어둠 속 큰 새의 입으로 걸어 들어갔다</b>`); foe.lampMark = null; }
       party.forEach(p=>{ if(p.ember && p.hp > 0) p.ember++; });
-      if(AB && AB.fx==="knives") party.forEach(p=>{ if(p.hp<=0) return; const k2 = (p.f.life && p.f.life.kill) || 0, d = Math.min(12, 2 + k2); p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,d))); });
+      if(AB && AB.fx==="knives") party.forEach(p=>{ if(p.hp<=0) return; const k2 = (p.f.life && p.f.life.kill) || 0, d = Math.min(12, 2 + k2); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); });
       if(AB && AB.fx==="knives") tk.push("발밑의 칼날이 모두를 베었다");
       if(foe.reviveNote){ tk.push(foe.reviveNote); foe.reviveNote = null; }
-      if(AB && AB.fx==="coat" && foe.hp > 0){ party.forEach(p=>{ if(p.hp<=0) return; const coat = !!p.f.gear.armor && !(p.f.ab && p.f.ab.coatOff && S.day <= p.f.ab.coatOff), d = (1 + turn)*(coat ? 2 : 1); p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,d))); }); tk.push(`<span style="color:#ffb35a">햇살이 뜨거워진다 — 외투를 걸친 이는 갑절로 탔다</span>`); }
-      if(AB && AB.fx==="frost" && foe.hp > 0){ party.forEach(p=>{ if(p.hp > 0) p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,3))); }); tk.push(`냉기가 모두를 할퀴었다(-${abDamage(AB,3)})`); }
+      if(AB && AB.fx==="coat" && foe.hp > 0){ party.forEach(p=>{ if(p.hp<=0) return; const coat = !!p.f.gear.armor && !(p.f.ab && p.f.ab.coatOff && S.day <= p.f.ab.coatOff), d = (1 + turn)*(coat ? 2 : 1); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); }); tk.push(`<span style="color:#ffb35a">햇살이 뜨거워진다 — 외투를 걸친 이는 갑절로 탔다</span>`); }
+      if(AB && AB.fx==="frost" && foe.hp > 0){ party.forEach(p=>{ if(p.hp > 0) p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,3))); }); tk.push(`냉기가 모두를 할퀴었다(-${abDamage(AB,3)})`); }
       if(AB && AB.fx==="tower" && foe.hp > 0){ const b = party.find(p=>p.burden && p.hp > 0);
         if(b){ b.hp = Math.max(0, b.hp - shinDamage(b,abDamage(AB,8))); tk.push(`<span style="color:#e8d27a">탑을 짊어진 ${esc(b.name)}의 어깨가 짓눌린다(-${abDamage(AB,8)})</span>`); }
         else if(turn % 2 === 0){ const t = party.filter(p=>p.hp > 0).sort((x,y)=>y.hp-x.hp)[0]; if(t){ t.burden = true; tk.push(`<span style="color:#e8d27a">"잠깐만 들어 주겠소." 작은 거인이 ${esc(t.name)}에게 탑을 떠넘겼다</span>`); } } }
       if(AB && AB.fx==="nails" && foe.hp > 0){ const k5 = ((turn - 1) % 5) + 1;
         if(k5 < 5) tk.push(`<span style="color:#ff8a7a">${["엄지","검지","중지","약지"][k5-1]}가 접혔다(${k5}/5)</span>`);
-        else { party.forEach(p=>{ if(p.hp<=0) return; const d = Math.max(8, Math.round(32*(1-redHP(p.f)))); p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,d))); }); tk.push(`<b style="color:#ff8a7a">새끼손가락까지 접혔다 — 주먹이 내리쳤다. 모두가 깊은 상처를 입었다</b>`); } }
+        else { party.forEach(p=>{ if(p.hp<=0) return; const d = Math.max(8, Math.round(32*(1-redHP(p.f)))); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); }); tk.push(`<b style="color:#ff8a7a">새끼손가락까지 접혔다 — 주먹이 내리쳤다. 모두가 깊은 상처를 입었다</b>`); } }
       if(AB && AB.fx==="erl" && foe.erlChild && foe.hp > 0 && turn >= 3 && foe.erlChild.hp > 0){ if(abRiskRoll(AB)){ foe.erlChild.hp = 0; foe.erlChild.death = "erl"; tk.push(`<b style="color:#ff8a7a">마왕이 ${esc(jo(foe.erlChild.name,"을"))} 품에 안고 안개 속으로 데려갔다</b>`); } else { tk.push(`${esc(foe.erlChild.name)}: 마왕의 부름을 간신히 떨쳤다`); } foe.erlChild = null; }
       if(AB && AB.fx==="spiral" && foe.hp > 0){ const gp = party.find(p=>p.grasp && p.hp > 0);
         if(gp){ gp.grasp--; if(gp.grasp <= 0){ const d = abDamage(AB,50); gp.hp = Math.max(0, gp.hp - d); foe.hp = Math.min(foe.max, foe.hp + abPenalty(AB,Math.round(foe.max*0.15))); tk.push(`<b style="color:#ff8a7a">나선이 ${esc(gp.name)}를 짓눌렀다(-${d}) — 흘린 피로 나선이 아물었다</b>`); } }
         else if(turn % 2 === 0){ const pool = party.filter((p,i)=>p.hp > 0 && i!==act), t = pool.length ? pick(pool) : party[act]; if(t && t.hp > 0){ t.grasp = 2; tk.push(`<span style="color:#ff8a7a">검은 돌손이 ${esc(t.name)}를 움켜쥐었다 — 두 턴 안에 공격 카드로 합을 이겨 적중시켜야 풀어낼 수 있다</span>`); } } }
       if(foe.clock != null && turn >= foe.clock && foe.hp > 0){ tick = tk.concat([`<b style="color:#e8d27a">4턴이 지나자 징벌 새가 날개를 접고 스스로 알로 돌아갔다</b>`]).join(" · "); m.info.innerHTML = `<div class="pk-text">${tick}</div>`; outcome = goal; return finish("egg"); }
       if(AB && AB.fuse && turn >= AB.fuse && foe.hp > 0){
-        party.forEach(p=>{ if(p===foe.fuseMark && p.hp > 0) p.hp = Math.max(0, p.hp - shinDamage(p,abDamage(AB,80))); });
+        party.forEach(p=>{ if(p===foe.fuseMark && p.hp > 0) p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,80))); });
         tick = tk.concat([`<b style="color:#ff8a7a">성냥불이 터졌다. 소녀가 ${esc(jo(foe.fuseMark.name,"을"))} 끌어안고 폭발했다</b>`]).join(" · "); m.info.innerHTML = `<div class="pk-text">${tick}</div>`; return finish("fuse"); }
       keywordDecay(foe,heldFoe);party.forEach(p=>keywordDecay(p,p.enemyKeywordTurn===turn?foe.keywordId:null));hanaMarkDecay(foe);party.forEach(hanaMarkDecay);tick = tk.join(" · ");
       party.forEach(p=>{ if(!p.shinLive || p.hp<=0) return;
@@ -8330,19 +8352,20 @@ function mgCombat(ctx){
     }
     // by: 공격하는 쪽("me" 우리, "foe" 적, "tie" 맞부딪침)
     function attack(by, dmg, card){
-      const t0 = clock, big = st.crit ? 1.6 : 1, tmA = by==="tie" ? [200,90,90,360] : timingOf(by==="me" ? party[act].wt : foe.wt), imp = tmA[0]+tmA[1];
-      const myS = atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
-      st.ev.push({by, t0, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1});
+      const myWeapon=party[act].bloodStrike||party[act].spec, myKind=myWeapon?.kind||party[act].wt;
+      const t0 = clock, big = st.crit ? 1.6 : 1, tmA = by==="tie" ? [200,90,90,360] : timingOf(by==="me" ? myKind : foe.wt), imp = tmA[0]+tmA[1];
+      const myS = atkStyle(myKind, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
+      st.ev.push({by, t0, timing:tmA, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1});
       if(by==="tie" && SFX){ const x = 360, y = 230; SFX.slash(VFX_TYPE[myS]||"diag", x, y, 70, {face:1, delay:0.18}); SFX.slash(VFX_TYPE[foS]||"diag", x, y, 70, {face:-1, col:[1,0.6,0.5], delay:0.18});
         SFX.hit(x, y, {dir:-Math.PI/2, sparkDir:-Math.PI/2, pow:1.1, R:80, delay:0.29, spread:3.2}); setTimeout(()=>{ st.waves.push({x, y, t0:clock, k:0.6}); st.shake = 6; }, imp); return; }
       if(by==="tie"){ const x = 360, y = 230;
         addFx({kind:"hit", x, y, R:70, col:[1,0.9,0.7]}, 380, imp); addFx({kind:"pt", x, y, n:50, spd:120, dx:0, dy:-1, col:[1,0.8,0.45], seed:Math.random()*99}, 900, imp);
         setTimeout(()=>{ st.waves.push({x, y, t0:clock, k:0.6}); st.shake = 6; }, imp); return; }
-      const tgt = by==="me" ? "foe" : "me", wt0 = by==="me" ? party[act].wt : foe.wt, wt = wt0==="fist" ? "blunt" : wt0, col = FX_COL[wt0] || FX_COL.none;
+      const tgt = by==="me" ? "foe" : "me", wt0 = by==="me" ? myKind : foe.wt, wt = wt0==="fist" ? "blunt" : wt0, col = FX_COL[wt0] || FX_COL.none;
       const [x, y] = chestOf(tgt), sc = tgt==="foe" ? 0.75 : 1.15, dir = by==="me" ? 1 : -1;
       if(q.bloodfiend&&by==="foe"){st.bloodfiendStrike={start:clock,source:chestOf("foe"),target:[x,y],impact:imp,heavy:!!card?.heavy};} // bloodfiend-preview
       if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
-      else if(SFX){ const spec = by==="me" ? party[act].spec : foe.spec, from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
+      else if(SFX){ const spec = by==="me" ? myWeapon : foe.spec, from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
         slashAt(SFX, wt0, x, y, (tgt==="foe" ? 76 : 108)*(st.crit?1.15:1), {face:dir, spec, style: st.ev[st.ev.length-1].style, multi: st.ev[st.ev.length-1].multi, groundY: POS[tgt].gy, fromX:from[0], fromY:from[1],
           sparkCol: tgt==="foe" ? [1,0.74,0.42] : [1,0.42,0.36], delay: imp/1000}); }
       else if(wt==="gun"){ const from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
@@ -8365,14 +8388,14 @@ function mgCombat(ctx){
       let dx = 0, dy = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*P.h*0.006, rot = 0, sw = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*0.04, flash = 0, atk = null;
       st.ev.forEach(e=>{ const k = clock - e.t0; if(k<0 || k>1200) return;
         const isAtk = e.by===who || e.by==="tie", isHit = (e.by==="me" && who==="foe") || (e.by==="foe" && who==="me");
-        const tm = e.by==="tie" ? [200,90,90,360] : timingOf(e.by==="me" ? party[act].wt : foe.wt), impK = tm[0]+tm[1], holdK = impK+tm[2];
+        const tm = e.timing || (e.by==="tie" ? [200,90,90,360] : timingOf(e.by==="me" ? party[act].wt : foe.wt)), impK = tm[0]+tm[1], holdK = impK+tm[2];
         if(isAtk){ const tgt = who==="me" ? POS.foe : POS.me, tx = (e.by==="tie" ? 360 : tgt.x) - P.x, ty = (e.by==="tie" ? 230+P.h*0.5 : tgt.gy) - P.gy;
           const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (wt==="gun" ? 0.12 : 0.4);
           dx += tx*f*go; dy += ty*f*go; rot += 0.1*P.face*go;
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
-          atk = {style, ph: atkPhase(k/1000, multi, e.by==="tie" ? [200,90,90,360] : timingOf(who==="me" ? party[act].wt : foe.wt))}; }
+          atk = {style, ph: atkPhase(k/1000, multi, tm)}; }
         if(isHit && k>=impK){ const s = clamp((k-impK)/320,0,1), fs = clamp((k-impK)/200,0,1);
           flash = Math.max(flash, (1-fs)*(1-fs)*0.32); dx -= P.face*14*Math.sin(s*Math.PI)*(1-s*0.5); rot -= 0.1*P.face*Math.sin(s*Math.PI); sw -= 0.35*Math.sin(s*Math.PI); } });
       return {dx, dy, rot, sw, flash, atk};
@@ -8403,7 +8426,7 @@ function mgCombat(ctx){
       if(me.hp<=0){ st.downAt = st.downAt || clock; mrot = -1.25*ease(clamp((clock-st.downAt)/500,0,1)); mdim = 0.45; } else st.downAt = 0;
       const mcol = hexMix(hexMix(SIDE_COL.ally.fill, "#000000", mdim), "#fff4e8", mp.flash);
       const mhp = me.shownHp==null ? me.hp : me.shownHp;
-      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, col:mcol, state:"combat", weapon: me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
+      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, col:mcol, state:"combat", weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
         acc: me.lg && me.lg.acc ? me.lg.accColor : null});
     }
     function overlay(now, keep){
@@ -10247,6 +10270,7 @@ function eraseFixer(f){ if(S){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1
 function abnoNightFx(){
   const lines = [], day = S.day, sprouts = [];
   S.fixers.forEach(f=>{ const A = f.ab; if(!A) return;
+    if(expireAbnoDebuffs(f,day))lines.push(`${esc(f.name)}: 환상체가 남긴 이상이 사라졌다.`);
     if(expireIdleAbnoEffects(f,day)){ lines.push(`${esc(f.name)}: 사흘 동안 환상체 의뢰에 나가지 않아 환상체가 남긴 영향이 사라졌다.`); return; }
     if(A.cat){ if(day < A.cat.tire){ const v = Math.max(1, Math.floor(f.mpMax*0.04)); f.mp = Math.min(f.mpMax, f.mp + v); A.cat.given += v; lines.push(`${esc(f.name)}: 고양이가 곁에서 가르릉거렸다 — 정신력 +${v}`); }
       else { const g = A.cat.given, md = A.cat.mode; delete A.cat;
@@ -10839,6 +10863,7 @@ async function dispatch(qid, fids, modeArg){
   if(mustPlay && !hasGame){ toast("이 의뢰는 직접 수행만 가능하지만 실행할 전투가 없습니다."); return; }
   let mode = mustPlay ? "play" : "auto";
   if(hasGame && !mustPlay){ mode = modeArg || await chooseMode(q, team); if(!mode) return; }
+  const debuffsBefore=new Map(team.map(f=>[f,abnoDebuffSnapshot(f)]));
   const dispatchBefore=team.map(f=>({f,lastDispatch:f.lastDispatch,marchDay:f.marchDay}));
   marching.forEach(f=>{ f.marchDay = S.day; ac("march"); }); team.forEach(f=>f.lastDispatch = S.day);
   const namedSent = personalNomMatch(q,team);
@@ -10874,7 +10899,13 @@ async function dispatch(qid, fids, modeArg){
   // 직접 수행 점수는 보수로 이어진다: 100점 ×1.25 · 75점 ×1 · 50점 이하 ×0.75 (사이는 고르게, 소수점 올림)
   if(mode==="play" && mgScore!=null){ const pm = scorePayMul(mgScore); if(pm!==1){ pay = Math.ceil(pay*pm); mgLine = (mgLine ? mgLine + " · " : "") + `보수 ×${pm.toFixed(2).replace(/0$/,"")} (${Math.round(mgScore*100)}점)`; } }
   // 합 전투를 직접 했으면 전투 승패가 곧 의뢰 성패. 아니면 성공률로 굴린다
-  const success = typeof decisive==="boolean" ? decisive : (mustPlay ? false : Math.random()*100 < pr);
+  let success = typeof decisive==="boolean" ? decisive : (mustPlay ? false : Math.random()*100 < pr);
+  if(success && bloodHunterPossible(q,team) && Math.random()<.15){
+    combat=await bloodHunterFight(q,team,combat);
+    success=!!combat?.win;
+    mental=false;
+    mgLine+=" · 혈귀 사냥꾼 난입 — "+(success?"격퇴":"돌파 실패");
+  }
   team.forEach(f=>{ if(f.isLeader)return; const n=success ? Math.min(4,1+(q.grade<=f.grade?1:0)+(mode==="play"?1:0)+(mgScore!=null&&mgScore>=.85?1:0)) : -Math.min(3,1+(q.grade<f.grade?1:0)+(f.hp<=f.hpMax*.35?1:0));changeFixerTrust(f,n,success?"의뢰 완수":"의뢰 실패"); });
   // 이번 주 심사 기록(사무소 · 해결사): 해낸 수, 수행 점수, 성공 비중
   { const best = Math.min(...team.map(f=>f.grade)), th = threatOf(q); S.st = S.st || {};
@@ -10900,6 +10931,7 @@ async function dispatch(qid, fids, modeArg){
   if(abnoR){ const A = abnoOf(q);
     abLost = abnoApply(q, team, Object.assign({}, abnoR, {battle: combat && combat.battle}), lines);
     lines.push(abnoR.retreat ? "현장에서 철수했다. 의뢰 보수는 없다." : abnoR.how==="ctrl" ? "환상체를 알로 잠재웠다(통제)" : abnoR.how==="sup" ? (A && A.kill ? "죄종을 사살했다" : "전투 끝에 환상체를 알로 되돌렸다(제압)") : "환상체를 처리하지 못했다"); }
+  for(const f of team)trackAbnoDebuffs(f,debuffsBefore.get(f)||{},S.day);
   team.forEach(f=>{
     if(abnoR?.retreat||combat?.bloodPeace){ f._w=0; return; }
     const b = combat?.battle?.find(x=>x.f===f), realBattle = Number.isFinite(b?.hp);
@@ -10915,7 +10947,7 @@ async function dispatch(qid, fids, modeArg){
     const spDrop = realBattle ? Math.max(0,(b.spStart ?? b.sp)-b.sp) : 0;
     const spiritLoss = realBattle ? (b.frontline ? Math.min(Math.max(0,-b.sp),spDrop) : spDrop) : b?.fought ? Math.max(0,-b.sp) : 0;
     const spPct = abPenalty(q.abnoFoe|| (q.kind==='환상체'?abnoOf(q):null),Math.floor(spiritLoss*0.4));     // 전투 끝에 정신력(SP)이 무너져 있었으면 정신력도 정수 %만큼 깎인다
-    let dH = mental ? 0 : main, dM = mental ? main : 0;
+    let dH = mental ? 0 : realBattle ? main : Math.round(main*(1-bloodProtection(f).hp)), dM = mental ? main : 0;
     if(spPct) dM += armorFinalDamage(f,Math.floor(f.mpMax * spPct/100));
     const bl = f.ab && f.ab.bless && S.day <= f.ab.bless.until; if(bl){ dH = Math.floor(dH/2); dM = Math.floor(dM/2); }
     if(!realBattle && !march && shinOn(f)){ dH=Math.max(0,dH-SHIN_CUT); dM=Math.max(0,dM-SHIN_CUT); }
@@ -11003,7 +11035,7 @@ async function dispatch(qid, fids, modeArg){
     lines.push(q.kind==="뒤틀림 토벌" ? "토벌에 실패했다. 뒤틀림은 아직 남아 있다." : "의뢰는 다른 곳으로 넘어갔다.");
     if(q.kind==="특색 심사"){ team[0].unavailUntil = S.day+2; lines.push("심사 실패. 2일간 출동할 수 없다."); }
   }
-  if(bloodOfferFixer && S.fixers.includes(bloodOfferFixer) && turnFixerBloodkin(bloodOfferFixer,q)) lines.push(`<span style="color:#e7a07c">${esc(bloodOfferFixer.name)}: 혈귀가 되었다. 매일 혈액팩 구입비 10,000안이 발생한다.</span>`);
+  if(bloodOfferFixer && S.fixers.includes(bloodOfferFixer) && turnFixerBloodkin(bloodOfferFixer,q)) lines.push(`<span style="color:#e7a07c">${esc(bloodOfferFixer.name)}: 혈귀가 되었다. 매일 혈액팩 구입비 ${won(bloodPackPrice(bloodOfferFixer))}이 발생한다.</span>`);
   if(success){bfSuccess(q,team,combat);rememberCityJob(q);}
 
   stageLog(`[${q.kind} 의뢰 ${success?"성공":"실패"}]`, `${names} · ${q.client}`, success);
@@ -12674,7 +12706,9 @@ async function endDayInner(reason){
   await scarJobCheck(); if(!S||S.over) return;
   const bloodNotes=await bloodDay(); if(!S || S.over) return;
   if(bloodNotes.length)await modal("일일 의료비 정산",bloodNotes.map(esc).join("<br>"),[{t:"확인",primary:true}]);
-  S.day++; S.weather = rollWeather();
+  S.day++;
+  for(const f of S.fixers)if(expireAbnoDebuffs(f,S.day))addLog(f.name+" · 환상체가 남긴 이상이 사라졌다.");
+  S.weather = rollWeather();
   startDay(false);
   save(); render();
   playFx("아침", `${S.day}일차 · ${weatherText(S.weather)}`, `의뢰 ${S.requests.length}건이 게시판에 올라왔다.`, true);
@@ -12812,9 +12846,22 @@ function promotionReview(holder, target, type){
   if(merit && exams<examNeed) hold.push(examLabel);
   if(merit && merit.count<merit.need) hold.push(merit.label);
   if(gapLeft>0) hold.push(`지난 승급 뒤 ${gap/7}주가 지나야 한다(${Math.ceil(gapLeft/7)}주 남음)`);
-  return {merit, examLabel, hold};
+  return {merit, examLabel, hold, gapLeft};
+}
+function visitPromotionReady(holder,target,type){
+  if(S.over || S.ending || S.day<5 || (S.hanaVisitDay!=null && S.day-S.hanaVisitDay<7) || (7-(S.day-1)%7)<3)return false;
+  if(target<1)return false;
+  const p=promotionReview(holder,target,type);
+  if(p.gapLeft>3 || p.hold.length>(p.gapLeft>0?1:0))return false;
+  const w=holder.wk||{};
+  if(type==="office")return officeReviewStatus(w,S.officeGrade,S.fixers).ok && w.ok>=OFFICE_DIRECT_NEED+2 && w.hi>=3;
+  return reviewOf(w,holder.grade,Math.ceil(REVIEW_NEED(holder.grade)/2)+1).ok && w.ok>=REVIEW_NEED(holder.grade)+2;
+}
+function visitPromotionTargets(){
+  return S.fixers.filter(f=>visitPromotionReady(f,f.grade-1,"fixer")).concat(visitPromotionReady(S,S.officeGrade-1,"office")?[S]:[]);
 }
 function reviewProgressHtml(){
+  const visit=visitPromotionTargets();
   const W=S.wk||{};
   const r=officeReviewStatus(W,S.officeGrade,S.fixers), fx=S.fixers, repGrade=leader()?.grade ?? 9;
   const {n, completed:ok}=r;
@@ -12834,7 +12881,9 @@ function reviewProgressHtml(){
     const p=f.grade>1 ? promotionReview(f, f.grade-1, "fixer") : null;
     const status=t.why[0] || p?.hold[0];
     return `<div>${esc(f.name)} (${gName(f.grade)}): ${f.grade<=1?`의뢰 성공 ${t.completed}건 · ${f.grade===0?'특색':'1급'} (일반 승급 심사 대상 아님)`:`성공 ${t.completed}/${REVIEW_NEED(f.grade)}건 · 상위 실적 ${t.hi}/${Math.ceil(REVIEW_NEED(f.grade)/2)}건 · 점수 ${w.n?((w.sc||0)/w.n).toFixed(2):'—'} · ${status ? esc(status) : '승급 준비 완료'}`}
-      ${p?.merit ? `<br><span class="muted">${gName(f.grade-1)} 승급 · ${p.examLabel} · ${p.merit.label}</span>` : ""}</div>`;}).join("")}</div>`;
+      ${p?.merit ? `<br><span class="muted">${gName(f.grade-1)} 승급 · ${p.examLabel} · ${p.merit.label}</span>` : ""}</div>`;}).join("")}</div>
+    <p class="muted">기준을 넘긴 실적이 있고 정기 심사까지 이틀 이상 남으면 하나 협회에서 방문 심사를 받을 수 있다. 기존 심사 의뢰 기준은 동일하며 승급 간격은 최대 사흘 앞당길 수 있다.</p>
+    ${visit.length?`<button data-hana-visit="1">하나 협회 방문 심사</button> <small>${visit.map(x=>esc(x===S?S.officeName:x.name)).join(", ")}</small>`:""}`;
 }
 /* 사무소가 5급이 되면 더 큰 건물로 옮겨야 한다(100만 안). 빚이 남아 있으면 흉터 수금이 먼저라, 빚을 다 갚은 뒤 첫 심사 때 옮긴다. 모자라면 있는 만큼 내고 나머지는 정산 때마다 떼 간다.
    옮긴 뒤로는 14일마다 월세와 뒷골목의 밤 처리 비용으로 그때 가진 돈의 20%가 빠져나간다(소수점 버림). */
@@ -12880,11 +12929,14 @@ function officeFees(ended){ S.money=Math.max(0,Number(S.money)||0); let h = "";
     addLog(`월세 · 밤 처리 — 청구 ${won(R.total)}, 납부 ${won(paid)}${S.rentArrears?`, 미납 ${won(S.rentArrears)}`:""}`);
     h += `<span>월세 · 밤 처리</span><b style="color:#e7a07c">-${won(paid)} (기본 ${won(R.base)} + 최근 수입의 ${Math.round(RENT_SALES*100)}%)${S.rentArrears?` · 미납 ${won(S.rentArrears)}`:""}</b>`; }
   return h; }
-async function review(){
+async function review(manual=false){
+  const candidates=manual?new Set(visitPromotionTargets()):null;
+  if(manual&&!candidates.size)return;
   const lines = [], wait = []; ac("review"); if(S.wk && S.wk.n >= 10 && S.wk.ok===S.wk.n) ac("cleanWeek");
   S.fixers.forEach(f=>{
+    if(candidates&&!candidates.has(f))return;
     if(f.grade>=2){ const R = reviewOf(f.wk, f.grade), p = promotionReview(f, f.grade-1, "fixer");
-      if(R.ok && !p.hold.length){ ac("promo"); f.promoDay = S.day; f.examOk = 0; f.promoMerit = 0; f.wk = {n:0, ok:0, hi:0, sc:0}; const oldWage=syncGradeWage(f); f.grade--; const newWage=syncGradeWage(f); f.hpMax+=10; f.mpMax+=10; f.hp+=10; f.mp+=10; const up = promoStats(f);
+      if(R.ok && (manual || !p.hold.length)){ ac("promo"); f.promoDay = S.day; f.examOk = 0; f.promoMerit = 0; f.wk = {n:0, ok:0, hi:0, sc:0}; const oldWage=syncGradeWage(f); f.grade--; const newWage=syncGradeWage(f); f.hpMax+=10; f.mpMax+=10; f.hp+=10; f.mp+=10; const up = promoStats(f);
         lines.push(`${esc(f.name)}: ${gName(f.grade+1)} → <b>${gName(f.grade)}</b> <span class="muted">· ${up.join(" · ")}</span>${!f.isLeader&&newWage>oldWage?`<br><span style="color:#e8c98a">주급 ${won(oldWage)} → ${won(newWage)} (다음 주부터)</span>`:""}`);
         S.records.push({day:S.day,name:f.name,what:"승급",note:gName(f.grade)}); }
       else if(f.wk?.n || p.merit) wait.push(`${esc(f.name)}: 보류 — ${esc([R.why[0], ...p.hold].filter(Boolean).join(" · "))}`); }
@@ -12892,13 +12944,13 @@ async function review(){
   });
   // 사무소: 대표 급수가 목표 급수에 먼저 도달해야 심사가 가능하다. 이후 의뢰 5건 또는 직원·주간 성과로 판정.
   let off = "";
-  if(S.officeGrade>1){
+  if(S.officeGrade>1 && (!manual || candidates.has(S))){
     const R=officeReviewStatus(S.wk,S.officeGrade,S.fixers), p=promotionReview(S,R.target,"office");
-    if(R.ok && !p.hold.length){ S.officePromoDay=S.day; S.examOk=0; S.promoMerit=0; S.officeGrade--; off=`<p style="color:var(--accent)">사무소가 <b>${gName(S.officeGrade)} 사무소</b>로 승급했다. <span class="muted">(${R.way==='count'?'의뢰 해결 건수 우선':'소속 해결사 등급·보조 조건'} 충족)</span></p>`;
+    if(R.ok && (manual || !p.hold.length)){ if(manual)S.wk={n:0,ok:0,hi:0,sc:0}; S.officePromoDay=S.day; S.examOk=0; S.promoMerit=0; S.officeGrade--; off=`<p style="color:var(--accent)">사무소가 <b>${gName(S.officeGrade)} 사무소</b>로 승급했다. <span class="muted">(${R.way==='count'?'의뢰 해결 건수 우선':'소속 해결사 등급·보조 조건'} 충족)</span></p>`;
       S.records.push({day:S.day,name:S.officeName,what:"사무소 승급",note:gName(S.officeGrade)}); }
     else off=`<p class="muted">사무소 승급 보류 — ${esc([R.ok ? "" : R.why, ...p.hold].filter(Boolean).join(" · "))}.</p>`;
   }
-  S.wk = {n:0, ok:0, hi:0, sc:0};
+  if(manual){S.hanaVisitDay=S.day;save();}else S.wk = {n:0, ok:0, hi:0, sc:0};
   playFx("심사", "하나 협회 등급 심사", lines.length?"결과가 나왔다.":"변동 없음", true);
   await modal("하나 협회 등급 심사", (lines.length? lines.join("<br>") : "<span class='muted'>승급한 해결사가 없다.</span>")+(wait.length ? `<p class="muted" style="font-size:12px">${wait.join("<br>")}</p>` : "")+off+(S.officeGrade<=5 && !S.moved ? `<p style="color:#e7a07c">${gName(S.officeGrade)} 사무소 — ${S.debt > 0 ? "빚을 다 갚으면 사무소를 옮겨야 한다." : "사무소를 옮겨야 한다."}</p>` : ""), [{t:"확인",primary:true}]);
   await officeMove();
@@ -13059,7 +13111,8 @@ async function openManage(){
       ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
         ${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
       <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
-      <span>고유 기술</span><b>${relicTechnique?`${esc(relicTechnique.n)} <span class="muted">· 유물 원본 장착</span><br><span class="muted">${esc(relicTechnique.d)}</span>`:knownSignature(f)?`${esc(TECHS[f.tech].n)}<br><span class="muted">${esc(signatureDetails(TECHS[f.tech]))}</span>`:"미습득 · 전력 공격 사용"}${!relicTechnique && signatureCanRelearn(f)?'<br><button data-signature-relearn>고유 기술 다시 고르기</button>':""}</b>
+      ${f.bloodkin&&f.bloodKnown?`<span>혈류 모방 무기</span><b>선호 · ${esc(WEAPON_KINDS[bloodPreference(f)].n)}${bloodProtection(f).hp?`<br>혈류 보호 · 출혈 피해 −${bloodProtection(f).bleed} · 체력 피해 −${Math.round(bloodProtection(f).hp*100)}%`:""}</b>`:""}
+      <span>고유 기술</span><b>${bloodUltimate(f)?`${esc(bloodUltimate(f).n)} · 변경 불가<br><span class="muted">${esc(bloodUltimate(f).d)}</span>`:relicTechnique?`${esc(relicTechnique.n)} <span class="muted">· 유물 원본 장착</span><br><span class="muted">${esc(relicTechnique.d)}</span>`:knownSignature(f)?`${esc(TECHS[f.tech].n)}<br><span class="muted">${esc(signatureDetails(TECHS[f.tech]))}</span>`:"미습득 · 전력 공격 사용"}${!bloodUltimate(f) && !relicTechnique && signatureCanRelearn(f)?'<br><button data-signature-relearn>고유 기술 다시 고르기</button>':""}</b>
       ${(()=>{
         const wt=weaponTypeOf(wGear(f))||"none", selected=equippedTechId(f,wt,true);
         return `<span>방어 기술</span><b><select data-tech="guard">
@@ -13094,7 +13147,11 @@ async function openManage(){
     });
     root.addEventListener("click", async e=>{
       const d = (e.target.closest("button")||e.target).dataset; const f = S.fixers.find(x=>x.id===sel);
-      if(d.signatureRelearn!==undefined && f && signatureCanRelearn(f)){
+      if(d.hanaVisit!==undefined){
+        if(!visitPromotionTargets().length)return;
+        closeAll();await review(true);save();render();return;
+      }
+      if(d.signatureRelearn!==undefined && f && !bloodUltimate(f) && signatureCanRelearn(f)){
         const office=S;
         const plan=await chooseOfficeSignatures([f],true);
         if(S!==office || !plan.length || !signatureCanRelearn(f)) return;
@@ -13990,7 +14047,7 @@ function prepareSavedGame(d){
     delete q.sourceText;delete q.story;delete q.storyAuth;
     if(alt[3]) q.story=alt[3].slice();
   }
-  d.fixers.forEach(f=>{if(f.bloodkin)bfState(f,d.day);delete f.bloodBusy;});
+  d.fixers.forEach(f=>{if(f.bloodkin){bfState(f,d.day);bloodPreference(f);}expireAbnoDebuffs(f,d.day);delete f.bloodBusy;});
   migrateFixerGender(d);
   delete d.ending;
   d.records = d.records || [];
@@ -22394,7 +22451,8 @@ const RTW = (()=>{
   function tex(path){
     let entry=texs[path];
     const now=performance.now();
-    if(entry?.retryAt && now>=entry.retryAt)entry=null;
+    const retry=entry?.retryAt && now>=entry.retryAt;
+    if(retry)entry=null;
     if(!entry){
       const texture={lastUsed:now};
       texs[path]=entry=texture;
@@ -22427,7 +22485,7 @@ const RTW = (()=>{
         }
       };
       im.onerror=()=>retrySprite(texture);
-      im.src=BASE+path;
+      im.src=BASE+path+(retry?"?retry="+Math.floor(now):"");
     }
     entry.lastUsed=now;
     return entry.t || null;
@@ -22460,12 +22518,12 @@ const RTW = (()=>{
   /* c에 인물 하나: o = drawFixer 옵션(col · state · face · atk · weapon · armor · rot · alpha · t) */
   function draw(c, x, gy, h, o){
     if(!init()) return false; loadIdx(); if(idxState!==2) return false;
-    const s = o.weapon || null; if(s && s.relic && !(IDX.relics||{})[s.relic]) return false;
+    const s = o.weapon || null;
     const st = o.state || "idle", foe = (o.face||1)===-1;
-    const kk = s ? kindKey(s) : "fist"; if(!kk) return false;
+    const kk = kindKey(s)||"fist";
     let role, R, bodyP, depP, fi = 0, nf = 8, mats = [], bones = null, acc = [];
     const mk = s && s.kind!=="none" ? modelKey(s) : null;
-    if(s && s.kind!=="none" && !mk) return false;
+
     if(st==="combat"){
       role = foe ? "foe" : "ally"; R = IDX.roles[role];
       const sts = IDX.styles[kk]; const style = o.atk && sts.includes(o.atk.style) ? o.atk.style : sts[0];
@@ -22494,9 +22552,9 @@ const RTW = (()=>{
       if(A.type===3) parts.push(["arm_cuirass", bm("chest"), [0,0], "#7c838c"]);
       if(A.collar) parts.push(["arm_collar", bm("chest"), [0,0], null]); }
     const mainM = mk ? mesh(mk) : null;
-    if(mk && !mainM) return false;
+
     const mangN = s && s.mang && mainM ? Math.min(5, s.mang|0) : 0;
-    const GM = []; for(const p of parts){ const m = mesh(p[0]); if(m===null) return false; if(!m) continue;
+    const GM = []; for(const p of parts){ const m = mesh(p[0]); if(!m) continue;
       if(p[2]==="sty") p[2] = [L - (m.H.L0||1), Wd - (m.H.W0||1)];
       GM.push([m, ...p.slice(1)]); }
     // 그릴 사각형: 몸 자르기 + 긴 무기 · 붙임이 잘리지 않게 넓힘
