@@ -474,7 +474,7 @@ function observeAbnormality(ctx){
         if(!settle(f)) menu(); }); }
     function offerCoat(f){ G.coatAsked[f.id] = true; say(`햇살이 ${esc(f.name)}의 외투 깃을 다정하게 데운다. 단추를 풀고 싶어진다.`);
       offer([{v:"off", t:"외투를 벗는다", d:`태양이 기뻐한다(기분 +25) · ${abHigh(a)?"오늘":"이틀 동안"} 방어구가 소용없다`},{v:"keep", t:"외투를 여민다", d:"카운터 -1 · 땀이 흐른다(정신력 -8%)"}], v=>{
-        if(v==="off"){ f.ab = f.ab || {}; f.ab.coatOff = S.day + abPenalty(a,1); G.mood = Math.min(100, G.mood + 25); say(`<span style="color:#ffb35a">${esc(jo(f.name,"이"))} 외투를 벗었다. 해님이 이겼다.</span> (기분 +25 · ${abHigh(a)?"오늘":"이틀 동안"} 방어구 무효)`); }
+        if(v==="off"){ f.ab = f.ab || {}; const previewDuration=typeof trackAbnoDebuffs==="function"; f.ab.coatOff = S.day + (previewDuration?2:abPenalty(a,1)); if(previewDuration)(f.ab.debuffExpiry||={}).coatOff=S.day+3; G.mood = Math.min(100, G.mood + 25); say(`<span style="color:#ffb35a">${esc(jo(f.name,"이"))} 외투를 벗었다. 해님이 이겼다.</span> (기분 +25 · ${previewDuration?"사흘 동안":abHigh(a)?"오늘":"이틀 동안"} 방어구 무효)`); }
         else { ctrDown(); const v2 = abDamage(a, Math.floor(f.mpMax*0.08)); f.mp = Math.max(0, f.mp - v2); G.mpLoss[f.id] = (G.mpLoss[f.id]||0) + v2; say(`<span style="color:#ff8a7a">${esc(jo(f.name,"이"))} 외투를 더 꼭 여몄다. 해가 더 뜨거워졌다</span> · 카운터 -1 · 정신력 -${v2}`); }
         if(!settle(f)) menu(); }); }
     function offerAtlas(f){ G.atlasAsked = true; const ok = power(f,["tec"]) >= q.req;

@@ -329,10 +329,9 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
   assert.match(game,/else if\(sel.length < partyMax\(q\)\)/);
 });
 
-test('동료 루트와 혈귀 기능을 출시하고 공통 전투와 수색을 유지한다',()=>{
+test('동료 루트, 혈귀 미리보기 분리와 공통 수색을 유지한다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
   for(const [first,last] of [
-    ['function mgCombat(ctx)','function mgTrack(ctx)'],
     ['function mgSearch(ctx)','const WORK_GAIN'],
     ['function ruinsWorkBase(','function ruinsInjury(']
   ]){
@@ -342,17 +341,19 @@ test('동료 루트와 혈귀 기능을 출시하고 공통 전투와 수색을 
     const path='/abnormality-management-preview/'+asset+'.js';
     const script=production.match(new RegExp('<script src="('+path+'[^"]*)"></script>'));
     assert.ok(script,asset);
-    assert.ok(preview.includes(script[0]),asset);
+    assert.ok(preview.includes(asset==='encounter'?path+'?rev=timed-debuff':script[0]),asset);
   }
-  assert.match(preview,/const VERSION = "v.a6.10.7";/);
+  assert.match(preview,/const VERSION = "v.a6.10.1";/);
   assert.match(production,/const VERSION = "v.a6.10.7";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);
   for(const html of [production,preview]){
     assert.match(html,/<script src="\/story-preview\/companions.js\?[^"]+"><\/script>/);
-    assert.match(html,/<script src="\/bloodfiend-preview\/contracts.js\?[^"]+"><\/script>/);
+    assert.match(html,/<script src="\/bloodfiend-preview\/(?:preview-)?contracts.js\?[^"]+"><\/script>/);
   }
+  assert.match(preview,/bloodfiend-preview\/preview-rules\.js/);
+  assert.doesNotMatch(production,/bloodfiend-preview\/preview-rules\.js/);
   assert.match(production,/createLeaderStories\(/);
 });
 
