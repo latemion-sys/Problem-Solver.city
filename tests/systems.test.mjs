@@ -847,3 +847,21 @@ test('망 단계는 효과가 누적되지 않고 망의 정신력 소모만 신
     normal:15,first:8,afterNonMang:7,second:7,final:0
   });
 });
+
+test('동급 단독 1·2급 일반 전투에서만 신에 대응하는 적 보정이 적용된다',()=>{
+  const snippet=section('function peerDuelDamageScale','const LATE_COMBAT_THREATS');
+  assert.ok(preview.includes(snippet));
+  const policies=vm.runInNewContext(snippet+';({peerDuelDamageScale,peerDuelShinPressure})');
+  const q={kind:'일반'}, team=[{grade:2}];
+  assert.equal(policies.peerDuelDamageScale(q,team,2,true),2.5);
+  assert.equal(policies.peerDuelDamageScale(q,[{grade:1}],1,true),1.8);
+  for(const override of [{special:true},{bloodHunter:true},{bloodHuntType:'kin'},{storyAuth:true},{kind:'환상체'}]){
+    assert.equal(policies.peerDuelDamageScale({...q,...override},team,2,true),1);
+  }
+  assert.equal(policies.peerDuelDamageScale(q,[...team,...team],2,true),1);
+  assert.equal(policies.peerDuelDamageScale(q,team,1,true),1);
+  assert.equal(policies.peerDuelDamageScale(q,team,2,false),1);
+  assert.deepEqual([0,1,2,3,4,5].map(mangLive=>policies.peerDuelShinPressure(2.5,{shinLive:true,mangLive},{})),[2,2,2,2,1,1]);
+  assert.equal(policies.peerDuelShinPressure(2.5,{shinLive:false},{}),0);
+  assert.equal(policies.peerDuelShinPressure(2.5,{shinLive:true},{def:true}),0);
+});
