@@ -1693,7 +1693,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/bloodfiend-preview/preview-contracts.js?rev=2"></script>
 <script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
-<script src="/abnormality-management-preview/data.js?rev=work-risk-1"></script>
+<script src="/abnormality-management-preview/data.js?rev=erl-rescue-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
@@ -7417,7 +7417,7 @@ function mgCombat(ctx){
     if(AB && AB.fx==="kin") AXN.push(`<span style="color:#ff8a7a">입힌 상처만큼 피를 마셔 제 몸을 메운다</span>`);
     if(AB && AB.fx==="jade") AXN.push(`<span style="color:#9ad0ff">처음 두 턴은 꿈속이다 — 칼끝이 반만 닿는다. 깨고 나면 옥에 금이 가 더 아프게 맞는다</span>`);
     if(AB && AB.fx==="nails") AXN.push(`<span style="color:#ff8a7a">턴마다 손가락이 하나씩 접힌다 — 다섯이 다 접히면 주먹이 내리친다</span>`);
-    if(AB && AB.fx==="erl"){ const ch = party.slice().sort((x,y)=>total(x.f)-total(y.f))[0]; foe.erlChild = ch; AXN.push(`<span style="color:#b9c4d8">마왕이 ${esc(jo(ch.name,"을"))} 아이로 삼아 부른다 — 세 번째 턴이 끝날 때까지 쓰러뜨리지 못하면 품에 안고 데려간다</span>`); }   // E.G.O. 특수 공격이 새기는 상태(화상·출혈·파열)
+    if(AB && AB.fx==="erl"){ const ch = party.slice().sort((x,y)=>total(x.f)-total(y.f))[0]; foe.erlChild = ch; AXN.push(`<span style="color:#b9c4d8">마왕이 ${esc(jo(ch.name,"을"))} 아이로 삼아 부른다 — 3턴 종료부터 의지로 납치를 막을 수 있다</span>`); }   // E.G.O. 특수 공격이 새기는 상태(화상·출혈·파열)
     const SPN = id => { const x = EGO_SPECIAL.weapon.concat(EGO_SPECIAL.armor).find(e=>e.id===id); return x ? x.n : id; };
     const support = ()=> party.filter((p,i)=>i!==act && p.hp>0);
     let swapped = false, cover = null;
@@ -7821,7 +7821,7 @@ function mgCombat(ctx){
       const warnings=[];
       const add=(p,condition)=>warnings.push(`${esc(p.name)} — ${condition}`);
       if(turn>=3 && foe.lampMark?.hp>0)add(foe.lampMark,"이번 턴에 큰 새를 쓰러뜨리지 못하면 등불에 이끌려 즉사한다.");
-      if(turn>=3 && foe.erlChild?.hp>0)add(foe.erlChild,"이번 턴에 마왕을 쓰러뜨리지 못하면 부름에 이끌려 죽을 수 있다.");
+      if(turn>=3 && foe.erlChild?.hp>0)add(foe.erlChild,"턴이 끝날 때 의지 대응을 고르지 않으면 50% 확률로 납치당할 수 있다.");
       if(AB?.id==="ruin-meltinglove" && ruinsSign && turn%3===2){
         party.filter(p=>p.hp>0 && q.previewRuins.infection[p.f.id]===1).forEach(p=>add(p,"이번 턴에 감염을 막지 못하면 전투에서 이탈한다. 제압에 실패하면 실종될 수 있다."));
       }
@@ -8261,7 +8261,40 @@ function mgCombat(ctx){
       }
       turnEnd();
     }
-    function turnEnd(){
+    async function erlCaptureTurn(lines){
+      const child=foe.erlChild;
+      const actions=[
+        {t:"근력 · 팔을 잡아당긴다",v:"str"},
+        {t:"민첩 · 기수의 앞을 막는다",v:"agi"},
+        {t:"재주 · 고삐를 낚아챈다",v:"tec"},
+        {t:"의지 · 부름을 거부한다",v:"wil",primary:true}
+      ];
+      phase="erl";
+      m.quit.disabled=true;
+      try{
+        const response=await modal("마왕의 부름",
+          `<p>기수가 ${esc(jo(child.name,"을"))} 부른다.</p><p>의지로 부름을 끊을 수 있다. 다른 행동을 고르면 50% 확률로 납치당한다.</p>`,actions);
+        if(response==="wil"){lines.push(`${esc(child.name)}: 마왕의 부름을 거부했다.`);return;}
+        if(Math.random()>=.5){lines.push(`${esc(child.name)}: 기수가 뻗은 팔을 피했다.`);return;}
+        foe.erlChild=null;
+        const rescuer=party.filter(p=>p!==child&&p.hp>0&&!p.death)
+          .sort((a,b)=>power(b.f,["wil"])-power(a.f,["wil"]))[0];
+        if(rescuer){
+          const chance=Math.max(5,abnoChoiceChance(power(rescuer.f,["wil"]),q.req)-10);
+          const action=await modal("안개 속으로 끌려간 동료",
+            `<p>마왕이 ${esc(jo(child.name,"을"))} 품에 안았다. ${esc(jo(rescuer.name,"이"))} 손을 뻗는다.</p><p>의지 구출 성공률 ${chance}%. 성공하면 둘 다 돌아온다.</p>`,
+            actions.map(a=>a.v==="wil"?{...a,t:"의지 · 이름을 불러 되찾는다"}:a));
+          if(action==="wil"&&Math.random()*100<chance){
+            lines.push(`${esc(rescuer.name)}: ${esc(jo(child.name,"을"))} 안개 밖으로 데려왔다.`);
+            return;
+          }
+        }
+        child.hp=0;
+        child.death="erl";
+        lines.push(`<b style="color:#ff8a7a">마왕이 ${esc(jo(child.name,"을"))} 품에 안고 안개 속으로 데려갔다</b>`);
+      }finally{m.quit.disabled=false;}
+    }
+    async function turnEnd(){
       if(done) return;
       closeHands();
       // 턴이 끝날 때: 화상이 타오르고, 재생이 상처를 메우고, 보호막이 다시 선다
@@ -8288,7 +8321,7 @@ function mgCombat(ctx){
       if(AB && AB.fx==="nails" && foe.hp > 0){ const k5 = ((turn - 1) % 5) + 1;
         if(k5 < 5) tk.push(`<span style="color:#ff8a7a">${["엄지","검지","중지","약지"][k5-1]}가 접혔다(${k5}/5)</span>`);
         else { party.forEach(p=>{ if(p.hp<=0) return; const d = Math.max(8, Math.round(32*(1-redHP(p.f)))); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); }); tk.push(`<b style="color:#ff8a7a">새끼손가락까지 접혔다 — 주먹이 내리쳤다. 모두가 깊은 상처를 입었다</b>`); } }
-      if(AB && AB.fx==="erl" && foe.erlChild && foe.hp > 0 && turn >= 3 && foe.erlChild.hp > 0){ if(abRiskRoll(AB)){ foe.erlChild.hp = 0; foe.erlChild.death = "erl"; tk.push(`<b style="color:#ff8a7a">마왕이 ${esc(jo(foe.erlChild.name,"을"))} 품에 안고 안개 속으로 데려갔다</b>`); } else { tk.push(`${esc(foe.erlChild.name)}: 마왕의 부름을 간신히 떨쳤다`); } foe.erlChild = null; }
+      if(foe.erlChild?.hp>0 && foe.hp>0 && turn>=3)await erlCaptureTurn(tk);
       if(AB && AB.fx==="spiral" && foe.hp > 0){ const gp = party.find(p=>p.grasp && p.hp > 0);
         if(gp){ gp.grasp--; if(gp.grasp <= 0){ const d = abDamage(AB,50); gp.hp = Math.max(0, gp.hp - d); foe.hp = Math.min(foe.max, foe.hp + abPenalty(AB,Math.round(foe.max*0.15))); tk.push(`<b style="color:#ff8a7a">나선이 ${esc(gp.name)}를 짓눌렀다(-${d}) — 흘린 피로 나선이 아물었다</b>`); } }
         else if(turn % 2 === 0){ const pool = party.filter((p,i)=>p.hp > 0 && i!==act), t = pool.length ? pick(pool) : party[act]; if(t && t.hp > 0){ t.grasp = 2; tk.push(`<span style="color:#ff8a7a">검은 돌손이 ${esc(t.name)}를 움켜쥐었다 — 두 턴 안에 공격 카드로 합을 이겨 적중시켜야 풀어낼 수 있다</span>`); } } }
@@ -9452,7 +9485,7 @@ const ABNOS = [
    gifts:{a:{n:"따개비", hpRed:0.09, bonus:{str:2}}, b:{n:"울림고래", mpRed:0.09, bonus:{wil:3}}}},
   {id:"erlking", n:"마왕[馬王]", risk:"HE", code:"F-01-52-09", g:[4,3], fx:"erl", form:"검은 말 머리에 왕관을 쓴 기수. 안개처럼 흩어지는 긴 망토를 둘렀고, 품에 아무것도 없는데도 무언가를 안은 듯 두 팔을 오므리고 있다", look:"안개 속에서 왕관 쓴 말 머리의 기수가, 아이를 안은 듯 팔을 오므린 채 이쪽을 내려다본다",
    rumor:"새벽 순환도로에 검은 말 머리에 왕관을 쓴 기수가 나타난다. 안개처럼 흩어지는 망토를 둘렀고, 빈 품에 무언가를 안은 듯 두 팔을 오므리고 있다. 아이를 태운 오토바이들이 자꾸 사고를 내는데, 살아남은 아이들은 하나같이 왕관 쓴 말이 불렀다고 했다. 처리해 달라", pref:PF("agi>wil>str>tec"), ctr:3,
-   escape:"마주친 일행 가운데 가장 여린 이(능력치 총합이 가장 낮은 이)를 아이로 삼아 부른다. 행동이 오갈 때마다 부름이 짙어지고(아이가 직접 나서면 더 짙어진다), 다른 이가 의지 행동으로 다독이면 옅어진다. 부름이 네 번 차면 아이는 정신을 놓고 쓰러지고 카운터가 준다. 폭주하면 세 번째 턴이 끝날 때까지 쓰러뜨리지 못하면 아이를 품에 안고 데려간다",
+   escape:"마주친 일행 가운데 가장 여린 이(능력치 총합이 가장 낮은 이)를 아이로 삼아 부른다. 행동이 오갈 때마다 부름이 짙어지고(아이가 직접 나서면 더 짙어진다), 다른 이가 의지 행동으로 다독이면 옅어진다. 부름이 세 번 차면 아이는 정신력을 잃고 카운터가 준다. 폭주 뒤 3턴 종료부터 마왕이 살아 있으면 매 턴 근력·민첩·재주·의지 중 하나를 고른다. 의지는 그 턴의 납치를 막는다. 다른 행동을 고르면 50% 확률로 아이가 끌려간다. 남은 동료 중 의지가 가장 높은 사람이 의지 구출을 한 번 시도할 수 있다. 일반 의지 판정보다 성공률이 10%p 낮으며, 성공하면 둘 다 돌아온다.",
    story:"[구역 응급실 · 야간 접수 대장]\n02:41 — 오토바이로 내원. 보호자(부) 숨이 턱까지 참. 품에 남아(7세).\n보호자 진술: 오는 내내 아이가 마왕이 안 보이냐고 물었다 함. 안개라고 답했다 함.\n보호자 진술: 아이가 마왕이 속삭인다고 했다 함. 마른 잎이 바람에 스치는 소리라고 답했다 함.\n보호자 진술: 아이가 저기 마왕의 딸들이 서 있다고 했다 함. 오래된 버드나무가 잿빛으로 보인 거라고 답했다 함.\n02:44 — 접수 완료. 아이는 이미 숨진 상태. 외상 없음.\n(대장 여백, 다른 펜) 그 아버지는 오는 내내 한 번도 아이 쪽을 보지 않았다고 했다. 앞만 보고 달렸다고. 그래야 빨리 닿을 줄 알았다고.",
    like:"말이 고개를 숙이고 숨을 고른다", dislike:"안개 속에서 다정한 목소리가 누군가를 부른다",
    cards:[{n:"말발굽",a:4,b:10},{n:"달콤한 부름",a:4,b:9},{n:"안개 망토",a:4,b:7,def:true}], hp:1.3,
@@ -9763,7 +9796,7 @@ const ABNO_SIGN = {
     rage:{t:"고래가 몸을 틀어 길을 막는다", btn:"곧게 버틴다", okT:"버티자 고래가 몸을 돌렸다", missT:"고래의 몸이 모두를 덮쳤다", sp:4, hp:6}},
   erlking:{t:()=>"안개 속에서 '얘야, 이리 오렴' 하는 부름이 들려온다", btn:"아이의 귀를 막아 준다", d:"의지 판정 · 성공하면 부름이 한 칸 옅어진다", chk:"wil",
     ok:{mood:6, lure:-1}, okT:"「얘야, 그건 안개란다.」 부름이 멀어진다", bad:{mp:0.06}, badT:"부름이 손가락 사이로 새어 들어왔다", missT:"부름이 짙어진다", missDmg:{mp:0.05, t:"안개가 짙어져 모두의 정신이 흐려진다"},
-    missFx:{lure:1}, rage:{t:"마왕이 안개 속에서 아이를 부른다", btn:"아이를 붙잡는다", okT:"아이의 손을 꼭 붙잡았다", missT:"부름이 모두의 정신을 흐렸다", sp:8}},
+    missFx:{lure:1}},
   // ── WAW ──
   knight:{t:G=>G.blessed ? "기사가 축복받은 이를 바라보며 투구 틈으로 눈물을 흘린다" : "기사가 축복을 내릴 사람을 찾듯 천천히 고개를 돌린다", btn:G=>G.blessed ? "축복받은 이가 곁을 지킨다" : "고개를 숙여 예를 갖춘다", d:"축복받은 이가 쓰러지면 기사는 절망한다 · 의지 판정", chk:"wil",
     ok:{mood:10, mp:0.04}, okT:"기사가 조용히 검을 내렸다", bad:{mp:0.07}, badT:"기사의 슬픔이 고스란히 밀려들었다", missT:"아무도 기사를 돌아보지 않았다. 갑옷 틈으로 검은 물이 흐른다", missDmg:{mp:0.05, t:"기사의 절망이 방 안을 적셨다"},
@@ -9897,7 +9930,6 @@ const AB_BATTLE_ACTION = Object.freeze({
   mothwedding:{card:1,apply:({me,foe,party})=>{foe.coinDown=Math.max(foe.coinDown||0,1);}},
   biik:{card:0,apply:({me,foe,party})=>{foe.down=Math.max(foe.down||0,1);}},
   skel:{card:1,apply:({me,foe,party})=>{me.shield=Math.min(30,(me.shield||0)+5);}},
-  erlking:{card:7,apply:({me,foe,party})=>{foe.down=Math.max(foe.down||0,1);if(foe.erlChild)foe.erlChild.sp=clamp(foe.erlChild.sp+4,-45,45);}},
   knight:{card:1,apply:({me,foe,party})=>{foe.coinDown=Math.max(foe.coinDown||0,1);}},
   littlered:{card:1,apply:({me,foe,party})=>{foe.coinDown=Math.max(foe.coinDown||0,2);}},
   moth:{card:7,apply:({me,foe,party})=>{party.forEach(p=>p.ember=Math.max(0,(p.ember||0)-2));}},
@@ -20311,7 +20343,7 @@ const AB_CODEX_BATTLE = Object.freeze({
   mothwedding: "방어 칸의 행동을 사용한다.",
   biik: "직전 행동이 약공이면 보통 공격, 아니면 약공을 적중시킨다.",
   skel: "방어 칸의 행동을 사용한다.",
-  erlking: "강공 카드를 사용해 공격을 적중시킨다.",
+  erlking: "3턴 종료부터 마왕이 살아 있으면 매 턴 근력·민첩·재주·의지 중 하나를 고른다. 의지는 그 턴의 납치를 막는다. 다른 행동을 고르면 50% 확률로 아이가 끌려간다. 남은 동료 중 의지가 가장 높은 사람이 의지 구출을 한 번 시도할 수 있다. 일반 의지 판정보다 성공률이 10%p 낮으며, 성공하면 둘 다 돌아온다.",
   knight: "방어 칸의 행동을 사용한다.",
   littlered: "방어 칸의 행동을 사용한다.",
   moth: "강공 카드를 사용해 공격을 적중시킨다.",
