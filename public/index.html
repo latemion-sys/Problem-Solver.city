@@ -42,7 +42,6 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .hana-btn{width:100%;margin:4px 0 2px;font-size:12px}
 .relic-name{background:linear-gradient(100deg,#8a6a2a 0%,#f2d27a 22%,#fff6d8 30%,#d8b45a 40%,#7fd8c8 55%,#f2d27a 70%,#8a6a2a 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:relicShine 4s linear infinite;font-weight:800}
 @keyframes relicShine{from{background-position:0% 0}to{background-position:250% 0}}
-.req.relic{position:relative;border:1px solid transparent;background:linear-gradient(#17171c,#17171c) padding-box,conic-gradient(from var(--ra,0deg),#8a6a2a,#f2d27a,#7fd8c8,#fff6d8,#8a6a2a) border-box;animation:relicBorder 6s linear infinite;box-shadow:0 0 18px rgba(242,210,122,.18)}
 @property --ra{syntax:"<angle>";inherits:false;initial-value:0deg}
 @keyframes relicBorder{to{--ra:360deg}}
 .relic-fx{position:fixed;inset:0;z-index:120;overflow:hidden;cursor:pointer;background:radial-gradient(ellipse at 50% 40%,#17140e,#040305 75%);transition:opacity .8s;font-family:"Noto Serif KR","Nanum Myeongjo",serif;opacity:0}
@@ -155,6 +154,8 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .chip.on{border-color:var(--accent);background:#3a2f1c;color:#f3e3c0}
 .req .est{font-size:12px;color:var(--muted);min-height:18px}
 .req.open{grid-column:1/-1;border-color:#8a7a5a;box-shadow:0 0 0 1px #8a7a5a33}
+.req.relic{position:relative;border:2px solid transparent;background:linear-gradient(var(--panel2),var(--panel2)) padding-box,conic-gradient(from var(--ra,0deg),#ff567e,#ff934e,#ffe36e,#83ed88,#50ddf2,#728bff,#cc72fb,#ff567e) border-box;animation:relicBorder 6s linear infinite;box-shadow:0 0 14px #b48cff30}
+@media(prefers-reduced-motion:reduce){.req.relic{animation:none}}
 .req-open{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:8px;animation:reqOpen .18s ease-out}
 @keyframes reqOpen{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .acc-story.mini{font-size:13px;line-height:1.65;padding:8px 12px;margin:0}
@@ -4683,7 +4684,7 @@ const bossFx = (()=>{
 .boss-kill b{position:relative;font-family:"Noto Serif KR",serif;font-size:clamp(24px,5vw,42px);letter-spacing:.06em;text-shadow:0 0 14px currentColor,0 2px 0 #000}
 .boss-kill b::after{content:"";position:absolute;left:-4%;top:52%;height:4px;width:0;background:#f2ece4;box-shadow:0 0 10px #fff;animation:bStrike .6s .5s ease forwards}
 @keyframes bStrike{to{width:108%}}
-.req.boss{border-width:2px!important;box-shadow:0 0 0 2px rgba(0,0,0,.6),0 0 0 4px var(--bc,#e8c25a),0 0 14px -2px var(--bc,#e8c25a)!important}
+.req.boss:not(:where(.relic)){border-width:2px!important;box-shadow:0 0 0 2px rgba(0,0,0,.6),0 0 0 4px var(--bc,#e8c25a),0 0 14px -2px var(--bc,#e8c25a)!important}
 .req.boss .boss-stamp{display:inline-block;border:2px solid #d2262f;color:#ff6b6b;font-weight:700;font-size:11px;padding:0 6px;border-radius:3px;transform:rotate(-6deg);letter-spacing:.2em;margin-right:4px}
 .req.boss .boss-rumor{font-size:11px;color:#a9a3b5;font-style:italic;margin-top:4px}`;
   function ensure(){ if(document.getElementById("bossCss")) return; const st = document.createElement("style"); st.id = "bossCss"; st.textContent = css; document.head.appendChild(st); }
@@ -11133,7 +11134,7 @@ async function dispatch(qid, fids, modeArg){
   await modal(`${q.kind} 결과`, `<div class="muted">${esc(q.client)} — ${esc(q.text)}</div><p>${lines.join("<br>")}</p>`, [{t:"확인",primary:true}]);
   if(q.boss==="forgotten"&&!success&&forgottenFailures()>=3){await forgottenCutScene();await endingClose(FORGOTTEN_END,"세 번째 의뢰가 끝났다. 하나 협회에서 더는 의뢰서를 보내지 않았다. 누구도 그 사무소의 이름을 기억하지 못했다.","#9a9086",null,true);return;}
   for(const x of abLost){ await abnoLose(x.f, x.kind, x.why); if(!S || S.over) return; const i = team.indexOf(x.f); if(i>=0) team.splice(i,1); }
-  if(success && q.relic && S && !S.over) await relicTry(q, team.filter(f=>S.fixers.includes(f)));
+  if(success && q.relic && S && !S.over) await relicTry(team.filter(f=>S.fixers.includes(f)));
   team.forEach(f=>{ const L = f.life = f.life || {}, inc = k => L[k] = (L[k]||0) + 1;
     if(success){ if(q.kind==="호위") inc("escort"); else if(q.kind==="수색") inc("search"); else if(q.kind==="환상체") inc("abno"); else if(q.kind==="뒤틀림 토벌") inc("hunt");
       else if(q.attrs[0]==="agi") inc("chase"); else if(q.attrs[0]==="tec") inc("search"); }
@@ -14251,10 +14252,10 @@ function promptBox(title, label, def, allowRandom){
 }
 
 /* ================= 유물 =================
-   도시 악몽급 이상 의뢰 중 1%는 유물이 얽힌 의뢰(전용 테두리). 성공하면 5% 확률로 현장에서 유물을 마주한다.
+   유물 의뢰는 무지개 테두리로 표시한다. 성공하면 아직 사무소에 없고 일행이 착용할 수 있는 유물의 적합도를 판정한다.
    유물 적합도 = 운명(-30~40) + 획득자의 강함(능력치 총합/6, 최대 30) + 등급(1급일수록 높다, (9-등급)×2). 20 이하이면 유물이 주인을 고르지 않는다.
    얻은 유물은 그 사람에게 귀속된다 — 바로 장착되고, 다른 장비로 바꾸거나 전당포에 맡길 수 없다. 어느 공방도 만들지 않은 물건이라 내구도가 닳지 않는다. */
-const RELIC_REQ_P = 0.02, RELIC_GET_P = 0.05, RELIC_FIT_MIN = 20;
+const RELIC_REQ_P = 0.02, RELIC_FIT_MIN = 20;
 const RELICS = [
   {id:"astrape", slot:"weapon", name:"아스트라페", origin:"번개가 흐르는 단창", kind:"spear", look:{v:0, len:0.85, metal:"#e4e7ea", glow:"#9fd8ff"}, power:27, bonusAdd:{agi:3}, hpRed:0.05, d:"자루를 쥐면 손바닥 아래로 희미한 번개가 흐른다. 던진 적이 없는데도, 늘 손으로 돌아와 있다."},
   {id:"claiomh", slot:"weapon", name:"클라우 솔리스", origin:"빛의 양손검", kind:"long", look:{v:0, len:1.1, metal:"#f4f4ff", glow:"#fff2b0"}, power:29, bonusAdd:{str:2, wil:2}, d:"칼집에서 뽑으면 어두운 골목이 한낮처럼 밝아진다."},
@@ -14298,8 +14299,8 @@ function combatTier(q, AB, DF){
   if(AB){ const A = abnoOf(q); if(A && A.kill) return {hits:5, k:0.9}; const R = ABNO_HITS[q.risk || (A && A.risk)] || ABNO_HITS.TETH; return {hits:R[0], k:R[1]}; }
   if(DF){ const L = DF.lvl||0; return {hits:4 + L, k:1}; }
   const b = clamp(9 - (q.grade==null ? 9 : q.grade), 0, 9); return {hits:1 + b + (q.goal==="사살" ? 1 : 0), k:HIT_K[b]}; }
-async function relicTry(q, team){
-  if(!team.length || Math.random() >= RELIC_GET_P) return;
+async function relicTry(team){
+  if(!team.length) return;
   const owned = new Set(S.fixers.flatMap(f=>Object.values(f.gear).filter(g=>g && g.relic).map(g=>g.id)));
   for(const g of S.inventory||[]){ if(g.relic) owned.add(g.id); }
   const pool = RELICS.filter(R=>!owned.has("relic-"+R.id) && team.some(f=>!egoOccupies(f,R.slot))); if(!pool.length) return;
