@@ -332,12 +332,17 @@ test('출동 인원: 일반 3명, 도시 악몽과 도시의 별 4명',()=>{
 test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지한다',()=>{
   const previewGame=inlineScripts(preview).find(script=>script.includes('const VERSION ='));
   for(const [first,last] of [
-    ['function mgCombat(ctx)','function mgTrack(ctx)'],
-    ['function mgSearch(ctx)','const WORK_GAIN'],
-    ['function ruinsWorkBase(','function ruinsInjury(']
+    ['function mgSearch(ctx)','const WORK_GAIN']
   ]){
     assert.ok(previewGame.includes(section(first,last)),first);
   }
+  // The preview layers relic effects onto the shared combat and management rules.
+  for(const marker of ['function mgCombat(ctx)', 'async function resolveClash(si,option)', 'runPreviewAbnormalityCombat(', 'function ruinsWorkBase(', 'PreviewManagement.step(', 'PreviewRuinsCombat.prepare(']){
+    assert.ok(game.includes(marker),marker);
+    assert.ok(previewGame.includes(marker),marker);
+  }
+  assert.match(preview,/src="\/outskirts-preview\.js/);
+  assert.doesNotMatch(production,/outskirts-preview|Outskirts\./);
   for(const asset of ['data','engine','battle','encounter']){
     const path='/abnormality-management-preview/'+asset+'.js';
     const script=production.match(new RegExp('<script src="('+path+'[^"]*)"></script>'));

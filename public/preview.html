@@ -154,6 +154,8 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .chip.on{border-color:var(--accent);background:#3a2f1c;color:#f3e3c0}
 .req .est{font-size:12px;color:var(--muted);min-height:18px}
 .req.open{grid-column:1/-1;border-color:#8a7a5a;box-shadow:0 0 0 1px #8a7a5a33}
+.modal-bg.outskirts-modal{z-index:70}
+.req.outskirts-survey{border-color:#f2ead4;box-shadow:0 0 12px #f2ead43b}
 .req.relic{position:relative;border:2px solid transparent;background:linear-gradient(var(--panel2),var(--panel2)) padding-box,conic-gradient(from var(--ra,0deg),#ff567e,#ff934e,#ffe36e,#83ed88,#50ddf2,#728bff,#cc72fb,#ff567e) border-box;animation:relicBorder 6s linear infinite;box-shadow:0 0 14px #b48cff30}
 @media(prefers-reduced-motion:reduce){.req.relic{animation:none}}
 .req-open{display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:8px;animation:reqOpen .18s ease-out}
@@ -1684,13 +1686,14 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
 <script src="/story-preview/office-expansion.js?v=5"></script>
-<script src="/bloodfiend-preview/preview-contracts.js?rev=2"></script>
+<script src="/bloodfiend-preview/preview-contracts.js?rev=outskirts"></script>
 <script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js?rev=erl-rescue-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
+<script src="/outskirts-preview.js?rev=1"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -1862,7 +1865,7 @@ function setRecruitCost(f, base){
   syncGradeWage(f);return f;
 }
 const HIRE_COST = {9:10000,8:20000,7:40000,6:80000,5:160000,4:320000,3:640000,2:1280000,1:2560000}; // 1급은 이전 회차 출신만 영입 가능
-const KIND_COLOR = {"L사 지부 탐사":"#4f9a89","죄종":"#c86a55","뒤틀림 처리":"#d0506a","일반":"#c9a86a","호위":"#6aa0c9","수색":"#7fb069","환상체":"#a37ad1","정체불명":"#a37ad1","뒤틀림 토벌":"#c94a4a","특색 심사":"#e8d27a","지명":"#e8d27a"};
+const KIND_COLOR = {"탐사":"#e4d9be","L사 지부 탐사":"#4f9a89","죄종":"#c86a55","뒤틀림 처리":"#d0506a","일반":"#c9a86a","호위":"#6aa0c9","수색":"#7fb069","환상체":"#a37ad1","정체불명":"#a37ad1","뒤틀림 토벌":"#c94a4a","특색 심사":"#e8d27a","지명":"#e8d27a"};
 
 const PERSONALITIES = [
  ["공격적","weapon","들끓는 맹세"],["신중함","armor","겹겹의 숙고"],["헌신","armor","닳지 않는 등"],["냉소","weapon","식은 웃음"],
@@ -2704,6 +2707,7 @@ async function chooseKeywordPlan(f){if(validKeywordPlan(f.keywordPlan))return tr
 async function ensureOfficeKeywords(){if(FXTEST||!S)return true;for(const f of S.fixers){if(!validKeywordPlan(f.keywordPlan)){while(!validKeywordPlan(f.keywordPlan)){if(await chooseKeywordPlan(f)){save();break;}if(await modal("키워드 설정 필요","기존 해결사의 최초 설정을 마쳐야 합니다.",[{t:"다시 설정",v:true,primary:true}])!==true)return false;}}}return true;}
 function keywordCap(id,target){
   const cap=KEYWORD_RULES[id]?.cap??30;
+  if(id==="bleed"&&target?.frenzyScale)return Math.floor(90*target.frenzyScale);
   if(id==="bleed"&&target?.bloodFeast)return Math.floor(cap*1.5);
   if(id==="charge") return cap+(target?.chargeForm==="primer"?10:target?.chargeForm==="discharge"?-5:0);
   if(id==="burn") return cap+(target?.signatureMarks?.blue?10:target?.signatureMarks?.white?5:0);
@@ -3908,7 +3912,7 @@ function acceptRequest(q){
   return true;
 }
 const DISTORT_COL = "#d0506a", ABNO_COL = "#ff2a40";
-function reqBorderCol(q){ if(q.relic) return null;
+function reqBorderCol(q){ if(q.outskirts==="survey")return "#f2ead4"; if(q.relic) return null;
   if(q.distFoe || q.distorted || /뒤틀림/.test(q.kind||"")) return DISTORT_COL;
   if(q.kind==="환상체" || q.abno || q.abnoFoe || q.risk==="죄종" || /죄종/.test(q.kind||"")) return ABNO_COL;
   return THREAT_COL[threatOf(q)] || null; }
@@ -5576,8 +5580,8 @@ function requestNarrative(q, story){
   }
   return out;
 }
-function requestNarrativeHtml(q){ return requestNarrative(q, personalNomStory(q)).map(t=>`<p>${esc(t)}</p>`).join(""); }
-function genRequests(){ const before = new Set(S.requests.map(q=>q.id)); genRequestsInner(); examRequestTick(); personalNomTick();
+function requestNarrativeHtml(q){ return (q.outskirts ? [...q.story,q.text] : requestNarrative(q, personalNomStory(q))).map(t=>`<p>${esc(t)}</p>`).join(""); }
+function genRequests(){ const before = new Set(S.requests.map(q=>q.id)); genRequestsInner(); if(Outskirts.post(S))addLog("외곽 마을에서 미발견 유적의 안내를 제안했다."); examRequestTick(); personalNomTick();
   if(S.day <= EARLY_DL_DAYS){ const nF = Math.max(1, S.fixers.filter(f=>f.hp > 0).length), fresh = S.requests.filter(q=>!before.has(q.id) && q.deadline!=null);
     const load = {}; S.requests.forEach(q=>{ if(before.has(q.id) && q.deadline!=null) load[q.deadline] = (load[q.deadline]||0) + 1; });
     fresh.forEach(q=>{ let d = Math.max(2, q.deadline); while(d < EARLY_DL_MAX && (load[d]||0) >= nF) d++; q.deadline = d; load[d] = (load[d]||0) + 1; }); } }
@@ -5617,6 +5621,7 @@ function genRequestsInner(){
   if(S.gossip && S.gossip >= S.day && n > 1) n--;   // 현장 사건 '소문'을 내버려 두면 그다음 날 의뢰가 하나 줄어든다
   if(n <= 0) return;
   for(let i=0;i<n;i++){
+    if(Math.random()<.025){S.requests.push(Outskirts.villageRequest());continue;}
     const T = REQ_MIX[S.officeGrade];
     if(!T){ const r = Math.random(); const g = clamp(S.officeGrade + (r<0.5?0:r<0.8?1:2), S.officeGrade, 9); S.requests.push(maybeRuinsRequest(makeRequest(g))); continue; }
     // 사무소 등급별 재해 등급 비중 → 그 재해 등급의 의뢰 등급 가운데 사무소 등급에 가장 가까운 쪽
@@ -7160,6 +7165,11 @@ function weaponClashBonus(w){
   return weaponTierBonus(weaponClashTier(w));
 }
 const RELIC_BASIC_ATTACKS = {
+  "relic-mjolnir":[["망치면 두드리기",7,1,5],["번개 메질",7,2,5],["쇠머리 내리꽂기",8,2,6]],
+  "relic-dainsleif":[["핏금 긋기",7,1,5],["피 홈 베기",7,2,5],["마검 거두기",8,2,6]],
+  "relic-magicbullet":[["견착 사격",7,1,5],["가늠쇠 조준",7,2,5],["금관 조준 사격",9,1,11]],
+  "relic-laevateinn":[["불씨 털기",7,1,5],["달군 날",7,2,5],["불길 가르기",8,2,6]],
+  "relic-gungnir":[["창끝 견제",7,1,5],["쇠띠 찌르기",7,2,5],["곧장 꿰뚫기",9,1,11]],
   "relic-astrape":[["섬광 찌르기",6,1,6],["갈래벼락",7,3,3],["벼락 꿰기",7,2,7]],
   "relic-claiomh":[["여명",7,1,4],["빛살 가르기",7,2,5],["한낮 베기",8,1,12]],
   "relic-gyeongui":[["칼등으로 흘리기",8,1,2],["바른 날",8,2,4],["결단",10,1,10]],
@@ -7364,7 +7374,7 @@ function mgCombat(ctx){
     const AXN = [];if(foe.shieldMax)AXN.push(`<b>적 보호막 ${foe.shieldMax}</b> · 방어 기술로 일부 재생`); const isBlessed = p => p.f.ab && p.f.ab.bless && S.day <= p.f.ab.bless.until;
     if(S.bullets && S.bullets.length){ const b = S.bullets.shift();
       const k7 = b.n ? ((b.n - 1) % 7) + 1 : (b.evil ? 7 : 1);
-      if(k7 === 7){ const t = pick(party); t.hp = 0; AXN.push(`<b style="color:#ff8a7a">어디선가 마탄이 날아왔다. 일곱 번째 탄환이 ${esc(jo(t.name,"을"))} 골랐다</b>`); }
+      if(k7 === 7){ const t = pick(party); t.hp = 0; Outskirts.preserve(t,AXN); AXN.push(`<b style="color:#ff8a7a">어디선가 마탄이 날아왔다. 일곱 번째 탄환이 ${esc(jo(t.name,"을"))} 골랐다</b>`); }
       else { const d = 3 + 3*k7; foe.hp = Math.max(1, foe.hp - d); AXN.push(`<span style="color:#e8d27a">${k7}번째 마탄이 ${esc(jo(foe.name,"을"))} 꿰뚫었다(고정 피해 ${d})</span>`); } }
     if(AB && AB.fuse){ foe.fuseMark = pick(party); AXN.push(`<span style="color:#ffb35a">${esc(jo(foe.name,"이"))} ${esc(foe.fuseMark.name)}에게 성냥불 표식을 붙였다 — ${AB.fuse}턴이 끝나기 전에 쓰러뜨려야 한다</span>`); }
     party.forEach(p=>{ if(relicFx(p.f,"tyr")) AXN.push(`<span style="color:#d8d8e8">티르의 오른손 — 여섯 가닥 은실이 ${esc(jo(p.name,"와"))} ${esc(foe.name)}의 몸에 감겼다. ${esc(jo(p.name,"이"))} 나서는 동안 둘의 강함이 같아진다</span>`);
@@ -7396,6 +7406,10 @@ function mgCombat(ctx){
     if(AB && AB.fx==="nails") AXN.push(`<span style="color:#ff8a7a">턴마다 손가락이 하나씩 접힌다 — 다섯이 다 접히면 주먹이 내리친다</span>`);
     if(AB && AB.fx==="erl"){ const ch = party.slice().sort((x,y)=>total(x.f)-total(y.f))[0]; foe.erlChild = ch; AXN.push(`<span style="color:#b9c4d8">마왕이 ${esc(jo(ch.name,"을"))} 아이로 삼아 부른다 — 3턴 종료부터 의지로 납치를 막을 수 있다</span>`); }   // E.G.O. 특수 공격이 새기는 상태(화상·출혈·파열)
     const SPN = id => { const x = EGO_SPECIAL.weapon.concat(EGO_SPECIAL.armor).find(e=>e.id===id); return x ? x.n : id; };
+    if(party.some(p=>Outskirts.equipped(p.f,"gjallarhorn"))){
+      for(const p of party){p.shield=Math.min(30,(p.shield||0)+8);p.sp=clamp(p.sp+5,-45,45);}
+      AXN.push("갈라르호른 — 일행 보호막 +8 · 전투 정신력 +5");
+    }
     const support = ()=> party.filter((p,i)=>i!==act && p.hp>0);
     let swapped = false, cover = null;
     function teamAction(button){
@@ -7451,7 +7465,7 @@ function mgCombat(ctx){
         if(d>=p.hp&&relicFx(p.f,"scarab")&&p.f.scarabDay!==S.day){p.f.scarabDay=S.day;p.hp=Math.max(p.hp,Math.round(p.max*.74));d=0;}
         if(d>0&&p.hp<=20&&accFx(p.f,"bandage")){p.f.gear.acc=null;d=0;}
         d=battleHealthDamage(p,d);
-        p.fought=true;p.hp=Math.max(0,p.hp-d);p.shownHp=p.hp;
+        p.fought=true;p.hp=Math.max(0,p.hp-d);Outskirts.preserve(p,lines);p.shownHp=p.hp;
         lines.push(`<b style="color:#ff9a8a">동료 견제</b> — ${esc(p.name)}: 피해 ${d}${p.hp<=0?" · 쓰러짐":""}`);
       }return lines;
     }
@@ -7560,7 +7574,7 @@ function mgCombat(ctx){
       }
       return neutralClashRates.get(key);
     }
-    const foeSk = () => Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
+    const foeSk = () => Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp:foe.currentTurn===turn?0: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
     // 정신력 → 코인 앞면 확률: 0 이하는 50+정신력%, +15에서 65%, 그 위로는 완만하게 올라 +45에서 90%
     const spHead = sp => sp < 0 ? 50 + Math.max(-45,sp)*0.5 : sp <= 15 ? 50 + sp*0.8 : 62 + (Math.min(sp,45)-15)*23/30;
     const headP = (sp,extra=0) => clamp(spHead(sp)+extra,5,95)/100;
@@ -7782,12 +7796,15 @@ function mgCombat(ctx){
     function renderFoeForecast(me){
       const current=foeSk(), response=abResponseLine(me);
       const next=foe.nextBossSkill || foe.nextPlan?.skill || foe.q?.[0];
+      const foresight=next&&party.some(p=>p.hp>0&&Outskirts.equipped(p.f,"odinseye"));
       const warns=dangerousFoeSkill(next), upcomingHazard=abnormalityHazard(turn+1) || BOSS?.hazard(turn+1);
       const currentHazard=abnormalityHazard(turn) || BOSS?.hazard(turn);
       const far=DF && dangerousFoeSkill(foe.q?.[1]) && party.some(p=>p.hp>0 && p.f.distEye) ? foe.q[1].n : "";
       forecast.dataset.danger=String(Boolean(dangerousFoeSkill(foeSkill) || warns || foe.sign || upcomingHazard || currentHazard || far));
       forecast.innerHTML=`<div><span>이번 수</span> <b>${esc(foeSkill.n)}</b> · ${foeSkill.def&&!aleph?"방어":`${foeSkill.def?"방어 · ":""}위력 ${current.base}~${current.base+current.coins*current.cp} · 코인 ${current.coins}개${DF?` · 고정 피해 +${DF.fixedHit}`:""}`}</div>
         ${warns || upcomingHazard?`<div><span>다음 수 · 위험</span> <b>${[warns?next.n:"",upcomingHazard].filter(Boolean).map(esc).join(" · ")}</b></div>`:""}
+        ${foresight&&!warns?`<small>예지안 · 다음 수 ${esc(next.n)}</small>`:""}
+        ${foe.currentTurn===turn?`<small>전류 · 상대 코인 위력 0</small>`:""}
         ${far?`<small>두 턴 뒤 위험 · ${esc(far)}</small>`:""}
         ${currentHazard?`<small>이번 턴 · ${esc(currentHazard)}</small>`:""}
         ${dangerousFoeSkill(foeSkill) && abPressure?`<small>강공 피해를 입으면 체력과 정신력이 함께 깎인다.</small>`:""}
@@ -7829,7 +7846,8 @@ function mgCombat(ctx){
       const ammoGun = ammoMagazine(wGear(me.f));
       const hasBullet = !ammoGun || ammoGun.mag>0;
       const listedRound=ammoGun?(AMMO_BY[ammoGun.ammoType]||AMMO_TYPES[0]):null;
-      const ammunition=ammoGun?`<br><span style="color:#f2d27a">탄창 ${ammoGun.mag}/${ammoCap(ammoGun)} · ${esc(listedRound.name)} · 공격력 ${ammoAttack(ammoGun,listedRound)}</span>`:"";
+      const magicBullet=wGear(me.f)?.id==="relic-magicbullet";
+      const ammunition=magicBullet?`<br><span style="color:#f2d27a">마탄 · 다음 ${(me.f.magicBulletRound||0)%7+1}/7발 · 자동 장전${me.f.magicBulletRound===6?" · 일곱 번째 탄은 사용자에게 돌아온다":""}</span>`:ammoGun?`<br><span style="color:#f2d27a">탄창 ${ammoGun.mag}/${ammoCap(ammoGun)} · ${esc(listedRound.name)} · 공격력 ${ammoAttack(ammoGun,listedRound)}</span>`:"";
       const attackStat=ammoGun?ammoAttack(ammoGun,listedRound):weaponAttack(wGear(me.f));
       const attackLabel=`${wGear(me.f)?.bloodMimic?"혈류 모방 무기":ammoGun?"탄환":"무기"} 공격력 ${attackStat}`;
       const previewFirst=!(foeSkill.def&&!AB&&!DF), tsk=tk?mySkill(tk.sk,previewFirst||!!tk.T.signature,!!tk.T.signature):null;
@@ -7874,7 +7892,7 @@ function mgCombat(ctx){
       }
       { const sb = shinBtn(me); if(sb) m.ctrl.querySelector("[data-combat-defense]").insertAdjacentHTML("beforeend",sb); }
       { const ob = BOSS && BOSS.offerBtn(); if(ob){ const mv = m.ctrl.querySelector(".pk-moves"); if(mv) mv.insertAdjacentHTML("beforeend", ob); } } if(BOSS) bossFx.hud(BOSS.hud(), BOSS.B);
-      m.ctrl.insertAdjacentHTML("beforeend", `<div style="flex:1 1 100%;display:flex;gap:5px;flex-wrap:wrap"><span class="muted">투지 ${me.resolve}/100 · 추가 행동(턴당 1회)</span>${resolveMoves.map(([id,n,cost])=>`<button data-resolve="${id}" ${canResolveAction(me,id,cost)?"":"disabled"}>${n}${id==="steady"?" · 정신력 -8 이하에서 전투당 한 번":` (${cost})`}</button>`).join("")}</div>${ammoGun?`<div style="flex:1 1 100%">${ammunition}${AMMO_TYPES.filter(a=>ammoStock(ammoGun,a.id)>0).map(a=>`<button data-sk="3" data-ammo-type="${a.id}">재장전 · ${a.name} (${ammoStock(ammoGun,a.id)}발)</button>`).join("")}</div>`:""}`);
+      m.ctrl.insertAdjacentHTML("beforeend", `<div style="flex:1 1 100%;display:flex;gap:5px;flex-wrap:wrap"><span class="muted">투지 ${me.resolve}/100 · 추가 행동(턴당 1회)</span>${resolveMoves.map(([id,n,cost])=>`<button data-resolve="${id}" ${canResolveAction(me,id,cost)?"":"disabled"}>${n}${id==="steady"?" · 정신력 -8 이하에서 전투당 한 번":` (${cost})`}</button>`).join("")}</div>${ammoGun||magicBullet?`<div style="flex:1 1 100%">${ammunition}${AMMO_TYPES.filter(a=>ammoGun&&ammoStock(ammoGun,a.id)>0).map(a=>`<button data-sk="3" data-ammo-type="${a.id}">재장전 · ${a.name} (${ammoStock(ammoGun,a.id)}발)</button>`).join("")}</div>`:""}`);
     }
     const wait = ms => new Promise(r=>setTimeout(r, ms));
     async function resolveClash(si,option){
@@ -7897,6 +7915,14 @@ function mgCombat(ctx){
       if(T?.hana || T?.signature || T?.relic) me.sp=clamp(me.sp-techCost(T),-45,45);
       if(firedRound) gun.mag--;
       if(reloading) loadAmmo(gun,option);
+      const relicWeapon=chosen?.bloodUltimate?null:wGear(me.f);
+      const magicRound=relicWeapon?.id==="relic-magicbullet"&&!reloading&&(isBasic(si)||(si===2&&!tk.sk.def))?Outskirts.shot(me.f):0;
+      if(magicRound===7){
+        phase="anim";m.ctrl.innerHTML="";me.fought=true;me.hp=1;me.shownHp=1;me.magicRecoil=true;
+        tick="마탄 — 일곱 번째 탄환이 돌아왔다. 사용자의 체력이 1이 되었다.";
+        m.info.innerHTML=`<div class="pk-text">${tick}</div>`;
+        return next();
+      }
       const bloodStrike=T?.bloodUltimate?rollBloodWeapon(me.f.grade,me.f,T.kind):null;
       if(!reloading && si!==1 && !tk?.sk.def)bloodWeaponUse(me.f,bloodStrike||wGear(me.f));
       me.bloodStrike=bloodStrike?weaponSpecOf(bloodStrike):null;
@@ -7943,10 +7969,13 @@ function mgCombat(ctx){
         tNote.push("반격 기회 — 합 기본 위력 보정 · 음수 정신력 불이익 완화");
         me.clashLosses = 0;
       }
+      if(offensiveClash&&Outskirts.equipped(me.f,"odinseye")&&!me.odinsEyeUsed){
+        me.odinsEyeUsed=true;sk.base+=2;rNote.push("예지안 · 첫 공격 합 기본 위력 +2");
+      }
       const ignoreResolve=(comeback || !!me.resolveIgnore)&&!sk.def&&!guarding;
       const R = flash ? {ex:[],win:"me",left:sk.coins,count:0,a:sk} : guarding ? {ex:[], win:"foe", left:fk.coins, count:0, a:sk, chg:me.charge||null, fired:false}
         : foeGuarding ? {ex:[], win:"me", left:sk.coins, count:0, a:sk, chg:me.charge||null, fired:false}
-        : simClash(sk, (ignoreResolve?Math.max(0,mySp(me)):mySp(me)) + (T && T.id==="afterimage" ? 15 : T && (T.id==="vault" || T.id==="r_astrape") ? 10 : 0) + (slpNow ? 15 : 0), fk, 0, null, tecClashBonus());
+        : simClash(sk, (ignoreResolve?Math.max(0,mySp(me)):mySp(me)) + (T && T.id==="afterimage" ? 15 : T && (T.id==="vault" || T.id==="r_astrape") ? 10 : 0) + (slpNow ? 15 : 0), fk, 0, null, tecClashBonus()+(relicWeapon?.id==="relic-gungnir"?8:0));
       if(!guarding && !sk.def){me.resolveBoost=0;me.resolveIgnore=false;}
       if(!guarding && me.wsp==="ye") me.ye = Math.min(10, me.ye + 2);
 
@@ -8069,8 +8098,9 @@ function mgCombat(ctx){
 
         { const pc = passiveCut(me); if(pc && dmg > 0){ const d0 = dmg; dmg = Math.max(1, dmg - pc); rNote.push(`${FOE_PASSIVE[foe.passive].n} — 피해 ${d0}→${dmg}`); } }
         if(BOSS) dmg = BOSS.taken(dmg, {me, T, fk}, bNote);
-        const feastReady=foe.bloodFeastReady;
-        if(dmg>0||flash){const blocked=!flash&&AB&&AB.immune&&!canPierceAbno(me);if(!blocked){const factor=fk.def&&!wSk.def&&!(T&&["mordhau","crush","r_claiomh"].includes(T.id))?.5:1;const clear=Boolean(me.signatureMarks?.clear);
+        const feastReady=foe.bloodFeastReady, blocked=!flash&&AB&&AB.immune&&!canPierceAbno(me);
+        const relicHit=!wSk.def&&!blocked&&(dmg>0||flash);
+        if(dmg>0||flash){if(!blocked){const factor=fk.def&&!wSk.def&&!(T&&["mordhau","crush","r_claiomh"].includes(T.id))?.5:1;const clear=Boolean(me.signatureMarks?.clear);
           const spentPoise=!flash&&!sk.def&&(spendsKeyword||clear)&&keywordSpend(me,"poise");
           let heat=0;
           if(spentPoise){
@@ -8092,9 +8122,16 @@ function mgCombat(ctx){
           onWeaponKeyword(me,si,tNote);
           dmg+=hanaTriggerMarks(me,foe,factor,tNote);if(rareDest)hanaMark(T,rareDest,tNote);if(me.sp2!=="rupture"&&foe.rupture>0){dmg+=foe.rupture;tNote.push("파열 추가 피해 "+foe.rupture);foe.rupture--;}const ks=keywordSnapshot(foe), extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!wGear(me.f)?.ego){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
           if(!wSk.def && feastReady)dmg=bloodFeastDamage(foe,dmg,tNote);
+          if(relicHit&&dmg>0){
+            const frenzyBonus=Math.floor((me.bleed||0)/10)*2*(me.frenzyScale||0);
+            dmg+=frenzyBonus+magicRound*5;
+            if(frenzyBonus)rNote.push(`광혈 피해 +${frenzyBonus}`);
+            if(magicRound)rNote.push(`마탄 ${magicRound}번째 탄 · 피해 +${magicRound*5}`);
+          }
           dmg=keywordShield(foe,flash?Math.max(1,dmg):dmg,tNote);
         }
         if(flashDamage) dmg+=keywordShield(foe,flashDamage,tNote);
+        if(relicHit)dmg+=Outskirts.hit(relicWeapon,me,foe,turn,rNote);
         if(!wSk.def){
           const ownDamage=Math.min(foe.hp,Math.max(0,dmg-assist));
           if(ownDamage>0){me.peakAttackDamage=Math.max(me.peakAttackDamage||0,ownDamage);if(me.f.bloodkin){const extra=bfSupport(me.f,S.day);if(extra){dmg+=extra;tNote.push("피주머니의 지원 공격 +"+extra);}}}
@@ -8228,7 +8265,9 @@ function mgCombat(ctx){
         const level=p.mangLive, paid=p.payMangSpirit(mangEffects(level).upkeep);
         tick=[tick,`${esc(p.name)}: 망 ${level}겹 · 턴 종료 정신력 -${paid}${p.shinExhausted?" · 신과 망이 풀렸다":""}`].filter(Boolean).join(" · ");
       }
-      if(foe.hp<=0 && !revive()) return finishMenu();
+      const lifeLines=[];party.forEach(p=>Outskirts.preserve(p,lifeLines));
+      if(lifeLines.length)tick=[tick,...lifeLines].filter(Boolean).join(" · ");
+      if(foe.hp<=0){if(!revive())return finishMenu();party.forEach(p=>Outskirts.preserve(p,lifeLines));}
        const suppressLines=resolveSuppress(); if(suppressLines.length){tick=[tick,...suppressLines].filter(Boolean).join("<br>"); S2.log=suppressLines.concat(S2.log).slice(0,4);}
       if(party[act].hp<=0){
         const alive = party.findIndex(p=>p.hp>0);
@@ -8268,6 +8307,7 @@ function mgCombat(ctx){
         }
         child.hp=0;
         child.death="erl";
+        if(Outskirts.preserve(child,lines))return;
         lines.push(`<b style="color:#ff8a7a">마왕이 ${esc(jo(child.name,"을"))} 품에 안고 안개 속으로 데려갔다</b>`);
       }finally{m.quit.disabled=false;}
     }
@@ -8277,15 +8317,16 @@ function mgCombat(ctx){
       // 턴이 끝날 때: 화상이 타오르고, 재생이 상처를 메우고, 보호막이 다시 선다
       const tk = tick ? [tick] : [];
       if(ruinsSign)PreviewRuinsCombat.turnEnd(AB.id,q.previewRuins,foe,party,party[act],turn,tk); // preview-ruins-hook
+      Outskirts.endTurn(foe,party,turn,tk);
       const heldFoe=signatureMarkTurnEnd(foe,tk);
       keywordBurn(foe,tk); party.forEach(p=>keywordBurn(p,tk,battleHealthDamage));
       { const sm = foeSignMiss(); if(sm) tk.push(sm); } if(BOSS) tk.push(...BOSS.turnEnd());
       party.forEach(p=>{ if(p.hp<=0) return; if(p.sp2==="regen" && p.hp < p.max){ p.hp = Math.min(p.max, p.hp + 6-(q.previewRuins?.spores?.[p.f.id]?3:0)/* preview-ruins-hook */); tk.push(`재생 — ${esc(p.name)}의 상처가 아문다`); } p.shield = Math.floor(Math.min(30,p.shield||0)/2); });
       foe.shield=Math.floor(Math.min(30,foe.shield||0)/2);
       if(AB && AB.aoe && turn % AB.aoe === 0 && foe.hp > 0){ const hung = [];
-        party.forEach(p=>{ if(p.hp<=0) return; let d = Math.max(4, Math.round(26*(1-redHP(p.f)))); if(isBlessed(p)) d = Math.round(d*0.5); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); if(p.hp<=0){ p.death = "hanged"; hung.push(p.name); } });
+        party.forEach(p=>{ if(p.hp<=0) return; let d = Math.max(4, Math.round(26*(1-redHP(p.f)))); if(isBlessed(p)) d = Math.round(d*0.5); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); if(p.hp<=0){ p.death = "hanged"; if(!Outskirts.preserve(p,tk))hung.push(p.name); } });
         tk.push(`<b style="color:#e8d27a">심판 — 저울이 기울었다. 모두가 깊은 상처를 입었다</b>${hung.length ? ` · <b style="color:#ff8a7a">${hung.map(esc).join(", ")}: 교수대에 매달렸다</b>` : ""}`); }
-      if(foe.lampMark && turn >= 3 && foe.hp > 0 && foe.lampMark.hp > 0){ foe.lampMark.hp = 0; foe.lampMark.death = "beheaded"; tk.push(`<b style="color:#ff8a7a">등불에 홀린 ${esc(jo(foe.lampMark.name,"이"))} 어둠 속 큰 새의 입으로 걸어 들어갔다</b>`); foe.lampMark = null; }
+      if(foe.lampMark && turn >= 3 && foe.hp > 0 && foe.lampMark.hp > 0){ foe.lampMark.hp = 0; foe.lampMark.death = "beheaded"; if(!Outskirts.preserve(foe.lampMark,tk))tk.push(`<b style="color:#ff8a7a">등불에 홀린 ${esc(jo(foe.lampMark.name,"이"))} 어둠 속 큰 새의 입으로 걸어 들어갔다</b>`); foe.lampMark = null; }
       party.forEach(p=>{ if(p.ember && p.hp > 0) p.ember++; });
       if(AB && AB.fx==="knives") party.forEach(p=>{ if(p.hp<=0) return; const k2 = (p.f.life && p.f.life.kill) || 0, d = Math.min(12, 2 + k2); p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,d))); });
       if(AB && AB.fx==="knives") tk.push("발밑의 칼날이 모두를 베었다");
@@ -8306,19 +8347,21 @@ function mgCombat(ctx){
       if(AB && AB.fuse && turn >= AB.fuse && foe.hp > 0){
         party.forEach(p=>{ if(p===foe.fuseMark && p.hp > 0) p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,80))); });
         tick = tk.concat([`<b style="color:#ff8a7a">성냥불이 터졌다. 소녀가 ${esc(jo(foe.fuseMark.name,"을"))} 끌어안고 폭발했다</b>`]).join(" · "); m.info.innerHTML = `<div class="pk-text">${tick}</div>`; return finish("fuse"); }
+      party.forEach(p=>Outskirts.preserve(p,tk));
       keywordDecay(foe,heldFoe);party.forEach(p=>keywordDecay(p,p.enemyKeywordTurn===turn?foe.keywordId:null));hanaMarkDecay(foe);party.forEach(hanaMarkDecay);tick = tk.join(" · ");
       if(foe.hp<=0){ if(revive()){ tick = [tick, foe.reviveNote].filter(Boolean).join(" · "); foe.reviveNote = null; } else return finishMenu(); }
       if(party.every(p=>p.hp<=0)) return finish("lost");
       if(party[act].hp<=0) act = party.findIndex(p=>p.hp>0);
       turn++; { const fs = foeShinStep(); if(fs) tick = [tick, fs].filter(Boolean).join(" · "); } { const sg = foeSignSpawn(); if(sg) tick = [tick, sg].filter(Boolean).join("<br>"); } pickFoeSkill(); skillMenu(); }
     const battleResults = () => party.map(p=>({
-      f:p.f, hp:Math.floor(100*p.hp/p.max), sp:p.sp, spStart:p.spStart,
+      f:p.f, hp:p.hp>0&&Outskirts.equipped(p.f,"ikutama")?Math.max(1,Math.floor(100*p.hp/p.max)):Math.floor(100*p.hp/p.max), sp:p.sp, spStart:p.spStart,
       frontline:!!p.frontline, fought:p.fought, usedEquippedWeapon:!!p.fought&&p.usedEquippedWeapon, weaponKind:p.wt, shinUsed:!!p.shinUsed, mangPeak:p.mangPeak||0,
       death:p.death||null, wound:p.hp<=0?3:woundOf(p.hp,p.max)
-      , peakAttackDamage:p.peakAttackDamage||0 // bloodfiend-preview
+      , peakAttackDamage:p.peakAttackDamage||0, magicRecoil:!!p.magicRecoil, combatHp:p.hp, combatMax:p.max // bloodfiend-preview
     }));
     function finish(why){
       if(done) return; done = true;
+      const saved=[];party.forEach(p=>Outskirts.preserve(p,saved));
       const rest = party.reduce((s,p)=>s+p.hp,0)/party.reduce((s,p)=>s+p.max,0), prog = 1 - foe.hp/foe.max;
       let win = false, score, text;
       if(outcome===goal){ win = true; score = 0.6 + 0.4*rest; text = why==="egg" ? "시간이 다한 새가 알로 돌아갔다 — 제압 성공" : AB && AB.kill ? "죄종을 사살했다 — 의뢰 성공" : AB ? "알로 되돌렸다 — 제압 성공" : goal==="사살" ? "목표를 사살했다 — 의뢰 성공" : "목표를 제압했다 — 의뢰 성공"; }
@@ -8327,6 +8370,7 @@ function mgCombat(ctx){
       else if(why==="lost"){ score = 0.15*prog; text = "모두 쓰러졌다 — 의뢰 실패"; }
       else if(why==="fuse"){ score = 0.1; text = "성냥불이 터졌다. 소녀는 재가 되어 흩어졌다. 의뢰 실패"; }
       else { score = 0.4*prog; text = "목표를 이루지 못했다 — 의뢰 실패"; }
+      if(saved.length)text+=" · "+saved.join(" · ");
       if(win && score < CLEAN_WIN && !AB) text += " · 상처가 깊지만 의뢰 성공은 확정됐다";
       const res = {win, score: clamp(score,0,1), outcome, battle: battleResults(), bloodOwner:q.__bloodOwner, bloodLost:why==="lost"&&!outcome};
       if(q.bloodfiend)Object.assign(res,{bloodDefeat:why==="lost"&&!outcome&&foe.hp>0&&party.every(p=>p.hp<=0),bloodProgress:prog,bloodTurns:turn}); // bloodfiend-preview
@@ -10325,7 +10369,7 @@ function abnoMeetFx(a, team, G){
   return out.join("<br>");
 }
 // 인식에서 삭제: 죽음과 달리 기록도, 동료의 기억도 남지 않는다
-function eraseFixer(f){ if(S){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1; }
+function eraseFixer(f){ if(Outskirts.life(f))return false; if(S){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1; }
   if(f.isLeader){ gameOver("인식에서 삭제", "사무소에 대표가 있었던가? 아무도 기억하지 못했다. 사무소는 그날로 주인 없는 빈 방이 되었다."); return; }
   S.fixers = S.fixers.filter(x=>x!==f);
   S.log = S.log.filter(l=>!String(l.t).includes(f.name));
@@ -10413,6 +10457,7 @@ function abnoApply(q, team, R, lines){
 }
 // 현장에서 잃은 사람 처리(죽음·실종). 대표면 끝
 async function abnoLose(f, kind, why){
+  if(S.fixers.includes(f)&&Outskirts.life(f)){save();return false;}
   if(kind==="사망"&&f.ab?.bless&&S.day<=f.ab.bless.until)knightDespair(f);
   if(S){ S.st = S.st || {}; S.st.lost = (S.st.lost||0) + 1; }
   if(!S.fixers.includes(f)) return;
@@ -10912,6 +10957,7 @@ async function dispatch(qid, fids, modeArg){
   }
   if(q.boss && q.boss!=="forgotten" && team.length < 2){ toast("보스 의뢰는 2명 이상 출동해야 한다"); return; }
   if(!q.accepted){ toast('계약을 수락한 뒤 출동할 수 있습니다.'); return; }
+  if(q.outskirts==="survey")return Outskirts.survey(S,q,team);
   let mental = isMental(q);
   const marching = team.filter(f=>!canGo(f) && canMarch(f));
   if(marching.length){ const nm = mental ? "정신력" : "체력";
@@ -10941,7 +10987,7 @@ async function dispatch(qid, fids, modeArg){
       const abnormality=abnoOf(q);
       if(abnormality&&!abnormality.kill)noteAbnoDispatch(dispatchBefore.map(x=>x.f),S.day);
     }
-    if(abnoR && abnoR.erased && abnoR.erased.length){ for(const id of abnoR.erased){ const f = S.fixers.find(x=>x.id===id); if(!f) continue; eraseFixer(f); if(!S || S.over) return; const i = team.indexOf(f); if(i>=0) team.splice(i,1); }
+    if(abnoR && abnoR.erased && abnoR.erased.length){ for(const id of abnoR.erased){ const f = S.fixers.find(x=>x.id===id); if(!f) continue; if(eraseFixer(f)===false)continue; if(!S || S.over) return; const i = team.indexOf(f); if(i>=0) team.splice(i,1); }
       if(!team.length && !(abnoR.dead && abnoR.dead.length)){ S.requests = S.requests.filter(x=>x.id!==qid); stageLog(`[${q.kind} 의뢰 실패]`, q.client, false); save(); render(); return; } }
     if(abnoR && !team.length){ const L = []; const lost = abnoApply(q, team, Object.assign({}, abnoR, {battle: combat && combat.battle}), L); S.requests = S.requests.filter(x=>x.id!==qid);
       stageLog(`[${q.kind} 의뢰 실패]`, q.client, false); await modal(`${q.kind} 결과`, `<div class="muted">${esc(q.client)} — ${esc(q.text)}</div><p>${L.join("<br>")}<br>아무도 돌아오지 못했다.</p>`, [{t:"확인",primary:true}]);
@@ -11017,6 +11063,7 @@ async function dispatch(qid, fids, modeArg){
     const bl = f.ab && f.ab.bless && S.day <= f.ab.bless.until; if(bl){ dH = Math.floor(dH/2); dM = Math.floor(dM/2); }
     if(!realBattle && !march && shinOn(f)){ dH=Math.max(0,dH-SHIN_CUT); dM=Math.max(0,dM-SHIN_CUT); }
     if(dH > 0 && f.hp <= f.hpMax*0.2 && accFx(f,"bandage")){ dH = 0; f.gear.acc = null; lines.push(`<span style="color:#9fe8b0">${esc(f.name)}: 간이 보존 붕대가 상처를 붙잡았다 — 체력이 깎이지 않았다(붕대는 삭아 없어졌다)</span>`); }
+    if(b?.magicRecoil)dH=Math.max(dH,f.hp-(b.combatHp===1?1:Math.ceil(f.hpMax*b.combatHp/b.combatMax)));
     f.hp = clamp(f.hp-dH, 0, f.hpMax); f.mp = clamp(f.mp-dM, (b?.shinUsed || shinOn(f)) ? Math.min(SHIN_SP_MIN,f.mp) : 0, f.mpMax); f._w = w;
     if(w>=3)f.lastCriticalWoundDay=S.day;
     lines.push(`${esc(f.name)}: ${march ? `<b style="color:#e8b07a">강행군</b> — ` : ""}${W_NAME[w]} — ${mental?"정신력":"체력"} -${pct}%(${main})${spPct?` · 정신력 -${spPct}%`:""} → 체력 -${dH}, 정신력 -${dM}${bl ? " (기사의 축복 — 절반)" : ""}${b && (realBattle ? b.frontline : b.fought) ? " (직접 싸움)" : combat ? " (거듦)" : ""}`);
@@ -11028,7 +11075,8 @@ async function dispatch(qid, fids, modeArg){
   const bloodOfferFixer = !success && mode==="play" && q.bloodfiend && S && !S.over ? await bloodDefeatOffer(q,combat,team) : null;
   if(!bloodOfferFixer&&q.bloodfiend&&combat?.bloodDefeat&&Math.random()<.05){
     const victim=team.find(f=>!f.bloodkin&&S.fixers.includes(f)&&combat.battle?.some(x=>x.f===f&&x.hp===0&&!x.death&&x.frontline));
-    if(victim){bfMark("becameBag");await vnPlay("돌아오지 못한 사람",[["",victim.name+"은 쓰러진 채 대답하지 않았다."],["","다시 일어났을 때에는 동료를 알아보지 못했다."]],null,null);
+    if(victim&&Outskirts.life(victim)){lines.push(esc(victim.name)+" · 생옥이 피주머니화를 막았다.");}
+    else if(victim){bfMark("becameBag");await vnPlay("돌아오지 못한 사람",[["",victim.name+"은 쓰러진 채 대답하지 않았다."],["","다시 일어났을 때에는 동료를 알아보지 못했다."]],null,null);
     if(victim.isLeader){await gameOver("피주머니","대표가 피주머니로 변했다. 그날 이후 사무소의 문은 열리지 않았다.");return;}
     const former=makeRequest(Math.max(1,victim.grade),{kind:"일반",attrs:["str"],goal:"사살",noAnomaly:true,noRelic:true});
     Object.assign(former,{bloodHuntType:"bag",bloodFormer:true,foe:victim.name+" (피주머니)",client:"인근 주민",text:"사람을 습격하는 전직 해결사의 처치를 부탁합니다.",story:["예전에 사무소에서 일하던 사람입니다.","상대는 사무소에서 보았던 무기를 쥐고 있었다."],storyAuth:true});
@@ -11108,8 +11156,14 @@ async function dispatch(qid, fids, modeArg){
   addLog(`[${q.kind}] ${names}: [${requestTitle(q)}] → ${success?"성공":"실패"}${success?" (+"+won(pay)+")":""}${mode==="play"?" · 직접 수행":hasGame?" · 자동":""}`);
   await modal(`${q.kind} 결과`, `<div class="muted">${esc(q.client)} — ${esc(q.text)}</div><p>${lines.join("<br>")}</p>`, [{t:"확인",primary:true}]);
   if(q.boss==="forgotten"&&!success&&forgottenFailures()>=3){await forgottenCutScene();await endingClose(FORGOTTEN_END,"세 번째 의뢰가 끝났다. 하나 협회에서 더는 의뢰서를 보내지 않았다. 누구도 그 사무소의 이름을 기억하지 못했다.","#9a9086",null,true);return;}
-  for(const x of abLost){ await abnoLose(x.f, x.kind, x.why); if(!S || S.over) return; const i = team.indexOf(x.f); if(i>=0) team.splice(i,1); }
+  for(const x of abLost){ if(await abnoLose(x.f, x.kind, x.why)===false)continue; if(!S || S.over) return; const i = team.indexOf(x.f); if(i>=0) team.splice(i,1); }
   if(success && q.relic && S && !S.over) await relicTry(team.filter(f=>S.fixers.includes(f)));
+  if(success&&q.outskirts==="village"&&team.length&&team.every(f=>S.fixers.includes(f)&&f.hp>0&&f.mp>0)){
+    const route=Outskirts.state(S);route.village++;
+    addLog(`외곽 마을 의뢰 성공 · 누적 ${route.village}회`);
+    if(Outskirts.post(S)){addLog("미발견 유적 탐사 의뢰가 게시되었다.");render();}
+    save();
+  }
   team.forEach(f=>{ const L = f.life = f.life || {}, inc = k => L[k] = (L[k]||0) + 1;
     if(success){ if(q.kind==="호위") inc("escort"); else if(q.kind==="수색") inc("search"); else if(q.kind==="환상체") inc("abno"); else if(q.kind==="뒤틀림 토벌") inc("hunt");
       else if(q.attrs[0]==="agi") inc("chase"); else if(q.attrs[0]==="tec") inc("search"); }
@@ -11139,6 +11193,7 @@ async function dispatch(qid, fids, modeArg){
 async function checkCollapse(f){
   if(f.ab && f.ab.bless && S.day <= f.ab.bless.until && (f.hp<=0 || f.mp<=0)) knightDespair(f);
   if(f.hp<=0){
+    if(Outskirts.life(f))return;
     if(f.isLeader){ return gameOver("대표 사망", `${jo(esc(f.name),"이")} 숨을 거두었다. 사무소는 그날로 문을 닫았다.`); }
     removeFixer(f, "사망", "체력 소진으로 사망");
     playFx("사망", "사망", f.name, false);
@@ -11157,6 +11212,7 @@ async function checkCollapse(f){
     if(og) addLog(`${f.name}: 지니고 있던 ${og.from}의 기프트가 무너지는 마음을 붙잡아 끌어당긴다`);
     const r = Math.random()*100;
     if(r<cut[0]){
+      if(Outskirts.life(f))return;
       if(f.isLeader) return gameOver("대표 사망", `${esc(f.name)}의 정신이 끝내 버티지 못했다.`);
       removeFixer(f,"사망","정신력 소진으로 사망");
       await modal("사망", `${esc(f.name)}의 정신이 무너졌고, 다시 눈을 뜨지 않았다.`, [{t:"확인"}]);
@@ -12769,7 +12825,7 @@ async function endDayInner(reason){
   if(ended%7===0 && S.debt>0) { await scarVisit(); if(!S||S.over) return; }
   if(ended%7===0){ await weekly(); if(!S||S.over) return; }
   await scarJobCheck(); if(!S||S.over) return;
-  const bloodNotes=await bloodDay(); if(!S || S.over) return;
+  const bloodNotes=await bloodDay(Outskirts.life); if(!S || S.over) return;
   if(bloodNotes.length)await modal("일일 의료비 정산",bloodNotes.map(esc).join("<br>"),[{t:"확인",primary:true}]);
   S.day++;
   for(const f of S.fixers)if(expireAbnoDebuffs(f,S.day))addLog(f.name+" · 환상체가 남긴 이상이 사라졌다.");
@@ -14231,6 +14287,7 @@ function promptBox(title, label, def, allowRandom){
    얻은 유물은 그 사람에게 귀속된다 — 바로 장착되고, 다른 장비로 바꾸거나 전당포에 맡길 수 없다. 어느 공방도 만들지 않은 물건이라 내구도가 닳지 않는다. */
 const RELIC_REQ_P = 0.02, RELIC_FIT_MIN = 20;
 const RELICS = [
+  ...Outskirts.relics,
   {id:"astrape", slot:"weapon", name:"아스트라페", origin:"번개가 흐르는 단창", kind:"spear", look:{v:0, len:0.85, metal:"#e4e7ea", glow:"#9fd8ff"}, power:27, bonusAdd:{agi:3}, hpRed:0.05, d:"자루를 쥐면 손바닥 아래로 희미한 번개가 흐른다. 던진 적이 없는데도, 늘 손으로 돌아와 있다."},
   {id:"claiomh", slot:"weapon", name:"클라우 솔리스", origin:"빛의 양손검", kind:"long", look:{v:0, len:1.1, metal:"#f4f4ff", glow:"#fff2b0"}, power:29, bonusAdd:{str:2, wil:2}, d:"칼집에서 뽑으면 어두운 골목이 한낮처럼 밝아진다."},
   {id:"gyeongui", slot:"weapon", name:"경의검", origin:"남명 조식의 패검", kind:"blade", look:{v:4, len:1.0, metal:"#5f6670", glow:null}, power:26, bonusAdd:{wil:4, tec:2}, mpRed:0.12, d:"칼등에 두 글귀가 새겨져 있다 — 안으로 밝히는 것은 경(敬)이요, 밖으로 결단하는 것은 의(義)라. 칼보다 글귀가 먼저 사람을 벤다."},
@@ -14247,6 +14304,7 @@ const RELICS = [
 const sealScale = (v, seal) => { if(!seal || !v) return v; const k = seal===2 ? 0.5 : 0.75, r = v*k; return seal===2 ? Math.ceil(r - 1e-9) : Math.floor(r + 1e-9); };
 const sealPct = (p, seal) => p ? sealScale(Math.round(p*100), seal)/100 : p;
 function relicItem(R, f, seal){
+  if(R.seals!=null)seal=Math.min(R.seals,seal||0);
   const it = {id:"relic-"+R.id, tier:3, slot:R.slot, maker:"유물", name:R.name, relic:true, bound:f.id, boundName:f.name, origin:R.origin, desc:R.d, unbreakable:true};
   if(R.slot==="weapon"){ Object.assign(it, {wtype:R.kind, look:Object.assign({kind:R.kind}, R.look), attack:sealScale(RELIC_WEAPON_ATTACK,seal||0), power:R.power, bonus:profBonus(R.kind, R.power)});
     Object.entries(R.bonusAdd||{}).forEach(([k,v])=>{ it.bonus[k] = (it.bonus[k]||0) + v; }); }
@@ -14256,7 +14314,7 @@ function relicItem(R, f, seal){
   seal = seal==null ? 0 : seal; it.seal = seal;
   if(seal){ if(it.power) it.power = sealScale(it.power, seal); if(it.bonus) Object.keys(it.bonus).forEach(k=>{ it.bonus[k] = R.bonusSeal ? R.bonusSeal[seal] : sealScale(it.bonus[k], seal); });
     if(it.hpRed) it.hpRed = sealPct(it.hpRed, seal); if(it.mpRed) it.mpRed = sealPct(it.mpRed, seal); }
-  const tid = "r_" + R.id; it.special = TECHS[tid] ? `${TECHS[tid].n} — ${TECHS[tid].d}` : RELIC_PASSIVE[R.id] || "";
+  const tid = "r_" + R.id; it.special = TECHS[tid] ? `${TECHS[tid].n} — ${TECHS[tid].d}` : R.effect || RELIC_PASSIVE[R.id] || "";
   return it; }
 const relicLocked = (f, slot) => !!(f && f.gear[slot] && f.gear[slot].relic);
 function relicFit(f){ const fate = rnd(-30, 40), str = clamp(Math.round(total(f)/6), 0, 30), gr = (9 - (f.grade==null ? 9 : f.grade))*2;
@@ -14273,26 +14331,26 @@ function combatTier(q, AB, DF){
   if(AB){ const A = abnoOf(q); if(A && A.kill) return {hits:5, k:0.9}; const R = ABNO_HITS[q.risk || (A && A.risk)] || ABNO_HITS.TETH; return {hits:R[0], k:R[1]}; }
   if(DF){ const L = DF.lvl||0; return {hits:4 + L, k:1}; }
   const b = clamp(9 - (q.grade==null ? 9 : q.grade), 0, 9); return {hits:1 + b + (q.goal==="사살" ? 1 : 0), k:HIT_K[b]}; }
-async function relicTry(team){
-  if(!team.length) return;
+async function relicTry(team,{outskirts=false}={}){
+  if(!team.length) return false;
   const owned = new Set(S.fixers.flatMap(f=>Object.values(f.gear).filter(g=>g && g.relic).map(g=>g.id)));
   for(const g of S.inventory||[]){ if(g.relic) owned.add(g.id); }
-  const pool = RELICS.filter(R=>!owned.has("relic-"+R.id) && team.some(f=>!egoOccupies(f,R.slot))); if(!pool.length) return;
-  const R = pick(pool), cands = team.filter(f=>!egoOccupies(f,R.slot)).map(m=>({f:m, fit:relicFit(m)})).sort((a,b)=>b.fit.v - a.fit.v), f = cands[0].f, fit = cands[0].fit, ok = fit.v > RELIC_FIT_MIN;
-  fit.tier = relicTier(fit.v);   // 무기 · 방어구 · 장신구 모두 적성 단계로 봉인 상태가 정해진다
-  const X = {mode: pick(RELIC_FIND), cands}; fit.mode = X.mode;
+  const eligible=(f,R)=>!egoOccupies(f,R.slot)&&(!R.outskirts||!relicLocked(f,R.slot));
+  const pool = RELICS.filter(R=>Boolean(R.outskirts)===outskirts && !owned.has("relic-"+R.id) && team.some(f=>eligible(f,R)));
+  if(!pool.length)return false;
+  const R=pick(pool), cands=team.filter(f=>eligible(f,R)).map(m=>({f:m,fit:relicFit(m)})).sort((a,b)=>b.fit.v-a.fit.v);
+  const {f,fit}=cands[0], ok=fit.v>(R.minFit??RELIC_FIT_MIN);
+  fit.tier = ok ? Math.min(R.seals??2,relicTier(fit.v)) : -1;   // 무기 · 방어구 · 장신구 모두 적성 단계로 봉인 상태가 정해진다
+  const X = {mode: R.outskirts?"outskirts":pick(RELIC_FIND), cands}; fit.mode = X.mode;
   await relicScene(R, f, fit, ok, X);
-  if(!S || S.over) return;
+  if(!S || S.over) return true;
   if(!ok){   // 주인을 고르지 않고 사라진다
     addLog(`유물 「${R.name}」${jo(R.name,"이").slice(R.name.length)} ${jo(f.name,"을")} 주인으로 고르지 않고 사라졌다 (적합도 ${fit.v})`);
-    S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name} — 적합도 ${fit.v}, 주인을 고르지 않고 사라졌다`}); ac("relicMiss"); save(); render(); return; }
-  if(!ok){ const v = Math.max(1, Math.round(f.hpMax*RELIC_BACKLASH)); f.hp = Math.max(1, f.hp - v);
-    addLog(`유물 「${R.name}」${jo(R.name,"이").slice(R.name.length)} ${jo(f.name,"을")} 거부했다 — 적성이 없는 손을 태웠다 (적합도 ${fit.v}, 체력 -${v})`);
-    S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name} — 적합도 ${fit.v}, 거부당했다`}); ac("relicMiss"); save(); render(); return; }
-  if(egoOccupies(f,R.slot)) return;
+    S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name} — 적합도 ${fit.v}, 주인을 고르지 않고 사라졌다`}); ac("relicMiss"); save(); render(); return true; }
+  if(!eligible(f,R)) return true;
   const it = relicItem(R, f, fit.tier);
   if(!relicLocked(f,R.slot))storeEquipment(S,f,R.slot);
-  f.gear[R.slot] = it; it.sealFree = fit.tier===0;
+  f.gear[R.slot] = it; it.sealFree = fit.tier===0 && R.seals!==0;
   S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name}(${R.origin}) — ${RELIC_FIND_NOTE[X.mode]}, 적합도 ${fit.v}, 귀속 · ${SEAL_NAME[it.seal]}`}); addLog(`유물 획득 — ${f.name}: ${R.name}`); ac("relic"); if(TECHS["r_"+R.id])acSet("relicTechDiscovered",R.id);
   try{ rememberCityRumor("fixer", `${S.officeName}의 ${jo(f.name,"이")} 유적에서 올라온 진짜 유물을 손에 넣었다는 말이 돈다.`); }catch(_){}
   save(); render();
@@ -14305,7 +14363,9 @@ async function relicTry(team){
        {v:"share", t:"유적에서 다친 짐꾼들 치료비를 사무소가 댄다", al:{정의:1}}]);
     if(v==="report"){ changeOfficeTrust(2, `유물 소지 신고 · ${R.name}`); addLog(`하나 협회에 유물 「${R.name}」 소지 신고를 올렸다.`); }
     else if(v==="share"){ const c = Math.min(S.money, 20000); S.money -= c; addLog(`유적에서 다친 짐꾼들 치료비로 ${won(c)}을 보냈다.`); }
-    save(); render(); } }
+    save(); render(); }
+  return true;
+}
 /* 유물 연출 — 원작의 유물: 도시 아래 '유적'에서 나오는, 드물고 손에 넣기 어려운 물건. 별과 얽혀 있다고 하며(별에서 벼려졌다는 것도 있다),
    아무나 쥘 수 없고 적성을 요구한다. 적성 없이 쥐면 다치기도 한다. 귀할수록 강하고 까다롭다. 가짜도 많이 돈다.
    ① 하강 — 도시 아래, 유적으로 ② 출현 — 성운 속에서 별빛이 모여 물건이 떠오른다 ③ 적성 — 유물이 손을 시험한다(공명 파동 · 적합도)
@@ -14331,7 +14391,7 @@ const RELIC_FIND_CAP = {
   chance:["의뢰를 마치고, 무너진 갱도를 빠져나오던 길.", "다친 손끝에 — 잔해 틈에 박혀 있던 무언가가 걸렸다."],
   guard:["유적 안쪽, 무언가가 오래 지키고 있던 자리.", "그것이 쓰러지고 나서야, 그 뒤에 놓인 받침대가 보였다."],
   rumor:["의뢰 중에 흘려들은 이야기 하나 — 저 아래에, 아직 아무도 손대지 않은 물건이 있다.", "소문이 가리킨 자리에, 그것은 정말로 있었다."]};
-const RELIC_FIND_NOTE = {chance:"갱도 잔해 틈에서 우연히", guard:"지키던 것이 쓰러진 자리의 받침대 위에서", rumor:"흘려들은 소문을 따라간 자리에서"};
+const RELIC_FIND_NOTE = {outskirts:"외곽 마을이 안내한 미발견 유적에서",chance:"갱도 잔해 틈에서 우연히", guard:"지키던 것이 쓰러진 자리의 받침대 위에서", rumor:"흘려들은 소문을 따라간 자리에서"};
 const RELIC_TIERS = [[20, "떠남"], [40, "두 겹 봉인"], [60, "한 겹 봉인"], [999, "원본"]];
 const relicTier = v => v <= 20 ? -1 : v <= 40 ? 2 : v <= 60 ? 1 : 0;      // -1 떠남 · 2 두 겹 · 1 한 겹 · 0 원본
 const SEAL_NAME = ["원본", "한 겹 봉인", "두 겹 봉인"];   // 적성이 없는 손으로 쥐면 다친다 — 체력 -10%
@@ -14493,7 +14553,7 @@ function relicOverlay(el, R, fit, ok, X){
   const rows = X.cands.map((c,i)=>({c, bar: el.querySelector(`.rl-bar[data-i="${i}"] i`), em: el.querySelector(`.rl-fit em[data-i="${i}"]`), nm: el.querySelector(`.rf-n[data-i="${i}"]`)}));
   const T = {rise:2.4, fit:4.8, res:7.6, card:9.2}, t0 = performance.now(), cl = x=>Math.max(0, Math.min(1, x)), ease = x=>x*x*(3-2*x), mode = X.mode;
   const isW = R.slot==="weapon", tier = isW && ok ? fit.tier : 2, spec = isW ? {kind:R.kind, relic:R.id, add:[]} : null;
-  let jump = 0, spinOff = 0, drag = null, shards = [], dust = [], flashes = [], lastSeal = 2, lastT = 0;
+  let jump = 0, spinOff = 0, drag = null, shards = [], dust = [], flashes = [], lastSeal = R.seals??2, lastT = 0;
   // 발견 방식별 배경 재료
   const rnd = (a,b)=>a + Math.random()*(b-a);
   const DUST = Array.from({length:90}, ()=>({x:Math.random(), y:Math.random(), v:rnd(0.02,0.08), s:rnd(0.6,2.2), a:rnd(0.15,0.5)}));
@@ -14538,7 +14598,7 @@ function relicOverlay(el, R, fit, ok, X){
       const la = cl(tt/0.8)*(1 - cl((tt - 3.2)/1.0)); if(la > 0){ const ly = H*(0.15 + 0.25*cl(tt/3)), g = m.createRadialGradient(cx, ly, 0, cx, ly, 90); g.addColorStop(0, `rgba(255,210,140,${0.5*la})`); g.addColorStop(1, "rgba(0,0,0,0)"); m.fillStyle = g; m.fillRect(cx - 90, ly - 90, 180, 180); m.fillStyle = `rgba(255,236,190,${la})`; m.beginPath(); m.arc(cx, ly, 3, 0, 7); m.fill(); } }
     // ── 일행 적성 줄: 차례로 시험한다(한 명이면 그 한 명만)
     const n = rows.length, span = (T.res - T.fit - 0.3)/n;
-    rows.forEach((r,i)=>{ const k = cl((tt - T.fit - i*span*0.6)/Math.max(0.6, span*1.2)), v = r.c.fit.v*k, pass = v > RELIC_FIT_MIN;
+    rows.forEach((r,i)=>{ const k = cl((tt - T.fit - i*span*0.6)/Math.max(0.6, span*1.2)), v = r.c.fit.v*k, pass = v > (R.minFit??RELIC_FIT_MIN);
       if(r.em) r.em.textContent = Math.round(v); if(r.bar){ r.bar.style.width = Math.min(100, v) + "%"; r.bar.style.background = pass ? "#f2d27a" : "#a35a4a"; }
       if(r.nm) r.nm.style.color = tt > T.res && i===0 && ok ? "#f2d27a" : tt > T.res ? "#7d7566" : ""; });
     // ── 가운데 물건
@@ -14547,13 +14607,14 @@ function relicOverlay(el, R, fit, ok, X){
       const cw = c3.clientWidth, ch = c3.clientHeight; if(c3.width !== Math.round(cw*d)){ c3.width = Math.round(cw*d); c3.height = Math.round(ch*d); }
       const x = c3.getContext("2d"); x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,cw,ch);
       // 봉인 단계: 두 겹으로 떠올라, 결과에서 적성만큼 벗겨진다
-      let seal = 2; if(tt > T.res){ if(tier <= 1) seal = 1; if(tier === 0 && tt > T.res + 0.85) seal = 0; }
+      let seal = R.seals??2; if(tt > T.res){ if(tier <= 1) seal = Math.min(1,seal); if(tier === 0 && tt > T.res + 0.85) seal = 0; }
       if(seal !== lastSeal){ const big = seal === 0; burst(big ? 46 : 34, big ? "#c9d2dc" : "#2a2e36", big ? 520 : 380, big); flashes.push({t:tt, big}); lastSeal = seal; }
       const away = !ok && tt > T.res ? cl((tt - T.res)/1.6) : 0;
       if(away > 0 && dust.length < 140) for(let i=0;i<4;i++) dust.push({x:rnd(-160,160)*(1-away*0.3), y:rnd(-40,40), vy:rnd(18,60), a:1, s:rnd(1,2.6)});
       const rise = cl((tt - T.rise - 0.8)/1.2), bob = Math.sin(tt*1.3)*4, jit = tt > T.fit && tt < T.res && ok===false ? (Math.random()-0.5)*1.6 : 0;
       x.save(); x.globalAlpha = rise*(1 - away); x.translate(cw/2 + jit, ch/2 + bob + (1-rise)*40 + away*70); x.rotate(-0.38);
-      RTW.item(x, Object.assign({seal}, spec), 0, 0, cw*0.98, ch*0.62, {spin: 0.4 + tt*0.45 + spinOff, t: tt, tight: true, line: 1.2, act: 0});
+      if(R.outskirts){ x.rotate(.38);x.translate(-cw/2,-ch/2);relicArt(x,R,cw,ch,tt,0); }
+      else RTW.item(x, Object.assign({seal}, spec), 0, 0, cw*0.98, ch*0.62, {spin: 0.4 + tt*0.45 + spinOff, t: tt, tight: true, line: 1.2, act: 0});
       x.restore(); x.globalAlpha = 1;
       // 봉인이 깨질 때: 번쩍임 + 조각
       flashes = flashes.filter(f=>tt - f.t < 0.9); flashes.forEach(f=>{ const k = (tt - f.t)/0.9, r = 30 + k*(f.big ? 300 : 200), g = x.createRadialGradient(cw/2, ch/2, 0, cw/2, ch/2, r);
@@ -14579,7 +14640,7 @@ function relicSceneGL(el, R, f, fit, ok){
   const cl = (x)=>Math.max(0, Math.min(1, x)), ease = x => x*x*(3-2*x);
   const loop = () => { if(!el.isConnected){ G.dispose(); return; }
     const now = performance.now(); let tt = (now-t0)/1000; if(skipAt!=null) tt = Math.max(tt, 10 + (now-skipAt)/1000);
-    const fv = fit.v*cl((tt-4.8)/2.4), pass = fv > RELIC_FIT_MIN ? 1 : 0, aft = tt - T.res;
+    const fv = fit.v*cl((tt-4.8)/2.4), pass = fv > (R.minFit??RELIC_FIT_MIN) ? 1 : 0, aft = tt - T.res;
     const st = {t: tt, ok: ok ? 1 : 0, pass,
       fall: cl((tt-0.1)/0.5) * (1 - cl((tt-2.2)/0.8)), neb: ease(cl((tt-2.2)/1.6)), conv: ease(cl((tt-2.4)/2.2)), mat: cl((tt-3.4)/1.8),
       ring: cl((tt-4.0)/0.8) * (ok ? 1 : 1 - cl((aft-0.8)/1.2)), align: ok ? ease(cl((tt-6.2)/1.4)) : 0, jit: !ok && tt > 5.6 ? 1 : 0,
@@ -14597,26 +14658,27 @@ function relicSceneGL(el, R, f, fit, ok){
 
 /* 유물 그림(무기 · 방어구 · 장신구) — 2D 연출과 셰이더 연출(텍스처)이 함께 쓴다 */
 function relicArt(ix, R, iw, ih, tt, away){ away = away || 0;
+    if(R.art){Outskirts.accessoryArt(ix,R,iw,ih);return;}
     if(R.slot==="weapon"){ ix.save(); ix.translate(iw/2, ih/2); ix.rotate(-0.6 + Math.sin(tt*0.8)*0.04 + away*0.6); try{ const L0 = (WEAPON_REACH[R.kind]||0.6)*(R.look.len||1), ru = R.id==="ruyi", u = iw*0.95/(L0*(ru ? 1.3 : 1)+0.2); ix.translate(-L0*u*(ru ? 0.13 : 0.5), 0); drawWeaponSpec(ix, Object.assign(defaultSpec(R.kind), R.look, {relic:R.id, add:[], style:null}), u, "#2a2c31"); }catch(_){ } ix.restore(); }
     // 방어구 · 장신구: 그림 없이 글로만 전한다
 }
 function relicScene(R, f, fit, ok, X){
   X = X || {mode: fit.mode || pick(RELIC_FIND), cands:[{f, fit}]}; if(!X.cands || !X.cands.length) X.cands = [{f, fit}];
-  const L = RELIC_LORE[R.id] || {}, SLOT = {weapon:"무기", armor:"방어구", acc:"장신구"}[R.slot], CAP = RELIC_FIND_CAP[X.mode] || RELIC_FIND_CAP.chance, many = X.cands.length > 1;
+  const L = RELIC_LORE[R.id] || {}, SLOT = {weapon:"무기", armor:"방어구", acc:"장신구"}[R.slot], CAP = R.outskirts?["마을을 지나 유적 아래로","먼지 사이에서 하나가 모습을 드러냈다."]:RELIC_FIND_CAP[X.mode] || RELIC_FIND_CAP.chance, many = X.cands.length > 1;
   const el = document.createElement("div"); el.className = "relic-fx" + (ok ? "" : " miss"); el.dataset.jolt = ok ? "res|#f2d27a|1,card|#7fd8c8" : "rej|#b83a2a|1";
   el.innerHTML = `<canvas class="rl-cv"></canvas>
 <canvas class="rl-mode"></canvas>
     <div class="rl-cap"><div class="c1">${esc(CAP[0])}</div><div class="c2">${esc(CAP[1])}</div><div class="c3">유물은 아무 손에나 쥐어지지 않는다.</div></div>
-    <div class="rl-obj">${R.slot==="weapon" ? `<canvas class="rl-3d"></canvas>` : `<div class="rl-lore">${relicSentences(R.d).map(t=>`<p>${esc(t)}</p>`).join("")}</div>`}</div>
+    <div class="rl-obj">${R.slot==="weapon" || R.art ? `<canvas class="rl-3d"></canvas>` : `<div class="rl-lore">${relicSentences(R.d).map(t=>`<p>${esc(t)}</p>`).join("")}</div>`}</div>
     <div class="rl-core"><div class="rl-ring r1"></div><div class="rl-ring r2"></div><div class="rl-ring r3"></div><canvas class="rl-item"></canvas></div>
     <div class="rl-head">遺 跡 出 土 · 유 물</div>
     <div class="rl-name relic-name">${esc(R.name)}</div><div class="rl-origin">${esc(R.origin)} · ${SLOT}</div>
-    <div class="rl-fit">${X.cands.map((c,i)=>`<span class="rf-n" data-i="${i}">${esc(c.f.name)} — 적성</span><div class="rl-bar" data-i="${i}" title="운명 ${c.fit.fate>=0?"+":""}${c.fit.fate} · 강함 +${c.fit.str} · 등급 +${c.fit.gr}"><i></i><b style="left:${RELIC_FIT_MIN}%"></b></div><em data-i="${i}">0</em>`).join("")}
-      <small>${many ? "유물이 일행을 차례로 시험한다 · 가장 잘 맞는 손을 고른다 · " : ""}20 이하는 떠난다 · 40 이하 두 겹 봉인 · 60 이하 한 겹 봉인 · 그 위는 원본</small></div>
+    <div class="rl-fit">${X.cands.map((c,i)=>`<span class="rf-n" data-i="${i}">${esc(c.f.name)} — 적성</span><div class="rl-bar" data-i="${i}" title="운명 ${c.fit.fate>=0?"+":""}${c.fit.fate} · 강함 +${c.fit.str} · 등급 +${c.fit.gr}"><i></i><b style="left:${R.minFit??RELIC_FIT_MIN}%"></b></div><em data-i="${i}">0</em>`).join("")}
+      <small>${many ? "유물이 일행을 차례로 시험한다 · 가장 잘 맞는 손을 고른다 · " : ""}${R.outskirts?`${R.minFit} 이하는 떠난다 · ${R.seals===1?"60 이하 한 겹 봉인 · 그 위는 원본":"봉인 없음"}`:"20 이하는 떠난다 · 40 이하 두 겹 봉인 · 60 이하 한 겹 봉인 · 그 위는 원본"}</small></div>
     <div class="rl-verdict">${ok ? `공 명 <small style="display:block;font-size:.45em;letter-spacing:.3em;margin-top:6px">${SEAL_NAME[fit.tier]}</small>` : "떠 남"}</div>
     ${ok ? `<div class="rl-card"><div class="rc-h">유물 감정서</div>
       <div class="rc-g"><span>이름</span><b class="relic-name">${esc(R.name)}</b><span>출토</span><b>유적 · ${esc(R.origin)}</b><span>발견</span><b>${esc(RELIC_FIND_NOTE[X.mode] || "")}</b><span>갈래</span><b>${SLOT}</b>
-      ${R.slot!=="weapon" ? `<span>내력</span><b style="font-weight:400;font-size:12px;line-height:1.6">${esc(R.d)}</b>` : ""}<span>성질</span><b>${esc(L.trait || R.d)}</b><span>적합도</span><b>${fit.v}</b><span>봉인</span><b>${SEAL_NAME[fit.tier]}${fit.tier===0 ? " · 원하면 다시 봉인해 쓸 수 있다" : " · 이 상태로만 쓸 수 있다"}</b><span>귀속</span><b>${esc(f.name)}</b></div>
+      ${R.slot!=="weapon" ? `<span>내력</span><b style="font-weight:400;font-size:12px;line-height:1.6">${esc(R.d)}</b>` : ""}<span>성질</span><b>${esc(L.trait || R.d)}</b><span>적합도</span><b>${fit.v}</b><span>봉인</span><b>${SEAL_NAME[fit.tier]}${R.seals===0 ? " · 봉인 없음" : fit.tier===0 ? " · 원하면 다시 봉인해 쓸 수 있다" : " · 이 상태로만 쓸 수 있다"}</b><span>귀속</span><b>${esc(f.name)}</b></div>
       <div class="rc-seal">歸屬</div></div>`
     : true ? `<div class="rl-card miss"><div class="rc-h">떠남</div><div class="rc-t">유물은 ${many ? "일행을" : esc(jo(f.name,"을"))} 한참 바라보다가, 아무도 고르지 않고 빛가루가 되어 유적의 어둠 속으로 가라앉았다.</div></div>`
     : `<div class="rl-card miss"><div class="rc-h">거부</div><div class="rc-t">유물은 ${esc(jo(f.name,"을"))} 한참 바라보다가, 손가락 사이로 빠져나갔다.<br>적성이 없는 손을 태우고서. <b style="color:#ff8a7a">(${esc(f.name)} 체력 -${Math.round(RELIC_BACKLASH*100)}%)</b></div></div>`}`;
@@ -14648,7 +14710,7 @@ function relicScene(R, f, fit, ok, X){
     if(tt > T.rise[0]) P.forEach(p=>{ const fly = !ok && tt > T.res ? clamp((tt-T.res)/1.2,0,1) : 0, rr = (R0*p.r*(1-k*0.9) + 34) * (1 + fly*3*p.z), a = p.a + tt*p.s*0.5;
       const x = cx + Math.cos(a)*rr, y = cy + Math.sin(a)*rr*0.72; c.fillStyle = !ok && tt > T.res ? `rgba(200,90,70,${(0.6*p.z)*(1-fly)})` : `rgba(255,232,170,${0.25+0.65*p.z})`; c.fillRect(x, y, 1.4+p.z*2, 1.4+p.z*2); });
     // ③ 적성: 유물에서 공명 파동이 퍼진다 — 적합도가 문턱을 넘으면 파동이 금빛으로 맞물린다
-    const fk = clamp((tt-T.fit[0])/2.4, 0, 1), fv = fit.v*fk, pass = fv > RELIC_FIT_MIN;
+    const fk = clamp((tt-T.fit[0])/2.4, 0, 1), fv = fit.v*fk, pass = fv > (R.minFit??RELIC_FIT_MIN);
     if(tt > T.fit[0] && tt < T.res + 2.5){ for(let w=0; w<4; w++){ const ph = ((tt*0.9 + w/4) % 1); const rr = 60 + ph*Math.min(W,H)*0.45;
         c.strokeStyle = tt > T.res && !ok ? `rgba(220,80,60,${0.5*(1-ph)})` : pass ? `rgba(242,210,122,${0.55*(1-ph)})` : `rgba(160,160,170,${0.35*(1-ph)})`;
         c.lineWidth = pass ? 2 : 1; c.beginPath(); c.ellipse(cx, cy, rr, rr*0.72, 0, 0, 7); c.stroke(); } }
@@ -18513,7 +18575,7 @@ async function ruinsAbnormality(foe,team,giftRequest=foe){
     if(a.id==="ruin-meltinglove")r.battle=(r.battle||[]).filter(b=>!state.blocked.includes(b.f.id));
     if(a.id==="ruin-queenbee")for(const b of r.battle||[]){
       if(!b.death||!team.includes(b.f))continue;
-      await abnoLose(b.f,"사망","일벌 제압 도중 돌아오지 못했다");
+      if(await abnoLose(b.f,"사망","일벌 제압 도중 돌아오지 못했다")===false){b.death=null;continue;}
       if(!S||S.over)return {win:false,battle:[],worked:true};
       team.splice(team.indexOf(b.f),1);
     }
@@ -18583,7 +18645,7 @@ async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
     const level=WORK_LEVEL.find(l=>WORK_PCT[l]<=base)||"나쁨";
     if(choice.danger){
       if(!await confirmAbnoDanger(`${esc(f.name)} — ${esc(choice.danger)}`))continue;
-      await abnoLose(f,"사망","환상체가 남긴 위험 상태를 지닌 채 다른 환상체를 관리했다");
+      if(await abnoLose(f,"사망","환상체가 남긴 위험 상태를 지닌 채 다른 환상체를 관리했다")===false)return {win:false,battle:[],worked:true};
       if(!S||S.over)return {win:false,battle:[],worked:true};
       team.splice(team.indexOf(f),1);
       continue;
@@ -18622,7 +18684,7 @@ async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
       const odds=rescuerOrSelf?clamp(ruinsWorkBase(a,stat)+20*(power(rescuerOrSelf,[stat])/Math.max(1,foe.req)-1),15,95):0;
       if(rescue&&Math.random()*100<odds)await alertBox("구조 성공",esc(victim.name)+"이(가) 돌아왔다.");
       else{
-        await abnoLose(victim,"실종",a.n+"의 격리 구역에서 돌아오지 못했다");
+        if(await abnoLose(victim,"실종",a.n+"의 격리 구역에서 돌아오지 못했다")===false)return {win:false,battle:[],worked:true};
         if(!S||S.over)return {win:false,battle:[],worked:true};
         team.splice(team.indexOf(victim),1);
         return {win:false,battle:[],worked:true};
@@ -18633,7 +18695,7 @@ async function manageRuinsAbnormality(foe,team,giftRequest,a,work){
     const missing=G.missing||[];
     for(const member of team.slice()){
       if(member.hp>0&&!missing.includes(member.id))continue;
-      await abnoLose(member,missing.includes(member.id)?"실종":"사망",a.n+"의 격리 구역에서 돌아오지 못했다");
+      if(await abnoLose(member,missing.includes(member.id)?"실종":"사망",a.n+"의 격리 구역에서 돌아오지 못했다")===false){G.missing=(G.missing||[]).filter(id=>id!==member.id);continue;}
       if(!S||S.over)return {win:false,battle:[],worked:true};
       team.splice(team.indexOf(member),1);
     }
@@ -18655,7 +18717,7 @@ async function settlePreviewRuinsCombat(a,team,state,won){
   if(won||!["ruin-badwolf","ruin-meltinglove"].includes(a.id))return;
   for(const f of team.slice()){
     if(!state.blocked.includes(f.id))continue;
-    await abnoLose(f,"실종",a.n+"의 격리 구역에서 돌아오지 못했다");
+    if(await abnoLose(f,"실종",a.n+"의 격리 구역에서 돌아오지 못했다")===false)continue;
     if(!S||S.over)return;
     team.splice(team.indexOf(f),1);
   }
@@ -19737,9 +19799,10 @@ function specialRequestTitle(q){
   return title;
 }
 function showSpecialRequestText(q){
-  return !!(q.officeExpansion || q.special || q.arc || q.officeStoryId!=null || q.prescript || q.hanaStar || q.starNom || q.trio || q.scarJob || q.promoExam || q.ruins || q.abno || q.kind==="환상체" || q.kind==="특색 심사" || q.distFoe || q.distorted || /^뒤틀림/.test(q.kind||"") || q.hazard || q.relic || q.loot || q.cat==="이상" || /^편지 속 사연:/.test(q.text||""));
+  return !!(q.outskirts || q.officeExpansion || q.special || q.arc || q.officeStoryId!=null || q.prescript || q.hanaStar || q.starNom || q.trio || q.scarJob || q.promoExam || q.ruins || q.abno || q.kind==="환상체" || q.kind==="특색 심사" || q.distFoe || q.distorted || /^뒤틀림/.test(q.kind||"") || q.hazard || q.relic || q.loot || q.cat==="이상" || /^편지 속 사연:/.test(q.text||""));
 }
 function requestTitle(q){
+  if(q.outskirtsTitle)return q.outskirtsTitle;
   const bloodType=bloodEncounterType(q);
   if(bloodType)return ({bag:"격리된 습격자 처리",kin:"주민 습격 사건",stray:"연쇄 습격 사건",family:"주민 강제 징수 사건"})[bloodType];
   if(q.companionTitle) return q.companionTitle;
@@ -19802,7 +19865,7 @@ function render(){
     ${S.moved ? `<span class="stat">월세 ${RENT_DAYS}일마다 <b>${won(rentForecast().total)}</b>${S.rentArrears?` · 미납 ${won(S.rentArrears)}`:""}</span>`:""}`;
   // 모든 분류는 기존 의뢰 목록을 그대로 가리키므로 보수·마감·이야기는 변경되지 않는다.
   const tabs=["전체","일반","지명","위험·특수","사건·이야기"], filterIds=["all","normal","regular","risk","story"];
-  const reqCategory=q=>q.arc||q.prescript||q.hanaStar||q.officeExpansion?"story":q.ruins?"risk":q.nom||q.personalNom?"regular":q.relic||q.loot||q.hazard||q.kind==="환상체"||q.kind.includes("뒤틀림")?"risk":"normal";
+  const reqCategory=q=>q.outskirts==="survey"||q.arc||q.prescript||q.hanaStar||q.officeExpansion?"story":q.ruins?"risk":q.nom||q.personalNom?"regular":q.relic||q.loot||q.hazard||q.kind==="환상체"||q.kind.includes("뒤틀림")?"risk":"normal";
   const avail = S.fixers.filter(canSend);
   app.querySelector("#reqfilters").innerHTML = filterIds.map((k,i)=>`<button data-reqfilter="${k}" class="${reqFilter===k?"on":""}">${tabs[i]} <small>${S.requests.filter(q=>k==="all"||reqCategory(q)===k).length}</small></button>`).join("");
   app.querySelector("#reqsorts").innerHTML = `<span>정렬</span>${requestSortButtons()}`;
@@ -19810,14 +19873,14 @@ function render(){
   app.querySelector("#reqs").innerHTML = shownRequests.length ? shownRequests.slice().sort(compareRequests).map(q=>{
     const opts = (q.kind==="특색 심사" ? avail.filter(f=>f.id===q.target) : avail);
     teamSel[q.id] = (teamSel[q.id]||[]).filter(id=>opts.some(f=>f.id===id));
-    return `<div class="req${openQ===q.id ? " open" : ""} ${q.kind==="뒤틀림 토벌" || q.kind==="뒤틀림 처리"?"distort":q.special?"special":""}${q.relic ? " relic" : ""}${q.hanaStar ? " hana-star" : ""}${q.arc ? " arc" : ""}${q.boss ? " boss" : ""}" data-q="${q.id}"${(c=>c ? ` style="border-color:${c};--bc:${c}"` : "")(reqBorderCol(q))}>
+    return `<div class="req${openQ===q.id ? " open" : ""} ${q.outskirts==="survey"?"outskirts-survey":q.kind==="뒤틀림 토벌" || q.kind==="뒤틀림 처리"?"distort":q.special?"special":""}${q.relic ? " relic" : ""}${q.hanaStar ? " hana-star" : ""}${q.arc ? " arc" : ""}${q.boss ? " boss" : ""}" data-q="${q.id}"${(c=>c ? ` style="border-color:${c};--bc:${c}"` : "")(reqBorderCol(q))}>
       <div class="head">${q.boss?`<span class="boss-stamp">보스</span>`:""}${q.personalNom?`<span class="badge" style="color:#e8d27a;border-color:currentColor">개인 지명 · ${esc(q.personalNom.name)}</span>`:""}${q.nom ? `<span class="badge" style="color:#e8d27a;border-color:currentColor" title="사무소 등급보다 한 단계 높은 일 · 보수 1.5배 · 해내면 심사 실적 두 배">지명 의뢰</span>` : ""}${q.trustBonus ? `<span class="badge" style="color:#9fe8b0;border-color:currentColor" title="사무소 신뢰도로 보수 +${q.trustBonus*10}%">신뢰 보수 +${q.trustBonus*10}%</span>` : ""}${q.accepted?`<span class="badge" style="color:#e8c98a;border-color:currentColor">계약 수락</span>`:""}${q.arc ? `<span class="badge" style="color:#e8c98a;border-color:currentColor">사건 · ${esc((ARCS.find(a=>a.id===q.arc.id)||{}).n||"")} · ${arcStageOf(q.arc.ch)}</span>` : ""}${q.relic ? `<span class="badge relic-name" style="border-color:#d8b45a">유물</span>` : ""}${q.hanaStar ? `<span class="badge" style="color:#e8c98a;border-color:currentColor">하나 협회 지정</span>` : ""}${q.ruins?`<span class="badge" style="color:#9fe8b0;border-color:currentColor">폐허 L사 지하 ${q.ruins.floor}층 · 갈림길 탐험</span>`:""}${q.prescript ? `<span class="badge" style="color:#f1efe9;border-color:currentColor">지령</span>` : ""}${q.cat==="이상" ? `<span class="badge" style="color:#ff8aa0;border-color:currentColor">이상 의뢰</span>` : ""}${q.assoc && ASSOCS[q.assoc] ? `<span class="badge" style="color:${ASSOCS[q.assoc].col};border-color:currentColor">${ASSOCS[q.assoc].n} 의뢰</span>` : ""}<span class="badge k" style="background:${KIND_COLOR[requestDisplayKind(q)]||"#999"}">${requestDisplayKind(q)}</span>${q.synd && SYN_BY[q.synd] ? `<span class="badge" style="color:${SYN_BY[q.synd].col};border-color:currentColor">${esc(SYN_BY[q.synd].n)}</span>` : ""}
         <span class="badge threat" style="color:${THREAT_COL[threatOf(q)]||"#ccc"};border-color:currentColor">${threatOf(q)}</span>${q.risk && q.kind!=="환상체" && !q.abno ? `<span class="badge">${q.risk}</span>`:""}
         <span class="badge">${q.attrs.map(a=>REQ_TYPE[a]).join("+")}</span>${q.hazard?`<span class="badge" style="color:var(--red);border-color:var(--red)">고위험</span>`:""}${q.goal?`<span class="badge" style="color:${q.goal==="사살"?"#ff8a7a":"#9fe8b0"};border-color:currentColor">${q.goal}</span>`:""}</div>
-      <div class="client">의뢰자: ${esc(q.client)}</div>
+      <div class="client">의뢰자: ${esc(q.client)}${q.outskirts==="village"?` · 마을 의뢰 실적 ${Math.min(3,Math.max(0,Outskirts.state(S).village-Outskirts.state(S).visits*3))}/3`:""}</div>
       <div class="txt req-title">[${esc(requestTitle(q))}]${q.personalNom?`<div style="color:#e8d27a;margin-top:5px">${esc(q.personalNom.line)}</div>`:""}</div>
       ${openQ!==q.id&&showSpecialRequestText(q)&&q.text?`<div class="req-special-description">${esc(q.text)}</div>`:""}
-      <div class="row"><span>재해 등급 <b style="color:${THREAT_COL[threatOf(q)]||"#ccc"}">${threatOf(q)}</b> <small class="muted">(${gName(q.grade)} 수준)</small></span><span>보수 <b>${won(q.reward)}</b>${q.personalNom?` <small>· 지명 ${won(personalNomPay(q,true))} / 미출동 ${won(personalNomPay(q,false))}</small>`:""}</span><span>요구 ${q.attrs.map(a=>ATTR_NAME[a]).join("·")} ${q.req}</span><span><b class="${q.deadline===1?"deadline-urgent":""}">${requestDeadlineText(q)}</b></span></div>
+      <div class="row"><span>재해 등급 <b style="color:${THREAT_COL[threatOf(q)]||"#ccc"}">${threatOf(q)}</b> <small class="muted">(${gName(q.grade)} 수준)</small></span>${q.outskirts==="survey"?`<span>단서 조사 · 유물 발견</span>`:`<span>보수 <b>${won(q.reward)}</b>${q.personalNom?` <small>· 지명 ${won(personalNomPay(q,true))} / 미출동 ${won(personalNomPay(q,false))}</small>`:""}</span><span>요구 ${q.attrs.map(a=>ATTR_NAME[a]).join("·")} ${q.req}</span>`}<span><b class="${q.deadline===1?"deadline-urgent":""}">${requestDeadlineText(q)}</b></span></div>
       ${q.loot?`<div class="loot">특수 전리품 소문: ${esc(lootName(q))}</div>`:""}
       ${openQ!==q.id ? `<div class="assign"><button class="primary" data-open="${q.id}">상세 보기${q.accepted?" · 수락됨":""}</button></div></div>` : reqPanel(q, opts)}`;
   }).join("") : `<p class="muted">${S.requests.length?"이 분류에 해당하는 의뢰가 없다.":"게시판이 비었다."}</p>`;
@@ -19894,9 +19957,9 @@ function reqPanel(q, opts){
       <div class="acc-story mini${q.relic ? " relic" : ""}${q.hanaStar ? " hana" : ""}">${requestNarrativeHtml(q)}</div>
       <div class="party">출동 인원 <b id="pc-${q.id}">0</b> / 최대 ${partyMax(q)}명 <span class="muted">· 권장 ${partyRec(q)}명</span></div>
       <div class="chips">${opts.length?opts.map(f=>`<button class="chip${canGo(f) ? "" : " march"}" data-chip="${f.id}" data-q="${q.id}" title="${canGo(f) ? "" : "오늘 이미 출동했다 · 강행군"}">${esc(f.name)} <small>${q.personalNom&&f.id===q.personalNom.id?"지명 · ":""}${canGo(f) ? gName(f.grade) : "강행군"}${f.tired ? " · 피로" : ""}</small></button>`).join(""):`<span class="muted" style="font-size:12px">${S.fixers.some(f=>f.body&&f.body.full&&(f.body.upkeepDue||0)>0) ? "전신 의체 정비비 미납 시 출동 불가 · 공방 → 의체에서 정비비를 납부하세요." : "보낼 수 있는 해결사가 없다"}</span>`}</div>
-      ${directOnly(q) ? `<div class="modes"><div class="muted" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px">직접 수행 전용 · ${games.map(a=>MG_NAME[a]).join(" → ")}</div></div>` : hasGame ? `<div class="modes"><button class="${md==="play"?"on":""}" data-mode="play" data-q="${q.id}"><b>직접 수행</b><small>${games.map(a=>MG_NAME[a]).join(" → ")} · 목표를 달성하면 확정 성공</small></button><button class="${md==="auto"?"on":""}" data-mode="auto" data-q="${q.id}"><b>자동 진행</b><small>성공률로 판정 · 보수 80% · 성공해도 출동 피로 피해</small></button></div>` : ""}
+      ${q.outskirts==="survey"?"":directOnly(q) ? `<div class="modes"><div class="muted" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px">직접 수행 전용 · ${games.map(a=>MG_NAME[a]).join(" → ")}</div></div>` : hasGame ? `<div class="modes"><button class="${md==="play"?"on":""}" data-mode="play" data-q="${q.id}"><b>직접 수행</b><small>${games.map(a=>MG_NAME[a]).join(" → ")} · 목표를 달성하면 확정 성공</small></button><button class="${md==="auto"?"on":""}" data-mode="auto" data-q="${q.id}"><b>자동 진행</b><small>성공률로 판정 · 보수 80% · 성공해도 출동 피로 피해</small></button></div>` : ""}
       <div class="est" id="est-${q.id}"></div>
-      <div class="assign">${q.kind!=="특색 심사"&&q.boss!=="forgotten" ? `<button data-refuse="${q.id}">${q.accepted?'계약 포기':'거절'}</button>` : ""}<button data-fold="${q.id}">접기</button>${q.accepted ? `<span style="font-size:12px;color:#9fe8b0;align-self:center">계약 수락됨</span>` : `<button class="primary" data-accept="${q.id}">계약 수락</button>`}<button class="primary" data-go="${q.id}" disabled>출동</button></div></div></div>`; }
+      <div class="assign">${q.kind!=="특색 심사"&&q.boss!=="forgotten" ? `<button data-refuse="${q.id}">${q.accepted?'계약 포기':'거절'}</button>` : ""}<button data-fold="${q.id}">접기</button>${q.accepted ? `<span style="font-size:12px;color:#9fe8b0;align-self:center">계약 수락됨</span>` : `<button class="primary" data-accept="${q.id}">계약 수락</button>`}<button class="primary" data-go="${q.id}" disabled>${q.outskirts==="survey"?"탐사 시작":"출동"}</button></div></div></div>`; }
 async function refuseReq(qid){ const q = S.requests.find(x=>x.id===qid); if(!q) return;if(q.boss==="forgotten"){toast("이 강제 의뢰는 거절할 수 없습니다.");return;}
   if(q.prescript && !await confirmBox("지령 거절", "지령을 거절하면 대가가 따른다. 정말 거절할까?")) return;
   if(q.accepted){ if(!await confirmBox('계약 포기', `이미 수락한 의뢰입니다. 포기하면 사무소 신뢰도가 6 감소합니다. ${esc(q.client)}의 계약을 포기하시겠습니까?`)) return;
@@ -19916,6 +19979,11 @@ function updateCard(qid){
   if(!est) return;
   const team = sel.map(id=>S.fixers.find(f=>f.id===id)).filter(Boolean);
   if(!team.length){ est.innerHTML=`<span class="muted">해결사를 골라 출동시킨다.</span>`; go.disabled=true; return; }
+  if(q.outskirts==="survey"){
+    est.textContent="단서 다섯 곳 조사 · 정답에 따라 유물 발견 확률 최대 5%";
+    go.disabled=!q.accepted||!forgottenAllowed(q);
+    return;
+  }
   const m = estimate(team,q);
   const only = directOnly(q), auto = !only && (modePref()==="auto" || !gamesFor(q).length);
   const spec=team.map(f=>{const p=specialty(f,q);return p.bonus?`${esc(f.name)}: ${p.name} ${p.bonus>0?"+":""}${p.bonus}%p`:"";}).filter(Boolean);
@@ -21287,6 +21355,28 @@ function drawWeaponSpec(c, s, u, dark, opt){
     const q = ((WEAPON_REACH[s.kind]||0.6) + 0.3)/(bb3[1] - bb3[0]), z0 = bb3[0]*q, z1 = bb3[1]*q, rd = bb3[2]*q;   // 그림 길이를 같은 종류의 무기와 맞춘다
     RTW.item(c, s, (z0 + z1)/2*u, 0, (z1 - z0)*u/0.92, Math.max(rd*2*u/0.92*1.6, 8), {t: opt && opt.t});
     edges.length = 0; edges.push([[z0*0.5, 0],[z1, 0]]); G = {x:t=>z0 + (z1-z0)*t, top:()=>-rd, bot:()=>rd}; gEnd = z0; }
+  else if(s.relic==="mjolnir"){
+    grip(.23,.074,"ito");
+    fs(dk);R(.01,-.038,.30,.076);
+    shape(()=>{M(.25,-.17);Lt(.49,-.17);Lt(.54,-.12);Lt(.54,.13);Lt(.49,.18);Lt(.25,.18);Lt(.20,.12);Lt(.20,-.12);},col);
+    fs(lt);R(.25,-.14,.024,.29);R(.47,-.14,.024,.29);
+    ln([[.30,-.11],[.39,-.035],[.33,.02],[.44,.10]],.014,s.glow||"#9adaff");
+  }
+  else if(s.relic==="dainsleif"){
+    grip(.20,.062,"ito");
+    fs("#6a3939");R(-.014,-.115,.043,.23);
+    shape(()=>{M(.03,-.064);Lt(.61,-.052);Lt(.76,0);Lt(.61,.051);Lt(.03,.061);},col);
+    ln([[.07,-.006],[.61,-.004],[.70,0]],.013,s.glow||"#cd5164");
+    ln([[.07,.057],[.61,.044],[.76,0]],.010,lt);
+  }
+  else if(s.relic==="magicbullet"){
+    fs("#8c1729");poly([[-.29,.037],[-.08,-.024],[.28,-.014],[.32,.016],[.02,.047],[-.27,.11]]);
+    fs("#bd8738");R(-.08,-.053,.29,.078);R(.17,-.048,.53,.029);
+    fs("#f8d071");R(.19,-.046,.49,.008);
+    fs("#7c1924");R(.17,-.020,.28,.039);
+    ln([[.017,.03],[.045,.09],[.14,.085],[.16,.029]],.013,"#d9aa55");
+    fs("#582029");R(-.315,.049,.04,.07);R(.65,-.055,.064,.05);
+  }
   else if(s.relic==="astrape"){ // 아스트라페: 제우스의 번개 — 청동 단창. 자루에 금실이 나선으로 감기고, 날 자체가 지그재그 번개 모양으로 벼려져 있다
     const sh = 0.3*L; fs("#6b4a2a"); R(-0.36, -0.011, sh+0.36, 0.022); ln([[-0.34,-0.004],[sh-0.02,-0.006]], 0.002, "#8a6444");
     c.strokeStyle = "#e0b85a"; c.lineWidth = lw(0.004); c.beginPath(); for(let i=0;i<=60;i++){ const x = -0.3 + i/60*(sh+0.24), y = Math.sin(i*0.9)*0.011; i ? Lt(x,y) : M(x,y); } c.stroke();
@@ -22565,7 +22655,7 @@ const RTW = (()=>{
   function kindKey(s){ if(!s) return "fist"; if(s.kind==="tool") return s.v===1 ? "saw" : "tool"; if(s.kind==="gun") return poseV(s)>0 ? "rifle" : "gun"; return IDX && IDX.styles[s.kind] ? s.kind : null; }
   function modelKey(s){
     if(!s || !IDX) return null;
-    if(s.relic) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
+    if(s.relic && IDX.relics?.[s.relic]) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
     if(s.id && IDX.basic.includes(s.id)) return s.id;
     const k = `${s.kind}_v${s.v||0}`, M = IDX.models[k];
     if(!M) return IDX.models[`${s.kind}_v0`] ? `${s.kind}_v0` : null;
@@ -24089,7 +24179,7 @@ function fxTestPanel(){
    <b>사무소 · 대표 · 의뢰 조정</b><div class="g"><select id="fxog">${[9,8,7,6,5,4,3,2,1].map(g=>`<option value="${g}">${g}급</option>`).join("")}</select><button data-adj="office">사무소 등급 적용</button>
      <select id="fxlg">${[9,8,7,6,5,4,3,2,1].map(g=>`<option value="${g}">${g}급</option>`).join("")}<option value="0">특색</option></select><button data-adj="leader">대표 등급 적용</button></div>
    <div class="g"><select id="fxrk"><option value="str">일반 · 물리</option><option value="agi">일반 · 속도</option><option value="tec">일반 · 정밀</option><option value="호위">호위</option><option value="수색">수색</option><option value="환상체">환상체</option><option value="trio">하나 협회 지명</option><option value="distort">이상 · 뒤틀림 처리</option><option value="assoc">협회 의뢰</option><option value="synd">뒷골목 조직(무작위)</option>${SYNDICATES.map(x=>`<option value="syn:${x.id}">조직 · ${x.n}</option>`).join("")}</select>
-     <select id="fxrg">${[9,8,7,6,5,4,3,2,1].map(g=>`<option value="${g}">${g}급</option>`).join("")}</select><select id="fxrn"><option>1</option><option selected>3</option><option>5</option></select><button data-adj="req">게시판에 올리기</button><button data-adj="clear">게시판 비우기</button><button data-adj="nom">지명 의뢰 올리기</button><button data-adj="lootreq">특수 전리품 의뢰 올리기</button><select id="fxacc">${LOOT_ACC.map(x=>`<option value="${x.id}">${x.name}</option>`).join("")}</select><button data-adj="giveacc">대표에게 장신구 주기</button><button data-adj="lowhp">대표 체력·정신력 위험으로</button><button data-adj="dk">대표 뒤틀림 처치 +1</button><button data-adj="deye">대표에게 뒤틀림을 보는 눈</button><button data-adj="dreq">뒤틀림 처리 의뢰 올리기</button><button data-adj="reg">사무소 신뢰도 올리기</button><button data-adj="regban">사무소 신뢰도 내리기</button><button data-adj="week">이번 주 심사 기록 채우기</button></div><div style="margin-top:6px"><b style="font-size:12px">엔딩</b> <button data-adj="money10m">돈 1000만 추가</button><button data-adj="arcnext">사건 다음 장 게시</button><select id="fxvn">${ARCS.map((A,i)=>A.ch.map((_,c)=>`<option value="${i}:${c}">${A.n} · ${A.tier} · ${arcStageOf(c)}</option>`).join("")).join("")}</select><button data-adj="vnarc">장면 시험</button><button data-adj="vnintro">발단 장면 시험</button><button data-adj="vnend">결말 장면 시험</button><select id="fxsp"><option value="prescript">지령</option><option value="hanaStar">하나 협회 지정</option><option value="trio">하나 협회 지명</option><option value="scarJob">흉터의 의뢰</option></select><button data-adj="vnsp">특수 장면 시험</button><select id="fxlean"><option>정의</option><option>현실</option><option>질서</option></select><button data-adj="vnlean">성향 결말 시험</button><select id="fxnl"><option value="fight">골목 교전</option><option value="visit">사무소 방문</option><option value="fallen">쓰러진 특색</option></select><button data-adj="vnnl">이름없는 특색 조우</button><button data-adj="hanastar">하나 협회 지정 도시의 별</button><button data-adj="relicreq">유물 의뢰 게시</button><button data-adj="relicok">유물 획득 연출</button><button data-adj="relicno">유물 실패 연출</button><button data-adj="astrape">유물 무기 봉인 단계 · 적성 시험</button><button data-adj="relicall">유물 생김새 모아 보기</button><button data-adj="shin80">대표 신 · 망 감기 준비</button><button data-adj="streak">사흘 연속 출동 → 피로</button><button data-adj="move5">5급 · 사무소 이전</button><button data-adj="rent">월세 정산(14일)</button><button data-adj="pawnfill">전당포 물건 채우기</button><button data-adj="trio">빚 청산(장부)</button><button data-adj="en-nest">둥지로</button><button data-adj="en-heir">물려준 열쇠</button><button data-adj="en-desk">빈 책상</button><button data-adj="en-scar">마지막 손님</button><button data-adj="en-color">소문이 된 색</button><button data-adj="en-ws">공방의 도면</button><button data-adj="en-idx">지령 게시</button><button data-adj="en-idx3">마지막 지령서</button><button data-adj="en-assoc">협회 관찰 편지</button><button data-adj="en-assoc2">관찰 완료 · 직속 제안</button></div>
+     <select id="fxrg">${[9,8,7,6,5,4,3,2,1].map(g=>`<option value="${g}">${g}급</option>`).join("")}</select><select id="fxrn"><option>1</option><option selected>3</option><option>5</option></select><button data-adj="req">게시판에 올리기</button><button data-adj="clear">게시판 비우기</button><button data-adj="nom">지명 의뢰 올리기</button><button data-adj="lootreq">특수 전리품 의뢰 올리기</button><select id="fxacc">${LOOT_ACC.map(x=>`<option value="${x.id}">${x.name}</option>`).join("")}</select><button data-adj="giveacc">대표에게 장신구 주기</button><button data-adj="lowhp">대표 체력·정신력 위험으로</button><button data-adj="dk">대표 뒤틀림 처치 +1</button><button data-adj="deye">대표에게 뒤틀림을 보는 눈</button><button data-adj="dreq">뒤틀림 처리 의뢰 올리기</button><button data-adj="reg">사무소 신뢰도 올리기</button><button data-adj="regban">사무소 신뢰도 내리기</button><button data-adj="week">이번 주 심사 기록 채우기</button></div><div style="margin-top:6px"><b style="font-size:12px">엔딩</b> <button data-adj="money10m">돈 1000만 추가</button><button data-adj="arcnext">사건 다음 장 게시</button><select id="fxvn">${ARCS.map((A,i)=>A.ch.map((_,c)=>`<option value="${i}:${c}">${A.n} · ${A.tier} · ${arcStageOf(c)}</option>`).join("")).join("")}</select><button data-adj="vnarc">장면 시험</button><button data-adj="vnintro">발단 장면 시험</button><button data-adj="vnend">결말 장면 시험</button><select id="fxsp"><option value="prescript">지령</option><option value="hanaStar">하나 협회 지정</option><option value="trio">하나 협회 지명</option><option value="scarJob">흉터의 의뢰</option></select><button data-adj="vnsp">특수 장면 시험</button><select id="fxlean"><option>정의</option><option>현실</option><option>질서</option></select><button data-adj="vnlean">성향 결말 시험</button><select id="fxnl"><option value="fight">골목 교전</option><option value="visit">사무소 방문</option><option value="fallen">쓰러진 특색</option></select><button data-adj="vnnl">이름없는 특색 조우</button><button data-adj="hanastar">하나 협회 지정 도시의 별</button><button data-adj="outskirts-village">외곽 마을 의뢰</button><button data-adj="outskirts-survey">외곽 유적 탐사</button><button data-adj="outskirts-relic">외곽 유물 시험</button><button data-adj="relicreq">유물 의뢰 게시</button><button data-adj="relicok">유물 획득 연출</button><button data-adj="relicno">유물 실패 연출</button><button data-adj="astrape">유물 무기 봉인 단계 · 적성 시험</button><button data-adj="relicall">유물 생김새 모아 보기</button><button data-adj="shin80">대표 신 · 망 감기 준비</button><button data-adj="streak">사흘 연속 출동 → 피로</button><button data-adj="move5">5급 · 사무소 이전</button><button data-adj="rent">월세 정산(14일)</button><button data-adj="pawnfill">전당포 물건 채우기</button><button data-adj="trio">빚 청산(장부)</button><button data-adj="en-nest">둥지로</button><button data-adj="en-heir">물려준 열쇠</button><button data-adj="en-desk">빈 책상</button><button data-adj="en-scar">마지막 손님</button><button data-adj="en-color">소문이 된 색</button><button data-adj="en-ws">공방의 도면</button><button data-adj="en-idx">지령 게시</button><button data-adj="en-idx3">마지막 지령서</button><button data-adj="en-assoc">협회 관찰 편지</button><button data-adj="en-assoc2">관찰 완료 · 직속 제안</button></div>
    <b>날씨</b><div class="g">${WEATHERS.map(([k,n])=>`<button data-wx="${k}|0">${n} 낮</button><button data-wx="${k}|1">${n} 밤</button>`).join("")}</div>
    <b>재해 등급 · 특색 심사</b><div class="g"><button data-cs="star">대표를 1급으로 · 도시의 별 3건</button><button data-cs="mail">하나 협회 편지 날아오기</button><button data-cs="pass">심사 — 통과 쪽으로</button><button data-cs="fail">심사 — 보류 쪽으로</button><button data-cs="retry">재심사 요청 가능으로</button><button data-cs="board">도시의 별 의뢰 올리기</button></div>
    <b>환상체 · 죄종</b><div class="g"><select id="fxab" style="max-width:100%">${["죄종","ZAYIN","TETH","HE","WAW","ALEPH"].map(r=>`<optgroup label="${r}">${ABNOS.filter(a=>a.risk===r).map(a=>`<option value="${a.id}">${esc(a.n)}${a.canon?" ·원작":""}</option>${a.variant?`<option value="${a.id}~v">${esc(a.n)} (아종: ${esc(a.variant.n)})</option>`:""}`).join("")}</optgroup>`).join("")}</select>
@@ -24238,6 +24328,19 @@ function fxTestPanel(){
     if(k==="vnintro"){ closeAll(); const A = ARCS[+((document.getElementById("fxvn").value||"0:0").split(":")[0])]; return vnPlay(`사건 「${A.n}」 — 발단`, A.intro||[["","(발단 없음)"]], null, null); }
     if(k==="arcnext"){ const X = arcState(); if(X.i >= ARCS.length){ X.i = 0; X.ch = 0; } const A = ARCS[X.i]; S.requests = S.requests.filter(q=>!q.arc); S.requests.unshift(arcReq(A, X.ch)); save(); render(); return toast(`사건 「${A.n}」 ${arcStageOf(X.ch)} 게시`); }
     if(k==="hanastar"){ S.requests.unshift(hanaStarReq()); save(); render(); return toast("하나 협회 지정 도시의 별 게시"); }
+    if(k==="outskirts-village"){S.requests.unshift(Outskirts.villageRequest());save();render();return toast("외곽 마을 의뢰 게시");}
+    if(k==="outskirts-survey"){if(!Outskirts.post(S,true))return toast("외곽 유적 의뢰가 이미 게시되어 있습니다.");save();render();return toast("외곽 유적 탐사 게시");}
+    if(k==="outskirts-relic"){
+      closeAll();
+      return modal("외곽 유물 시험",Outskirts.relics.map(R=>`<p><b>${esc(R.name)}</b> · ${esc(R.effect)}</p>`).join(""),
+        Outskirts.relics.map(R=>({t:R.name,v:R.id})).concat({t:"닫기",v:false}),false,Outskirts.foreground).then(async id=>{
+          if(!id)return;
+          const R=Outskirts.relics.find(x=>x.id===id),f=leader(),fit={fate:40,str:30,gr:18,v:88,tier:0};
+          await relicScene(R,f,fit,true,{mode:"outskirts",cands:[{f,fit}]});
+          if(!egoOccupies(f,R.slot)){f.gear[R.slot]=relicItem(R,f,0);render();}
+          else toast("해당 장비 칸을 E.G.O.가 차지하고 있습니다.");
+        });
+    }
     if(k==="relicreq"){ const q = makeRequest(3, {kind:"일반", attrs:["str"], noRelic:true}); q.relic = true; S.requests.unshift(q); save(); render(); return toast("유물 의뢰 게시"); }
     if(k==="relicall"){ closeAll(); const cv = RELICS.filter(R=>R.slot!=="full").map(R=>R.slot==="weapon" ? `<div style="display:inline-block;margin:4px;text-align:center;font-size:12px"><canvas data-rv="${R.id}" width="180" height="180" style="background:#15161a;border-radius:6px;width:150px;height:150px"></canvas><br>${R.name}</div>` : `<div style="margin:6px 4px;padding:8px 10px;background:#15161a;border-radius:6px;font-size:12px;line-height:1.6"><b>${R.name}</b> <span class="muted">${R.origin}</span><br>${esc(R.d)}</div>`).join("");
       modal("유물 생김새", `<div style="max-width:720px">${cv}</div>`, [{t:"닫기"}], null, el=>{ const cvs = [...el.querySelectorAll("[data-rv]")], t0 = performance.now(); RTW.bbox({kind:"spear", relic:"astrape", seal:0});
@@ -24279,7 +24382,7 @@ function fxTestPanel(){
             if(old && !old.relic){ S.inventory = S.inventory || []; S.inventory.push(old); } save(); render(); toast(`${L.name}: ${R.name} — ${SEAL_NAME[it.seal]}${it.sealFree ? " (관리에서 봉인 단계를 고를 수 있다)" : ""}`); });
         }; wire();
       }); return; }
-    if(k==="relicok" || k==="relicno"){ closeAll(); const R = pick(RELICS), f = L, fit = k==="relicok" ? {fate:24, str:18, gr:6, v:48, tier:relicTier(48)} : {fate:-22, str:14, gr:2, v:0};
+    if(k==="relicok" || k==="relicno"){ closeAll(); const R = pick(RELICS.filter(r=>!r.outskirts)), f = L, fit = k==="relicok" ? {fate:24, str:18, gr:6, v:48, tier:relicTier(48)} : {fate:-22, str:14, gr:2, v:0};
       await relicScene(R, f, fit, k==="relicok"); if(k==="relicok"){ const it = relicItem(R, f, fit.tier), old = f.gear[R.slot]; f.gear[R.slot] = it; if(old && !old.relic){ S.inventory = S.inventory||[]; S.inventory.push(old); } S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name} — 시험`}); } save(); render(); return; }
     if(k==="streak"){ S.fixers.forEach(f=>{ f.streak = STREAK_MAX - 1; f.lastDispatch = S.day; }); save(); render(); return toast("모두 사흘 연속 출동 + 오늘 출동 — 하루 끝내기를 누르면 피로가 붙는다"); }
     if(k==="money10m"){ S.money += 10000000; save(); render(); return toast(`자금 +${won(10000000)} → ${won(S.money)}`); }

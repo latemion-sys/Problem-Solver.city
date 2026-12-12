@@ -180,7 +180,7 @@ function turnFixerBloodkin(f,q=null,parent=null){
   addLog(f.name+" · 혈귀로 변했다. 매일 혈액팩 "+won(bloodPackPrice(f)));
   return true;
 }
-async function bloodDay(){
+async function bloodDay(preventDeath){
   const notes=[];
   for(const f of S.fixers.slice()){
     if(!f.bloodkin)continue;
@@ -192,6 +192,7 @@ async function bloodDay(){
       notes.push(f.name+" · "+(f.bloodKnown?"혈액팩":"개인 의료비")+" −"+won(cost));
     }else{
       f.wither=(f.wither||0)+1;
+      if(f.wither>=3&&preventDeath?.(f)){f.wither=2;}
       if(f.wither>=3){
         const cause=f.bloodKnown?"혈액팩을 구하지 못해 시들었다.":"얼굴에 핏기가 사라진 채 숨을 거뒀다.";
         if(f.isLeader){await gameOver("대표 사망",esc(jo(f.name,"은"))+" "+cause);return notes;}
