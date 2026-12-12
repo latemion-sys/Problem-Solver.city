@@ -6260,9 +6260,11 @@ const powK = (ctx, a) => clamp(teamPower(ctx.team, [a]) / Math.max(1, ctx.q.req)
    ③ 효과 패스: 무기별 궤적 메시(호 잔상·찌르기·탄도), 충격 고리, GPU 파티클(정점 셰이더에서 시드로 궤적 계산)
    ④ 후처리: 충격파 굴절, 약한 색수차, 빛 번짐, 비네트, 그레인
    WebGL2가 안 되면 null을 돌려주고 기존 2D 연출을 쓴다. */
+const combatArenaBackdrop=new Image();
+combatArenaBackdrop.src="/spr/combat-arena.webp?v=1";
 const CombatGL = (function(){
   const VS_FULL = `#version 300 es
-  in vec2 aP; out vec2 vUv; void main(){ vUv = aP*0.5+0.5; gl_Position = vec4(aP,0.,1.); }`;
+  layout(location=0) in vec2 aP; out vec2 vUv; void main(){ vUv = aP*0.5+0.5; gl_Position = vec4(aP,0.,1.); }`;
   const NOISE = `
   float h11(float x){ return fract(sin(x*127.1)*43758.5453); }
   float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -6485,7 +6487,7 @@ const CombatGL = (function(){
 
   function make(cv, W, H){
     const gl = cv.getContext("webgl2", {antialias:false, premultipliedAlpha:false, alpha:false});
-    if(!gl) return null;
+    if(!gl||gl.isContextLost())return null;
     const DPR = cv.width/W;
     const sh = (type, src)=>{ const s=gl.createShader(type); gl.shaderSource(s, src.replace("${DPR}", DPR.toFixed(2))); gl.compileShader(s);
       if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -6499,7 +6501,6 @@ const CombatGL = (function(){
     // 화면 전체 사각형
     const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
     const vaoFull = gl.createVertexArray(); gl.bindVertexArray(vaoFull); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-    [P.bg, P.post].forEach(x=>gl.bindAttribLocation(x.p,0,"aP"));
     // 인물 텍스처(매 프레임 2D 캔버스에서 올린다)
     const figTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, figTex);
     gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,cv.width,cv.height);
@@ -6529,7 +6530,9 @@ const CombatGL = (function(){
     const depth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, cv.width, cv.height);
     const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    const frameReady=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if(!frameReady)return null;
 
     function drawFig(S){
       if(!S.fig) return;
@@ -8414,38 +8417,58 @@ function mgCombat(ctx){
       if(height>ctrlHeight){ ctrlHeight=height; m.ctrl.style.minHeight=height+"px"; }
     });
     ctrlSize.observe(m.ctrl);
-    const stage = m.bg.querySelector(".mg-stage"), glc = document.createElement("canvas");
+    const stage = m.bg.querySelector(".mg-stage");
     const forecast=document.createElement("div");
     forecast.className="combat-forecast";
     forecast.setAttribute("aria-label","적 행동 예고");
     stage.before(forecast);
     if(BOSS){ bossFx.bind(stage); bossFx.cut(BOSS.B); }
-    const softwareRenderer=useCombat3D&&softGL();
-    const gd = Math.min(mobile||softwareRenderer ? 0.85 : PERF.low ? 1 : 1.5, devicePixelRatio||1); glc.width = Math.round(W*gd); glc.height = Math.round(H*gd); glc.className = "mg-gl"; glc.style.aspectRatio = `720/${H}`;
-    let G=null, SFX=null, contextLost=false, nextContextAttempt=0;
-    const syncCombatCanvas=()=>{
-      glc.style.display=G?"":"none";
-      m.cvs.classList.toggle("mg-over",Boolean(G));
-    };
-    const startCombatRenderer=now=>{
-      nextContextAttempt=now+3000;
-      try{G=CombatGL.make(glc,W,H);}catch(e){console.warn(e);}
-      syncCombatCanvas();
+    const gd=Math.min(mobile?.85:PERF.low?1:1.5,devicePixelRatio||1);
+    let glc=null, G=null, SFX=null, softwareRenderer=false, nextContextAttempt=0;
+    const setArenaReady=ready=>{
+      if(glc)glc.style.display=ready?"":"none";
+      m.cvs.classList.toggle("mg-over",ready);
+      stage.dataset.combatRenderer=ready?"webgl":useCombat3D?"restoring":"2d";
     };
     const onCombatLost=e=>{
       e.preventDefault();
-      contextLost=true;G=null;
-      syncCombatCanvas();
+      G=null;
+      nextContextAttempt=performance.now()+3000;
+      setArenaReady(false);
     };
     const onCombatRestored=()=>{
-      contextLost=false;
       if(m.bg.isConnected)startCombatRenderer(performance.now());
     };
+    function detachArenaCanvas(){
+      if(!glc)return;
+      glc.removeEventListener("webglcontextlost",onCombatLost);
+      glc.removeEventListener("webglcontextrestored",onCombatRestored);
+      glc.remove();
+      glc=null;
+    }
+    function startCombatRenderer(now,replace=false){
+      nextContextAttempt=now+3000;
+      if(replace)detachArenaCanvas();
+      if(!glc){
+        glc=document.createElement("canvas");
+        glc.width=Math.round(W*gd);glc.height=Math.round(H*gd);
+        glc.className="mg-gl";glc.style.aspectRatio=`720/${H}`;
+        glc.addEventListener("webglcontextlost",onCombatLost);
+        glc.addEventListener("webglcontextrestored",onCombatRestored);
+        stage.insertBefore(glc,m.cvs);
+      }
+      try{
+        G=CombatGL.make(glc,W,H);
+        if(G){
+          const ext=G.gl.getExtension("WEBGL_debug_renderer_info");
+          softwareRenderer=!!ext&&/swiftshader|llvmpipe|software|basic render/i.test(G.gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+        }
+      }catch(e){G=null;console.warn(e);}
+      setArenaReady(false);
+    }
+    if(useCombat3D)startCombatRenderer(performance.now());
+    else setArenaReady(false);
     if(useCombat3D){
-      glc.addEventListener("webglcontextlost",onCombatLost);
-      glc.addEventListener("webglcontextrestored",onCombatRestored);
-      stage.insertBefore(glc,m.cvs);
-      startCombatRenderer(performance.now());
       try{SFX=SlashFX.make(W,H,mobile?.85:undefined);}catch(e){console.warn(e);}
     }
     const FX_COL = { blade:[0.8,0.9,1], great:[0.85,0.9,1], spear:[0.8,0.92,1], blunt:[1,0.72,0.42], drill:[1,0.66,0.3], gun:[1,0.85,0.5], tool:[0.95,0.85,0.7], twin:[0.8,0.92,1], fist:[1,0.78,0.5], none:[1,0.85,0.7] };
@@ -8596,7 +8619,7 @@ function mgCombat(ctx){
     const highRankCombat = aleph || threatOf(q)==="도시의 별";
     let raf, nextDrawAt = 0, renderCost = 0;
     const fcv=useCombat3D?document.createElement("canvas"):null;
-    if(fcv){fcv.width=glc.width;fcv.height=glc.height;}
+    if(fcv){fcv.width=Math.round(W*gd);fcv.height=Math.round(H*gd);}
     const fctx=fcv?.getContext("2d");
     const background=mobile?document.createElement("canvas"):null;
     if(background){background.width=W;background.height=H;}
@@ -8606,8 +8629,7 @@ function mgCombat(ctx){
     function stopDrawing(){
       cancelAnimationFrame(raf);
       ctrlSize.disconnect();
-      glc.removeEventListener("webglcontextlost",onCombatLost);
-      glc.removeEventListener("webglcontextrestored",onCombatRestored);
+      detachArenaCanvas();
       if(G){ G.dispose(); G = null; }
       if(SFX){ SFX.dispose(); SFX = null; }
     }
@@ -8625,7 +8647,7 @@ function mgCombat(ctx){
       const renderStart = performance.now();
       // 포즈에서 더 이상 참조하지 않는 동작은 두 인물을 그리기 전에 한 번만 버린다.
       while(st.ev.length && clock-st.ev[0].t0>1200) st.ev.shift();
-      if(useCombat3D&&!G&&!contextLost&&now>=nextContextAttempt)startCombatRenderer(now);
+      if(useCombat3D&&!G&&now>=nextContextAttempt)startCombatRenderer(now,true);
       if(G){
         const gd = fcv.width/W; fctx.setTransform(1,0,0,1,0,0); fctx.clearRect(0,0,fcv.width,fcv.height); fctx.setTransform(gd,0,0,gd,0,0);
         drawFighters(fctx, now);
@@ -8634,17 +8656,42 @@ function mgCombat(ctx){
         st.waves = st.waves.filter(w=>clock-w.t0 < 520);
         const waves = st.waves.map(w=>{ const k = (clock-w.t0)/520; return [w.x, w.y, 20+k*170, (1-k)*w.k]; });
         const dis = outcome==="사살" && st.koAt!=null ? {v: clamp((clock-st.koAt-500)/1400,0,1)*0.95, rect:[POS.foe.x-160, POS.foe.gy-150, POS.foe.x+160, POS.foe.gy+40]} : null;
-        G.render({t: now/1000, horizon: 150, plats: PLATS, fig: fcv, dis, feet:[POS.foe.gy, POS.me.gy, 360, 0], fx, waves, aberr: st.aberr, flash: st.flash, flashCol:[1,0.96,0.9], shake:[(Math.random()-0.5)*st.shake, (Math.random()-0.5)*st.shake]});
-      } else {
-        // WebGL이 안 되는 기기: 기존 2D 그림
-        const c=m.c; c.save();
-        if(backgroundContext){
-          if(now-backgroundAt>=125){
-            streetBG(backgroundContext,W,H,now/1000,st);
-            backgroundAt=now;
+        try{
+          G.render({t: now/1000, horizon: 150, plats: PLATS, fig: fcv, dis, feet:[POS.foe.gy, POS.me.gy, 360, 0], fx, waves, aberr: st.aberr, flash: st.flash, flashCol:[1,0.96,0.9], shake:[(Math.random()-0.5)*st.shake, (Math.random()-0.5)*st.shake]});
+          if(!G.gl.isContextLost()){
+            if(stage.dataset.combatRenderer!=="webgl"){
+              if(G.gl.getError()!==G.gl.NO_ERROR)throw new Error("Combat WebGL frame failed");
+              setArenaReady(true);
+            }
+          }else{
+            G=null;
+            setArenaReady(false);
           }
-          c.drawImage(background,0,0,W,H);
-        }else streetBG(c,W,H,now/1000,st);
+        }catch(e){
+          console.warn("Combat WebGL retry",e);
+          const failed=G;G=null;failed?.dispose();
+          nextContextAttempt=now+3000;
+          setArenaReady(false);
+        }
+      }
+      if(!G){
+        const c=m.c;c.save();
+        if(combatArenaBackdrop.complete&&combatArenaBackdrop.naturalWidth){
+          c.drawImage(combatArenaBackdrop,0,0,W,H);
+        }else{
+          if(backgroundContext){
+            if(now-backgroundAt>=125){
+              streetBG(backgroundContext,W,H,now/1000,st);
+              backgroundAt=now;
+            }
+            c.drawImage(background,0,0,W,H);
+          }else streetBG(c,W,H,now/1000,st);
+          // 그림을 읽기 전에도 전투 좌표의 발판이 보인다.
+          for(const [x,y,rx,ry] of PLATS){
+            c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+            c.fillStyle="#211d29";c.fill();c.strokeStyle="#6d5d84";c.stroke();
+          }
+        }
         drawFighters(c,now);
         if(outcome==="사살" && st.koAt!=null) { c.globalAlpha = clamp((clock-st.koAt-500)/1400,0,1)*0.9; c.fillStyle = "#08070b"; c.fillRect(POS.foe.x-160, POS.foe.gy-150, 320, 190); c.globalAlpha = 1; }
         c.restore();
@@ -20837,11 +20884,6 @@ let cv, cx, skyline=[], rain=[], fx={t:0,color:"#c9a86a",kind:"",good:true};
 // 연출 화면은 픽셀 밀도를 2배까지만 쓴다(3배 화면의 휴대폰에서 무거워지지 않게). PERF: 연출 화면의 프레임 시간 평균 — 느린 기기면 전투 화면 해상도를 낮춘다
 const SDPR = () => Math.min(2, devicePixelRatio||1);
 const PERF = {ft:16, low:false, last:0};
-let SOFT_GL = null;   // 소프트웨어 렌더러(SwiftShader · llvmpipe 등) 여부 — 한 번만 확인한다
-function softGL(){ if(SOFT_GL !== null) return SOFT_GL; SOFT_GL = false;
-  try{ const g = document.createElement("canvas").getContext("webgl2"); if(!g){ SOFT_GL = true; return SOFT_GL; } const ext = g.getExtension("WEBGL_debug_renderer_info");
-    const rn = ext ? String(g.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ""; SOFT_GL = /swiftshader|llvmpipe|software|basic render/i.test(rn); const lose = g.getExtension("WEBGL_lose_context"); if(lose) lose.loseContext(); }catch(_){ }
-  return SOFT_GL; }
 let loopOn=false;
 function resizeStage(){ if(!cv) return; const r=cv.getBoundingClientRect(); cv.width=Math.max(1,r.width*SDPR()); cv.height=Math.max(1,r.height*SDPR()); buildSky(); }
 function initStage(){
