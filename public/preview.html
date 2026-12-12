@@ -1695,6 +1695,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=1"></script>
 <script src="/outskirts-relic-meshes.js?rev=1"></script>
+<script src="/combat-model-software.js?rev=1"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -8560,18 +8561,20 @@ function mgCombat(ctx){
         drawAbnoFigure(c, now/1000, POS.foe.x + fp.dx*0.12 - ak*22, POS.foe.gy - POS.foe.h*0.55 + Math.sin(now/600)*4 + fp.dy*0.12 + ak*8, rr, AB.risk, {rage: !egg && (foe.hp < foe.max*0.5 || AB.rage), egg, eggT: egg ? (clock - st.koAt)/1000 : null, ent: 1, flash: fp.flash*3, atk: ak, dim: fdim});
         c.restore();
       } else {
-      const foeOpt = {face:-1, spr: useCombat3D && !DF, col: DF ? hexMix(fcol, "#2a0810", 0.45) : fcol, state: "combat", weapon: foe.mangLive && foe.spec ? Object.assign({}, foe.spec, {mang: foe.mangLive}) : foe.spec, shin: foe.shinLive && !outcome ? {murk: 0} : null, mk: 0, sw:fp.sw, atk: outcome ? null : fp.atk, rot: fp.rot + frot};
+      const foeOpt = {face:-1, spr: useCombat3D && !DF, requireModel:useCombat3D&&!DF, col: DF ? hexMix(fcol, "#2a0810", 0.45) : fcol, state: "combat", weapon: foe.mangLive && foe.spec ? Object.assign({}, foe.spec, {mang: foe.mangLive}) : foe.spec, shin: foe.shinLive && !outcome ? {murk: 0} : null, mk: 0, sw:fp.sw, atk: outcome ? null : fp.atk, rot: fp.rot + frot};
       if(q.bloodfiend&&foe.hp>0){BloodfiendEffects.presence(c,POS.foe.x+fp.dx,POS.foe.gy+fp.dy,POS.foe.h,clock,foe.hp<=foe.max*.5);foeOpt.bloodfiendGlow=.86+.13*Math.sin(clock*.0026);} // bloodfiend-preview
       const dfK = DF ? {t: now/1000, lvl: DF.lvl, hurt: 1-fworst, hit: clamp(fp.flash*3,0,1), kill: outcome==="사살" && st.koAt!=null ? clamp((clock-st.koAt)/1500,0,1) : 0, seed: (DF.lvl*7.3)%10} : null;
       if(!(useCombat3D && DF && DistGL.draw(c, POS.foe.x+fp.dx, POS.foe.gy+fp.dy, POS.foe.h*0.96*(1 + 0.04*DF.lvl), Object.assign({}, foeOpt, {rot: fp.rot}), dfK))){
         if(DF && outcome!=="사살") drawDistortFx(c, POS.foe.x+fp.dx, POS.foe.gy+fp.dy, POS.foe.h*0.96, DF.lvl, now/1000, 1-fworst);
-        drawFixer(c, POS.foe.x+fp.dx + (DF ? (Math.random()-0.5)*DF.lvl*1.5 : 0), POS.foe.gy+fp.dy, POS.foe.h*0.96*(DF ? 1 + 0.04*DF.lvl : 1), foeOpt); } }
+        const rendered=drawFixer(c,POS.foe.x+fp.dx+(DF?(Math.random()-.5)*DF.lvl*1.5:0),POS.foe.gy+fp.dy,POS.foe.h*.96*(DF?1+.04*DF.lvl:1),foeOpt);
+        if(!DF)stage.dataset.foeModel=rendered===true?"webgl":rendered||"loading"; } }
       const ent = clamp((clock-(st.enterAt||-9999))/500,0,1); let mrot = 0, mdim = 0;
       if(me.hp<=0){ st.downAt = st.downAt || clock; mrot = -1.25*ease(clamp((clock-st.downAt)/500,0,1)); mdim = 0.45; } else st.downAt = 0;
       const mcol = hexMix(hexMix(SIDE_COL.ally.fill, "#000000", mdim), "#fff4e8", mp.flash);
       const mhp = me.shownHp==null ? me.hp : me.shownHp;
-      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, col:mcol, state:"combat", weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
+      const rendered=drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, requireModel:useCombat3D, col:mcol, state:"combat", weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
         acc: me.lg && me.lg.acc ? me.lg.accColor : null, relicAccessory:me.f.gear.acc?.id?.replace(/^relic-/,"")});
+      stage.dataset.allyModel=rendered===true?"webgl":rendered||"loading";
     }
     function overlay(now, keep){
       const c = m.c, me = party[act]; if(!keep) c.clearRect(0,0,W,H);
@@ -22531,7 +22534,9 @@ const RTW = (()=>{
       .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
       .then(j=>{
         if(!j?.styles || !j.mesh) throw Error("Invalid sprite index");
-        for(const key of ["relics","mesh","packs"])Object.assign(j[key],OUTSKIRTS_RELIC_MESHES[key]);
+        if(typeof OUTSKIRTS_RELIC_MESHES!=="undefined"){
+          for(const key of ["relics","mesh","packs"])Object.assign(j[key],OUTSKIRTS_RELIC_MESHES[key]);
+        }
         IDX=j; idxState=2;
       })
       .catch(()=>{ idxState=3; retryIndexAt=performance.now()+3000; });
@@ -22713,7 +22718,12 @@ const RTW = (()=>{
   function kindKey(s){ if(!s) return "fist"; if(s.kind==="tool") return s.v===1 ? "saw" : "tool"; if(s.kind==="gun") return poseV(s)>0 ? "rifle" : "gun"; return IDX && IDX.styles[s.kind] ? s.kind : null; }
   function modelKey(s){
     if(!s || !IDX) return null;
-    if(s.relic && IDX.relics?.[s.relic]) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
+    if(s.relic){
+      const key=`relic_${s.relic}_s${s.seal||0}`;
+      if(IDX.mesh[key])return key;
+      const original=`relic_${s.relic}_s0`;
+      if(IDX.mesh[original])return original;
+    }
     if(s.id && IDX.basic.includes(s.id)) return s.id;
     const k = `${s.kind}_v${s.v||0}`, M = IDX.models[k];
     if(!M) return IDX.models[`${s.kind}_v0`] ? `${s.kind}_v0` : null;
@@ -22729,7 +22739,11 @@ const RTW = (()=>{
   const ARM_VB = [340, 440, 526, 440];
   /* c에 인물 하나: o = drawFixer 옵션(col · state · face · atk · weapon · armor · rot · alpha · t) */
   function draw(c, x, gy, h, o){
-    if(!init()) return false; loadIdx(); if(idxState!==2) return false;
+    loadIdx();
+    if(idxState!==2)return false;
+    const webgl=init();
+    const allowSoftware=o.state==="combat"&&o.requireModel&&typeof CombatModelSoftware!=="undefined";
+    if(!webgl&&!allowSoftware)return false;
     const s = o.weapon || null;
     const st = o.state || "idle", foe = (o.face||1)===-1;
     const kk = kindKey(s)||"fist";
@@ -22748,7 +22762,6 @@ const RTW = (()=>{
       bodyP = `b/idle_${kk}.webp`; depP = `d/idle_${kk}.webp`; bones = I.bones;
       if(mk){ mats = I.slots.map(z=>z.m); I.slots.forEach((z,i)=>{ if(z.acc) acc.push([`${z.acc}_${mk.split("@")[0]}`, z.m]); }); if(I.strap) acc.push([I.strap, null]); }
     } else return false;
-    const BT = tex(bodyP), DT = tex(depP); if(BT===null || DT===null) return false; if(!BT || !DT) return false;
     // 모형 목록: [열쇠, 행렬, 늘림 · 넓힘, 재질 색]
     const L = (s && s.len) || 1, Wd = (s && s.wid) || 1, basic = mk && (!mk.includes("_v") || mk.startsWith("relic_"));
     const lw = basic || (mk && IDX.models[mk.split("@")[0]] && IDX.models[mk.split("@")[0]].Ls) ? [0, Wd-1] : [L-1, Wd-1];
@@ -22771,16 +22784,25 @@ const RTW = (()=>{
         :[0,0,size,-.19, 0,size,0,-offset, -size,0,0,-.13];
       parts.push([`relic_${accessory}_s0`,mul(bones[bone],local),[0,0],null]);
     }
-    const mainM = mk ? mesh(mk) : null;
-
-    const mangN = s && s.mang && mainM ? Math.min(5, s.mang|0) : 0;
-    const GM = []; for(const p of parts){ const m = mesh(p[0]); if(!m) continue;
-      if(p[2]==="sty") p[2] = [L - (m.H.L0||1), Wd - (m.H.W0||1)];
-      GM.push([m, ...p.slice(1)]); }
-    // 그릴 사각형: 몸 자르기 + 긴 무기 · 붙임이 잘리지 않게 넓힘
-    const [x0, y0, w, hh] = R.crop, mx = Math.round(w*0.56), myT = Math.round(hh*0.30), myB = Math.round(hh*0.08);
-    const X0 = x0 - mx, Y0 = y0 - myT, Wr = w + 2*mx, Hr = hh + myT + myB;
-    const k = h/(1.5*R.ppm), tf = c.getTransform ? c.getTransform() : {a:1}, dpr = Math.hypot(tf.a, tf.b) || 1;
+    // Use identical camera, pose, depth sheet, and weapon parts in both renderers.
+    const [x0,y0,w,hh]=R.crop, mx=Math.round(w*.56), myT=Math.round(hh*.30), myB=Math.round(hh*.08);
+    const X0=x0-mx, Y0=y0-myT, Wr=w+2*mx, Hr=hh+myT+myB;
+    const k=h/(1.5*R.ppm), tf=c.getTransform?c.getTransform():{a:1}, dpr=Math.hypot(tf.a,tf.b)||1;
+    const drr=(IDX.dr[st==="combat"?depP.slice(2,-5):`idle_${kk}`]||[])[fi]||[8,10];
+    const software=()=>allowSoftware&&CombatModelSoftware.draw(c,x,gy,k,o,{
+      R,frame:fi,count:nf,bodyPath:bodyP,depthPath:depP,drr,armor:A,X0,Y0,Wr,Hr,mx,myT
+    },parts,IDX,decodeMesh,mul,inv)&&"software";
+    if(!webgl)return software();
+    const BT=tex(bodyP), DT=tex(depP), mainM=mk?mesh(mk):null;
+    if(!BT||!DT||(mk&&!mainM))return software();
+    const mangN=s?.mang&&mainM?Math.min(5,s.mang|0):0;
+    const GM=[];
+    for(const part of parts){
+      const [id,matrix,sizes,metal]=part, model=mesh(id);
+      if(!model)continue;
+      const mods=sizes==="sty"?[L-(model.H.L0||1),Wd-(model.H.W0||1)]:sizes;
+      GM.push([model,matrix,mods,metal]);
+    }
     const sc = Math.max(0.4, Math.min(2.2, k*dpr)), W = Math.max(8, Math.round(Wr*sc)), H = Math.max(8, Math.round(Hr*sc));
     if(cv.width < W || cv.height < H){ cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }   // 크기를 줄이지 않는다(번갈아 그릴 때마다 다시 만들지 않게)
     const CH = cv.height;
@@ -22790,7 +22812,7 @@ const RTW = (()=>{
     gl.uniform4f(ULb.rc, (x0-X0)/Wr*2-1, 1-(y0-Y0)/Hr*2, w/Wr*2, hh/Hr*2);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, BT); gl.uniform1i(ULb.bt, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, DT); gl.uniform1i(ULb.dt, 1);
-    const drr = (IDX.dr[st==="combat" ? depP.slice(2,-5) : `idle_${kk}`]||[])[fi] || [8,10]; gl.uniform2f(ULb.dr, drr[0], drr[1]);
+    gl.uniform2f(ULb.dr,drr[0],drr[1]);
     gl.uniform1f(ULb.fr, fi); gl.uniform1f(ULb.nf, nf); gl.uniform3fv(ULb.col, s01(o.col || "#3d9fd6"));
     gl.uniform1i(ULb.region, A ? 1 : 0); gl.uniform1f(ULb.vb, A ? ARM_VB[A.type|0] ?? 440 : 999);
     gl.uniform1i(ULb.hasTrim, A && A.trim ? 1 : 0); gl.uniform3fv(ULb.trim, s01(A && A.trim || "#ffffff"));
@@ -22986,7 +23008,11 @@ async function openSprViewer(){
 }
 
 function drawFixer(c, x, gy, h, o={}){
-  if(o.spr && SPR.draw(c, x, gy, h, o)) return;
+  if(o.spr){
+    const rendered=SPR.draw(c,x,gy,h,o);
+    if(rendered)return rendered;
+    if(o.requireModel)return o.atk?SPR.draw(c,x,gy,h,{...o,atk:null}):false;
+  }
   return drawFixerSD(c, x, gy, h, o);       // 모든 무기: 5등신 3/4 시점 인물(아군은 전투에서 뒷모습). 아래는 이전 방식(쓰지 않음)
   const t = o.t!=null ? o.t : performance.now()/1000, state = o.state || "idle", face = o.face || 1;
   const B = BODY_STATE[state] || BODY_STATE.idle, hk = state==="combat" ? clamp(o.hurt||0,0,1) : 0;
