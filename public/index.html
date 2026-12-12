@@ -6227,7 +6227,7 @@ function bgmFor(title, q){
   if(/^정면 돌파/.test(title)) return pick(BATTLE_BGM);
   return "normal"; }
 const BATTLE_BGM = ["battle","battle_yesod","battle_malkuth","battle_netzach","battle_hod"];
-const COMBAT_3D_KEY="problem-solver-combat-3d";
+const COMBAT_3D_KEY="problem-solver-combat-3d-production";
 let combat3D=true;
 try{ combat3D=localStorage.getItem(COMBAT_3D_KEY)!=="off"; }catch(_){}
 function isMobileCanvas(){
@@ -8463,9 +8463,9 @@ function mgCombat(ctx){
     // by: 공격하는 쪽("me" 우리, "foe" 적, "tie" 맞부딪침)
     function attack(by, dmg, card){
       const myWeapon=party[act].bloodStrike||party[act].spec, myKind=myWeapon?.kind||party[act].wt;
-      const t0 = clock, big = st.crit ? 1.6 : 1, tmA = by==="tie" ? [200,90,90,360] : timingOf(by==="me" ? myKind : foe.wt), imp = tmA[0]+tmA[1];
-      const myS = atkStyle(myKind, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
-      st.ev.push({by, t0, timing:tmA, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1});
+      const t0 = clock, big = st.crit ? 1.6 : 1, tmA = by==="tie" ? [200,90,90,360] : timingOf(by==="me" ? party[act].wt : foe.wt), imp = tmA[0]+tmA[1];
+      const myS = atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
+      st.ev.push({by, t0, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1});
       if(by==="tie" && SFX){ const x = 360, y = 230; SFX.slash(VFX_TYPE[myS]||"diag", x, y, 70, {face:1, delay:0.18}); SFX.slash(VFX_TYPE[foS]||"diag", x, y, 70, {face:-1, col:[1,0.6,0.5], delay:0.18});
         SFX.hit(x, y, {dir:-Math.PI/2, sparkDir:-Math.PI/2, pow:1.1, R:80, delay:0.29, spread:3.2}); setTimeout(()=>{ st.waves.push({x, y, t0:clock, k:0.6}); st.shake = 6; }, imp); return; }
       if(by==="tie"){ const x = 360, y = 230;
@@ -8498,14 +8498,14 @@ function mgCombat(ctx){
       let dx = 0, dy = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*P.h*0.006, rot = 0, sw = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*0.04, flash = 0, atk = null;
       st.ev.forEach(e=>{ const k = clock - e.t0; if(k<0 || k>1200) return;
         const isAtk = e.by===who || e.by==="tie", isHit = (e.by==="me" && who==="foe") || (e.by==="foe" && who==="me");
-        const tm = e.timing || (e.by==="tie" ? [200,90,90,360] : timingOf(e.by==="me" ? party[act].wt : foe.wt)), impK = tm[0]+tm[1], holdK = impK+tm[2];
+        const tm = e.by==="tie" ? [200,90,90,360] : timingOf(e.by==="me" ? party[act].wt : foe.wt), impK = tm[0]+tm[1], holdK = impK+tm[2];
         if(isAtk){ const tgt = who==="me" ? POS.foe : POS.me, tx = (e.by==="tie" ? 360 : tgt.x) - P.x, ty = (e.by==="tie" ? 230+P.h*0.5 : tgt.gy) - P.gy;
           const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (wt==="gun" ? 0.12 : 0.4);
           dx += tx*f*go; dy += ty*f*go; rot += 0.1*P.face*go;
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
-          atk = {style, ph: atkPhase(k/1000, multi, tm)}; }
+          atk = {style, ph: atkPhase(k/1000, multi, e.by==="tie" ? [200,90,90,360] : timingOf(who==="me" ? party[act].wt : foe.wt))}; }
         if(isHit && k>=impK){ const s = clamp((k-impK)/320,0,1), fs = clamp((k-impK)/200,0,1);
           flash = Math.max(flash, (1-fs)*(1-fs)*0.32); dx -= P.face*14*Math.sin(s*Math.PI)*(1-s*0.5); rot -= 0.1*P.face*Math.sin(s*Math.PI); sw -= 0.35*Math.sin(s*Math.PI); } });
       return {dx, dy, rot, sw, flash, atk};
