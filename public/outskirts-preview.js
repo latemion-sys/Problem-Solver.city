@@ -34,7 +34,7 @@ const Outskirts = (() => {
       origin:"붉은 끈으로 꿴 연녹색 구슬",d:"오래된 목걸이 한가운데 작은 옥알이 달려 있다. 한 손으로 쥐면 몸에 아직 맥이 뛰는 자리부터 따뜻해진다.",
       effect:"장착 중 치명적인 피해·즉사와 환상체에 의한 치명적 실종에서 살아남는다. 발동할 때마다 현재 근력·민첩·재주·의지가 각각 5% 감소한다."},
     {id:"laevateinn",name:"레바테인",slot:"weapon",kind:"long",power:30,look:{v:0,len:1.06,metal:"#a84c39",glow:"#ff852b"},
-      origin:"가장자리가 불그스름하게 달아오른 외날검",minFit:30,seals:0,d:"날을 아래로 향하게 들어도 재가 자루 쪽으로 날아오른다. 불씨가 지나간 자리에는 옅은 금이 남는다.",effect:"명중 시 화상 5. 화상 15 이상인 상대에게 명중하면 추가 피해 6."},
+      origin:"가장자리가 불그스름하게 달아오른 외날검",minFit:30,seals:2,model3d:true,d:"날을 아래로 향하게 들어도 재가 자루 쪽으로 날아오른다. 불씨가 지나간 자리에는 옅은 금이 남는다.",effect:"명중 시 화상 5. 화상 15 이상인 상대에게 명중하면 추가 피해 6."},
     {id:"gungnir",name:"궁니르",slot:"weapon",kind:"spear",power:30,look:{v:0,len:1.12,metal:"#ab9c75",glow:"#efda9f"},
       origin:"가는 금속 띠가 감긴 장창",minFit:35,seals:0,d:"나무 자루를 따라 감긴 쇠띠가 창촉에서 한 줄로 만난다. 손을 떠나는 순간부터 창끝이 흔들리지 않는다.",effect:"공격 합에서 앞면 확률 +8%p. 명중 시 방어 무시 고정 피해 4."},
     {id:"odinseye",name:"오딘의 눈 · 예지안",slot:"acc",minFit:35,seals:0,art:"eye",
