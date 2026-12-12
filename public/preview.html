@@ -1694,6 +1694,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=1"></script>
+<script src="/outskirts-relic-meshes.js?rev=1"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -4228,7 +4229,8 @@ void main(){
       [[gl.TEXTURE_MIN_FILTER, gl.LINEAR],[gl.TEXTURE_MAG_FILTER, gl.LINEAR],[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([k,v])=>gl.texParameteri(gl.TEXTURE_2D, k, v));
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       oc = document.createElement("canvas"); ox = oc.getContext("2d");
-      gl.canvas.addEventListener("webglcontextlost", ()=>{ gl = null; dead = true; });
+      gl.canvas.addEventListener("webglcontextlost", e=>{e.preventDefault();gl=null;dead=true;});
+      gl.canvas.addEventListener("webglcontextrestored", ()=>{dead=false;});
       return true;
     }catch(e){ console.warn("DistGL 사용 불가", e); gl = null; dead = true; return false; }
   }
@@ -6207,9 +6209,7 @@ function bgmFor(title, q){
   if(/^정면 돌파/.test(title)) return pick(BATTLE_BGM);
   return "normal"; }
 const BATTLE_BGM = ["battle","battle_yesod","battle_malkuth","battle_netzach","battle_hod"];
-const COMBAT_3D_KEY="problem-solver-combat-3d";
-let combat3D=true;
-try{ combat3D=localStorage.getItem(COMBAT_3D_KEY)!=="off"; }catch(_){}
+const combat3D=true;
 function isMobileCanvas(){
   return matchMedia("(max-width: 760px), (pointer: coarse)").matches;
 }
@@ -6217,26 +6217,18 @@ function openSettings(){
   return modal("설정", `<div class="kv">
     <span>배경 음악</span><button type="button" data-music>켜짐</button>
     <label for="settings-volume">음악 음량</label><div><input id="settings-volume" type="range" min="0" max="100" step="1"> <output for="settings-volume"></output></div>
-    <span>전투 3D 연출</span><button type="button" data-combat-3d>켜짐</button>
-  </div><p class="muted">전투 3D를 끄면 다음 전투부터 2D로 표시됩니다.</p>`,[{t:"닫기",primary:true}],false,root=>{
-    const music=root.querySelector("[data-music]"), effects=root.querySelector("[data-combat-3d]");
+    <span>전투 3D 연출</span><b>항상 켜짐</b>
+  </div>`,[{t:"닫기",primary:true}],false,root=>{
+    const music=root.querySelector("[data-music]");
     const volume=root.querySelector("#settings-volume"), value=root.querySelector("output");
     const draw=()=>{
       music.textContent=BGM.on?"켜짐":"꺼짐";
       music.setAttribute("aria-label","배경 음악");
       music.setAttribute("aria-pressed",BGM.on);
-      effects.textContent=combat3D?"켜짐":"꺼짐";
-      effects.setAttribute("aria-label","전투 3D 연출");
-      effects.setAttribute("aria-pressed",combat3D);
       volume.value=Math.round(BGM.vol*100);
       value.textContent=volume.value+"%";
     };
     music.onclick=()=>{BGM.toggle();draw();};
-    effects.onclick=()=>{
-      combat3D=!combat3D;
-      try{localStorage.setItem(COMBAT_3D_KEY,combat3D?"on":"off");}catch(_){}
-      draw();
-    };
     volume.oninput=()=>{BGM.setVol(volume.value/100);draw();};
     draw();
     music.focus();
@@ -8428,16 +8420,34 @@ function mgCombat(ctx){
     forecast.setAttribute("aria-label","적 행동 예고");
     stage.before(forecast);
     if(BOSS){ bossFx.bind(stage); bossFx.cut(BOSS.B); }
-    const gd = Math.min(mobile ? 0.85 : PERF.low ? 1 : 1.5, devicePixelRatio||1); glc.width = Math.round(W*gd); glc.height = Math.round(H*gd); glc.className = "mg-gl"; glc.style.aspectRatio = `720/${H}`;
-    stage.insertBefore(glc, m.cvs); m.cvs.classList.add("mg-over");
-    // 소프트웨어 렌더러에서는 기존 2D 경로를 사용한다.
-    let G = null; if(useCombat3D && !softGL()){ try { G = CombatGL.make(glc, W, H); } catch(e){ console.warn(e); G = null; } }
-    let SFX = null; if(useCombat3D && (!mobile || !softGL())){ try { SFX = SlashFX.make(W,H,mobile?0.85:undefined); } catch(e){ SFX = null; } }
-    const detachCombatCanvas=()=>{
-      glc.remove();
-      m.cvs.classList.remove("mg-over");
+    const softwareRenderer=useCombat3D&&softGL();
+    const gd = Math.min(mobile||softwareRenderer ? 0.85 : PERF.low ? 1 : 1.5, devicePixelRatio||1); glc.width = Math.round(W*gd); glc.height = Math.round(H*gd); glc.className = "mg-gl"; glc.style.aspectRatio = `720/${H}`;
+    let G=null, SFX=null, contextLost=false, nextContextAttempt=0;
+    const syncCombatCanvas=()=>{
+      glc.style.display=G?"":"none";
+      m.cvs.classList.toggle("mg-over",Boolean(G));
     };
-    if(!G)detachCombatCanvas();
+    const startCombatRenderer=now=>{
+      nextContextAttempt=now+3000;
+      try{G=CombatGL.make(glc,W,H);}catch(e){console.warn(e);}
+      syncCombatCanvas();
+    };
+    const onCombatLost=e=>{
+      e.preventDefault();
+      contextLost=true;G=null;
+      syncCombatCanvas();
+    };
+    const onCombatRestored=()=>{
+      contextLost=false;
+      if(m.bg.isConnected)startCombatRenderer(performance.now());
+    };
+    if(useCombat3D){
+      glc.addEventListener("webglcontextlost",onCombatLost);
+      glc.addEventListener("webglcontextrestored",onCombatRestored);
+      stage.insertBefore(glc,m.cvs);
+      startCombatRenderer(performance.now());
+      try{SFX=SlashFX.make(W,H,mobile?.85:undefined);}catch(e){console.warn(e);}
+    }
     const FX_COL = { blade:[0.8,0.9,1], great:[0.85,0.9,1], spear:[0.8,0.92,1], blunt:[1,0.72,0.42], drill:[1,0.66,0.3], gun:[1,0.85,0.5], tool:[0.95,0.85,0.7], twin:[0.8,0.92,1], fist:[1,0.78,0.5], none:[1,0.85,0.7] };
     let clock = 0, last = performance.now(); st.ev = []; st.fx = []; st.waves = []; st.pop = [];
     const chestOf = who => who==="foe" ? [POS.foe.x, POS.foe.gy - POS.foe.h*0.52] : [POS.me.x + 6, POS.me.gy - POS.me.h*0.52];
@@ -8538,7 +8548,7 @@ function mgCombat(ctx){
       const mcol = hexMix(hexMix(SIDE_COL.ally.fill, "#000000", mdim), "#fff4e8", mp.flash);
       const mhp = me.shownHp==null ? me.hp : me.shownHp;
       drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, col:mcol, state:"combat", weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
-        acc: me.lg && me.lg.acc ? me.lg.accColor : null});
+        acc: me.lg && me.lg.acc ? me.lg.accColor : null, relicAccessory:me.f.gear.acc?.id?.replace(/^relic-/,"")});
     }
     function overlay(now, keep){
       const c = m.c, me = party[act]; if(!keep) c.clearRect(0,0,W,H);
@@ -8585,10 +8595,10 @@ function mgCombat(ctx){
     }
     const highRankCombat = aleph || threatOf(q)==="도시의 별";
     let raf, nextDrawAt = 0, renderCost = 0;
-    const fcv=G?document.createElement("canvas"):null;
+    const fcv=useCombat3D?document.createElement("canvas"):null;
     if(fcv){fcv.width=glc.width;fcv.height=glc.height;}
     const fctx=fcv?.getContext("2d");
-    const background=mobile&&!G?document.createElement("canvas"):null;
+    const background=mobile?document.createElement("canvas"):null;
     if(background){background.width=W;background.height=H;}
     const backgroundContext=background?.getContext("2d");
     let backgroundAt=-Infinity;
@@ -8596,6 +8606,8 @@ function mgCombat(ctx){
     function stopDrawing(){
       cancelAnimationFrame(raf);
       ctrlSize.disconnect();
+      glc.removeEventListener("webglcontextlost",onCombatLost);
+      glc.removeEventListener("webglcontextrestored",onCombatRestored);
       if(G){ G.dispose(); G = null; }
       if(SFX){ SFX.dispose(); SFX = null; }
     }
@@ -8613,10 +8625,7 @@ function mgCombat(ctx){
       const renderStart = performance.now();
       // 포즈에서 더 이상 참조하지 않는 동작은 두 인물을 그리기 전에 한 번만 버린다.
       while(st.ev.length && clock-st.ev[0].t0>1200) st.ev.shift();
-      if(G?.gl.isContextLost()){
-        G=null;
-        detachCombatCanvas();
-      }
+      if(useCombat3D&&!G&&!contextLost&&now>=nextContextAttempt)startCombatRenderer(now);
       if(G){
         const gd = fcv.width/W; fctx.setTransform(1,0,0,1,0,0); fctx.clearRect(0,0,fcv.width,fcv.height); fctx.setTransform(gd,0,0,gd,0,0);
         drawFighters(fctx, now);
@@ -8643,7 +8652,7 @@ function mgCombat(ctx){
       overlay(now, !G);
       const renderEnd = performance.now();
       renderCost = Math.max(renderEnd-renderStart, renderCost*0.85);
-      const limited = PERF.low || DF || (phase==="anim" && (highRankCombat || st.techAnimating));
+      const limited = softwareRenderer || PERF.low || DF || (phase==="anim" && (highRankCombat || st.techAnimating));
       const fps=mobile?(phase==="skill"?24:30):limited?30:60;
       nextDrawAt=(mobile||limited)?now+1000/fps-1:now;
       // 한 프레임이 오래 걸린 기기에서는 다음 그리기 전 입력과 정산을 처리할 시간을 확보한다.
@@ -11260,7 +11269,7 @@ const HeartFx = (()=>{
   // WebGL2 셰이더 층(되면 이것으로). 느린 기기에서는 해상도를 스스로 낮춘다
   function glLayer(o, kind, opt){
     opt = opt || {}; opt.scale = opt.scale || 0.55;
-    if(!window.HeartGL || !HeartGL.supported() || softGL()) return null;   // 소프트웨어 렌더러면 셰이더 없이 글자 연출만
+    if(!window.HeartGL || !HeartGL.supported()) return null;
     const c = document.createElement("canvas"); c.className = "hv-gl"; c.setAttribute("aria-hidden","true"); o.insertBefore(c, o.firstChild);
     let fx = null; try{ fx = HeartGL.create(c, kind, opt); }catch(e){ fx = null; }
     if(!fx){ c.remove(); return null; }
@@ -14552,7 +14561,8 @@ function relicOverlay(el, R, fit, ok, X){
   const mc = el.querySelector(".rl-mode"), m = mc.getContext("2d"), obj = el.querySelector(".rl-obj"), c3 = el.querySelector(".rl-3d"), lore = [...el.querySelectorAll(".rl-lore p")];
   const rows = X.cands.map((c,i)=>({c, bar: el.querySelector(`.rl-bar[data-i="${i}"] i`), em: el.querySelector(`.rl-fit em[data-i="${i}"]`), nm: el.querySelector(`.rf-n[data-i="${i}"]`)}));
   const T = {rise:2.4, fit:4.8, res:7.6, card:9.2}, t0 = performance.now(), cl = x=>Math.max(0, Math.min(1, x)), ease = x=>x*x*(3-2*x), mode = X.mode;
-  const isW = R.slot==="weapon", tier = isW && ok ? fit.tier : 2, spec = isW ? {kind:R.kind, relic:R.id, add:[]} : null;
+  const modeled = R.slot==="weapon" || R.outskirts, tier = ok ? fit.tier : 2;
+  const spec = modeled ? {kind:R.kind || "none", ...R.look, relic:R.id, add:[]} : null;
   let jump = 0, spinOff = 0, drag = null, shards = [], dust = [], flashes = [], lastSeal = R.seals??2, lastT = 0;
   // 발견 방식별 배경 재료
   const rnd = (a,b)=>a + Math.random()*(b-a);
@@ -14613,8 +14623,10 @@ function relicOverlay(el, R, fit, ok, X){
       if(away > 0 && dust.length < 140) for(let i=0;i<4;i++) dust.push({x:rnd(-160,160)*(1-away*0.3), y:rnd(-40,40), vy:rnd(18,60), a:1, s:rnd(1,2.6)});
       const rise = cl((tt - T.rise - 0.8)/1.2), bob = Math.sin(tt*1.3)*4, jit = tt > T.fit && tt < T.res && ok===false ? (Math.random()-0.5)*1.6 : 0;
       x.save(); x.globalAlpha = rise*(1 - away); x.translate(cw/2 + jit, ch/2 + bob + (1-rise)*40 + away*70); x.rotate(-0.38);
-      if(R.outskirts){ x.rotate(.38);x.translate(-cw/2,-ch/2);relicArt(x,R,cw,ch,tt,0); }
-      else RTW.item(x, Object.assign({seal}, spec), 0, 0, cw*0.98, ch*0.62, {spin: 0.4 + tt*0.45 + spinOff, t: tt, tight: true, line: 1.2, act: 0});
+      const drawn=RTW.item(x, {...spec,seal}, 0, 0, cw*.98, ch*.62, {spin:.4+tt*.45+spinOff,t:tt,tight:true,line:1.2,act:0});
+      if(!drawn&&R.outskirts&&!window.WebGL2RenderingContext){
+        x.rotate(.38);x.translate(-cw/2,-ch/2);relicArt(x,R,cw,ch,tt,0);
+      }
       x.restore(); x.globalAlpha = 1;
       // 봉인이 깨질 때: 번쩍임 + 조각
       flashes = flashes.filter(f=>tt - f.t < 0.9); flashes.forEach(f=>{ const k = (tt - f.t)/0.9, r = 30 + k*(f.big ? 300 : 200), g = x.createRadialGradient(cw/2, ch/2, 0, cw/2, ch/2, r);
@@ -14683,7 +14695,7 @@ function relicScene(R, f, fit, ok, X){
     : true ? `<div class="rl-card miss"><div class="rc-h">떠남</div><div class="rc-t">유물은 ${many ? "일행을" : esc(jo(f.name,"을"))} 한참 바라보다가, 아무도 고르지 않고 빛가루가 되어 유적의 어둠 속으로 가라앉았다.</div></div>`
     : `<div class="rl-card miss"><div class="rc-h">거부</div><div class="rc-t">유물은 ${esc(jo(f.name,"을"))} 한참 바라보다가, 손가락 사이로 빠져나갔다.<br>적성이 없는 손을 태우고서. <b style="color:#ff8a7a">(${esc(f.name)} 체력 -${Math.round(RELIC_BACKLASH*100)}%)</b></div></div>`}`;
   relicOverlay(el, R, fit, ok, X);
-  const glOk = !!window.WebGL2RenderingContext && (window.__forceRelicGL || !softGL());
+  const glOk = !!window.WebGL2RenderingContext;
   if(glOk){ const gl = relicSceneGL(el, R, f, fit, ok); if(gl) return gl; }
   const cv = el.querySelector(".rl-cv"), c = cv.getContext("2d"), ic = el.querySelector(".rl-item"), ix = ic.getContext("2d"), t0 = performance.now();
   let skipAt = null, nebKey = ""; const nebC = document.createElement("canvas");
@@ -22475,7 +22487,11 @@ const RTW = (()=>{
     idxState=1;
     fetch(BASE+"rt.json",{cache:wasFailed?"reload":"default"})
       .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
-      .then(j=>{ if(!j?.styles || !j.mesh) throw Error("Invalid sprite index"); IDX=j; idxState=2; })
+      .then(j=>{
+        if(!j?.styles || !j.mesh) throw Error("Invalid sprite index");
+        for(const key of ["relics","mesh","packs"])Object.assign(j[key],OUTSKIRTS_RELIC_MESHES[key]);
+        IDX=j; idxState=2;
+      })
       .catch(()=>{ idxState=3; retryIndexAt=performance.now()+3000; });
   }
   // 모형(양자화된 bin) → GPU
@@ -22705,6 +22721,14 @@ const RTW = (()=>{
       if(pad) ["L","R"].forEach(sd=>parts.push([`arm_pad_${pad===2?"l":"s"}_${sd}`, bm(`clav.${sd}`), [0,0], "#7c838c"]));
       if(A.type===3) parts.push(["arm_cuirass", bm("chest"), [0,0], "#7c838c"]);
       if(A.collar) parts.push(["arm_collar", bm("chest"), [0,0], null]); }
+    const accessory=o.relicAccessory;
+    if(bones&&["gjallarhorn","ikutama","odinseye"].includes(accessory)){
+      const onNeck=accessory==="odinseye", stone=accessory==="ikutama", bone=onNeck?"neck":"chest";
+      const size=onNeck?.22:stone?.35:.44, offset=onNeck?.085:stone?.11:.26;
+      const local=onNeck||stone?[size,0,0,0, 0,size,0,-offset, 0,0,size,onNeck?.18:.10]
+        :[0,0,size,-.19, 0,size,0,-offset, -size,0,0,-.13];
+      parts.push([`relic_${accessory}_s0`,mul(bones[bone],local),[0,0],null]);
+    }
     const mainM = mk ? mesh(mk) : null;
 
     const mangN = s && s.mang && mainM ? Math.min(5, s.mang|0) : 0;
