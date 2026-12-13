@@ -1693,9 +1693,10 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
-<script src="/outskirts-preview.js?rev=2"></script>
+<script src="/outskirts-preview.js?rev=3"></script>
 <script src="/relic-attack-fx.js?rev=1"></script>
 <script src="/laevateinn-mesh.js?rev=2"></script>
+<script src="/mjolnir-mesh.js?rev=1"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -22534,8 +22535,10 @@ const RTW = (()=>{
       .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
       .then(j=>{
         if(!j?.styles || !j.mesh)throw Error("Invalid sprite index");
-        if(typeof LAEVATEINN_MESH!=="undefined"){
-          for(const group of ["relics","mesh","packs"])Object.assign(j[group],LAEVATEINN_MESH[group]);
+        for(const supplemental of [typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
+          typeof MJOLNIR_MESH==="undefined"?null:MJOLNIR_MESH]){
+          if(!supplemental)continue;
+          for(const group of ["relics","mesh","packs"])Object.assign(j[group],supplemental[group]);
         }
         IDX=j;idxState=2;
       })
@@ -24414,14 +24417,14 @@ function fxTestPanel(){
         Outskirts.relics.map(R=>({t:R.name,v:R.id})).concat({t:"닫기",v:false}),false,Outskirts.foreground).then(async id=>{
           if(!id)return;
           const R=Outskirts.relics.find(x=>x.id===id),f=leader();
-          const tier=R.model3d?await modal("레바테인 봉인 상태","<p>장착할 형태를 고른다.</p>",
-            [2,1,0].map(i=>({t:SEAL_NAME[i],v:i})).concat({t:"닫기",v:false}),false,Outskirts.foreground):0;
+          const tier=R.model3d&&R.seals>0?await modal(`${R.name} 봉인 상태`,"<p>장착할 형태를 고른다.</p>",
+            [2,1,0].filter(i=>i<=R.seals).map(i=>({t:SEAL_NAME[i],v:i})).concat({t:"닫기",v:false}),false,Outskirts.foreground):0;
           if(!Number.isInteger(tier))return;
           const fit={fate:[40,6,-12][tier],str:30,gr:18,v:[88,54,36][tier],tier};
           await relicScene(R,f,fit,true,{mode:"outskirts",cands:[{f,fit}]});
           if(egoOccupies(f,R.slot))return toast("해당 장비 칸을 E.G.O.가 차지하고 있습니다.");
           f.gear[R.slot]=relicItem(R,f,tier);
-          if(R.model3d&&tier===0)f.gear[R.slot].sealFree=true;
+          if(R.model3d&&R.seals>0&&tier===0)f.gear[R.slot].sealFree=true;
           render();
         });
     }
