@@ -6,9 +6,9 @@ const RelicAttackFX = (() => {
     gungnir:["#e9c578","#fff5d5"], astrape:["#61b9ff","#e9fbff"],
     claiomh:["#ffe4a0","#ffffff"], gyeongui:["#a5cbd3","#f2ffff"],
     ruyi:["#dfac49","#fff0ad"], drepanon:["#9cda55","#f6ffbc"],
-    m23:["#ac8768","#e9c9a5"], m24:["#81a3c4","#e5f4ff"], m25:["#b88a60","#f7dbad"],
-    s15:["#b9b1a3","#fff1cb"], s16:["#84b4bc","#e5fcff"], s17:["#a0aabf","#ebefff"],
-    s18:["#c58c70","#ffdbb5"]
+    m23:["#927050","#dac5ae"], m24:["#a3b3c3","#f0f6ff"], m25:["#a39582","#e8dfcb"],
+    s15:["#b5c4cf","#f6fbff"], s16:["#adbcc9","#f4fbff"], s17:["#8e9dae","#e8efff"],
+    s18:["#7fe0ff","#eafaff"]
   });
   const has=id=>Object.prototype.hasOwnProperty.call(palette,id);
   const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
