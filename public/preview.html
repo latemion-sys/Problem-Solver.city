@@ -8504,7 +8504,7 @@ function mgCombat(ctx){
       const t0 = clock, big = st.crit ? 1.6 : 1, tmA = by==="tie" ? [200,90,90,360] : timingOf(by==="me" ? party[act].wt : foe.wt), imp = tmA[0]+tmA[1];
       const magicMotion = myWeapon?.relic==="magicbullet" && by!=="foe" ? (by==="tie" ? "stock" : "shot") : null;
       const myS = magicMotion==="stock" ? "swing" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
-      const event = {by, t0, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
+      const event = {by, t0, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, actor:act, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
       st.ev.push(event);
       if(by==="tie" && SFX){ const x = 360, y = 230; SFX.slash(VFX_TYPE[myS]||"diag", x, y, 70, {face:1, delay:0.18}); SFX.slash(VFX_TYPE[foS]||"diag", x, y, 70, {face:-1, col:[1,0.6,0.5], delay:0.18});
         SFX.hit(x, y, {dir:-Math.PI/2, sparkDir:-Math.PI/2, pow:1.1, R:80, delay:0.29, spread:3.2}); setTimeout(()=>{ st.waves.push({x, y, t0:clock, k:0.6}); st.shake = 6; }, imp); return; }
@@ -8539,8 +8539,10 @@ function mgCombat(ctx){
     function poseFor(who, now){
       const P = POS[who], wt = who==="me" ? party[act].wt : foe.wt, th = THRUST[wt];
       let dx = 0, dy = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*P.h*0.006, rot = 0, sw = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*0.04, flash = 0, atk = null;
+      const magicEvent = who==="me" ? st.ev.findLast(e=>e.magicMotion && e.actor===act) : null;
       st.ev.forEach(e=>{ const k = clock - e.t0; if(k<0 || k>1200) return;
-        const isAtk = e.by===who || e.by==="tie", isHit = (e.by==="me" && who==="foe") || (e.by==="foe" && who==="me");
+        // A slow frame can overlap two coin animations. Do not add their lunges together.
+        const isAtk = (e.by===who || e.by==="tie") && (who!=="me" || !e.magicMotion || e===magicEvent), isHit = (e.by==="me" && who==="foe") || (e.by==="foe" && who==="me");
         const tm = e.by==="tie" ? [200,90,90,360] : timingOf(e.by==="me" ? party[act].wt : foe.wt), impK = tm[0]+tm[1], holdK = impK+tm[2];
         if(isAtk){ const tgt = who==="me" ? POS.foe : POS.me, tx = (e.by==="tie" ? 360 : tgt.x) - P.x, ty = (e.by==="tie" ? 230+P.h*0.5 : tgt.gy) - P.gy;
           const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (wt==="gun" ? 0.12 : 0.4);
