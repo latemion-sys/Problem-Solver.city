@@ -914,13 +914,15 @@ test('망으로 정신력이 소진되면 신과 망이 해당 전투에서 해�
 });
 
 
-test('사무소 유물은 장착 여부와 관계없이 무기·방어구·장신구당 하나만 신규 획득한다',()=>{
-  const owned=vm.runInNewContext(section('function ownedRelicSlots','function relicFit')+'\nownedRelicSlots');
-  const gameState={fixers:[{gear:{weapon:{slot:'weapon',relic:true}}}],inventory:[{slot:'acc',relic:true},{slot:'armor',unique:true}]};
-  assert.deepEqual(Array.from(owned(gameState)).sort(),['acc','weapon']);
-  const candidates=[{slot:'weapon'},{slot:'armor'},{slot:'acc'}];
-  assert.deepEqual(candidates.filter(r=>!owned(gameState).has(r.slot)).map(r=>r.slot),['armor']);
-  gameState.inventory.push({slot:'armor',relic:true});
-  assert.equal(candidates.filter(r=>!owned(gameState).has(r.slot)).length,0);
-  assert.match(game,/ownedRelicSlots\(S\)\.has\(R\.slot\)/);
+test('대표는 장착품과 귀속 보관품을 합쳐 종류별로 유물 하나만 신규 획득한다',()=>{
+  const env={egoOccupies:()=>false};
+  const allowed=vm.runInNewContext(section('function ownedRelicSlots','function relicFit')+'\nrelicEligible',env);
+  const leader={id:1,isLeader:true,gear:{weapon:{slot:'weapon',relic:true,bound:1}}};
+  const colleague={id:2,gear:{armor:{slot:'armor',relic:true,bound:2}}};
+  const office={fixers:[leader,colleague],inventory:[{slot:'acc',relic:true,bound:'1'}]};
+  const available=f=>['weapon','armor','acc'].filter(slot=>allowed(office,f,slot));
+  assert.deepEqual(available(leader),['armor']);
+  assert.deepEqual(available(colleague),['weapon','acc']);
+  office.inventory.push({slot:'armor',relic:true,bound:1});
+  assert.deepEqual(available(leader),[]);
 });

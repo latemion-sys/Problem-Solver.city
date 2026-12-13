@@ -50,14 +50,19 @@ test('탐사 정답 수가 발견 확률 0~4%, 만점 8%를 정하고 오답은 
   const result=[];
   for(const correct of [0,3,5]){
     outskirts.post(S,true);
-    let n=0;
-    sandbox.modal=(title,body,choices)=>{
+    let n=0, many=0;
+    sandbox.modal=(title,body,choices,_cancel,onMount)=>{
       if(title==='외곽 탐사 종료'){result.push(body);return true;}
-      return choices[n++<correct?0:1].v;
+      const classes=new Set();
+      onMount({classList:classes});
+      assert.equal(classes.has('outskirts-many-choices'),choices.length>=4);
+      if(choices.length>=4)many++;
+      return choices[n++<correct?0:choices.length-1].v;
     };
     sandbox.Math.random=()=>.049;
     await outskirts.survey(S,S.requests[0],[f]);
     assert.equal(n,5);
+    assert.ok(many>0);
     assert.equal(S.requests.length,0);
     assert.equal(f.hp,80);
     assert.equal(f.mp,90);
@@ -136,7 +141,7 @@ test('일반 의뢰와 외곽 탐사의 유물 풀이 섞이지 않고 발견 �
   assert.equal(events.length,3);
 });
 
-test('다섯 단계에서 다섯 분야가 중복 없이 출제되고 세 보기와 정답이 유효하다',()=>{
+test('다섯 단계에서 다섯 분야가 중복 없이 출제되고 보기 개수가 달라도 모든 보기와 정답이 유효하다',()=>{
   const {sandbox,context}=setup();
   const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
   const inspect=vm.runInContext(quiz+'\n({quizBank,quizTopics,surveyQuestions})',context);
@@ -145,7 +150,8 @@ test('다섯 단계에서 다섯 분야가 중복 없이 출제되고 세 보기
   for(const tier of inspect.quizBank){
     for(const topic of inspect.quizTopics)assert.equal(tier.filter(row=>row[0]===topic).length,2);
     for(const row of tier){
-      assert.equal(new Set(row.slice(3)).size,3);
+      assert.ok(row.length>=6);
+      assert.equal(new Set(row.slice(3)).size,row.length-3);
       assert.ok(!prompts.has(row[2]));prompts.add(row[2]);
     }
   }
@@ -155,6 +161,9 @@ test('다섯 단계에서 다섯 분야가 중복 없이 출제되고 세 보기
     const questions=inspect.surveyQuestions();
     assert.equal(questions.length,5);
     assert.equal(new Set(questions.map(row=>row[0])).size,5);
-    for(const row of questions)assert.equal(new Set(row.slice(2)).size,3);
+    for(const row of questions){
+      assert.ok(row.length>=5);
+      assert.equal(new Set(row.slice(2)).size,row.length-2);
+    }
   }
 });

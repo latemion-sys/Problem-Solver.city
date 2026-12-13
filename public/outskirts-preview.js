@@ -571,7 +571,10 @@ const Outskirts = (() => {
       for(const [index,question] of surveyQuestions().entries()){
         const [story,prompt,answer,...wrong] = question;
         const choices=searchShuffle([answer,...wrong]).map(t=>({t,v:t}));
-        const picked=await modal("외곽 미발견 유적",`<small>조사 ${index+1}/5</small><p>${esc(story)}</p><p><b>${esc(prompt)}</b></p>`,choices,false,foreground);
+        const picked=await modal("외곽 미발견 유적",`<small>조사 ${index+1}/5</small><p>${esc(story)}</p><p><b>${esc(prompt)}</b></p>`,choices,false,root=>{
+          foreground(root);
+          if(choices.length>=4)root.classList.add("outskirts-many-choices");
+        });
         if(!picked||S!==game)return;
         if(picked===answer)correct++;
       }
