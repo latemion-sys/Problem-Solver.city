@@ -79,7 +79,7 @@ const Outskirts = (() => {
       ()=>pick([ask(s.library,"합의 승패나 주사위의 최댓값·최솟값 판정 등으로 쌓이는 것은?","감정 코인","빛","전투 표상"),ask(s.library,"감정 단계가 상승할 때 빛 최대치와 현재 빛은 어떻게 되는가?","최대치 1 증가, 전부 회복","최대치 유지, 1 회복","최대치 1 증가, 현재 빛 유지")]),
       ()=>{const max=rnd(3,7),left=rnd(0,max-2);return numberQ(s.library,"최대 빛 "+max+", 현재 빛 "+left+"인 사서의 감정 단계가 한 단계 올랐다. 직후 현재 빛은?",max+1,max,left+1);},
       ()=>{const n=rnd(2,5),old=rnd(0,n*10-2);return numberQ(s.library,"E.G.O 책장을 사용한 이후 생존 사서 "+n+"명이 감정 코인 "+old+"개를 모았다. 생존 인원이 변하지 않는다면 재사용 가능해지기까지 필요한 추가 코인 수는?",n*10-old,n*10,old+1,n*10-old+10);},
-      ()=>{const start=rnd(4,5),dead=rnd(1,2),n=start-dead,old=rnd(1,n*10-2),max=rnd(3,7),left=rnd(0,max-2);return ask(s.library,"E.G.O 책장 사용 후 처음 "+start+"명이던 사서 중 "+dead+"명이 사망했다. 재사용용 감정 코인은 현재 "+old+"개가 누적되어 있다. 살아남은 사서 한 명은 최대 빛 "+max+", 현재 빛 "+left+"에서 감정 단계가 1 상승했다. 이후 필요한 추가 코인 수와 해당 사서의 현재 빛은? (다른 변화 없음)",(n*10-old)+" / "+(max+1),(start*10-old)+" / "+(max+1),(n*10-old)+" / "+max);}
+      ()=>{const start=rnd(4,5),dead=rnd(1,2),n=start-dead,old=rnd(1,n*10-2),max=rnd(3,7),left=rnd(0,max-2);return ask(s.library,"E.G.O 책장 사용 후 처음 "+start+"명이던 사서 중 "+dead+"명이 사망했다. 살아남은 사서 한 명은 최대 빛 "+max+", 현재 빛 "+left+"에서 감정 단계가 1 상승했다. 그 직후 재사용용 감정 코인이 총 "+old+"개 누적되어 있다. 이 시점에 필요한 추가 코인 수와 해당 사서의 현재 빛은? (다른 변화 없음)",(n*10-old)+" / "+(max+1),(start*10-old)+" / "+(max+1),(n*10-old)+" / "+max);}
     ],
     // 림버스 공통 전투: 키워드 → 코인·상태이상 복합 계산
     [
@@ -98,8 +98,8 @@ const Outskirts = (() => {
       ()=>{const black=rnd(2,7),reserve=rnd(1,black-1);return numberQ(s.hong,"홍원 군주 홍루와 흑수 "+black+"명을 편성했다. 그중 흑수 "+reserve+"명은 대기 인원이다. 스테이지 시작 시 홍루가 얻는 '모든 흑수의 주인' 수치는?",black,black-reserve,black+1);},
       ()=>{const initial=rnd(-20,15),black=!!rnd(0,1),gain=black?20:10,skill=black?3:1;return ask(s.hong,"정신력 "+initial+"인 홍원 군주 홍루의 아군 중 "+(black?"흑수 소속":"흑수·가씨 가문 이외의 일반")+" 인격이 처음으로 대기 해제되었다. 흑수군주 발동 후 홍루의 정신력과 명령하는 기본 스킬은? (다른 변화 없음)",(initial+gain)+" / 스킬 "+skill,(initial+(black?10:20))+" / 스킬 "+(black?1:3),(initial+gain)+" / 스킬 2");},
       ()=>{const names=sample(["흑수 묘 필두 파우스트","흑수 오 필두 이상","흑수 유 필두 히스클리프"],3),low=rnd(0,2),lowRatio=rnd(2,4),rows=names.map((name,i)=>{const max=rnd(12,24)*10,ratio=i===low?lowRatio:rnd(5,8);return {name,max,hp:max*ratio/10};});
-        const target=rows[low], initial=rnd(-15,15),reserve=!!rnd(0,1),gain=reserve?20:10,skill=reserve?3:1;
-        return ask(s.hong,"연속 전투에서 홍원 군주 홍루가 흑수이조를 실제 사용했다. 전투 시작 시 출전 흑수의 현재/최대 체력은 "+rows.map(x=>x.name+" "+x.hp+"/"+x.max).join(", ")+"이다. 턴 종료까지 체력 변화는 없고, 대기 중인 "+(reserve?"흑수":"흑수·가씨 가문 이외의 일반")+" 인격이 퇴각으로 처음 출전한다. 홍루의 정신력은 "+initial+"이며 다른 정신력 변화는 없다. 퇴각 인격 / 퇴각 직후 체력 / 홍루 정신력 / 새 아군에게 명령할 기본 스킬은?",target.name+" / "+(target.hp+target.max/10)+" / "+(initial+gain)+" / "+skill,...rows.filter(x=>x!==target).map(x=>x.name+" / "+(x.hp+x.max/10)+" / "+(initial+(reserve?10:20))+" / "+(reserve?1:3))); }
+        const target=rows[low], other=rows.find(x=>x!==target), initial=rnd(-15,15),reserve=!!rnd(0,1),gain=reserve?20:10,skill=reserve?3:1;
+        return ask(s.hong,"연속 전투에서 홍원 군주 홍루가 흑수이조를 실제 사용했다. 전투 시작 시 출전 흑수의 현재/최대 체력은 "+rows.map(x=>x.name+" "+x.hp+"/"+x.max).join(", ")+"이다. 턴 종료까지 체력 변화는 없고, 대기 중인 "+(reserve?"흑수":"흑수·가씨 가문 이외의 일반")+" 인격이 퇴각으로 처음 출전한다. 홍루의 정신력은 "+initial+"이며 다른 정신력 변화는 없다. 퇴각 인격 / 퇴각 직후 체력 / 홍루 정신력 / 새 아군에게 명령할 기본 스킬은?",target.name+" / "+(target.hp+target.max/10)+" / "+(initial+gain)+" / "+skill,other.name+" / "+(other.hp+other.max/10)+" / "+(initial+gain)+" / "+skill,target.name+" / "+(target.hp+target.max/10)+" / "+(initial+(reserve?10:20))+" / "+(reserve?1:3)); }
     ]
   ];
   const questionTiers=Array.from({length:5},(_,level)=>themes.map(theme=>theme[level]));
