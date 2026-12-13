@@ -174,12 +174,19 @@ const previewExpansion = (function officeExpansionFactory(){
       const d=fingerReprisal[tag.key],note=result==="success"?d.win:d.fail;
       delete f.reprisal;log(d.title,note);if(Array.isArray(lines))lines.push(esc(note));return;
     }
-    if(f.pending!==q.id)return;
     const job=fingerJobs[tag.key]?.find(j=>j.id===tag.job);if(!job)return;
-    delete f.pending;f.nextDay=Math.max(f.nextDay||0,S.day+3);
-    if(result==="decline"||result==="expired"&&!q.accepted){
-      fingerDecline(tag.key,job);return;
+    const declined=result==="decline"||result==="expired"&&!q.accepted;
+    // 게시된 의뢰의 조직 정보로 거절을 판정한다. 저장된 pending은 보조 상태일 뿐이다.
+    const matchesPending=f.pending!=null&&String(f.pending)===String(q.id);
+    if(declined){
+      if(q.fingerDeclineSettled||(!matchesPending&&!S.requests.includes(q)))return false;
+      q.fingerDeclineSettled=true;
+      if(matchesPending)delete f.pending;
+      f.nextDay=Math.max(f.nextDay||0,S.day+3);
+      return fingerDecline(tag.key,job);
     }
+    if(!matchesPending)return;
+    delete f.pending;f.nextDay=Math.max(f.nextDay||0,S.day+3);
     const note=result==="success"?job.win:job.fail;
     log(q.companionTitle,note);if(Array.isArray(lines))lines.push(esc(note));
   }
