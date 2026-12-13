@@ -193,13 +193,13 @@ const Outskirts = (() => {
   const relics = [
     {id:"mjolnir", name:"묠니르", slot:"weapon", kind:"blunt", power:30, look:{v:0,len:.86,metal:"#7396bc",glow:"#8fcfff"},
       origin:"짧은 자루에 쇠머리를 올린 망치", minFit:45, seals:0, model3d:true, d:"짧은 자루 끝에 무딘 쇠머리를 달았다. 옆면을 도려낸 홈을 따라 파란 불꽃이 번쩍인다.",
-      effect:"명중 시 다음 턴 전류. 전류가 있는 턴에는 상대의 모든 코인 위력이 0이 된다. 턴 종료 시 전류가 정전기 1로 바뀐다. 정전기 3에서 전류를 다시 부여하면 방어 무시 고정 피해 45를 주고 둘 다 지운다."},
+      effect:"약공·보통·강공 적중 진동 1/3/5. 명중 시 다음 턴 전류. 전류가 있는 턴에는 상대의 모든 코인 위력이 0이 된다. 턴 종료 시 전류가 정전기 1로 바뀐다. 정전기 3에서 전류를 다시 부여하면 방어 무시 고정 피해 45를 주고 둘 다 지운다."},
     {id:"dainsleif",name:"다인슬레이프",slot:"weapon",kind:"blade",power:30,look:{v:0,len:1.12,metal:"#9a5059",glow:"#aa1436"},
       origin:"검집까지 붉게 물든 마검",minFit:20,seals:1,model3d:true,d:"쇠테를 두른 검집에는 옻칠보다 짙은 자국이 밴다. 날을 뽑으면 코등이까지 이어지는 골에서 붉은 빛이 비친다.",
-      effect:"명중 시 광혈 1. 출혈 상한 90, 턴 종료 시 자신에게 출혈 2, 자신의 출혈 10당 피해 +2. 광혈 3마다 현재 출혈의 절반만큼 회복하고 실제 회복량의 절반만큼 상대에게 출혈 피해. 한 겹 봉인 시 수치 절반."},
+      effect:"약공·보통·강공 적중 출혈 1/3/5. 명중 시 광혈 1. 출혈 상한 90, 턴 종료 시 자신에게 출혈 2, 자신의 출혈 10당 피해 +2. 광혈 3마다 현재 출혈의 절반만큼 회복하고 실제 회복량의 절반만큼 상대에게 출혈 피해. 한 겹 봉인 시 수치 절반."},
     {id:"magicbullet",name:"마탄",slot:"weapon",kind:"gun",power:30,look:{v:2,len:1.12,metal:"#a02939",glow:"#f7c257"},
       origin:"붉은 개머리판과 금빛 총신의 장총",minFit:30,fitLabel:"보통",seals:0,model3d:true,d:"짧고 가느다란 붉은 개머리판에 금빛 총신이 길게 뻗어 있다. 약실 안쪽에는 일곱 칸이 같은 간격으로 새겨져 있다.",
-      effect:"탄약 구입 없이 7발씩 자동 장전. 1~6번째 탄의 명중 피해가 발마다 +5씩 올라 최대 +30. 7번째는 적 대신 사용자에게 명중해 체력을 1로 만든다."},
+      effect:"약공·보통·강공 적중 화상 1/2/3, 마탄 소모 없음. 전투 시작 시 7발 자동 장전. 마탄 격발만 탄 소모, 1~3발 기본 피해·정신력 소모 없음, 4~6발 최종 피해 +15/+22/+30, 7발째 적과 자신에게 최대 체력 피해."},
     {id:"gjallarhorn",name:"갈라르호른",slot:"acc",minFit:20,seals:0, art:"horn",
       origin:"두 겹의 금속 고리를 둘러 맨 뿔피리",d:"입구가 넓게 벌어진 흰 뿔에 청동 고리를 씌웠다. 불면 소리가 손에 쥔 사람보다 먼저 먼 곳에 닿는다.",
       effect:"전투 시작 시 일행 전원에게 보호막 8, 전투 정신력 +5."},
@@ -207,7 +207,7 @@ const Outskirts = (() => {
       origin:"붉은 끈으로 꿴 연녹색 구슬",d:"오래된 목걸이 한가운데 작은 옥알이 달려 있다. 한 손으로 쥐면 몸에 아직 맥이 뛰는 자리부터 따뜻해진다.",
       effect:"장착 중 치명적인 피해·즉사와 환상체에 의한 치명적 실종에서 살아남는다. 발동할 때마다 현재 근력·민첩·재주·의지가 각각 5% 감소한다."},
     {id:"laevateinn",name:"레바테인",slot:"weapon",kind:"long",power:30,look:{v:0,len:1.06,metal:"#a84c39",glow:"#ff852b"},
-      origin:"가장자리가 불그스름하게 달아오른 외날검",minFit:30,seals:2,model3d:true,d:"날을 아래로 향하게 들어도 재가 자루 쪽으로 날아오른다. 불씨가 지나간 자리에는 옅은 금이 남는다.",effect:"명중 시 화상 5. 화상 15 이상인 상대에게 명중하면 추가 피해 6."},
+      origin:"가장자리가 불그스름하게 달아오른 외날검",minFit:30,seals:2,model3d:true,d:"날을 아래로 향하게 들어도 재가 자루 쪽으로 날아오른다. 불씨가 지나간 자리에는 옅은 금이 남는다.",effect:"약공·보통·강공 적중 화상 1/3/5. 강공 3회 명중마다 봉인 1겹 해제. 풀린 봉인 1겹당 명중 화상 +3·최종 피해 +3. 원본을 든 선봉은 턴 종료 시 자신과 적에게 화상 7. 원본 고유 기술 수르트의 검."},
     {id:"gungnir",name:"궁니르",slot:"weapon",kind:"spear",power:30,look:{v:0,len:1.12,metal:"#ab9c75",glow:"#efda9f"},
       origin:"가는 금속 띠가 감긴 장창",minFit:35,seals:0,d:"나무 자루를 따라 감긴 쇠띠가 창촉에서 한 줄로 만난다. 손을 떠나는 순간부터 창끝이 흔들리지 않는다.",effect:"공격 합에서 앞면 확률 +8%p. 명중 시 방어 무시 고정 피해 4."},
     {id:"odinseye",name:"오딘의 눈 · 예지안",slot:"acc",minFit:35,seals:0,art:"eye",
@@ -270,17 +270,30 @@ const Outskirts = (() => {
     return true;
   }
   function preserve(member,notes) {
+    if(member.hp<=0)clearMuspel(member);
     if(member.hp>0||!life(member.f,notes))return false;
     member.hp=1;
     member.death=null;
     return true;
   }
-  function shot(f) {
-    const round=(f.magicBulletRound||0)%7+1;
-    f.magicBulletRound=round;
-    return round;
+  const newWeapon=id=>["relic-laevateinn","relic-magicbullet","relic-mjolnir","relic-dainsleif"].includes(id);
+  function basicKeyword(weapon,slot){
+    if(!Number.isInteger(slot)||slot<0||slot>2)return null;
+    const rules={"relic-laevateinn":["burn",1,3,5],"relic-magicbullet":["burn",1,2,3],"relic-mjolnir":["tremor",1,3,5],"relic-dainsleif":["bleed",1,3,5]};
+    const rule=rules[weapon?.id];
+    return rule?{id:rule[0],v:rule[slot+1]}:null;
   }
-  function hit(weapon,me,foe,turn,notes) {
+  function clearMuspel(target){
+    if(!target?.muspelFire)return;
+    delete target.muspelFire;
+    target.burn=Math.min(keywordCap("burn",target),target.burn||0);
+  }
+  function shot(member) {
+    if((member.magicBulletRound||0)>=7)return 0;
+    return member.magicBulletRound=(member.magicBulletRound||0)+1;
+  }
+  const magicBonus=round=>[0,0,0,0,15,22,30,0][round]||0;
+  function hit(weapon,me,foe,turn,notes,action={}) {
     switch(weapon?.id) {
       case "relic-mjolnir":
         if((foe.staticCharge||0)>=3){
@@ -304,15 +317,31 @@ const Outskirts = (() => {
         }
         notes.push(`광혈 ${me.frenzy}/3`);break;
       }
-      case "relic-laevateinn":
-        keywordAdd(foe,"burn",5);
-        if(foe.burn>=15){notes.push("불씨가 퍼졌다 · 추가 피해 6");return 6;}
-        break;
+      case "relic-laevateinn": {
+        if(action.slot===2&&weapon.seal>0){
+          me.laevateinnHits=(me.laevateinnHits||0)+1;
+          if(me.laevateinnHits>=3){
+            const R=relics.find(r=>r.id==="laevateinn"),seal=weapon.seal-1;
+            Object.assign(weapon,relicItem(R,{id:weapon.bound,name:weapon.boundName},seal));
+            if(seal===0)weapon.sealFree=true;
+            me.spec=weaponSpecOf(weapon);me.laevateinnHits=0;
+            notes.push(seal===0?"레바테인 — 마지막 봉인 해제 · 원본":"레바테인 — 봉인 1겹 해제");
+          }else notes.push(`봉인 해제 ${me.laevateinnHits}/3`);
+        }
+        if(action.tech==="r_laevateinn"){
+          me.muspelFire=foe.muspelFire=true;
+          notes.push("수르트의 검 — 양측 무스펠의 불 부여");
+        }
+        const bonus=3*(2-(weapon.seal||0));
+        if(bonus){keywordAdd(foe,"burn",bonus);notes.push(`봉인 해제 보정 — 화상 +${bonus} · 최종 피해 +${bonus}`);}
+        return bonus;
+      }
       case "relic-gungnir": notes.push("궁니르 · 방어 무시 피해 4");return 4;
     }
     return 0;
   }
-  function endTurn(foe,party,turn,notes) {
+  function endTurn(foe,party,turn,notes,active) {
+    if(active?.hp>0&&foe.hp>0){const w=wGear(active.f);if(w?.id==="relic-laevateinn"&&!w.seal){keywordAdd(active,"burn",7);keywordAdd(foe,"burn",7);notes.push("레바테인 원본 — 자신과 적 화상 +7");}}
     if(foe.currentTurn===turn){
       foe.currentTurn=null;
       foe.staticCharge=Math.min(3,(foe.staticCharge||0)+1);
@@ -344,5 +373,5 @@ const Outskirts = (() => {
     }
     ctx.restore();
   }
-  return {relics,state,villageRequest,post,survey,discoveryChance,equipped,life,preserve,shot,hit,endTurn,accessoryArt,foreground};
+  return {relics,state,villageRequest,post,survey,discoveryChance,equipped,life,preserve,newWeapon,basicKeyword,clearMuspel,shot,magicBonus,hit,endTurn,accessoryArt,foreground};
 })();

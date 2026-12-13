@@ -1693,7 +1693,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
-<script src="/outskirts-preview.js?rev=quiz-hard-2270da5"></script>
+<script src="/outskirts-preview.js?rev=relic-skills-1"></script>
 <script src="/relic-attack-fx.js?rev=3"></script>
 <script src="/laevateinn-mesh.js?rev=2"></script>
 <script src="/mjolnir-mesh.js?rev=1"></script>
@@ -2724,7 +2724,7 @@ function keywordCap(id,target){
   if(id==="bleed"&&target?.frenzyScale)return Math.floor(90*target.frenzyScale);
   if(id==="bleed"&&target?.bloodFeast)return Math.floor(cap*1.5);
   if(id==="charge") return cap+(target?.chargeForm==="primer"?10:target?.chargeForm==="discharge"?-5:0);
-  if(id==="burn") return cap+(target?.signatureMarks?.blue?10:target?.signatureMarks?.white?5:0);
+  if(id==="burn") return cap+(target?.signatureMarks?.blue?10:target?.signatureMarks?.white?5:0)+(target?.muspelFire?30:0);
   return cap;
 }
 function keywordAdd(target,id,n){
@@ -2737,7 +2737,7 @@ function keywordAdd(target,id,n){
 function keywordDecay(target,held){
   for(const k of ["bleed","burn","sink","tremor"]){
     if((k!=="burn" && (held===k || Array.isArray(held)&&held.includes(k))) || target.freshKeywords?.[k]) continue;
-    target[k]=Math.max(0,Math.min(keywordCap(k,target),target[k]||0)-(k==="tremor"?2:3));
+    target[k]=Math.max(0,Math.min(keywordCap(k,target),target[k]||0)-(k==="burn"&&target.muspelFire?1:k==="tremor"?2:3));
   }
   target.freshKeywords=null;
 }
@@ -2769,9 +2769,9 @@ function keywordImpact(target,before,defFactor,notes){
 }
 function keywordBurn(target,notes,reduce=(target,damage)=>damage){
   if(target.hp<=0 || !(target.burn>0)) return;
-  const damage=reduce(target,keywordShield(target,target.burn,notes));
+  const damage=reduce(target,keywordShield(target,target.burn*(target.muspelFire?3:1),notes));
   target.hp=Math.max(0,target.hp-damage);
-  notes.push(`${esc(target.name)} · 턴 종료 화상 ${damage} 피해`);
+  notes.push(`${esc(target.name)} · 턴 종료 화상 ${damage} 피해${target.muspelFire?" (무스펠의 불 · 기본 피해 + 화상 수치의 2배)":""}`);
 }
 function keywordShield(target,dmg,notes){const n=Math.min(Math.max(0,dmg),target.shield||0);if(n){target.shield-=n;notes.push("보호막 "+n+" 흡수");}return dmg-n;}
 function keywordSpend(target,id){if((target[id]||0)<10)return false;target[id]-=10;return true;}
@@ -6686,6 +6686,10 @@ const TECHS = {
   rush:     {n:"몰아치기",  stat:"agi", d:"틈을 주지 않고 몰아친다. 이기면 남은 코인 하나마다 피해 +2."},
   focus:    {n:"집중",      stat:"tec", d:"한 동작 한 동작을 또렷하게. 코인 위력을 높이며 평균 합 위력 +1."},
   // 유물 원본의 특수 기술 — 배우는 기술이 아니라, 원본 유물을 쥔 손에서만 나온다(봉인 중에는 쓸 수 없다)
+  r_laevateinn:{n:"수르트의 검",relic:"laevateinn",kinds:["long"],d:"유효 적중 시 적과 자신에게 무스펠의 불 부여. 화상 상한 +30, 턴 종료 화상 추가 피해는 화상 수치의 2배, 턴 종료 화상 감소량 1. 사망 또는 교대 전까지 지속."},
+  r_magicbullet:{n:"마탄 격발",relic:"magicbullet",kinds:["gun"],interval:0,d:"전투마다 마탄 7발 장전. 이 기술만 탄환 1발 소모. 1~3발 기본 피해 및 정신력 소모 없음, 4~6발 최종 피해 +15/+22/+30 및 기본 정신력 소모. 7발째는 합 없이 적과 자신에게 각각 최대 체력만큼 피해. 재장전 불가."},
+  r_mjolnir:{n:"박살내는 것",relic:"mjolnir",kinds:["blunt"],d:"기존 전류·정전기 기믹 유지. 적중 시 다음 턴 전류, 정전기 3에서 방어 무시 고정 피해 45."},
+  r_dainsleif:{n:"피를 머금어라, 다인슬레이프",relic:"dainsleif",kinds:["blade"],d:"기존 광혈 기믹 유지. 적중 시 광혈 1, 광혈 3에서 출혈 기반 회복과 피해."},
   r_astrape:{n:"벼락 던지기", relic:"astrape", kinds:["spear"], d:"던진 벼락은 빗나가지 않고 손으로 돌아온다. 기본 위력 +4, 이 합에서 앞면 확률 +10%. 맞히면 진탕(다음 합 기본 위력 -2) 및 코인 위력 -3."},
   r_claiomh:{n:"빛의 일섬", relic:"claiomh", kinds:["long"], d:"뽑힌 빛의 칼은 아무도 피하지 못한다. 상대의 방어를 무시하고 기본 위력 +3, 눈부신 빛에 상대가 진탕 2(다음 공격 피해 -2)."},
   r_gyeongui:{n:"경의", relic:"gyeongui", kinds:["blade"], d:"안으로 밝히고(경 敬) 밖으로 끊어낸다(의 義). 합 전에 정신력 +15, 이기면 피해 ×1.5."},
@@ -7016,7 +7020,7 @@ function equippedTechId(f, wt, defense=false){
   if(compatible.includes(id)) return id;
   return defense ? compatible[0]??null : null;
 }
-function techCost(T){return T.signature?10:TECH_SP_COST;}
+function techCost(T){return T.spCost??(T.signature?10:TECH_SP_COST);}
 function techDamage(T){return T.damage??1.5;}
 function relicAttackOf(f){
   const w=wGear(f);
@@ -7173,10 +7177,10 @@ function weaponClashBonus(w){
   return weaponTierBonus(weaponClashTier(w));
 }
 const RELIC_BASIC_ATTACKS = {
-  "relic-mjolnir":[["망치면 두드리기",7,1,5],["번개 메질",7,2,5],["쇠머리 내리꽂기",8,2,6]],
-  "relic-dainsleif":[["핏금 긋기",7,1,5],["피 홈 베기",7,2,5],["마검 거두기",8,2,6]],
-  "relic-magicbullet":[["견착 사격",7,1,5],["가늠쇠 조준",7,2,5],["금관 조준 사격",9,1,11]],
-  "relic-laevateinn":[["불씨 털기",7,1,5],["달군 날",7,2,5],["불길 가르기",8,2,6]],
+  "relic-mjolnir":[["찍는다",7,1,5],["두들긴다",7,2,5],["후드려팬다",8,2,6]],
+  "relic-dainsleif":[["죽인다",7,1,5],["피를 내며 죽인다",7,2,5],["피를 내며 갈기갈기 죽인다",8,2,6]],
+  "relic-magicbullet":[["장전",7,1,5],["격폭",7,2,5],["사격",9,1,11]],
+  "relic-laevateinn":[["휘둘러치기",7,1,5],["이글거리는 칼날",7,2,5],["레바테인-봉인 해제",8,2,6]],
   "relic-gungnir":[["창끝 견제",7,1,5],["쇠띠 찌르기",7,2,5],["곧장 꿰뚫기",9,1,11]],
   "relic-astrape":[["섬광 찌르기",6,1,6],["갈래벼락",7,3,3],["벼락 꿰기",7,2,7]],
   "relic-claiomh":[["여명",7,1,4],["빛살 가르기",7,2,5],["한낮 베기",8,1,12]],
@@ -7426,6 +7430,7 @@ function mgCombat(ctx){
       if(!member) return;
       if(button.teamSwap!==undefined && !swapped){
         swapped = true;
+        Outskirts.clearMuspel(party[act]);
         act = party.indexOf(member);
         suppressPlan = null;
         tick = `${esc(member.name)} · 선봉 교대`;
@@ -7514,8 +7519,8 @@ function mgCombat(ctx){
     const isBasic=si=>si===0||si===6||si===7;
     const keywordSlot=si=>si===0?0:si===6?1:si===7?2:-1;
     const armedKeyword=(me,slot)=>slot>=0?keywordFor(me.f,slot):null;
-    const keywordLabel=(me,slot)=>{const k=armedKeyword(me,slot);return k?` · 적중 → ${selfKeyword(k.id)?"내":"적"} ${KEYWORD_NAMES[k.id]} +${k.v}`:"";};
-    function onWeaponKeyword(me,si,notes){const k=armedKeyword(me,keywordSlot(si));if(!k)return;const dest=selfKeyword(k.id)?me:foe;keywordAdd(dest,k.id,k.v);notes.push(`${KEYWORD_NAMES[k.id]} +${k.v} (보유 ${dest[k.id]})`);}
+    const keywordLabel=(me,slot)=>{const k=armedKeyword(me,slot),fixed=Outskirts.basicKeyword(wGear(me.f),slot);return (k?` · 적중 → ${selfKeyword(k.id)?"내":"적"} ${KEYWORD_NAMES[k.id]} +${k.v}`:"")+(fixed?` · 유물 적중 → 적 ${KEYWORD_NAMES[fixed.id]} +${fixed.v}${wGear(me.f)?.id==="relic-laevateinn"&&slot===2&&wGear(me.f).seal?" · 3회 명중마다 봉인 1겹 해제":""}`:"");};
+    function onWeaponKeyword(me,si,notes){const slot=keywordSlot(si),k=armedKeyword(me,slot),fixed=Outskirts.basicKeyword(wGear(me.f),slot);if(k){const dest=selfKeyword(k.id)?me:foe;keywordAdd(dest,k.id,k.v);notes.push(`${KEYWORD_NAMES[k.id]} +${k.v} (보유 ${dest[k.id]})`);}if(fixed){keywordAdd(foe,fixed.id,fixed.v);notes.push(`유물 · ${KEYWORD_NAMES[fixed.id]} +${fixed.v} (보유 ${foe[fixed.id]})`);}}
     function barrierAct(){if(!foeSkill.barrier)return "";const old=foe.shield||0;foe.shield=Math.min(foe.shieldMax,old+Math.ceil(foe.shieldMax*0.6));return `적 보호막 전개 — ${old} → ${foe.shield}`;}
     const gainResolve=(me,n)=>{me.resolve=clamp(me.resolve+n,0,100);};
     function recoverCombatSpirit(me, amount){
@@ -7548,14 +7553,14 @@ function mgCombat(ctx){
       if(!defense){
         const blood=bloodUltimate(me.f);if(blood)return blood;
         const relic=relicAttackOf(me.f);
-        if(relic)return relic;
+        if(relic)return relic.id==="r_magicbullet"?{...relic,spCost:(me.magicBulletRound||0)<3?0:TECH_SP_COST}:relic;
       }
       const id = equippedTechId(me.f,me.wt,defense) || (defense?null:"allout");
       return id ? {id,...TECHS[id]} : null;
     }
     const techCD=T=>specialInterval(T.id);
     const techWait=(me,T)=>Math.max(0,techCD(T)-(turn-(me.techTurns?.[T.id]??-Infinity)));
-    const techReady=(me,T=techOf(me))=>T!==null&&techWait(me,T)===0;
+    const techReady=(me,T=techOf(me))=>T!==null&&techWait(me,T)===0&&!(T.id==="r_magicbullet"&&(me.magicBulletRound||0)>=7);
     function techSkill(me,T=techOf(me)){
       if(!T) return null;
       const shaped=weaponTechniqueShape(T.kind||me.wt,T,me),sk=shaped.sk,progress=me.f.hanaTraining?.tech||0;
@@ -7766,7 +7771,7 @@ function mgCombat(ctx){
       { const ad = antiDist(me); if(ad && (ad.base || ad.cp)) b.push(`뒤틀림 대응 ${ad.why}(기본 위력 +${ad.base}${ad.cp ? ` · 코인 위력 +${ad.cp}` : ""})`); }
       if(me.wsp){ const w = Object.values(WORKSHOP_SP).find(x=>x.id===me.wsp); b.push(`고유 [${w.n}]${me.wsp==="ye" ? ` 예리함 ${me.ye}` : me.wsp==="screw" ? " · 적중 충전 +3" : ""}`); }
       if(combatFixedDamage(me.f,me.mangLive))b.push(`고정 추가 피해 +${combatFixedDamage(me.f,me.mangLive)}`);if(shinAwakeClash(me.f))b.push(`신 깨우침: 기본 피해 +${shinAwakeDamage(me.f)} · 합 기본 위력 +${shinAwakeClash(me.f)}`);if(me.sp2) b.push(`E.G.O. ${SPN(me.sp2)}`); if(egoShieldMax(me.f.ego)) b.push(`보호막 ${me.shield}/${egoShieldMax(me.f.ego)}`);else if(me.shield) b.push(`보호막 ${me.shield}`); if(me.charge||me.chargeForm)b.push(`${SIGNATURE_MARKS[me.chargeForm]?.name||"충전"} ${me.charge||0}/${keywordCap("charge",me)}`);if(me.poise)b.push(`호흡 ${me.poise}/50`); if(me.sp2==="endure") b.push(me.endured ? "인내 소진" : "인내 대기");
-      a.push(...signatureStatus(foe),...hanaMarkLabel(foe));b.push(...signatureStatus(me),...hanaMarkLabel(me));return a.length || b.length ? `<br><span class="muted">${b.length ? `${esc(me.name)}: <span style="color:#c9b0ff">${b.join(" · ")}</span>` : ""}${a.length && b.length ? " · " : ""}${a.length ? `${foe.name}: <span style="color:#ffb35a">${a.join(" · ")}</span>` : ""}</span>` : ""; }
+      if(foe.muspelFire)a.push("무스펠의 불");if(me.muspelFire)b.push("무스펠의 불");if(wGear(me.f)?.id==="relic-laevateinn"&&wGear(me.f).seal)b.push(`봉인 해제 ${me.laevateinnHits||0}/3`);a.push(...signatureStatus(foe),...hanaMarkLabel(foe));b.push(...signatureStatus(me),...hanaMarkLabel(me));return a.length || b.length ? `<br><span class="muted">${b.length ? `${esc(me.name)}: <span style="color:#c9b0ff">${b.join(" · ")}</span>` : ""}${a.length && b.length ? " · " : ""}${a.length ? `${foe.name}: <span style="color:#ffb35a">${a.join(" · ")}</span>` : ""}</span>` : ""; }
     function shuffleDeck(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
     function deckOf(me){return me.deck||(me.deck={draw:shuffleDeck(NORMAL_ATTACK_DECK.map((sk,id)=>({sk,id}))),discard:[],hand:[],held:null,carry:null,turn:0});}
     function requiredCard(me){
@@ -7855,7 +7860,7 @@ function mgCombat(ctx){
       const hasBullet = !ammoGun || ammoGun.mag>0;
       const listedRound=ammoGun?(AMMO_BY[ammoGun.ammoType]||AMMO_TYPES[0]):null;
       const magicBullet=wGear(me.f)?.id==="relic-magicbullet";
-      const ammunition=magicBullet?`<br><span style="color:#f2d27a">마탄 · 다음 ${(me.f.magicBulletRound||0)%7+1}/7발 · 자동 장전${me.f.magicBulletRound===6?" · 일곱 번째 탄은 사용자에게 돌아온다":""}</span>`:ammoGun?`<br><span style="color:#f2d27a">탄창 ${ammoGun.mag}/${ammoCap(ammoGun)} · ${esc(listedRound.name)} · 공격력 ${ammoAttack(ammoGun,listedRound)}</span>`:"";
+      const ammunition=magicBullet?`<br><span style="color:#f2d27a">마탄 · 잔탄 ${7-(me.magicBulletRound||0)}/7발${me.magicBulletRound===6?" · 다음 탄은 적과 사용자 모두에게 최대 체력 피해":""} · 고유 기술로만 소모</span>`:ammoGun?`<br><span style="color:#f2d27a">탄창 ${ammoGun.mag}/${ammoCap(ammoGun)} · ${esc(listedRound.name)} · 공격력 ${ammoAttack(ammoGun,listedRound)}</span>`:"";
       const attackStat=ammoGun?ammoAttack(ammoGun,listedRound):weaponAttack(wGear(me.f));
       const attackLabel=`${wGear(me.f)?.bloodMimic?"혈류 모방 무기":ammoGun?"탄환":"무기"} 공격력 ${attackStat}`;
       const previewFirst=!(foeSkill.def&&!AB&&!DF), tsk=tk?mySkill(tk.sk,previewFirst||!!tk.T.signature,!!tk.T.signature):null;
@@ -7876,8 +7881,8 @@ function mgCombat(ctx){
         const linked=T.signature&&!T.bloodUltimate?signatureLink(T,me,foe,foeSkill):0;
         const stacks=T.signature&&!T.bloodUltimate?(selfKeyword(T.keyword)?me:foe)[T.keyword]||0:0;
         const synergy=T.signature&&!T.bloodUltimate?` · ${selfKeyword(T.keyword)?"내":"적"} ${KEYWORD_NAMES[T.keyword]} ${stacks} · ${linked?"연계 가능":"연계 준비 중"}`:"";
-        const wait=techWait(me,T), cannotPay=(T.signature||T.relic)&&me.sp-techCost(T)<-45;
-        return `<button ${attrs} class="pk-tech" ${(!hasBullet&&!T.bloodUltimate)||wait||cannotPay?"disabled":""}><b>${label} · ${esc(T.n)}</b><small>${wait?`<span style="color:#ffb35a">재사용까지 ${wait}턴</span><br>`:cannotPay?'정신력 소모 불가<br>':""}기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 피해 계수 ${techDamage(T).toFixed(2)}배 · ${T.bloodUltimate?"혈류 모방 무기 공격력 23":attackLabel} · 평균 합 ${clashMean(sk).toFixed(1)}${T.signature?resourceHint:""}${synergy} · ${esc(T.bloodUltimate?T.d:signatureDetails(T))} · 정신력 -${techCost(T)} · 사용 간격 ${techCD(T)}턴</small></button>`;
+        const wait=techWait(me,T), cannotPay=(T.signature||T.relic)&&me.sp-techCost(T)<-45, emptyMagic=T.id==="r_magicbullet"&&(me.magicBulletRound||0)>=7;
+        return `<button ${attrs} class="pk-tech" ${(!hasBullet&&!T.bloodUltimate)||wait||cannotPay||emptyMagic?"disabled":""}><b>${label} · ${esc(T.n)}</b><small>${emptyMagic?"마탄 소진 · 이번 전투에서 사용 불가<br>":wait?`<span style="color:#ffb35a">재사용까지 ${wait}턴</span><br>`:cannotPay?'정신력 소모 불가<br>':""}기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 피해 계수 ${techDamage(T).toFixed(2)}배 · ${T.bloodUltimate?"혈류 모방 무기 공격력 23":attackLabel} · 평균 합 ${clashMean(sk).toFixed(1)}${T.signature?resourceHint:""}${synergy} · ${esc(T.bloodUltimate?T.d:signatureDetails(T))} · 정신력 -${techCost(T)} · 사용 간격 ${techCD(T)}턴</small></button>`;
       };
       m.ctrl.innerHTML = `<div class="pk-moves" data-combat-hand>${deck.hand.map(card=>{
         const i=card.sk===0?0:card.sk===6?1:2;
@@ -7924,11 +7929,18 @@ function mgCombat(ctx){
       if(firedRound) gun.mag--;
       if(reloading) loadAmmo(gun,option);
       const relicWeapon=chosen?.bloodUltimate?null:wGear(me.f);
-      const magicRound=relicWeapon?.id==="relic-magicbullet"&&!reloading&&(isBasic(si)||(si===2&&!tk.sk.def))?Outskirts.shot(me.f):0;
+      const magicRound=T?.id==="r_magicbullet"?Outskirts.shot(me):0;
       if(magicRound===7){
-        phase="anim";m.ctrl.innerHTML="";me.fought=true;me.hp=1;me.shownHp=1;me.magicRecoil=true;
-        tick="마탄 — 일곱 번째 탄환이 돌아왔다. 사용자의 체력이 1이 되었다.";
+        phase="anim";m.ctrl.innerHTML="";me.frontline=me.fought=true;me.magicRecoil=true;
+        const enemyDamage=foe.max,selfDamage=me.max;
+        foe.hp=Math.max(0,foe.hp-enemyDamage);me.peakAttackDamage=Math.max(me.peakAttackDamage||0,enemyDamage);
+        st.crit=true;attack("me",enemyDamage,tk.card);
+        await wait(900);if(done)return;
+        me.hp=Math.max(0,me.hp-selfDamage);
+        Outskirts.clearMuspel(foe);Outskirts.clearMuspel(me);
+        tick=`마탄 격발 · 일곱 번째 탄 — 적 최대 체력 피해 ${enemyDamage} · 사용자 최대 체력 피해 ${selfDamage} · 정신력 -${techCost(T)}`;
         m.info.innerHTML=`<div class="pk-text">${tick}</div>`;
+        await wait(900);if(done)return;
         return next();
       }
       const bloodStrike=T?.bloodUltimate?rollBloodWeapon(me.f.grade,me.f,T.kind):null;
@@ -8132,14 +8144,14 @@ function mgCombat(ctx){
           if(!wSk.def && feastReady)dmg=bloodFeastDamage(foe,dmg,tNote);
           if(relicHit&&dmg>0){
             const frenzyBonus=Math.floor((me.bleed||0)/10)*2*(me.frenzyScale||0);
-            dmg+=frenzyBonus+magicRound*5;
+            const magicBonus=Outskirts.magicBonus(magicRound);dmg+=frenzyBonus;
             if(frenzyBonus)rNote.push(`광혈 피해 +${frenzyBonus}`);
-            if(magicRound)rNote.push(`마탄 ${magicRound}번째 탄 · 피해 +${magicRound*5}`);
+            if(magicRound)rNote.push(`마탄 ${magicRound}번째 탄 · 최종 피해 +${magicBonus}`);
           }
           dmg=keywordShield(foe,flash?Math.max(1,dmg):dmg,tNote);
         }
         if(flashDamage) dmg+=keywordShield(foe,flashDamage,tNote);
-        if(relicHit)dmg+=Outskirts.hit(relicWeapon,me,foe,turn,rNote);
+        if(relicHit){dmg+=Outskirts.hit(relicWeapon,me,foe,turn,rNote,{slot:keywordSlot(si),tech:T?.id});dmg+=Outskirts.magicBonus(magicRound);}
         if(!wSk.def){
           const ownDamage=Math.min(foe.hp,Math.max(0,dmg-assist));
           if(ownDamage>0){me.peakAttackDamage=Math.max(me.peakAttackDamage||0,ownDamage);if(me.f.bloodkin){const extra=bfSupport(me.f,S.day);if(extra){dmg+=extra;tNote.push("피주머니의 지원 공격 +"+extra);}}}
@@ -8243,7 +8255,7 @@ function mgCombat(ctx){
       if(rNote.length) lines.push(`<span style="color:#d8b45a">유물</span> ${rNote.join(" · ")}`);
       if(T?.def && me.hp>0) tNote.push(`방어 기술 — 정신력 +${recoverCombatSpirit(me,5)}`);
       else if(T?.signature) tNote.push(`고유 기술 사용(정신력 -${techCost(T)})`);
-      else if(T && !T.def){const cost=techCost(T);if(!T.hana)me.sp = clamp(me.sp - cost, -45, 45); tNote.push(`기술 사용(정신력 -${cost} → ${me.sp>=0?"+":""}${me.sp})`); }
+      else if(T && !T.def){const cost=techCost(T);if(!T.hana&&!Outskirts.newWeapon(T.relic?"relic-"+T.relic:null))me.sp = clamp(me.sp - cost, -45, 45); tNote.push(`기술 사용(정신력 -${cost} → ${me.sp>=0?"+":""}${me.sp})`); }
       if(tNote.length) lines.push(`<span style="color:#9fd0ff">기술</span> ${tNote.join(" · ")}`);
       {const signText=foeSignAction(si,me,won,total,!!sk.def,signBefore);if(signText)lines.push(signText);}
       S2.log = lines.concat(S2.log).slice(0,4);
@@ -8258,11 +8270,12 @@ function mgCombat(ctx){
       m.ctrl.innerHTML = AB && AB.kill ? `<div class="pk-moves"><button data-fin="사살"><b>사살</b><small>알로 되돌릴 수 없는 죄종을 사살한다</small></button></div>` : AB && AB.possessed ? `<div class="pk-moves"><button data-fin="제압"><b>구두를 벗겨 낸다</b><small>발목을 잘라 구두를 벗기고 생존자를 구출한다</small></button></div>` : AB ? `<div class="pk-moves"><button data-fin="제압"><b>제압</b><small>환상체를 제압하여 알로 되돌린다</small></button></div>` : `<div class="pk-moves"><button data-fin="제압"><b>제압</b><small>상대를 생포한다</small></button><button data-fin="사살"><b>사살</b><small>상대를 사살한다</small></button></div>`;
       if(!AB&&!BOSS&&bfHuman(q)){for(const member of party.filter(x=>x.hp>0&&bfCanBag(x.f,q,S.day))){const btn=document.createElement("button");btn.dataset.fin="피주머니";btn.dataset.bloodOwner=String(member.f.id);btn.textContent=member.f.name+" · 피주머니로 만든다 (의뢰 실패)";m.ctrl.firstElementChild?.appendChild(btn);}}
     }
-    function revive(){ if(!(AB && (AB.fx==="bari" || AB.fx==="whale")) || foe.revived) return false; foe.revived = true;
+    function revive(){ if(!(AB && (AB.fx==="bari" || AB.fx==="whale")) || foe.revived) return false; Outskirts.clearMuspel(foe); foe.revived = true;
       if(AB.fx==="bari"){ foe.hp = abPenalty(AB,Math.round(foe.max*0.5)); foe.reviveNote = `<b style="color:#ffd0e0">뼈살이 · 살살이 · 피살이 — 쓰러진 몸에 꽃이 피어 다시 일어섰다</b>`; }
       else { foe.hp = abPenalty(AB,Math.round(foe.max*0.25)); const p = party[act]; if(p && p.hp > 0) p.hp = Math.max(0, p.hp - battleHealthDamage(p,abDamage(AB,25))); foe.reviveNote = `<b style="color:#ff8a7a">죽은 듯 떠 있던 고래가 되살아나 꼬리로 내리쳤다${p ? `(${esc(p.name)} -${abDamage(AB,25)})` : ""}</b>`; }
       return true; }
     function next(){
+      if(foe.hp<=0)Outskirts.clearMuspel(foe);for(const p of party)if(p.hp<=0)Outskirts.clearMuspel(p);
       if(aleph || DF?.th==="도시의 별"){
         for(const p of party) if(p.hp>0) p.sp=Math.max(-45,p.sp-shinDamage(p,1));
         const pressure=aleph?"ALEPH":"도시의 별급 뒤틀림";
@@ -8325,9 +8338,10 @@ function mgCombat(ctx){
       // 턴이 끝날 때: 화상이 타오르고, 재생이 상처를 메우고, 보호막이 다시 선다
       const tk = tick ? [tick] : [];
       if(ruinsSign)PreviewRuinsCombat.turnEnd(AB.id,q.previewRuins,foe,party,party[act],turn,tk); // preview-ruins-hook
-      Outskirts.endTurn(foe,party,turn,tk);
+      Outskirts.endTurn(foe,party,turn,tk,party[act]);
       const heldFoe=signatureMarkTurnEnd(foe,tk);
       keywordBurn(foe,tk); party.forEach(p=>keywordBurn(p,tk,battleHealthDamage));
+      if(foe.hp<=0)Outskirts.clearMuspel(foe);for(const p of party)if(p.hp<=0)Outskirts.clearMuspel(p);
       { const sm = foeSignMiss(); if(sm) tk.push(sm); } if(BOSS) tk.push(...BOSS.turnEnd());
       party.forEach(p=>{ if(p.hp<=0) return; if(p.sp2==="regen" && p.hp < p.max){ p.hp = Math.min(p.max, p.hp + 6-(q.previewRuins?.spores?.[p.f.id]?3:0)/* preview-ruins-hook */); tk.push(`재생 — ${esc(p.name)}의 상처가 아문다`); } p.shield = Math.floor(Math.min(30,p.shield||0)/2); });
       foe.shield=Math.floor(Math.min(30,foe.shield||0)/2);
@@ -14431,7 +14445,7 @@ function relicItem(R, f, seal){
   seal = seal==null ? 0 : seal; it.seal = seal;
   if(seal){ if(it.power) it.power = sealScale(it.power, seal); if(it.bonus) Object.keys(it.bonus).forEach(k=>{ it.bonus[k] = R.bonusSeal ? R.bonusSeal[seal] : sealScale(it.bonus[k], seal); });
     if(it.hpRed) it.hpRed = sealPct(it.hpRed, seal); if(it.mpRed) it.mpRed = sealPct(it.mpRed, seal); }
-  const tid = "r_" + R.id; it.special = TECHS[tid] ? `${TECHS[tid].n} — ${TECHS[tid].d}` : R.effect || RELIC_PASSIVE[R.id] || "";
+  const tid = "r_" + R.id; it.special = TECHS[tid] ? `${TECHS[tid].n} — ${TECHS[tid].d}` : R.effect || RELIC_PASSIVE[R.id] || ""; if(Outskirts.newWeapon(it.id))it.effect=R.effect;
   return it; }
 const relicLocked = (f, slot) => !!(f && f.gear[slot] && f.gear[slot].relic);
 function relicFit(f){ const fate = rnd(-30, 40), str = clamp(Math.round(total(f)/6), 0, 30), gr = (9 - (f.grade==null ? 9 : f.grade))*2;
