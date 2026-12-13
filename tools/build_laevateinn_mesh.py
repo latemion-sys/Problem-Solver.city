@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
-PACK = "laevateinn-v2"
+PACK = "laevateinn-v3"
 WIDTH = 512
 SIDES = 16
 
@@ -83,7 +83,7 @@ def build_grip(m):
     # A swept steel hilt with a narrow, ribbed grip.
     m.loft([(-.41,-.035,0,.016,.020),(-.37,-.022,0,.037,.026),
             (-.30,-.019,0,.032,.029),(-.18,.004,0,.039,.033),
-            (-.092,.027,0,.046,.032),(-.044,.014,0,.041,.030)],17,8)
+            (-.092,.027,0,.046,.032),(-.044,.014,0,.041,.030)],46,8)
     for i in range(9):
         z = -.36 + i*.029
         x = -.024 + (z+.36)*.15
@@ -237,6 +237,13 @@ def build(seal):
         build_casing(m,seal==2)
     if seal==2:
         wrap_chains(m)
+        for side in (-1,1):
+            for z in (.265,.677,.924):
+                for x in (-.079,.085):
+                    m.plate([(x-.012,z),(x,z-.013),(x+.012,z),(x,z+.015)],
+                            .007,42,side*.105)
+    materials = {17:48,19:43,20:42,21:50,31:50,33:41,36:42,37:44,10:50}
+    m.materials = [materials.get(i,i) for i in m.materials]
     return m
 
 

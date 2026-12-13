@@ -1695,12 +1695,12 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=lore-quiz-2"></script>
 <script src="/relic-attack-fx.js?rev=3"></script>
-<script src="/laevateinn-mesh.js?rev=2"></script>
-<script src="/mjolnir-mesh.js?rev=1"></script>
-<script src="/dainsleif-mesh.js?rev=1"></script>
-<script src="/magicbullet-mesh.js?rev=3"></script>
+<script src="/laevateinn-mesh.js?rev=3"></script>
+<script src="/mjolnir-mesh.js?rev=2"></script>
+<script src="/dainsleif-mesh.js?rev=2"></script>
+<script src="/magicbullet-mesh.js?rev=4"></script>
 <script src="/workshop-meshes.js?rev=2"></script>
-<script src="/gungnir-mesh.js?rev=1"></script>
+<script src="/gungnir-mesh.js?rev=2"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -22624,6 +22624,49 @@ const RTW = (()=>{
       if(t<pos.y){ float f=(t-pos.x)/(pos.y-pos.x); f=f*f*(3.0-2.0*f); return mix(a,b,f); }
       float f=(t-pos.y)/(pos.z-pos.y); f=f*f*(3.0-2.0*f); return mix(b,c,f); }
     vec3 srgb(vec3 x){ x=clamp(x,0.0,1.0); return mix(12.92*x, 1.055*pow(x,vec3(1.0/2.4))-0.055, step(0.0031308,x)); }
+    // Object-space surface patterns stay attached as the weapon turns in the hand.
+    vec3 relicSurface(int m, vec3 N, vec3 q){
+      bool wood = m==45 || m==47 || m==49;
+      bool leather = m==46;
+      float light = max(dot(N,sun),0.0);
+      if(wood || leather){
+        vec3 tint = m==47 ? vec3(.29,.035,.024) :
+          m==49 ? vec3(.053,.031,.018) :
+          leather ? vec3(.086,.047,.026) : vec3(.24,.119,.051);
+        float angular = atan(q.y,q.x);
+        vec3 fibre = vec3(q.x*130.0,q.y*130.0,q.z*7.0);
+        float longGrain = vnoise(fibre);
+        float grainPhase = angular*17.0 + q.z*6.0 + 4.0*vnoise(q*22.0);
+        float grain = .5 + .5*sin(grainPhase)*exp(-.4*fwidth(grainPhase));
+        float pores = vnoise(q*vec3(220.0,220.0,195.0));
+        float detail = leather ? mix(vnoise(q*95.0),pores,.67) : mix(longGrain,grain,.52);
+        float sheen = pow(max(dot(reflect(-sun,N),eye),0.0),leather?19.0:35.0);
+        return tint*(.52+.78*light)*(.56+.80*detail)
+          + sheen*(leather?.012:.028)*vec3(.9,.74,.56);
+      }
+
+      vec3 tint = m==44 ? vec3(.88,.50,.105) :
+        m==50 ? vec3(.47,.28,.102) :
+        m==43 ? vec3(.13,.156,.188) :
+        m==48 ? vec3(.077,.085,.096) :
+        m==42 ? vec3(.78,.81,.85) : vec3(.49,.53,.57);
+      float polish = m==42 || m==44 ? 1.0 : m==43 ? .72 : .42;
+      float scratches = vnoise(q*vec3(260.0,260.0,13.0));
+      float hammered = vnoise(q*54.0);
+      float pitting = vnoise(q*144.0);
+      vec3 reflection = reflect(-eye,N);
+      float key = pow(max(dot(N,normalize(sun+eye)),0.0),mix(16.0,54.0,polish));
+      float band = exp(-abs(dot(reflection,normalize(vec3(.37,-.53,.76)))-.63)*mix(4.0,10.0,polish));
+      float fill = pow(max(dot(reflection,normalize(vec3(-.48,.61,.59))),0.0),7.0);
+      float edge = pow(1.0-clamp(abs(dot(N,eye)),0.0,1.0),2.4);
+      vec3 reflected = vec3(.075,.091,.12)
+        + vec3(.79,.85,.93)*(band*(.42+.47*polish)+key*.62)
+        + vec3(.62,.72,.89)*fill*.29 + vec3(.24,.29,.36)*edge;
+      float finish = mix(.62+.40*hammered+.11*pitting,.73+.29*scratches+.13*pitting,polish);
+      // Gold catches a warm, broad reflection as well as the narrow polished rim.
+      if(m==44 || m==50)reflected += vec3(.24,.19,.115)*(m==44 ? 1.0 : .57);
+      return tint*(reflected+vec3(light*.19))*finish;
+    }
     // 망(望): 달빛처럼 아른거리는 황금빛. 고리 둘레(opos = 고리 자신의 좌표)를 따라 흰 금과 금 사이를 천천히 오가며 밝기가 잔잔히 일렁인다
     vec3 mangCol(vec3 q){
       float u = atan(q.y, q.x)/6.2832;
@@ -22641,6 +22684,7 @@ const RTW = (()=>{
       int mm = int(vm+0.5); if(outline==2){ if(haloSet==1 ? (mm!=18 && (mm<22 || mm>26) && mm!=32) : (mm!=0 && mm!=3 && mm!=8)) discard; o = vec4(srgb(haloSet==1 ? ecol : glow),1.0); return; }
       vec3 N = normalize(wn); if(!gl_FrontFacing) N = -N;
       int m = int(vm+0.5);
+      if(m>=41 && m<=50){ o=vec4(srgb(relicSurface(m,N,opos)),1.0); return; }
       if(m==3 || (m==8 && glowOn==1)){ o = vec4(srgb(glow*1.6),1.0); return; }
       if(m==18){ o = vec4(srgb(energy(N)),1.0); return; }
       if(m==40){ vec3 b = mangCol(opos); float f = pow(abs(dot(N, eye)), 0.7);

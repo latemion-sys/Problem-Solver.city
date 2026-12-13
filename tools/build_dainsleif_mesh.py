@@ -6,14 +6,14 @@ from PIL import Image
 
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
-PACK = "dainsleif-v1"
+PACK = "dainsleif-v2"
 
 
 def build_hilt(m):
     m.loft([(-.325,0,0,.019,.017),(-.312,0,0,.036,.023),
             (-.279,0,0,.040,.027),(-.257,0,0,.026,.023)],33,8)
     m.loft([(-.267,0,0,.027,.024),(-.175,0,0,.030,.029),
-            (-.058,0,0,.028,.025),(-.024,0,0,.032,.027)],17,8)
+            (-.058,0,0,.028,.025),(-.024,0,0,.032,.027)],46,8)
     for i in range(7):
         z = -.258+i*.031
         m.band(z,z+.013,.031,.028,19,sides=8)
@@ -43,7 +43,7 @@ def build_blade(m):
             (1,0),(.52,.90),(.21,1),(-.21,1),(-.52,.90),(-1,0),
             (-.52,-.90),(-.21,-1),(.21,-1),(.52,-.90),
         )])
-    skin = (33,36,19,36,33,33,36,19,36,33)
+    skin = (42,41,43,41,42,42,41,43,41,42)
     for a,b in zip(rings,rings[1:]):
         for i,metal in enumerate(skin):
             j = (i+1)%len(a)
@@ -83,6 +83,9 @@ def build_sheath(m):
         m.plate([(-.009,.187),(.006,.205),(.006,.341),(-.004,.358)],.010,9,side*.044)
         m.plate([(-.009,.456),(.004,.470),(.014,.730),(.004,.803),(-.002,.733)],.008,9,side*.039)
         m.plate([(-.011,.088),(.010,.088),(.010,.143),(-.011,.143)],.014,10,side*.045)
+        for z in (.244,.391,.747):
+            m.plate([(-.022,z),(-.017,z-.010),(-.009,z-.010),(-.014,z+.002)],
+                    .005,41,side*.043)
 
 
 def main():
@@ -95,6 +98,8 @@ def main():
             build_sheath(m)
         else:
             build_blade(m)
+        materials = {17:48,19:43,33:41,36:42,10:50}
+        m.materials = [materials.get(i,i) for i in m.materials]
         key = f"relic_dainsleif_s{seal}"
         data = m.data(key,"#a82c43")
         descriptor["mesh"][key] = [PACK,len(blob),len(data)]

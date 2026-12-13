@@ -7,13 +7,13 @@ from PIL import Image
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
 
-PACK = "gungnir-v1"
+PACK = "gungnir-v2"
 
 
 def shaft(m, sealed):
     m.loft([(-.662,0,0,.008,.006),(-.621,0,0,.027,.026),
             (-.580,0,0,.032,.027),(-.517,0,0,.031,.025),
-            (.209,0,0,.029,.026),(.334,0,0,.039,.033)],19,8)
+            (.209,0,0,.029,.026),(.334,0,0,.039,.033)],49,8)
     m.loft([(-.590,0,0,.035,.030),(-.557,0,0,.039,.034),
             (-.432,0,0,.035,.030),(-.396,0,0,.043,.035)],36,8)
     for z in (-.557,-.505,-.453,-.402):
@@ -31,8 +31,8 @@ def shaft(m, sealed):
 def head(m, sealed):
     # The long blade has alternating bevels and shadowed facets along the gold spine.
     sections = [
-        (.282,.060,.034),(.373,.096,.057),(.454,.074,.044),(.732,.042,.024),
-        (.933,.021,.014),(1.055,.001,.001),
+        (.264,.052,.027),(.339,.100,.046),(.394,.079,.043),
+        (.657,.057,.028),(.858,.034,.020),(1.065,.001,.001),
     ]
     rings = [[(x*w,y*d,z) for x,y in ((1,0),(.42,1),(-.42,1),(-1,0),(-.42,-1),(.42,-1))]
              for z,w,d in sections]
@@ -44,19 +44,26 @@ def head(m, sealed):
         m.face(rings[0][0],rings[0][i+1],rings[0][i],37)
         m.face(rings[-1][0],rings[-1][i],rings[-1][i+1],10)
     for side in (-1,1):
-        for z0,z1,x0,x1,y in ((.387,.48,.021,.028,.05),(.49,.70,.019,.015,.037),
-                              (.70,.91,.012,.007,.023)):
-            m.plate([(-x0,z0),(x0,z0),(x1,z1),(-x1,z1)],.006,19,side*y)
+        # Long dark panels interrupt the recessed gold centre and fade toward the tip.
+        for z0,z1,x0,x1,y in ((.396,.489,.030,.027,.043),(.495,.668,.024,.017,.036),
+                              (.675,.827,.015,.008,.027),(.843,.946,.012,.004,.020)):
+            m.plate([(-x0,z0),(x0,z0),(x1,z1),(-x1,z1)],.007,43,side*y)
     if sealed:
-        # A split charcoal sleeve pins the root of the blade and leaves the tip exposed.
-        m.loft([(.209,-.009,0,.043,.033),(.309,-.017,0,.089,.061),
-                (.423,-.024,0,.092,.058),(.681,-.018,0,.063,.047),
-                (.817,-.015,0,.044,.035),(.854,-.012,0,.033,.029)],19,8)
-        for z,x,r,d in ((.312,-.020,.100,.063),(.622,-.021,.078,.051)):
-            m.band(z,z+.029,r,d,36,x,sides=8)
+        # Hammered casing with broad shoulders and a blunt, bevelled end.
+        m.loft([(.195,0,0,.041,.036),(.280,0,0,.077,.062),
+                (.382,0,0,.131,.099),(.795,0,0,.133,.100),
+                (.965,0,0,.114,.086),(1.034,0,0,.084,.066),
+                (1.072,0,0,.065,.054)],43,8)
+        for z,r,d in ((.366,.134,.101),(.849,.130,.099)):
+            m.band(z,z+.041,r,d,41,sides=8)
         for side in (-1,1):
-            m.plate([(-.076,.451),(-.047,.430),(-.026,.713),(-.045,.731)],.010,33,side*.049)
-            m.plate([(.028,.443),(.052,.453),(.032,.583),(.018,.602)],.009,10,side*.048)
+            for x in (-.056,.058):
+                m.plate([(x-.014,.401),(x+.015,.421),(x+.009,.830),
+                         (x-.010,.839)],.009,48,side*.096)
+            m.plate([(-.020,.495),(.017,.506),(.017,.771),(-.015,.791)],
+                    .007,50,side*.100)
+            for z in (.404,.813):
+                m.plate([(-.017,z),(0,z-.011),(.017,z),(0,z+.011)],.010,42,side*.104)
 
 
 def main():
@@ -66,6 +73,8 @@ def main():
         model = Mesh()
         shaft(model,seal)
         head(model,seal)
+        materials = {19:43,33:41,36:42,37:44,10:44,31:50}
+        model.materials = [materials.get(i,i) for i in model.materials]
         key = f"relic_gungnir_s{seal}"
         data = model.data(key,glow)
         descriptor["mesh"][key] = [PACK,len(blob),len(data)]

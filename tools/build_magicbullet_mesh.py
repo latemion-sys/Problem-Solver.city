@@ -6,7 +6,7 @@ from PIL import Image
 
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
-PACK = "magicbullet-v3"
+PACK = "magicbullet-v4"
 
 
 def build_stock(m):
@@ -14,7 +14,7 @@ def build_stock(m):
     m.loft([(-.357,-.071,0,.062,.025),(-.332,-.068,0,.061,.028),
             (-.290,-.062,0,.050,.027),(-.216,-.040,0,.035,.024),
             (-.157,-.020,0,.023,.022),(-.107,-.014,0,.027,.023),
-            (-.047,-.021,0,.031,.027),(.036,-.015,0,.043,.036)],9,8)
+            (-.047,-.021,0,.031,.027),(.036,-.015,0,.043,.036)],47,8)
     m.loft([(-.366,-.072,0,.059,.026),(-.354,-.071,0,.064,.029),
             (-.341,-.069,0,.061,.028)],37,8)
     for side in (-1,1):
@@ -30,7 +30,7 @@ def build_relic_body(m):
             (.124,.009,0,.071,.043),(.201,.006,0,.052,.036),
             (.237,.009,0,.029,.027)],37,8)
     m.loft([(.139,-.024,0,.037,.032),(.206,-.020,0,.036,.033),
-            (.318,-.011,0,.026,.024),(.366,.004,0,.016,.020)],9,8)
+            (.318,-.011,0,.026,.024),(.366,.004,0,.016,.020)],47,8)
     for z,x,w,d in ((.204,-.021,.040,.035),(.322,-.008,.028,.027)):
         m.band(z,z+.018,w,d,10,x,sides=8)
 
@@ -46,6 +46,9 @@ def build_relic_body(m):
             x = .005 if i<5 else .015
             numeral = [(x-.008,z),(x,z-.008),(x+.008,z),(x,z+.008)]
             m.plate(numeral,.007,3 if i==6 else 10,side*.054)
+        for z in (-.036,.127):
+            m.plate([(-.018,z),(-.011,z-.006),(-.004,z),(-.011,z+.006)],
+                    .005,42,side*.055)
 
 
 def build_long_profile(m):
@@ -70,6 +73,8 @@ def main():
     build_stock(m)
     build_relic_body(m)
     build_long_profile(m)
+    materials = {37:44,10:50,19:43,17:48,30:49,9:47}
+    m.materials = [materials.get(i,i) for i in m.materials]
     key = "relic_magicbullet_s0"
     data = m.data(key,"#f2b751")
     height = math.ceil(len(data)/(WIDTH*3))
