@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
-PACK = "laevateinn-v1"
+PACK = "laevateinn-v2"
 WIDTH = 512
 SIDES = 16
 
@@ -76,46 +76,164 @@ class Mesh:
                          struct.pack(f"<{nv}H",*range(nv))))
 
 
+def build_grip(m):
+    # A swept steel hilt with a narrow, ribbed grip.
+    m.loft([(-.41,-.035,0,.016,.020),(-.37,-.022,0,.037,.026),
+            (-.30,-.019,0,.032,.029),(-.18,.004,0,.039,.033),
+            (-.092,.027,0,.046,.032),(-.044,.014,0,.041,.030)],17,8)
+    for i in range(9):
+        z = -.36 + i*.029
+        x = -.024 + (z+.36)*.15
+        m.band(z,z+.009,.035,.031,36,x,sides=8)
+    m.loft([(-.12,.028,0,.030,.028),(-.067,.044,0,.044,.042),
+            (-.036,.022,0,.071,.051),(.025,.005,0,.077,.053),
+            (.066,-.007,0,.049,.033)],19,8)
+    m.loft([(-.045,.024,0,.049,.043),(-.022,.020,0,.070,.044),
+            (.007,.009,0,.074,.047)],36,8)
+    m.band(-.369,-.351,.039,.031,36,-.023,sides=8)
+
+
+def build_blade(m, partial):
+    # Cross-sections run from the cutting edge across two raised faces to the spine.
+    sections = ([(.029,.015,.134,.018),(.112,-.006,.109,.027),
+                 (.51,-.004,.075,.029),(.63,-.007,.084,.024),
+                 (1.05,-.011,.065,.017),(1.106,-.019,.040,.009)] if partial else
+                [(.037,-.078,.076,.023),(.14,-.067,.069,.031),
+                 (.53,-.053,.038,.033),(.93,-.034,.022,.024),
+                 (1.20,-.023,.005,.011),(1.28,-.018,-.017,.001)])
+    rings = []
+    for z, left, right, thick in sections:
+        ridge = left*.61 + right*.39
+        rings.append([(right,0,z),(right*.85+left*.15,-thick*.65,z),
+                      (ridge,-thick,z),(left,-thick*.38,z),(left,thick*.38,z),
+                      (ridge,thick,z),(right*.85+left*.15,thick*.65,z)])
+    materials = (9,11,11,11,11,11,9) if partial else (9,11,11,9,11,11,9)
+    for a, b in zip(rings, rings[1:]):
+        for i, material in enumerate(materials):
+            j = (i+1) % len(a)
+            m.quad(a[j],a[i],b[i],b[j],material)
+    for i in range(1,len(rings[0])-1):
+        m.face(rings[0][0],rings[0][i],rings[0][i+1],9)
+        m.face(rings[-1][0],rings[-1][i+1],rings[-1][i],11)
+
+    # Heat seams and a dark, tapered heel remain legible as the blade turns.
+    for side in (-1,1):
+        y = side*.034
+        if not partial:
+            m.plate([(-.050,.087),(.029,.065),(.054,.12),(-.012,.425)],.010,19,y)
+            m.plate([(-.052,.090),(-.045,.091),(-.012,.425),(-.024,.386)],.011,10,y)
+        else:
+            for z in (.29,.55,.77,.93):
+                m.plate([(.023,z),(.063,z+.058),(.075,z+.057),(.023,z-.009)],.004,9,side*.030)
+
+
+def build_casing(m, outer):
+    if outer:
+        shell = [(.025,0,0,.119,.063),(.090,0,0,.174,.082),
+                 (.37,0,0,.182,.086),(.68,0,0,.173,.076),
+                 (.99,-.012,0,.138,.067),(1.228,-.012,0,.106,.062),
+                 (1.252,-.012,0,.090,.052)]
+        rails = [(-.093,.10,.66),(-.041,.079,1.197),(.028,.14,1.19),(.087,.21,.92)]
+    else:
+        shell = [(.011,-.030,0,.063,.042),(.060,-.063,0,.075,.064),
+                 (.24,-.050,0,.072,.065),(.61,-.045,0,.064,.062),
+                 (1.10,-.041,0,.052,.051),(1.219,-.021,0,.042,.043),
+                 (1.24,-.013,0,.035,.040)]
+        rails = [(-.091,.09,.61),(-.045,.11,1.17),(-.006,.67,1.14)]
+    m.loft(shell,17,8)
+    for side in (-1,1):
+        for x, start, end in rails:
+            y = side*(.077 if outer else .059)
+            m.plate([(x-.014,start+.02),(x+.005,start),(x+.010,end-.025),
+                     (x-.008,end)],.012,36,y)
+        for z in ((.135,.49,.78,1.05) if outer else (.21,.66,1.13)):
+            x = -.051 if outer else -.070
+            m.plate([(x-.027,z),(x+.025,z-.019),(x+.025,z-.026),
+                     (x-.027,z-.008)],.012,33,side*(.082 if outer else .065))
+
+
+def add_chain_link(m, center, tangent, twist, material):
+    # Model a hollow oblong link. Alternate its orientation to interlock it.
+    length = math.hypot(*tangent)
+    axis = tuple(v/length for v in tangent)
+    width = (axis[2],0,-axis[0])
+    l = math.hypot(*width)
+    width = tuple(v/l for v in width)
+    depth = (axis[1]*width[2]-axis[2]*width[1],
+             axis[2]*width[0]-axis[0]*width[2],
+             axis[0]*width[1]-axis[1]*width[0])
+    cross = tuple(a*math.cos(twist)+b*math.sin(twist) for a,b in zip(width,depth))
+    normal = tuple(-a*math.sin(twist)+b*math.cos(twist) for a,b in zip(width,depth))
+
+    def outline(half_length, radius, offset):
+        points = []
+        for sign, start in ((1,0),(-1,math.pi)):
+            for i in range(3):
+                angle = start+i*math.pi/2
+                u = sign*(half_length-radius)+math.sin(angle)*radius
+                v = math.cos(angle)*radius
+                points.append(tuple(c+u*a+v*w+offset*n for c,a,w,n in zip(center,axis,cross,normal)))
+        return points
+
+    outer_top, outer_bottom = (outline(.049,.023,y) for y in (.007,-.007))
+    inner_top, inner_bottom = (outline(.038,.012,y) for y in (.007,-.007))
+    for i in range(6):
+        j = (i+1)%6
+        m.quad(outer_top[i],outer_top[j],inner_top[j],inner_top[i],material)
+        m.quad(outer_bottom[j],outer_bottom[i],inner_bottom[i],inner_bottom[j],material)
+        m.quad(outer_bottom[i],outer_bottom[j],outer_top[j],outer_top[i],31)
+        m.quad(inner_bottom[j],inner_bottom[i],inner_top[i],inner_top[j],31)
+
+
+def lay_chain(m, samples):
+    distance = [0.]
+    for a, b in zip(samples, samples[1:]):
+        distance.append(distance[-1] + math.dist(a, b))
+    sample = 1
+    count = round(distance[-1]/.068)
+    for i in range(count):
+        target = (i+.5)*distance[-1]/count
+        while distance[sample] < target:
+            sample += 1
+        a, b = samples[sample-1], samples[sample]
+        t = (target-distance[sample-1])/(distance[sample]-distance[sample-1])
+        center = tuple(x+(y-x)*t for x,y in zip(a,b))
+        tangent = tuple(y-x for x,y in zip(samples[max(0,sample-3)],samples[min(len(samples)-1,sample+2)]))
+        add_chain_link(m,center,tangent,.25+(i%2)*1.27,37 if i%5==0 else 21)
+
+
+def wrap_chains(m):
+    for start, end, turns, phase in ((.14,1.21,2.32,.32),(.49,1.245,-1.83,2.20)):
+        samples = []
+        for i in range(241):
+            t = i/240
+            angle = phase + t*math.tau*turns
+            z = start + (end-start)*t + .028*math.sin(angle*.7)
+            width = .179-.041*max(0,(z-.65)/.55)
+            # Round a rectangular path so links follow the faces and corners.
+            ring = lambda v: math.copysign(abs(v)**.58,v)
+            samples.append((width*ring(math.cos(angle)),.104*ring(math.sin(angle)),z))
+        lay_chain(m,samples)
+    for side in (-1,1):
+        # An extra diagonal course crosses the upper wraps on each broad face.
+        samples = []
+        for i in range(81):
+            t = i/80
+            x = side*(.15*math.cos(t*math.tau)-.012)
+            y = side*(.104+.018*math.sin(t*math.tau)**2)
+            samples.append((x,y,.61+.61*t))
+        lay_chain(m,samples)
+
+
 def build(seal):
     m = Mesh()
-    # Two-handed grip, pommel, and an octagonal crossguard.
-    m.band(-.34,.025,.034,.030,30)
-    for i in range(8):
-        z = -.31 + i*.039
-        m.band(z,z+.012,.037,.033,19,sides=10)
-    m.loft([(-.392,0,0,.034,.026),(-.37,0,0,.055,.037),(-.33,0,0,.052,.035)],37,8)
-    m.loft([(-.020,0,0,.067,.038),(.006,0,0,.143,.072),(.046,0,0,.11,.054),
-            (.078,.018,0,.079,.040)],36,8)
-    m.loft([(.019,0,0,.064,.043),(.044,0,0,.122,.068),(.054,0,0,.104,.06)],37,8)
-
-    # A broad black blade, tapered at the point, with a hot exposed core on both faces.
-    m.loft([(.063,.009,0,.080,.036),(.22,.017,0,.102,.040),
-            (.69,.025,0,.096,.032),(.94,.018,0,.067,.023),(1.16,-.019,0,.003,.002)],30,8)
-    m.loft([(.077,.017,0,.072,.032),(.20,.030,0,.086,.037),(.675,.045,0,.078,.031),
-            (.93,.028,0,.056,.022),(1.152,-.018,0,.002,.001)],0,6)
-
-    if seal < 2:
-        extent = 1.07 if seal == 0 else .90
-        for side in (-1,1):
-            face = side*.026
-            m.plate([(.009,.115),(.046,.175),(.061,.58),(.038,extent),(.023,.76),(.015,.36)],.018,25,face)
-            m.plate([(.056,.19),(.087,.24),(.085,.63),(.058,extent-.075),(.060,.62)],.010,11,face)
-    if seal >= 1:
-        # The inner seal is an asymmetric steel sleeve. The light stays visible past its bevel.
-        m.loft([(.084,-.029,0,.102,.064),(.18,-.044,0,.109,.067),(.72,-.047,0,.086,.059),
-                (.94,-.061,0,.060,.042),(1.07,-.050,0,.033,.030)],19,8)
-        for low,high,rad in [(.12,.17,.16),(.43,.47,.147)]:
-            m.band(low,high,rad,.073,36,-.01,sides=8)
-        m.band(.171,.187,.148,.064,10,-.01,sides=8)
-    if seal == 2:
-        # The outer seal encloses the whole blade in a heavy, chamfered block.
-        m.loft([(.074,0,0,.123,.073),(.16,0,0,.187,.102),(.87,.008,0,.174,.102),
-                (1.095,-.015,0,.151,.092),(1.19,-.015,0,.097,.056)],17,8)
-        for low, high, x, rad in [(.16,.232,0,.195),(.695,.759,.008,.186),(1.003,1.047,-.015,.17)]:
-            m.band(low,high,rad,.112,36,x,sides=8)
-        for side in (-1,1):
-            m.plate([(-.073,.26),(-.036,.26),(.041,.50),(.013,.60),(-.004,.51)],.007,37,side*.097)
-            m.plate([(.037,.77),(.083,.79),(.075,.922),(.032,.901)],.008,10,side*.095)
+    build_grip(m)
+    if seal<2:
+        build_blade(m,seal==1)
+    if seal>0:
+        build_casing(m,seal==2)
+    if seal==2:
+        wrap_chains(m)
     return m
 
 
