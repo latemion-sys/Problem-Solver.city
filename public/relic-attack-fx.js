@@ -144,8 +144,8 @@ const RelicAttackFX = (() => {
     "float core=exp(-edge*edge*19.0);float tip=smoothstep(0.0,.095,u)*(1.0-smoothstep(.9,1.0,u));",
     "vec3 color=mix(uColor,uHot,core*.82);float a=body*(.55+.45*n)*tip;",
     // 0: luminous swept blade; 1: dark dimensional tear with a filament on each bank.
-    "if(m<.5){float rim=exp(-pow((v-.47-.11*n)*6.5,2.0));color=mix(uColor,uHot,max(core*.65,rim));a=body*(.25+.65*rim+.45*n)*tip;}",
-    "else if(m<1.5){float slit=1.0-smoothstep(.38,.69,edge);float lip=exp(-pow((edge-.57)*10.0,2.0));color=mix(vec3(.018,.012,.032),mix(uColor,uHot,n*.65+.22),lip);a=max(slit*.94,lip*.95+body*.12)*tip;}",
+    "if(m<.5){float rim=exp(-pow(abs(v-.47-.11*n)*6.5,2.0));color=mix(uColor,uHot,max(core*.65,rim));a=body*(.25+.65*rim+.45*n)*tip;}",
+    "else if(m<1.5){float slit=1.0-smoothstep(.38,.69,edge);float lip=exp(-pow(abs(edge-.57)*10.0,2.0));color=mix(vec3(.018,.012,.032),mix(uColor,uHot,n*.65+.22),lip);a=max(slit*.94,lip*.95+body*.12)*tip;}",
     // 2: rising combustion; 3: plasma filament; 4: soft flash / pressure volume.
     "else if(m<2.5){float f=fb(vec2(u*8.0-t*5.0+s,v*4.0+t*1.8));float e=abs(v+(f-.5)*.55);a=(1.0-smoothstep(.35,.91,e))*smoothstep(.22,.53,f)*tip;color=mix(uColor,uHot,smoothstep(.35,.77,f)*(.85-e*.42));}",
     "else if(m<3.5){float jag=abs(v+(n2-.5)*.22);a=(exp(-jag*jag*26.0)+.24*exp(-jag*jag*3.5))*(.62+.38*n)*tip;color=mix(uColor,uHot,exp(-jag*jag*48.0));}",
@@ -153,10 +153,10 @@ const RelicAttackFX = (() => {
     // 5: dust cloud, 6: tapered debris / grain, 7: compressed air or ground shock.
     "else if(m<5.5){float r=length(vec2((u-.5)*2.0,v));a=(1.0-smoothstep(.2,1.0,r))*smoothstep(.2,.72,n2);color=mix(uColor*.43,uColor,n);}",
     "else if(m<6.5){float k=abs((u-.5)*2.0)+abs(v)*.77;a=(1.0-smoothstep(.72,1.0,k))*(.55+.45*n);color=mix(uColor,uHot,smoothstep(.18,.85,1.0-abs(v)));}",
-    "else if(m<7.5){float rim=exp(-pow((v+.32+.2*n)*6.0,2.0));a=body*(rim*.82+.18*n)*tip;color=mix(uColor,uHot,rim*.7);}",
+    "else if(m<7.5){float rim=exp(-pow(abs(v+.32+.2*n)*6.0,2.0));a=body*(rim*.82+.18*n)*tip;color=mix(uColor,uHot,rim*.7);}",
     // 8: tapered projectile; 9: restrained ink-cut; 10: metallic compression bands.
     "else if(m<8.5){float k=abs(v)*(.65+u*.65);a=(exp(-k*k*14.0)+.24*body)*tip;color=mix(uColor,uHot,exp(-k*k*32.0));}",
-    "else if(m<9.5){float lip=exp(-pow((edge-.48)*12.0,2.0));a=max((1.0-smoothstep(.25,.65,edge))*.93,lip*.86)*tip;color=mix(vec3(.018,.025,.032),uHot,lip*.9);}",
+    "else if(m<9.5){float lip=exp(-pow(abs(edge-.48)*12.0,2.0));a=max((1.0-smoothstep(.25,.65,edge))*.93,lip*.86)*tip;color=mix(vec3(.018,.025,.032),uHot,lip*.9);}",
     "else{float bands=pow(.5+.5*sin(u*64.0-t*15.0),12.0);a=body*tip*(.45+.4*core+.15*n);color=mix(uColor,uHot,max(core*.82,bands*.8));}",
     "a=clamp(a*vData.x,0.0,1.0);gl_FragColor=vec4(color*a,a);}"
   ].join("\n");
@@ -395,7 +395,7 @@ const RelicAttackFX = (() => {
     let emergency=false;
     c.save();
     try{
-      c.translate(e.x,e.y);c.scale(mesh.face*mesh.R,mesh.R);
+      c.translate(e.x,e.y);c.scale(mesh.face*mesh.R,mesh.R);c.globalAlpha=1;
       const g=getGPU();
       if(g){
         try{
