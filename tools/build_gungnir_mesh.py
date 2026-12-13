@@ -7,7 +7,20 @@ from PIL import Image
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
 
-PACK = "gungnir-v3"
+PACK = "gungnir-v4"
+
+# The combat rig uses meters and grips the weapon at z=0.
+LENGTH_SCALE = .42
+WIDTH_SCALE = .70
+
+
+class ShortSpearMesh(Mesh):
+    def face(self, a, b, c, material):
+        def fit(point):
+            x, y, z = point
+            return (x * WIDTH_SCALE, y * WIDTH_SCALE, z * LENGTH_SCALE)
+
+        super().face(fit(a), fit(b), fit(c), material)
 
 
 def gold_wrap(m, start, length, turns):
@@ -94,7 +107,7 @@ def main():
     descriptor = {"relics":{"gungnir":1},"mesh":{},"packs":{}}
     blob = bytearray()
     for seal,glow in ((0,"#f1bd51"),(1,"#bd9751")):
-        model = Mesh()
+        model = ShortSpearMesh()
         shaft(model)
         head(model,seal)
         key = f"relic_gungnir_s{seal}"
