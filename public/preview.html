@@ -24629,10 +24629,11 @@ function fxTestPanel(){
       const ids = Object.keys((RTW.idx && RTW.idx.relics) || {}), WR = RELICS.filter(r=>r.slot==="weapon" && ids.includes(r.id));
       if(!WR.length){ toast("유물 무기 3D 모형을 아직 읽지 못했다 — 잠시 뒤 다시"); return; }
       let live = true, cur = WR[0], fm = "", ft = 1;
-      const body = ()=>`<div class="muted" style="margin-bottom:6px">위에서부터 두 겹 봉인 → 한 겹 봉인 → 원본. 실시간 3D(천천히 돈다).</div>
+      const stages = ()=>[2,1,0].filter(st=>st<=(cur.seals??2));
+      const body = ()=>`<div class="muted" style="margin-bottom:6px">${stages().map(st=>SEAL_NAME[st]).join(" → ")} · 실시간 3D</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${WR.map(R=>`<button data-rw="${R.id}"${R===cur?' class="primary"':''}>${R.name}</button>`).join("")}</div>
-        ${[2,1,0].map(st=>`<div style="margin:4px 0"><b>${SEAL_NAME[st]}</b><canvas data-as="${st}" width="900" height="190" style="display:block;width:100%;background:#0c0d10;border-radius:6px"></canvas></div>`).join("")}
-        <b>대표에게 쥐여 보기</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px">${[2,1,0].map(st=>`<button data-asq="${st}">${SEAL_NAME[st]}${st===0?" (봉인 골라 쓰기 가능)":""}</button>`).join("")}</div>
+        ${stages().map(st=>`<div style="margin:4px 0"><b>${SEAL_NAME[st]}</b><canvas data-as="${st}" width="900" height="190" style="display:block;width:100%;background:#0c0d10;border-radius:6px"></canvas></div>`).join("")}
+        <b>대표에게 쥐여 보기</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px">${stages().map(st=>`<button data-asq="${st}">${SEAL_NAME[st]}${st===0&&cur.seals!==0?" (봉인 골라 쓰기 가능)":""}</button>`).join("")}</div>
         <b>처음 마주했을 때 적성 시험(연출 포함)</b>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">발견 방식 ${[["","무작위"],["chance","우연"],["guard","수호자"],["rumor","소문"]].map(([k,n])=>`<button data-afm="${k}"${fm===k?' class="primary"':''}>${n}</button>`).join("")}
           · 일행 ${[1,3].map(k=>`<button data-aft="${k}"${ft===k?' class="primary"':''}>${k}명</button>`).join("")}</div>
@@ -24640,20 +24641,21 @@ function fxTestPanel(){
       modal("유물 무기 — 봉인 단계", `<div id="rwbox">${body()}</div>`, [{t:"닫기"}], null, el=>{
         const box = el.querySelector("#rwbox"), t0 = performance.now();
         const tick = ()=>{ if(!live || !document.body.contains(el)){ live = false; return; } const t = (performance.now() - t0)/1000;
-          box.querySelectorAll("[data-as]").forEach(cn=>{ const x = cn.getContext("2d"); x.clearRect(0, 0, cn.width, cn.height); RTW.item(x, {kind:cur.kind, relic:cur.id, seal:+cn.dataset.as, add:[]}, cn.width/2, cn.height/2, cn.width*0.98, cn.height*0.96, {spin: 0.35 + t*0.6, t, line: 1.4, tight: true, act: 0.5 - 0.5*Math.cos(t*1.3)}); });
+          box.querySelectorAll("[data-as]").forEach(cn=>{ const x = cn.getContext("2d"); x.clearRect(0, 0, cn.width, cn.height); RTW.item(x, {kind:cur.kind, ...(cur.model3d?cur.look:null), relic:cur.id, seal:+cn.dataset.as, add:[]}, cn.width/2, cn.height/2, cn.width*0.98, cn.height*0.96, {spin: 0.35 + t*0.6, t, line: 1.4, tight: true, act: 0.5 - 0.5*Math.cos(t*1.3)}); });
           requestAnimationFrame(tick); }; tick();
         const wire = ()=>{
           box.querySelectorAll("[data-rw]").forEach(b=>b.onclick = ()=>{ cur = WR.find(r=>r.id===b.dataset.rw); box.innerHTML = body(); wire(); });
-          box.querySelectorAll("[data-asq]").forEach(b=>b.onclick = ()=>{ const st = +b.dataset.asq, old = L.gear.weapon; L.gear.weapon = Object.assign(relicItem(cur, L, st), {sealFree: st===0});
+          box.querySelectorAll("[data-asq]").forEach(b=>b.onclick = ()=>{ const st = +b.dataset.asq, old = L.gear.weapon; L.gear.weapon = Object.assign(relicItem(cur, L, st), {sealFree: st===0&&cur.seals!==0});
             if(old && !old.relic){ S.inventory = S.inventory || []; S.inventory.push(old); } save(); render(); toast(`${L.name}: ${cur.name}(${SEAL_NAME[st]})를 쥐었다`); });
           box.querySelectorAll("[data-afm]").forEach(b=>b.onclick = ()=>{ fm = b.dataset.afm; box.innerHTML = body(); wire(); });
           box.querySelectorAll("[data-aft]").forEach(b=>b.onclick = ()=>{ ft = +b.dataset.aft; box.innerHTML = body(); wire(); });
-          box.querySelectorAll("[data-afit]").forEach(b=>b.onclick = async ()=>{ const v = +b.dataset.afit, fit = {fate: v - 24, str: 18, gr: 6, v, tier: relicTier(v)}, ok = v > RELIC_FIT_MIN, R = cur;
+          box.querySelectorAll("[data-afit]").forEach(b=>b.onclick = async ()=>{ const v = +b.dataset.afit, R = cur, ok = v > (R.minFit??RELIC_FIT_MIN);
+            const fit = {fate: v - 24, str: 18, gr: 6, v, tier: ok ? Math.min(R.seals??2,relicTier(v)) : -1};
             const others = S.fixers.filter(x=>x!==L).slice(0, ft - 1).map(x=>{ const w = Math.max(0, v - rnd(4, 22)); return {f:x, fit:{fate: w - 24, str: 18, gr: 6, v: w}}; });
             const X = {mode: fm || pick(RELIC_FIND), cands:[{f:L, fit}].concat(others)}; fit.mode = X.mode;
             live = false; closeAll(); await relicScene(R, L, fit, ok, X);
             if(!ok){ addLog(`유물 「${R.name}」${jo(R.name,"이").slice(R.name.length)} ${jo(L.name,"을")} 주인으로 고르지 않고 사라졌다 (시험)`); save(); render(); return; }
-            const it = relicItem(R, L, fit.tier), old = L.gear.weapon; it.sealFree = fit.tier===0; L.gear.weapon = it;
+            const it = relicItem(R, L, fit.tier), old = L.gear.weapon; it.sealFree = fit.tier===0&&R.seals!==0; L.gear.weapon = it;
             if(old && !old.relic){ S.inventory = S.inventory || []; S.inventory.push(old); } save(); render(); toast(`${L.name}: ${R.name} — ${SEAL_NAME[it.seal]}${it.sealFree ? " (관리에서 봉인 단계를 고를 수 있다)" : ""}`); });
         }; wire();
       }); return; }
