@@ -8625,7 +8625,7 @@ function mgCombat(ctx){
       const tgt = by==="me" ? "foe" : "me", wt0 = by==="me" ? myKind : foe.wt, wt = wt0==="fist" ? "blunt" : wt0, col = FX_COL[wt0] || FX_COL.none;
       const [x, y] = chestOf(tgt), sc = tgt==="foe" ? 0.75 : 1.15, dir = by==="me" ? 1 : -1;
       if(q.bloodfiend&&by==="foe"){st.bloodfiendStrike={start:clock,source:chestOf("foe"),target:[x,y],impact:imp,heavy:!!card?.heavy};} // bloodfiend-preview
-      const meshEffect = by==="me" && !party[act].bloodStrike ? (myWeapon?.relic || myWeapon?.workshopModel) : null;
+      const meshEffect = by==="me" && !party[act].bloodStrike ? myWeapon?.relic : null;
       const relicVisual = typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(meshEffect);
       const art=by==="me" && !party[act].bloodStrike && myWeapon?.egoArt;
       const customMain=art && art.main!=="none";
@@ -24008,11 +24008,11 @@ function slashAt(V, wt, x, y, R, o={}){
 function weaponFx(c, st, o, t, t0, fromX, fromY, x, y){
   const g0 = o.lead; if(!g0 || !g0.wtype || t<t0-0.35 || t>t0+1.4) return;
   const tf = c.getTransform(), SW = c.canvas.width/(tf.a||1), SH = c.canvas.height/(tf.d||1);
-  const meshEffect = g0.spec?.relic || g0.spec?.workshopModel;
+  const meshEffect = g0.spec?.relic;
   if(typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(meshEffect)){
     RelicAttackFX.draw(c,{id:meshEffect,seal:g0.spec.seal||0,x,y,fromX,fromY,face:x>=fromX?1:-1,groundY:y+SH*.2,R:SH*.17},(t-t0)*1000); return;
   }
-  const V = sceneVFX(Math.round(SW), Math.round(SH));
+  const V = o.previewVFX === undefined ? sceneVFX(Math.round(SW), Math.round(SH)) : o.previewVFX;
   if(V){ const key = "sfx"+t0;
     if(t>=t0-0.12 && !st[key]){ st[key] = 1; const R = SH*0.17, sp = g0.spec || {};
       if(g0.wtype==="blunt" || g0.wtype==="fist") st.shake = (st.shake||0)+6;
@@ -24697,23 +24697,27 @@ function fxTestPanel(){
    <b>원작 환상체 기믹 시험</b><div class="g"><button data-ab="bless">대표에게 기사의 축복</button><button data-ab="despair">축복받은 이 쓰러뜨리기</button><button data-ab="flame">대표에게 용기의 불꽃 +1</button><button data-ab="feast">대표에게 요정의 축제</button><button data-ab="prick">대표가 가시에 찔림</button><button data-ab="solitude">대표에게 고독</button><button data-ab="bullet">마탄 2발(6·7번째 탄환)</button><button data-ab="skin">가죽 쓴 동료의 방문</button><button data-ab="gun">대표에게 총 쥐여 주기</button><button data-ab="sup5">환상체 제압 수 +5</button><button data-ab="clear">기믹 상태 모두 지우기</button></div>`;
   document.body.appendChild(el);
   const weaponOptions = list=>list.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join("");
-  const workshopWeapons = SHOP.filter(w=>w.look?.workshopModel);
-  el.insertAdjacentHTML("afterbegin",`<b>유물·공방 무기 공격 이펙트</b><div class="g"><select data-relic-fx-choice><optgroup label="유물">${weaponOptions(RELICS.filter(r=>r.slot==="weapon"))}</optgroup><optgroup label="정식 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===1))}</optgroup><optgroup label="상급 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===2))}</optgroup></select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
+  const workshopWeapons = SHOP.filter(w=>w.slot==="weapon" && w.tier>=0 && w.tier<=2);
+  el.insertAdjacentHTML("afterbegin",`<b>유물·공방 무기 공격 이펙트</b><div class="g"><select data-relic-fx-choice><optgroup label="유물">${weaponOptions(RELICS.filter(r=>r.slot==="weapon"))}</optgroup><optgroup label="양산 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===0))}</optgroup><optgroup label="정식 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===1))}</optgroup><optgroup label="상급 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===2))}</optgroup></select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
   el.querySelector("[data-relic-fx-play]").onclick=()=>{
     const id=el.querySelector("[data-relic-fx-choice]").value, shopWeapon=workshopWeapons.find(w=>w.id===id);
     const R=shopWeapon || RELICS.find(r=>r.id===id);
-    if(!R||typeof RelicAttackFX==="undefined")return;
+    if(!R||(!shopWeapon && typeof RelicAttackFX==="undefined"))return;
     modal(R.name+" · 공격 이펙트",`<canvas data-relic-fx-canvas width="720" height="380" style="width:100%;height:auto;display:block;background:#14121c;border-radius:6px"></canvas><p class="muted">원본 무기 공격 연출 · 자동 반복</p>`,[{t:"닫기"}],null,root=>{
       const canvas=root.querySelector("[data-relic-fx-canvas]"),c=canvas.getContext("2d"),start=performance.now();
       const weapon=weaponSpecOf(shopWeapon || relicItem(R,{id:0,name:"시험"},0)), magic=id==="magicbullet";
       const signature=id==="gungnir" || id==="laevateinn";
       const workshopTiming=timingOf(weapon.kind);
       const workshopStyle=shopWeapon ? atkStyle(weapon.kind,normalAttackCards(weapon.kind,shopWeapon)[1]) : null;
+      const defaultFxOptions=shopWeapon ? {lead:{wtype:weapon.kind,spec:weapon},previewVFX:SlashFX.make(720,380)} : null;
+      let defaultFxState={}, lastCycleTime=-1;
       const fx={id,x:528,y:122,fromX:248,fromY:242,groundY:182,R:76,face:1,seal:0};
       const loop=now=>{
         if(!canvas.isConnected)return;
         c.clearRect(0,0,720,380); c.fillStyle="#181521";c.fillRect(0,0,720,380);
         const t=(now-start)%((magic||signature)?2400:1800);
+        if(t<lastCycleTime)defaultFxState={};
+        lastCycleTime=t;
         let atk=null, advance=0, impact=t-300;
         if(magic){
           const clash=t-160, shot=t-1030, tm=timingOf("gun");
@@ -24742,7 +24746,8 @@ function fxTestPanel(){
         }
         drawFixer(c,180+advance,352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
         drawFixer(c,528-advance*.7,182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
-        WeaponArts.drawHit(c,fx,impact);
+        if(shopWeapon)weaponFx(c,defaultFxState,defaultFxOptions,t/1000,(180+workshopTiming[0]+workshopTiming[1])/1000,fx.fromX,fx.fromY,fx.x,fx.y);
+        else WeaponArts.drawHit(c,fx,impact);
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
