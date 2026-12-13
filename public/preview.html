@@ -5882,7 +5882,7 @@ function aGear(f){
   return {name:egoLabel(e), look, ego:true};
 }
 function leadGear(f){
-  if(!f) return null; const w = wGear(f), acc = f.gear.acc||equippedGifts(f)[0], ar = aGear(f);
+  if(!f) return null; const w = wGear(f), acc = (f.gear.acc?.relic ? null : f.gear.acc)||equippedGifts(f)[0], ar = aGear(f);
   const sp0 = weaponSpecOf(w), sp = sp0 && mangN(f) ? Object.assign({}, sp0, {mang: mangN(f)}) : sp0;
   return { wtype: weaponTypeOf(w), weaponName: w ? w.name : null, spec: sp, armorSpec: armorSpecOf(ar), armor: !!ar, acc: !!acc,
            accColor: acc && acc.mpRed ? "180,150,255" : "150,230,255", ego: !!f.ego };
@@ -14723,6 +14723,7 @@ function relicSceneGL(el, R, f, fit, ok){
 
 /* 유물 그림(무기 · 방어구 · 장신구) — 2D 연출과 셰이더 연출(텍스처)이 함께 쓴다 */
 function relicArt(ix, R, iw, ih, tt, away){ away = away || 0;
+    if(R.slot==="acc") return; // 유물 장신구는 외형을 표시하지 않는다.
     if(R.art){Outskirts.accessoryArt(ix,R,iw,ih);return;}
     if(R.slot==="weapon"){ ix.save(); ix.translate(iw/2, ih/2); ix.rotate(-0.6 + Math.sin(tt*0.8)*0.04 + away*0.6); try{ const L0 = (WEAPON_REACH[R.kind]||0.6)*(R.look.len||1), ru = R.id==="ruyi", u = iw*0.95/(L0*(ru ? 1.3 : 1)+0.2); ix.translate(-L0*u*(ru ? 0.13 : 0.5), 0); drawWeaponSpec(ix, Object.assign(defaultSpec(R.kind), R.look, {relic:R.id, add:[], style:null}), u, "#2a2c31"); }catch(_){ } ix.restore(); }
     // 방어구 · 장신구: 그림 없이 글로만 전한다
@@ -14734,7 +14735,7 @@ function relicScene(R, f, fit, ok, X){
   el.innerHTML = `<canvas class="rl-cv"></canvas>
 <canvas class="rl-mode"></canvas>
     <div class="rl-cap"><div class="c1">${esc(CAP[0])}</div><div class="c2">${esc(CAP[1])}</div><div class="c3">유물은 아무 손에나 쥐어지지 않는다.</div></div>
-    <div class="rl-obj">${R.slot==="weapon" || R.art ? `<canvas class="rl-3d"></canvas>` : `<div class="rl-lore">${relicSentences(R.d).map(t=>`<p>${esc(t)}</p>`).join("")}</div>`}</div>
+    <div class="rl-obj">${R.slot==="weapon" || (R.slot!=="acc" && R.art) ? `<canvas class="rl-3d"></canvas>` : `<div class="rl-lore">${relicSentences(R.d).map(t=>`<p>${esc(t)}</p>`).join("")}</div>`}</div>
     <div class="rl-core"><div class="rl-ring r1"></div><div class="rl-ring r2"></div><div class="rl-ring r3"></div><canvas class="rl-item"></canvas></div>
     <div class="rl-head">遺 跡 出 土 · 유 물</div>
     <div class="rl-name relic-name">${esc(R.name)}</div><div class="rl-origin">${esc(R.origin)} · ${SLOT}</div>
