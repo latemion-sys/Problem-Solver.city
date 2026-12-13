@@ -100,17 +100,17 @@ const previewExpansion = (function officeExpansionFactory(){
     if(eligible.length>1&&f.lastKey) return eligible.filter(k=>k!==f.lastKey);
     return eligible;
   }
-  async function startFingerOffer(){
-    const keys=fingerOfferReady();if(!keys.length)return;
+  async function startFingerOffer(testKey=null,testJob=null){
+    const keys=testKey?[testKey]:fingerOfferReady();if(!keys.length)return;
     const game=S,f=fingerState(),key=keys[Math.floor(Math.random()*keys.length)],jobs=fingerJobs[key];
     let pool=jobs.filter(j=>!f.seen.includes(j.id));if(!pool.length)pool=jobs.filter(j=>j.id!==f.lastJob);
-    const job=pool[Math.floor(Math.random()*pool.length)];
+    const job=(testJob&&jobs.find(j=>j.id===testJob))||pool[Math.floor(Math.random()*pool.length)];
     const answer=await vnPlay(factions[key].name+" · "+job.title,job.scene,"어떻게 답할까?",[
       {t:"의뢰를 게시판에 올린다.",k:1},
       {t:key==="thumb"?"죄송합니다만, 지금은 맡기 어렵겠습니다.":"이번 의뢰는 맡지 않겠습니다.",k:0},
       ...(key==="thumb"?[{t:"싫습니다. 다른 데 알아보시죠.",k:-1}]:[])
     ]);
-    if(S!==game||!answer||!fingerOfferReady().includes(key))return;
+    if(S!==game||!answer||(!testKey&&!fingerOfferReady().includes(key))||f.pending!=null||f.reprisal)return;
     f.lastKey=key;f.lastJob=job.id;f.nextDay=S.day+6;f.seen=[...f.seen.filter(id=>id!==job.id),job.id];
     if(answer.k!==1){
       const attack=fingerDecline(key,job,answer.k===-1);save();render();
@@ -137,6 +137,21 @@ const previewExpansion = (function officeExpansionFactory(){
     render();
     const team=S.fixers.filter(canGo).sort((a,b)=>a.grade-b.grade||b.hp-a.hp).slice(0,partyMax(q)).map(v=>v.id);
     if(team.length)await dispatch(q.id,team,"play");
+  }
+
+  // #fxtest 전용: 사무소 등급·일수 조건을 우회하되 실제 의뢰와 보복 판정은 동일하게 실행한다.
+  async function testFinger(key,jobId,defense=false){
+    if(!FXTEST||!S||S.over||!fingerJobs[key])return;
+    const f=fingerState();
+    if(f.pending!=null&&!S.requests.some(q=>q.id===f.pending))delete f.pending;
+    if(f.reprisal?.requestId!=null&&!S.requests.some(q=>q.id===f.reprisal.requestId))delete f.reprisal;
+    if(f.pending!=null||f.reprisal){toast("먼저 게시된 손가락 의뢰 또는 보복을 처리해 주세요.");return;}
+    if(defense){
+      if(!fingerReprisal[key]){toast("검지는 의뢰 거절에 대한 보복이 없습니다.");return;}
+      if(!S.fixers.some(canGo)){toast("출동 가능한 해결사가 필요합니다.");return;}
+      f.reprisal={key,job:jobId,due:S.day};save();return startFingerDefense();
+    }
+    return startFingerOffer(key,jobId);
   }
   function finishFinger(q,result,lines){
     const tag=q.officeExpansion,f=fingerState();
@@ -288,5 +303,5 @@ const previewExpansion = (function officeExpansionFactory(){
   async function invest(id){const p=plans.find(v=>v.id===id);if(!p)return;const game=S,x=state();if(x.investments[id]||S.officeGrade>p.grade||S.money<p.cost)return;const ok=await confirmBox(p.name,won(p.cost)+"을 지출한다. "+p.desc+". 신규 일반 의뢰부터 적용되며 기존 보수는 변경하지 않는다.");if(!ok||S!==game||x.investments[id]||S.money<p.cost||S.officeGrade>p.grade)return;S.money-=p.cost;x.investments[id]={day:S.day,cost:p.cost};value("contract",2);log("사무소 투자",p.name);save();render();}
   function direction(){const x=state(),rank=Object.entries(disciplines).sort((a,b)=>(x.wins[b[0]]||0)-(x.wins[a[0]]||0));const top=(x.wins[rank[0][0]]||0)>=5?rank[0][1]+" 전문":"종합 사무소";const a=x.values.people||0,b=x.values.contract||0;return top+" · "+(a+b<5||Math.abs(a-b)<3?"균형 운영":a>b?"인원 보호 중시":"계약 이행 중시");}
   async function open(){if(!S||S.over||S.ending||scene)return;const game=S;let again=true;while(again&&S===game&&!S.over){again=false;const x=state();let selected=null;const panel=`<p><b>${esc(direction())}</b> · ${esc(S.officeName)}<br><span class="muted">신규 의뢰의 성공과 이야기 선택으로 전문 분야가 형성됩니다. 현재 회차에서만 적용됩니다.</span></p><div class="kv">${Object.entries(disciplines).map(([k,n])=>`<span>${n}</span><b>${x.wins[k]||0}건 · 보수 ${level(x.wins[k]||0)*5}% 가산</b>`).join("")}<span>인원 보호 / 계약 이행</span><b>${x.values.people||0} / ${x.values.contract||0}</b></div><h4>사무소 장기 목표</h4><p>보유 자금 ${won(S.money)} · 남은 빚 ${won(S.debt)}</p><div class="list">${plans.map(p=>`<div class="item"><div><b>${p.name}</b><div class="d">${p.desc} · ${p.grade}급 이상</div><div class="d">${x.investments[p.id]?"완료":won(p.cost)+" · "+Math.floor(Math.min(1,S.money/p.cost)*100)+"% 확보"}</div></div><button data-ox="invest:${p.id}" ${x.investments[p.id]||S.officeGrade>p.grade||S.money<p.cost?"disabled":""}>${x.investments[p.id]?"완료":"투자"}</button></div>`).join("")}</div><h4>동료의 개인 이야기</h4><div class="list">${S.fixers.filter(f=>!f.isLeader).map(f=>{const p=profile(f),e=x.personal[String(f.id)],ready=personalReady(f);return `<div class="item" style="flex-wrap:wrap"><div><b>${esc(f.name)}</b><div class="d">${esc(p.past)} · ${esc(p.goal)}</div><div class="d">${e?.ending?esc(e.ending):e?.pending?"게시판에 의뢰가 올라와 있다.":ready?esc(personal[p.caseIndex].title):"함께 의뢰를 수행하며 신뢰를 쌓는다."}</div></div><button data-ox="personal:${esc(String(f.id))}" ${ready?"":"disabled"}>이야기 듣기</button></div>`;}).join("")}</div><h4>사무소의 지난 일</h4>${x.history.length?x.history.slice(0,12).map(h=>`<p class="muted">${h.day}일차 · ${esc(h.title)} · ${esc(h.note)}</p>`).join(""):"<p class='muted'>아직 남긴 일이 없다.</p>"}`;await modal("사무소 운영",panel,[{t:"닫기"}],false,root=>{root.addEventListener("click",e=>{const b=e.target.closest("[data-ox]");if(!b||b.disabled)return;selected=b.dataset.ox;root.querySelector(".mf button")?.click();});});if(!selected||S!==game)break;const [type,key]=selected.split(":");if(type==="invest")await invest(key);if(type==="personal"){const f=S.fixers.find(v=>String(v.id)===key);if(f)await startPersonal(f);}again=true;}}
-  return {state,profile,appearance,category,level,adjust,record,finish,direction,open,plans,factions,personal,hash,personalReady,factionReady,startPersonal,startFaction,nextFactionStory,factionFollowup,invest,fingerJobs,fingerRisk,fingerState};
+  return {state,profile,appearance,category,level,adjust,record,finish,direction,open,plans,factions,personal,hash,personalReady,factionReady,startPersonal,startFaction,nextFactionStory,factionFollowup,invest,fingerJobs,fingerRisk,fingerState,testFinger};
 })();

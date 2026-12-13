@@ -1687,7 +1687,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
-<script src="/story-preview/office-expansion.js?v=6"></script>
+<script src="/story-preview/office-expansion.js?v=7"></script>
 <script src="/bloodfiend-preview/preview-contracts.js?rev=outskirts"></script>
 <script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
@@ -24601,6 +24601,7 @@ function fxTestPanel(){
   el.innerHTML=`<h4>새 시스템 미리보기</h4><div class="muted" style="margin-bottom:6px">인원 <select id="fxn">${[1,2,3,4,5].map(n=>`<option ${n===2?"selected":""}>${n}</option>`).join("")}</select> · 연출 중 화면 클릭 시 건너뛰기</div>
    <b>대표 장비</b><div class="g"><select id="fxw"><option value="">무기 없음</option><option value="blade">한손검</option><option value="long">양손검</option><option value="twin">쌍검</option><option value="great">대검</option><option value="blunt">둔기</option><option value="staff">봉</option><option value="fist">건틀릿</option><option value="tool">공구</option><option value="spear">창</option><option value="lance">랜스</option><option value="rapier">레이피어</option><option value="gun">총</option></select><label><input type="checkbox" id="fxa"> 방어구</label><label><input type="checkbox" id="fxc"> 장신구</label></div>
    <b>사건 · 특수 의뢰 전용 미니게임</b><div class="g"><select id="fxstory">${Object.entries(STORY_MG).map(([k,v])=>`<option value="${k}">${k} — ${v.t}</option>`).join("")}</select><button data-story="1">시험</button><button data-story="post">뒷이야기(성공)</button><button data-story="postfail">뒷이야기(실패)</button></div>
+   <b>손가락 의뢰</b><div class="g"><select id="fx-finger-job">${Object.entries(previewExpansion.fingerJobs).map(([key,jobs])=>jobs.map(j=>`<option value="${key}|${j.id}">${previewExpansion.factions[key].name} · ${esc(j.title)}</option>`).join("")).join("")}</select><button data-finger-test="offer">의뢰 제안 시험</button><button data-finger-test="defense">보복 전투 시험</button></div>
    <b>혈귀 관련 의뢰</b><div class="g">
      <button data-blood-test="5|bag">피주머니 의뢰 추가</button>
      <button data-blood-test="3|kin">권속 혈귀 의뢰 추가</button>
@@ -24722,6 +24723,16 @@ function fxTestPanel(){
     }catch(err){ console.error("동료 이야기 미리보기:",err); toast("이야기를 열지 못했습니다."); }
     finally{ document.body.classList.remove("story-test-active"); }
   };
+  let fingerTestBusy=false;
+  el.addEventListener("click",async e=>{
+    const btn=e.target.closest("[data-finger-test]");
+    if(!btn||fingerTestBusy||!S||document.querySelector(".vn:not(.out), .mg-bg, .modal-bg"))return;
+    const [key,job]=el.querySelector("#fx-finger-job").value.split("|");
+    fingerTestBusy=true;btn.disabled=true;
+    try{await previewExpansion.testFinger(key,job,btn.dataset.fingerTest==="defense");}
+    catch(err){console.error("손가락 의뢰 시험:",err);toast("손가락 의뢰 시험 중 오류가 발생했습니다.");}
+    finally{fingerTestBusy=false;btn.disabled=false;}
+  });
   el.addEventListener("click",async e=>{
     const key=e.target.closest("[data-fxproposal]")?.dataset.fxproposal;
     if(!key || !S) return;
