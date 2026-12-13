@@ -7382,12 +7382,14 @@ function dangerousFoeSkill(skill){
 }
 
 function mgCombat(ctx){
+  const trainingDummy = FXTEST && ctx.q.previewDummy===true;
   if(ctx.q.abnoFoe?.noFight || (ctx.q.abnoFoe && abnoOf(ctx.q)?.noFight))return mgAbno(ctx);
-  if(!ctx.bloodPrepared && (bloodEncounterType(ctx.q) || ctx.team.some(f=>f.bloodkin)))return bloodCombat(ctx); // bloodfiend-preview
+  if(!trainingDummy && !ctx.bloodPrepared && (bloodEncounterType(ctx.q) || ctx.team.some(f=>f.bloodkin)))return bloodCombat(ctx); // bloodfiend-preview
   return new Promise(resolve=>{
     const q = ctx.q, goal = q.goal || "제압";
     const mobile=isMobileCanvas(), useCombat3D=combat3D;
-    const m = mgOpen(`정면 돌파 · ${goal} 의뢰`, `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
+    const m = mgOpen(trainingDummy ? "허수아비 전투 시험" : `정면 돌파 · ${goal} 의뢰`, trainingDummy ? "허수아비: 합 코인 3개 · 합 위력 1 고정 · 체력 무한. 기존 장비와 기술을 시험할 수 있으며, 시험 종료로 돌아갑니다." : `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
+    if(trainingDummy)m.quit.textContent="시험 종료";
     const party = ctx.team.slice(0,5).map(f=>({f, usedEquippedWeapon:!!f.gear.weapon&&wGear(f)===f.gear.weapon, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && (!wGear(f)?.bloodMimic || EGO_SPECIAL.armor.some(x=>x.id===f.ego.special)) ? f.ego.special || null : null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
     const laevateinnOwners=party.filter(p=>p.usedEquippedWeapon&&p.f.gear.weapon?.id==="relic-laevateinn").map(p=>p.f);
     for(const f of laevateinnOwners){
@@ -7403,7 +7405,7 @@ function mgCombat(ctx){
       abPressure = AB && !AB.kill ? AB_COMBAT_PRESSURE[AB.risk] : null,
       pipeFighter = humanForecast && q.foe==="동네 양아치",
       reqC = q.distFoe && DF ? Math.max(1, q.req - DIST_TIER[DF.th].req) : q.req,   // 뒤틀림: 합 전투는 그 등급의 본래 요구치로 겨룬다(가산된 요구치는 자동 진행 성공률에만)
-      kit = AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
+      kit = trainingDummy || AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
         ? {wt:"blunt",v:WEAPON_KINDS.blunt.vars.indexOf("쇠파이프"),worn:true,aug:null} : q.boss && BOSS_DEF[q.boss] ? Object.assign(foeKit(q.foe || "", g0), {wt:BOSS_DEF[q.boss].wt, v:0, aug:null}) : foeKit(q.foe || FOE_NAMES[g0] || "", g0), fwt = kit.wt;
     const foe = {name: q.foe || FOE_NAMES[g0] || "적", wt:fwt, kit, spec: fwt==="none" ? null : Object.assign(defaultSpec(fwt), {v:kit.v, metal: kit.worn ? pick(RUST_METALS) : pick(["#b9aca9","#aab5b1","#8e959e","#5f6670"]), len: kit.worn ? 0.85 + Math.random()*0.15 : 0.95 + Math.random()*0.15}), parts:{}, cards: AB ? AB.cards.map(c=>Object.assign({},c)) : DF ? DF.cards.map(c=>Object.assign({},c)) : normalAttackCards(fwt,undefined,false).concat(weaponGuardCard(fwt)).map(c=>{const tier=fwt==="none"||kit.worn?0:g0>=8?0:g0>=5?1:g0>=2?2:3,shift=weaponTierBonus(tier)-1-(kit.worn?1:0),a=Math.max(1,c.a+shift);return {...c,a,b:a+c.normalCoins*c.normalCp};})};
     if(q.bloodfiend){foe.wt=fwt==="none"?"blade":fwt;foe.spec=kit.bloodLook||bloodWeapon(defaultSpec(foe.wt));} // bloodfiend-preview
@@ -7429,6 +7431,11 @@ function mgCombat(ctx){
     // 사건 전용 미니게임을 잘 해냈으면 상대가 지친 채로 싸움이 시작된다(최대 25%)
     const storyEdge = q.__edge ? Math.round(foe.max*0.25*clamp(q.__edge,0,1)) : 0; if(storyEdge){ foe.hp = Math.max(1, foe.hp - storyEdge); foe.shownHp = foe.hp; } delete q.__edge;
     foe.baseDamage = foeDmgValue(q,AB,DF,g0);
+    // 유한한 기준 체력은 기존 피해 계산에만 사용하고 모든 체력 감소를 무효화한다.
+    if(trainingDummy){
+      Object.defineProperty(foe,"hp",{get:()=>foe.max,set:()=>{},enumerable:true});
+      foe.defense=0;foe.keywordPower=0;foe.keywordId=null;foe.baseDamage=1;
+    }
     if(q.previewRuins?.blocked?.length&&AB.id==="ruin-meltinglove")foe.baseDamage=Math.round(foe.baseDamage*(1+q.previewRuins.blocked.length*.1)); // preview-ruins-hook
     if(AB?.ruinsWork?.enemyDmg)foe.baseDamage=Math.round(foe.baseDamage*(100+AB.ruinsWork.enemyDmg)/100);
     if(q.boss && BOSS_DEF[q.boss]) foe.baseDamage = Math.round(foe.baseDamage*(BOSS_DEF[q.boss].dmgK||1.1));
@@ -7447,7 +7454,7 @@ function mgCombat(ctx){
     if(foe.shieldMax){const d=foe.skills.find(c=>c.def);if(d)foe.barrierSkill={...d,n:"보호막 전개",barrier:true};}
     /* 환상체 전투 기믹과 마탄 */
     const AXN = [];if(foe.shieldMax)AXN.push(`<b>적 보호막 ${foe.shieldMax}</b> · 방어 기술로 일부 재생`); const isBlessed = p => p.f.ab && p.f.ab.bless && S.day <= p.f.ab.bless.until;
-    if(S.bullets && S.bullets.length){ const b = S.bullets.shift();
+    if(!trainingDummy && S.bullets && S.bullets.length){ const b = S.bullets.shift();
       const k7 = b.n ? ((b.n - 1) % 7) + 1 : (b.evil ? 7 : 1);
       if(k7 === 7){ const t = pick(party); t.hp = 0; Outskirts.preserve(t,AXN); AXN.push(`<b style="color:#ff8a7a">어디선가 마탄이 날아왔다. 일곱 번째 탄환이 ${esc(jo(t.name,"을"))} 골랐다</b>`); }
       else { const d = 3 + 3*k7; foe.hp = Math.max(1, foe.hp - d); AXN.push(`<span style="color:#e8d27a">${k7}번째 마탄이 ${esc(jo(foe.name,"을"))} 꿰뚫었다(고정 피해 ${d})</span>`); } }
@@ -7650,7 +7657,8 @@ function mgCombat(ctx){
       }
       return neutralClashRates.get(key);
     }
-    const foeSk = () => Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp:foe.currentTurn===turn?0: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
+    const dummySkill = ()=>({n:"허수아비 공격",base:1,cp:0,coins:3,def:false,headAdj:0});
+    const foeSk = () => trainingDummy ? dummySkill() : Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp:foe.currentTurn===turn?0: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
     // 정신력 → 코인 앞면 확률: 0 이하는 50+정신력%, +15에서 65%, 그 위로는 완만하게 올라 +45에서 90%
     const spHead = sp => sp < 0 ? 50 + Math.max(-45,sp)*0.5 : sp <= 15 ? 50 + sp*0.8 : 62 + (Math.min(sp,45)-15)*23/30;
     const headP = (sp,extra=0) => clamp(spHead(sp)+extra,5,95)/100;
@@ -7713,6 +7721,7 @@ function mgCombat(ctx){
     }
     let foeOddsReference;
     function pickFoeSkill(){
+      if(trainingDummy){foeSkill=dummySkill();foeOddsReference=foeSkill;return;}
       if(AB?.movement){foe.allow=orchestraStage(turn);foe.nextAllow=orchestraStage(turn+1);}
       if(BOSS){
         foeSkill=BOSS.roll(foe.nextBossSkill || BOSS.plan(turn));
@@ -8461,6 +8470,7 @@ function mgCombat(ctx){
     function finish(why){
       if(done) return; done = true;
       const saved=[];party.forEach(p=>Outskirts.preserve(p,saved));
+      if(trainingDummy){resetLaevateinn();m.close();resolve({win:false,score:0,outcome:null,battle:[]});return;}
       const rest = party.reduce((s,p)=>s+p.hp,0)/party.reduce((s,p)=>s+p.max,0), prog = 1 - foe.hp/foe.max;
       let win = false, score, text;
       if(outcome===goal){ win = true; score = 0.6 + 0.4*rest; text = why==="egg" ? "시간이 다한 새가 알로 돌아갔다 — 제압 성공" : AB && AB.kill ? "죄종을 사살했다 — 의뢰 성공" : AB ? "알로 되돌렸다 — 제압 성공" : goal==="사살" ? "목표를 사살했다 — 의뢰 성공" : "목표를 제압했다 — 의뢰 성공"; }
@@ -8720,7 +8730,7 @@ function mgCombat(ctx){
       const box = (x, y, w, h, edge)=>{ c.fillStyle = "rgba(10,9,14,0.82)"; c.strokeStyle = edge; c.lineWidth = 1.2; c.beginPath(); c.roundRect(x,y,w,h,8); c.fill(); c.stroke(); };
       // 적 정보(왼쪽 위): 이름, 개조, 몸 상태는 글로만
       const worst = foe.shownHp/foe.max;
-      const cond = outcome==="사살" && st.koAt!=null && clock>st.koAt ? "숨이 끊어졌다" : outcome==="제압" && st.koAt!=null && clock>st.koAt ? "더는 싸우지 못한다" : worst>0.85 ? "멀쩡하다" : worst>0.5 ? "상처를 입었다" : worst>0.2 ? "비틀거린다" : "한계에 가깝다";
+      const cond = trainingDummy ? "체력 무한 (∞)" : outcome==="사살" && st.koAt!=null && clock>st.koAt ? "숨이 끊어졌다" : outcome==="제압" && st.koAt!=null && clock>st.koAt ? "더는 싸우지 못한다" : worst>0.85 ? "멀쩡하다" : worst>0.5 ? "상처를 입었다" : worst>0.2 ? "비틀거린다" : "한계에 가깝다";
       box(16, 14, 262, foe.aug ? 66 : 50, "rgba(230,110,100,0.55)");
       c.fillStyle = "#f0e6e0"; c.font = `700 14px "Noto Sans KR",sans-serif`; c.fillText(foe.name, 28, 36);
       c.fillStyle = "#cbb8b2"; c.font = `500 12px "Noto Sans KR",sans-serif`; c.fillText(`상태: ${cond}`, 28, 55);
@@ -8735,7 +8745,7 @@ function mgCombat(ctx){
       c.fillStyle = "#cfd8d0"; c.font = `600 11px "Noto Sans KR",sans-serif`; c.textAlign = "right"; c.fillText(hp<=0 ? "쓰러짐" : `부상: ${WOUND[wl]}`, 690, 345); c.textAlign = "left";
       c.fillStyle = "#9fb8a6"; c.fillText(`${turn}턴`, 466, 345);
       c.fillStyle = me.sp>=0 ? "#9fd8ff" : "#ff9a8a"; c.fillText(`정신력 ${me.sp>=0?"+":""}${me.sp}`, 540, 345);
-      c.fillStyle = goal==="사살" ? "#ff8a7a" : "#9fe8b0"; c.font = `800 12px "Noto Sans KR",sans-serif`; c.textAlign = "right"; c.fillText(`목표: ${goal}`, 704, 28); c.textAlign = "left";
+      c.fillStyle = goal==="사살" ? "#ff8a7a" : "#9fe8b0"; c.font = `800 12px "Noto Sans KR",sans-serif`; c.textAlign = "right"; c.fillText(trainingDummy?"전투 시험":`목표: ${goal}`, 704, 28); c.textAlign = "left";
       // 합: 위력 숫자와 코인(금빛 앞면 · 회색 뒷면 · 깨진 코인은 금이 간 채 흐리게)
       if(clash){ const k = now - (clash.flipAt||clash.t), rolling = clash.flipAt && k < 260;
         const show = (x, sd, col, label, win)=>{ const val = rolling ? sd.sk.base + Math.floor(Math.random()*(sd.sk.coins+1))*sd.sk.cp : sd.p, pop = clash.res!=null && win ? 1.18 : 1;
@@ -24673,6 +24683,7 @@ function fxTestPanel(){
      <button data-blood-test="reveal">혈귀 동료 정체 공개</button>
      <button data-blood-test="defeat-offer">패배 후 혈귀 제안 이벤트</button>
    </div>
+   <b>허수아비 전투 시험</b><div class="g"><button type="button" data-mg="dummy">허수아비 전투 시험</button><span class="muted">합 코인 3개 · 위력 1 · 체력 ∞</span></div>
    <b>미니게임</b><div class="g"><button data-mg="str">전투</button><select id="fxgoal"><option>제압</option><option>사살</option></select><button data-mg="agi">추격</button><button data-mg="tec">단서 찾기</button><button data-mg="escort">호위</button><button data-mg="search">수색</button><button data-mg="shinme">신·망 전투 시험</button><button data-mg="shinfoe">신을 깨우친 적</button><button data-mg="dist">뒤틀림 전투 시험</button><button data-mg="bloodfiend">혈귀 전투 연출</button><button data-mg="boss">보스 시험</button><select id="fxbs"><option value="rat">뜬소문 · 랫키어</option><option value="bark">도시 괴담 · 바르크</option><option value="theyer">도시 전설 · 테이어파이어</option><option value="deal99">도시 질병 · 99번째 거래처</option><option value="six">도시 악몽 · 여섯 번째 손가락</option><option value="twelve">도시의 별 · 12 과업의 대행자</option></select><button data-mg="bossreq">보스 의뢰 게시</button><button data-mg="bstory">보스 이야기 시작·다음 장</button><button data-mg="fcut">이름 없이 베인 사무소 연출</button><select id="fxdt"><option>도시 질병</option><option>도시 악몽</option><option>도시의 별</option></select><select id="fxgr"><option value="9">9급</option><option value="6">6급</option><option value="3">3급</option><option value="1">1급 · 도시의 별</option></select><select id="fxk"><option value="0.7">능력 낮음</option><option value="1" selected>보통</option><option value="1.4">높음</option></select></div>
    <b>특색 · 공방</b><div class="g"><button data-fxc="color">대표를 특색으로</button><button data-fxc="forge">고유 방어구 제작</button><button data-fxc="upw">고유 무기 승격</button><button data-fxc="wear">무기 수리 필요로</button><button data-fxc="ego0">대표 E.G.O. 개화</button><button data-fxc="ego1">동료 E.G.O. 개화</button><button data-fxc="tw1">동료 뒤틀림</button><button data-fxc="tw0">대표 뒤틀림(엔딩)</button><button data-fxc="omen">징조</button><button data-fxc="shin">신(心) 발현</button><button data-fxc="shop">공방</button><button data-fxc="rig">실루엣 상태 보기</button></div>
    <b>사무소 · 대표 · 의뢰 조정</b><div class="g"><select id="fxog">${[9,8,7,6,5,4,3,2,1].map(g=>`<option value="${g}">${g}급</option>`).join("")}</select><button data-adj="office">사무소 등급 적용</button>
@@ -25060,6 +25071,19 @@ function fxTestPanel(){
     toast(q.foe+" 토벌 의뢰를 게시판에 추가했다.");
   });
   el.addEventListener("click", async e=>{ const g=e.target.dataset.mg; if(!g) return; const kk=+el.querySelector("#fxk").value;
+    if(g==="dummy"){
+      if(!S || document.querySelector(".vn:not(.out), .mg-bg, .modal-bg"))return;
+      const original=S, button=e.target;button.disabled=true;
+      try{
+        S=structuredClone(original);
+        const team=S.fixers.slice(0,Math.max(1,+el.querySelector("#fxn").value)).filter(Boolean);
+        if(!team.length)return;
+        const q={kind:"일반",grade:9,goal:"제압",attrs:["str"],req:Math.max(1,teamPower(team,["str"])),client:"전투 시험",foe:"허수아비",previewDummy:true};
+        await mgCombat({q,team,idx:1,total:1});
+      }catch(err){console.error("허수아비 전투 시험:",err);toast("허수아비 전투 시험 중 오류가 발생했습니다.");}
+      finally{S=original;button.disabled=false;render();}
+      return;
+    }
     if(g==="bloodfiend"){
       const team=S.fixers.slice(0,Math.max(1,+el.querySelector("#fxn").value));
       const q={kind:"일반",grade:+el.querySelector("#fxgr").value,goal:"제압",attrs:["str"],
