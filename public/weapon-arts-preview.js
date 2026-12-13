@@ -1,18 +1,17 @@
 /* Preview-only cosmetic choices. Keys are stable across saves. */
 const WeaponArts = (() => {
-  const TAU = Math.PI * 2;
   const choices = {
     profile:{none:"기본",needle:"침형",broad:"중량형",flat:"편평형"},
     finish:{none:"기본",vein:"광맥",scale:"비늘",weave:"교차 직조",tide:"물결 각인"},
-    pigment:{silver:"은백",amber:"호박",ruby:"석류",jade:"비취",iris:"보랏빛",ice:"빙청"},
+    pigment:{silver:"은백",amber:"호박",ruby:"석류",jade:"비취",iris:"보랏빛",ice:"빙청",copper:"구리",cinnabar:"주홍",coral:"산호",orchid:"자홍",plum:"자수정",indigo:"남빛",sea:"청록",lime:"연두",gold:"황금",pearl:"진주"},
     main:{none:"기본 공격",crescent:"초승달",fault:"균열",pulse:"동심파",ray:"관통광",flare:"불기둥",prism:"결정창"},
     sub:{none:"없음",ember:"잔불",petal:"꽃잎",shard:"파편",mote:"반딧불",echo:"잔향",rain:"은비"}
   };
-  const colors={silver:"#dbebff",amber:"#ffb44d",ruby:"#fb445d",jade:"#46d8ac",iris:"#b29aff",ice:"#62cffa"};
+  const colors={silver:"#dbebff",amber:"#ffb44d",ruby:"#fb445d",jade:"#46d8ac",iris:"#b29aff",ice:"#62cffa",copper:"#c77c51",cinnabar:"#ff542e",coral:"#ff919a",orchid:"#ed4aae",plum:"#844ef4",indigo:"#576af5",sea:"#25c5cd",lime:"#add950",gold:"#ffda57",pearl:"#f8d9c9"};
   const motifs={
     mjolnir:["pulse","shard","ice"], dainsleif:["fault","petal","ruby"],
-    magicbullet:["ray","ember","amber"], laevateinn:["flare","ember","ruby"],
-    gungnir:["ray","shard","amber"], astrape:["fault","rain","ice"],
+    magicbullet:["ray","ember","amber"], laevateinn:["flare","ember","cinnabar"],
+    gungnir:["ray","shard","gold"], astrape:["fault","rain","ice"],
     claiomh:["crescent","mote","amber"], gyeongui:["ray","echo","silver"],
     ruyi:["pulse","echo","amber"], drepanon:["crescent","petal","jade"]
   };
@@ -29,110 +28,80 @@ const WeaponArts = (() => {
   }
 
   function impact(c,x,y,r,face,ms,main,sub,color){
-    if(ms<0 || ms>=640 || (main==="none" && sub==="none"))return;
-    const t=ms/640, q=1-(1-t)**3;
-    c.save();
-    c.translate(x,y);c.scale(face*r,r);
-    c.lineJoin="round";c.lineCap="round";
-    c.globalCompositeOperation="lighter";
-    c.strokeStyle=color;c.fillStyle=color;c.globalAlpha=(1-t)**1.7;
-    const path=(points,fill=false)=>{
-      c.beginPath();c.moveTo(...points[0]);
-      for(const p of points.slice(1))c.lineTo(...p);
-      if(fill){c.closePath();c.fill();}else c.stroke();
-    };
-    const oval=(x,y,rx,ry,a,start=0,end=TAU,fill=false)=>{
-      c.beginPath();c.ellipse(x,y,rx,ry,a,start,end);if(fill)c.fill();else c.stroke();
-    };
-    c.lineWidth=.035*(1-t)+.008;
+    if(ms<0||ms>=640||(main==="none"&&sub==="none"))return;
+    const t=ms/640,q=1-(1-t)**3,fade=(1-t)**1.35,layers=[];
+    // Each stamp is a sampled image with its own timing, aspect and flow.
+    const stamp=(tile,cx,cy,w,h,angle,alpha,hot=.35)=>layers.push([tile,cx,cy,w,h,angle,Math.min(1,alpha*fade),hot]);
     if(main==="crescent"){
-      for(let i=0;i<3;i++)oval(-.20,.03,.45+q*.67+i*.08,.25+q*.45,-.63,-2.6+q*.4,.7+q*.4);
+      stamp(0,.05,-.08,1.15+q,1.2+.45*q,-.2+.38*q,1.35);
+      stamp(2,-.20,-.04,.98,1.12,-.18,.56);
     }else if(main==="fault"){
-      for(let i=0;i<5;i++){
-        c.save();c.rotate(i*1.29-.44);
-        path([[0,0],[.27*q,-.08],[.38*q,.055],[.61*q,-.09],[1.08*q,-.12]],false);
-        c.restore();
-      }
+      stamp(1,0,0,1.3+q,1.1+q,.48,1.4,.75);
+      stamp(3,.15,.03,1.7,.75,-.42,.95);
     }else if(main==="pulse"){
-      for(let i=0;i<3;i++)oval(0,0,.08+q*(.52+i*.27),.05+q*(.25+i*.14),-.22);
+      stamp(3,0,-.21*q,1.15+q*1.65,1.28-q*.28,0,1.48);
+      stamp(2,0,.08,1+q,.52,-.15,.73);
     }else if(main==="ray"){
-      c.rotate(-.16);path([[-1.15+q*.53,0],[0,-.08*(1-t)],[1.35*q,0],[.08,.055*(1-t)]],true);
-      oval(.40*q,0,.10,.17+q*.18,0);
+      stamp(0,.12,0,1.38+q*1.5,.30,-.14,1.65);
+      stamp(1,.22,0,.93,1.02,.23,1.26,.85);
     }else if(main==="flare"){
-      for(let i=-2;i<=2;i++){
-        const u=i*.13, top=-(.45+q*.9)*(1-Math.abs(i)*.12), bend=.12*Math.sin(i+t*8);
-        path([[u-.1,.09],[u-.06,top*.48],[u+bend,top],[u+.10,top*.35],[u+.12,.09]],true);
-      }
+      stamp(2,.04,-q*.47,1.25,1.2+q*1.4,-.14,1.48);
+      stamp(3,0,-.16*q,1.32,1.48+q*.46,0,1.35,.7);
     }else if(main==="prism"){
-      for(let i=0;i<5;i++){
-        c.save();c.rotate(i*1.26+.21);
-        path([[.04,0],[.35*q,-.095],[1.04*q,0],[.35*q,.062]],true);c.restore();
-      }
+      stamp(1,0,0,1.31+q,1.28+q,-.55,1.46,.85);
+      stamp(0,.18,-.14,1.20,.48,-.58,1);
     }
-    c.lineWidth=.017;
     if(sub==="echo"){
-      for(let i=0;i<3;i++){const k=Math.max(0,(t-i*.10));if(k>0)oval(0,0,.18+k*1.27,.09+k*.63,-.24);}
+      stamp(2,0,.04,.96+q*1.55,.73+q*.65,.30+.42*t,1);
     }else if(sub!=="none"){
-      for(let i=0;i<10;i++){
-        const a=i*2.4, d=.15+q*(.45+(i%4)*.19);
-        const u=Math.cos(a)*d, v=Math.sin(a)*d*.7;
-        c.save();c.translate(u,v);c.rotate(a+t*.7);
-        if(sub==="ember")path([[0,-t*.35],[-.038,-.12-t*.35],[.015,-.18-t*.35],[.037,-.08-t*.35]],true);
-        if(sub==="petal")oval(.03,t*t*.25,.09,.032,a+t*2,0,TAU,true);
-        if(sub==="shard")path([[0,0],[.09,-.035],[.19,.02]],true);
-        if(sub==="mote"){c.globalAlpha*=.35+.65*Math.sin(i+t*6)**2;oval(0,0,.035,.035,0,0,TAU,true);}
-        if(sub==="rain"){c.rotate(-a-t*.7);path([[0,-.11+t*t*.6],[-.055,.11+t*t*.6]]);}
-        c.restore();
+      const tile={ember:3,petal:2,shard:1,mote:1,rain:0}[sub];
+      for(let i=0;i<7;i++){
+        const angle=i*2.4+.2,dist=.16+q*(.48+(i%3)*.24);
+        const cx=Math.cos(angle)*dist, cy=Math.sin(angle)*dist*.58;
+        if(sub==="ember")stamp(tile,cx,cy-t*.42,.22,.34,angle,.98);
+        if(sub==="petal")stamp(tile,cx,cy+t*t*.28,.42,.22,angle+t*1.6,1.25);
+        if(sub==="shard")stamp(tile,cx,cy,.44,.20,angle,1.32);
+        if(sub==="mote")stamp(tile,cx*.81,cy-t*.35,.29,.27,angle,.76+.32*Math.sin(i+t*8),.85);
+        if(sub==="rain")stamp(tile,cx,cy+t*t*.58,.48,.12,-1.09,1.27);
       }
     }
-    c.restore();
-  }
-
-  function relicHit(c,e,ms){
-    const art=motifs[e.id];
-    if(!art)return;
-    // A compact contact flash gives way to a slower, weapon-specific afterimage.
-    if(ms>=0 && ms<110){
-      c.save();c.translate(e.x,e.y);c.scale(e.face||1,1);
-      const k=1-ms/110, r=(e.R||76)*.46;
-      const flash=c.createRadialGradient(0,0,0,0,0,r);
-      flash.addColorStop(0,"#fff8e5");flash.addColorStop(.17,colors[art[2]]);flash.addColorStop(1,colors[art[2]]+"00");
-      c.globalCompositeOperation="lighter";c.globalAlpha=k*.72;c.fillStyle=flash;c.fillRect(-r,-r,r*2,r*2);c.restore();
-    }
-    impact(c,e.x,e.y,(e.R||76)*(e.special?1.12:.9),e.face||1,ms-85,...art.slice(0,2),colors[art[2]]);
+    ImpactMaterial.draw(c,x,y,r,face,t,color,layers);
   }
 
   function drawHit(c,e,ms){
-    if(RelicAttackFX.draw(c,e,ms))relicHit(c,e,ms);
+    const art=motifs[e.id];if(!art)return;
+    // The muzzle flash and flight trail lead into the new material at contact.
+    if(ms<0){RelicAttackFX.draw(c,e,ms);return;}
+    const main=e.id==="laevateinn" && e.seal===2?"pulse":art[0];
+    impact(c,e.x,e.y,(e.R||76)*(e.special?1.26:1.02),e.face||1,ms,main,art[1],colors[art[2]]);
   }
 
   function wisps(c,base,tip,t,h){
-    c.save();
-    c.lineWidth=Math.max(.8,h*.007);
-    for(let i=0;i<5;i++){
-      const u=.17+i*.18, phase=(t*.9+i*.43)%1;
-      const x=base[0]+(tip[0]-base[0])*u,y=base[1]+(tip[1]-base[1])*u-phase*h*.08;
-      const drift=Math.sin(t*4+i)*h*.025;
-      c.strokeStyle="rgba(255,211,156,"+(.21*Math.sin(phase*Math.PI))+")";
-      c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+drift,y-h*.045,x-drift,y-h*.06,x,y-h*.10);c.stroke();
+    const len=Math.hypot(tip[0]-base[0],tip[1]-base[1]);if(len<1)return;
+    const x=(base[0]+tip[0])*.5,y=(base[1]+tip[1])*.5,r=Math.max(h*.27,len*.40),layers=[];
+    for(let i=0;i<3;i++){
+      const phase=(t*.83+i*.33)%1,u=.25+i*.29;
+      layers.push([2,(base[0]+(tip[0]-base[0])*u-x)/r,(base[1]+(tip[1]-base[1])*u-phase*h*.085-y)/r,
+        .19*h/r,.30*h/r,Math.sin(t+i)*.25,.42*Math.sin(phase*Math.PI),0]);
     }
-    c.restore();
+    ImpactMaterial.draw(c,x,y,r,1,.22,"#ffbc80",layers);
   }
 
   function pose(id,atk,t){
     if(id!=="gungnir" && id!=="laevateinn")return null;
-    const spear=id==="gungnir", clash=atk?.clash, ph=atk?.ph??0;
-    const rig=spear && !clash?"rapier":"blade";
-    const style=spear?(clash?"up":"thrust"):(clash?"horiz":"diag");
-    const wind=Math.min(ph,1), strike=Math.max(0,Math.min(1,ph-1)), recovery=Math.max(0,Math.min(1,ph-2));
-    const rest=spear?.17:-.43;
-    const pitch=rest + Math.sin(t*2.2)*.025 +
-      ((clash?(spear?-.72:.64):(spear?-.63:.82))*wind +
-       (clash?(spear?1.08:-.9):(spear?.52:-1.13))*strike)*(1-recovery);
-    const travel=spear&&!clash ? .82*strike*(1-recovery) : 0;
-    const a=Math.cos(pitch), b=Math.sin(pitch);
-    const idle=spear?.35:.6, phase=ph<1?idle+(1-idle)*ph:ph>2?2+(idle-2)*recovery:ph;
-    return {rig,style,phase,mount:[a,0,b,b*travel,0,1,0,0,-b,0,a,a*travel]};
+    const spear=id==="gungnir", clash=!!atk?.clash, special=!!atk?.special&&!clash;
+    const ph=atk?.ph||0,wind=Math.min(ph,1),strike=Math.min(1,Math.max(0,ph-1)),recover=Math.max(0,ph-2);
+    const rest=spear?.22:-2.31;
+    const guard=clash?(spear?1.19:.96):special?(spear?.02:-2.92):(spear?2.08:-3.58);
+    const end=clash?(spear?.83:1.52):special?(spear?.04:-.05):(spear?-.66:-.42);
+    let angle=rest+(guard-rest)*wind+(end-guard)*strike;
+    angle+=(rest-angle)*recover+Math.sin(t*1.8)*.018*(1-strike+recover);
+    let rig="blade",style="up",phase=2;
+    if(spear||ph>0 && ph<3){
+      rig=special?"rapier":"blade";style=special?"thrust":clash?"up":spear?"horiz":"down";
+      phase=ph<2?ph:2*(1-recover);
+    }
+    return {rig,style,phase,angle};
   }
 
   async function edit(f){
@@ -141,9 +110,19 @@ const WeaponArts = (() => {
     const spec={...defaultSpec(kind),...(f.ego.look||f.ego.initialWeapon?.look),kind};
     const labels={profile:"무기 윤곽",finish:"무기 표면",pigment:"꾸밈색",main:"메인 명중 효과",sub:"서브 명중 효과"};
     const fields=Object.entries(labels).map(([k,label])=>`<label class="fg-row">${label}<select data-ego-art="${k}">${Object.entries(choices[k]).map(([v,n])=>`<option value="${v}" ${draft[k]===v?"selected":""}>${n}</option>`).join("")}</select></label>`).join("");
-    const ok=await modal("개화 E.G.O 꾸미기",`<canvas width="520" height="152" style="width:100%;background:#10141b;border-radius:6px"></canvas>${fields}`,[{t:"취소",v:false},{t:"적용",v:true,primary:true}],true,root=>{
+    const ok=await modal("개화 E.G.O 꾸미기",`<canvas width="520" height="152" style="width:100%;background:#10141b;border-radius:6px"></canvas>${fields}<div role="group" aria-label="꾸밈색 견본" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${Object.entries(colors).map(([k,v])=>'<button type="button" data-swatch="'+k+'" aria-label="'+choices.pigment[k]+'" title="'+choices.pigment[k]+'" style="height:26px;width:26px;min-width:0;border-radius:50%;background:'+v+'"></button>').join("")}</div>`,[{t:"취소",v:false},{t:"적용",v:true,primary:true}],true,root=>{
       const cv=root.querySelector("canvas"),c=cv.getContext("2d"),start=performance.now();
-      root.onchange=e=>{const k=e.target.dataset.egoArt;if(Object.hasOwn(choices,k)&&Object.hasOwn(choices[k],e.target.value))draft[k]=e.target.value;};
+      const updateSwatches=()=>root.querySelectorAll("[data-swatch]").forEach(b=>{
+        const selected=b.dataset.swatch===draft.pigment;
+        b.setAttribute("aria-pressed",String(selected));
+        b.style.outline=selected?"2px solid white":"";
+      });
+      updateSwatches();
+      root.addEventListener("click",e=>{
+        const k=e.target.closest("[data-swatch]")?.dataset.swatch;if(!k)return;
+        draft.pigment=k;root.querySelector('[data-ego-art="pigment"]').value=k;updateSwatches();
+      });
+      root.onchange=e=>{const k=e.target.dataset.egoArt;if(Object.hasOwn(choices,k)&&Object.hasOwn(choices[k],e.target.value))draft[k]=e.target.value;updateSwatches();};
       function draw(now){
         if(!cv.isConnected)return;
         c.clearRect(0,0,cv.width,cv.height);

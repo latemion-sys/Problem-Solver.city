@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
-PACK = "laevateinn-v4"
+PACK = "laevateinn-v5"
 WIDTH = 512
 SIDES = 16
 
@@ -86,7 +86,13 @@ def build_grip(m):
     # A swept steel hilt with a narrow, ribbed grip.
     m.loft([(-.41,-.035,0,.016,.020),(-.37,-.022,0,.037,.026),
             (-.30,-.019,0,.032,.029),(-.18,.004,0,.039,.033),
-            (-.092,.027,0,.046,.032),(-.044,.014,0,.041,.030)],46,8)
+            (-.092,.027,0,.046,.032),(-.044,.014,0,.041,.030)],43,8)
+    # An open spur on the pommel and overlapping steel scales at the thumb rest.
+    for side in (-1,1):
+        m.plate([(-.027,-.363),(.014,-.376),(.070,-.382),(.008,-.358)],.009,43,side*.022)
+        for i in range(3):
+            z=-.188+i*.030
+            m.plate([(-.015,z),(.028,z+.013),(.040,z+.033),(-.020,z+.016)],.008,42,side*.031)
     for i in range(9):
         z = -.36 + i*.029
         x = -.024 + (z+.36)*.15
@@ -105,7 +111,7 @@ def build_blade(m, partial):
                  (.51,-.004,.075,.029),(.63,-.007,.084,.024),
                  (1.05,-.011,.065,.017),(1.106,-.019,.040,.009)] if partial else
                 [(.037,-.078,.076,.023),(.14,-.067,.069,.031),
-                 (.53,-.053,.038,.033),(.93,-.034,.022,.024),
+                 (.43,-.056,.041,.034),(.61,-.054,.029,.029),(.94,-.039,.021,.020),
                  (1.20,-.023,.005,.011),(1.28,-.018,-.017,.001)])
     rings = []
     for z, left, right, thick in sections:
@@ -129,9 +135,18 @@ def build_blade(m, partial):
             # The raised black heel still frames the heated edge.
             m.plate([(-.050,.087),(.029,.065),(.054,.12),(-.012,.425)],.010,19,y)
             m.plate([(-.052,.090),(-.045,.091),(-.012,.425),(-.024,.386)],.011,10,y)
+            # Inset blackened fuller framed by a narrow bronze lip on both faces.
+            m.plate([(-.042,.102),(.027,.087),(.036,.133),(-.013,.353)],.007,43,side*.041)
+            for z in (.49,.78,1.02):
+                w=.044*(1.27-z)+.003
+                m.plate([(-w,z),(-.006,z+.016),(.008,z+.045),(-.005,z+.030)],.003,54,side*(.037 if z<.7 else .023 if z<1 else .014))
         else:
+            # The left channel passes over the sleeve lip; it stays visible on an oblique view.
+            channel=[(.018,.077),(.125,.108),(.089,.56),(.077,1.083),(.021,1.094),(.009,.61)]
+            m.plate(channel,.010,54,side*.062)
+            m.plate([(.028,.099),(.112,.123),(.079,.56),(.066,1.067),(.030,1.079),(.020,.61)],.009,52,side*.070)
             for z in (.29,.55,.77,.93):
-                m.plate([(.023,z),(.063,z+.058),(.075,z+.057),(.023,z-.009)],.004,9,side*.030)
+                m.plate([(.023,z),(.063,z+.058),(.075,z+.057),(.023,z-.009)],.004,54,side*.077)
 
 
 def build_casing(m, outer):
@@ -153,6 +168,15 @@ def build_casing(m, outer):
             y = side*(.077 if outer else .059)
             m.plate([(x-.014,start+.02),(x+.005,start),(x+.010,end-.025),
                      (x-.008,end)],.012,36,y)
+        # Recessed segmented panel with a lipped edge, inspection bolts and a serial mark.
+        for lo,hi in ((.13,.43),(.46,.76),(.79,1.075)):
+            x=-.059 if not outer else .036
+            y=side*(.067 if not outer else .087)
+            m.plate([(x-.030,lo),(x+.032,lo+.015),(x+.028,hi),(x-.028,hi-.018)],.008,43,y)
+            m.plate([(x-.029,lo),(x-.023,lo+.006),(x-.022,hi-.018),(x-.029,hi-.018)],.005,42,y+side*.006)
+        for i in range(5):
+            z=.10+i*.011
+            m.plate([(.012,z),(.040+.008*(i%2),z+.002),(.040,z+.006),(.012,z+.005)],.004,42,side*(.094 if outer else .069))
         for z in ((.135,.49,.78,1.05) if outer else (.21,.66,1.13)):
             x = -.051 if outer else -.070
             m.plate([(x-.027,z),(x+.025,z-.019),(x+.025,z-.026),
@@ -206,7 +230,7 @@ def lay_chain(m, samples):
         t = (target-distance[sample-1])/(distance[sample]-distance[sample-1])
         center = tuple(x+(y-x)*t for x,y in zip(a,b))
         tangent = tuple(y-x for x,y in zip(samples[max(0,sample-3)],samples[min(len(samples)-1,sample+2)]))
-        add_chain_link(m,center,tangent,.25+(i%2)*1.27,37 if i%5==0 else 21)
+        add_chain_link(m,center,tangent,.25+(i%2)*1.27,37 if i%3 else 21)
 
 
 def wrap_chains(m):
@@ -246,6 +270,12 @@ def build(seal):
                 for x in (-.079,.085):
                     m.plate([(x-.012,z),(x,z-.013),(x+.012,z),(x,z+.015)],
                             .007,42,side*.105)
+    if seal==1:
+        # Seen from the front the incandescent strip is on the left of the black sleeve.
+        m.vertices=[(-x,y,z) for x,y,z in m.vertices]
+        m.normals=[(-x,y,z) for x,y,z in m.normals]
+        for i in range(0,len(m.vertices),3):
+            m.vertices[i+1],m.vertices[i+2]=m.vertices[i+2],m.vertices[i+1]
     materials = {17:48,19:43,20:42,21:50,31:50,33:41,36:42,37:44,10:50}
     m.materials = [materials.get(i,i) for i in m.materials]
     return m

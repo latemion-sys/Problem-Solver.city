@@ -1697,8 +1697,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=relic-surfaces"></script>
 <script src="/relic-attack-fx.js?rev=3"></script>
-<script src="/weapon-arts-preview.js?rev=1"></script>
-<script src="/laevateinn-mesh.js?rev=4"></script>
+<script src="/impact-material-preview.js?rev=1"></script>
+<script src="/weapon-arts-preview.js?rev=2"></script>
+<script src="/laevateinn-mesh.js?rev=5"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
 <script src="/dainsleif-mesh.js?rev=3"></script>
 <script src="/magicbullet-mesh.js?rev=5"></script>
@@ -6529,13 +6530,19 @@ const CombatGL = (function(){
   void main(){
     vec2 uv = vUv + uShake/uRes;
     vec2 px = vec2(uv.x, 1.-uv.y)*uRes;
+    float heatVeil=0.;
     vec2 blade=uHeat.zw-uHeat.xy;
     if(dot(blade,blade)>1.){
       vec2 pos=px-uHeat.xy+vec2(0.,5.);
       float h=clamp(dot(pos,blade)/dot(blade,blade),0.,1.);
       float dist=length(pos-h*blade);
-      float heat=(1.-smoothstep(3.,18.,dist))*smoothstep(0.,.14,h);
-      uv.x+=heat*(1.65*sin(px.y*.31+uT*9.)+.85*sin(px.x*.17+px.y*.23+uT*6.))/uRes.x;
+      if(dist<29.){
+        vec2 flow=px*vec2(.064,.038)+vec2(0.,uT*2.7);
+        float ripple=vnoise(flow+vec2(2.8*vnoise(flow*.55),0.));
+        float envelope=(1.-smoothstep(3.,27.,dist))*smoothstep(0.,.12,h);
+        heatVeil=envelope*smoothstep(.45,.8,ripple)*.10;
+        uv+=vec2((ripple-.5)*12.,(vnoise(flow*1.6+3.)-.5)*4.)*envelope/uRes;
+      }
     }
     for(int i=0;i<2;i++){ vec4 w=uWave[i]; if(w.w<=0.) continue;
       vec2 d = px-w.xy; float r=length(d), R=w.z, band=exp(-pow((r-R)/14.,2.));
@@ -6545,7 +6552,7 @@ const CombatGL = (function(){
     // 빛 번짐: 밝은 부분만 둥글게 모은다
     vec3 bl = vec3(0.); for(int i=0;i<12;i++){ float a=float(i)*.5236; for(int j=1;j<=2;j++){
       vec2 o2 = vec2(cos(a),sin(a))*float(j)*5./uRes; vec3 s = texture(uTex, uv+o2).rgb; bl += max(s-.55, 0.); } }
-    col += bl/24.*1.1;
+    col += bl/24.*1.1+heatVeil*vec3(1.,.41,.12);
     col = mix(col, uFlashCol, uFlash);
     col = pow(col, vec3(.95))*vec3(1.02,1.,1.04);
     float vg = smoothstep(1.15, .35, length((vUv-.5)*vec2(1.25,1.)));
@@ -8615,7 +8622,7 @@ function mgCombat(ctx){
       const t0 = clock, big = st.crit ? 1.6 : 1, tmA = by==="tie" ? [200,90,90,360] : timingOf(by==="me" ? party[act].wt : foe.wt), imp = tmA[0]+tmA[1];
       const magicMotion = myWeapon?.relic==="magicbullet" && by!=="foe" ? (by==="tie" ? "stock" : "shot") : null;
       const myS = magicMotion==="stock" ? "swing" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
-      const event = {by, t0, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, actor:act, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
+      const event = {by, t0, special:by!=="foe" && !!myWeapon?.relic && !!card && card.n===TECHS["r_"+myWeapon.relic]?.n, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, actor:act, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
       st.ev.push(event);
       if(by==="tie" && SFX){ const x = 360, y = 230; SFX.slash(VFX_TYPE[myS]||"diag", x, y, 70, {face:1, delay:0.18}); SFX.slash(VFX_TYPE[foS]||"diag", x, y, 70, {face:-1, col:[1,0.6,0.5], delay:0.18});
         SFX.hit(x, y, {dir:-Math.PI/2, sparkDir:-Math.PI/2, pow:1.1, R:80, delay:0.29, spread:3.2}); setTimeout(()=>{ st.waves.push({x, y, t0:clock, k:0.6}); st.shake = 6; }, imp); return; }
@@ -8661,11 +8668,13 @@ function mgCombat(ctx){
         const tm = e.by==="tie" ? [200,90,90,360] : timingOf(e.by==="me" ? party[act].wt : foe.wt), impK = tm[0]+tm[1], holdK = impK+tm[2];
         if(isAtk){ const tgt = who==="me" ? POS.foe : POS.me, tx = (e.by==="tie" ? 360 : tgt.x) - P.x, ty = (e.by==="tie" ? 230+P.h*0.5 : tgt.gy) - P.gy;
           const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (wt==="gun" ? 0.12 : 0.4);
-          dx += tx*f*go; dy += ty*f*go; rot += 0.1*P.face*go;
+          const lunge=who==="me" && e.special && e.by==="me" && ["laevateinn","gungnir"].includes(party[act].spec?.relic);
+          const press=lunge ? (k<tm[0] ? -.065*ease(k/tm[0]) : k<impK ? -.065+.85*ease((k-tm[0])/tm[1]) : .785*go) : f*go;
+          dx += tx*press; dy += ty*press; rot += (lunge?.17:.1)*P.face*go;
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
-          atk = {style, clash:e.by==="tie", ph: atkPhase(k/1000, multi, tm)};
+          atk = {style, special:who==="me" && e.special, clash:e.by==="tie", ph: atkPhase(k/1000, multi, tm)};
           if(who==="me" && e.magicMotion && k<holdK+tm[3]){
             atk.magicMotion = e.magicMotion;
             if(e.magicMotion==="shot"){
@@ -22748,11 +22757,14 @@ const RTW = (()=>{
     }
     // Animated layers are tied to the few inlaid surfaces that emit light.
     vec3 flameInBlade(vec3 p){
-      vec3 q = vec3(p.x*55.0,p.y*48.0,p.z*12.0-tm*2.4);
+      vec3 q = vec3(p.x*68.0,p.y*43.0,p.z*9.0-tm*2.8);
       float fold = fbm(q+vec3(.8*sin(p.z*15.0-tm*3.0),0.0,0.0));
       float tongue = smoothstep(.42,.76,fold);
       float embers = smoothstep(.67,.86,vnoise(q*2.7+vec3(0.0,0.0,-tm)));
-      return mix(vec3(.24,.006,.002),vec3(1.05,.31,.022),tongue)
+      float scale=vnoise(p*vec3(160.,95.,54.));
+      float seam=smoothstep(.5,.93,fold+scale*.15);
+      return mix(vec3(.32,.010,.002),vec3(1.,.40,.023),tongue)*(.83+.28*scale)
+        + vec3(.37,.25,.05)*seam
         + vec3(1.0,.58,.16)*(tongue*tongue*.42+embers*.65);
     }
     bool relicEmission(int m){ return m==52 || m==53 || m==57 || m==58 || m==61; }
@@ -23155,7 +23167,14 @@ const RTW = (()=>{
     const sty = s && s.style ? `sty_${s.style}_${s.kind}_v${s.v||0}` : null;
     // Relic meshes are displayed along Z. The rifle rig points along X.
     // During a clash the blunt swing rig instead carries the stock forward.
-    let weaponMount = signature?.mount || null;
+    let weaponMount=null;
+    if(signature && mats.length){
+      // Keep the grip on the baked hand, orient the blade in the plane of the camera.
+      const hand=mul(inv(R.cam),mats[0]), angle=signature.angle;
+      const u=Math.cos(angle)*(foe?-1:1),v=Math.sin(angle), roll=.23, flat=Math.sqrt(1-roll*roll);
+      const target=[-v,-u*roll,u*flat,hand[3], u,-v*roll,v*flat,hand[7], 0,flat,roll,hand[11]];
+      weaponMount=mul(inv(hand),target);
+    }
     if(magicBullet){
       if(stockSwing){
         const ph = o.atk.ph, wind = ph<1 ? ease(ph) : 1-ease(clamp(ph-1,0,1));
@@ -23260,7 +23279,7 @@ const RTW = (()=>{
     put();
     if(st==="combat" && s?.relic==="laevateinn" && !s.seal && mainM && mats.length){
       const mount=mul(inv(R.cam),mul(mats[0],weaponMount)), length=mainM.H.bb[1][2];
-      const project=z=>[(R.res/2+R.ppm*(mount[2]*z+mount[3])-R.gx)*k,(R.res/2-R.ppm*(mount[6]*z+mount[7])-R.gy)*k];
+      const project=z=>[(R.res/2+R.ppm*(mount[2]*z+mount[3])-x0-R.gx)*k,(R.res/2-R.ppm*(mount[6]*z+mount[7])-y0-R.gy)*k];
       const base=project(length*.16), tip=project(length*.97);
       if(o.onHeat){
         const a=Math.cos(o.rot||0), b=Math.sin(o.rot||0);
@@ -24732,6 +24751,7 @@ function fxTestPanel(){
             if(impact<=35)atk.onMuzzle=(x,y)=>{fx.fromX=x;fx.fromY=y;};
           }
         }
+        fx.special=signature && Math.floor((now-start)/2400)%2===1;
         if(signature && t>=120 && t<860){
           atk={clash:true,ph:atkPhase((t-120)/1000)};
           advance=76*Math.sin(Math.PI*(t-120)/740);
@@ -24740,8 +24760,9 @@ function fxTestPanel(){
           const elapsed=t-(signature?1040:180);
           impact=elapsed-workshopTiming[0]-workshopTiming[1];
           if(elapsed>=0 && elapsed<workshopTiming.reduce((a,b)=>a+b,0)){
-            atk={style:workshopStyle,ph:atkPhase(elapsed/1000,1,workshopTiming)};
-            advance=130*Math.sin(Math.PI*elapsed/workshopTiming.reduce((a,b)=>a+b,0));
+            atk={style:workshopStyle,special:fx.special,ph:atkPhase(elapsed/1000,1,workshopTiming)};
+            const contact=workshopTiming[0]+workshopTiming[1];
+            advance=fx.special ? 230*(elapsed<contact?ease(clamp((elapsed-workshopTiming[0])/workshopTiming[1],0,1)):1-ease(clamp((elapsed-contact-workshopTiming[2])/workshopTiming[3],0,1))) : 130*Math.sin(Math.PI*elapsed/workshopTiming.reduce((a,b)=>a+b,0));
           }
         }
         drawFixer(c,180+advance,352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
