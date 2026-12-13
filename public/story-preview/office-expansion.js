@@ -49,7 +49,7 @@ const previewExpansion = (function officeExpansionFactory(){
     ]
   };
   const fingerReprisal={
-    index:{foe:"검지 대행자",title:"간판 앞으로",line:[["","흰 망토를 걸친 사람이 사무소 문을 열었다. 의뢰서를 꺼내는 대신 작은 쪽지를 펼쳤다."],["대행자","오늘 제게 온 지령에 이곳의 간판과 대표가 적혀 있습니다."],["대행자","이전 의뢰에 대한 일은 아닙니다. 제가 받은 지령을 이행하겠습니다."]],win:"대행자는 전투가 끝난 뒤 쪽지를 접고 물러났다. 지령의 다른 내용은 확인할 수 없었다.",fail:"대행자는 사무소를 떠나기 전 간판을 확인했다. 다음 지령은 아직 오지 않았다."},
+    index:{foe:"검지 대행자",title:"간판 앞으로",line:[["","흰 망토를 걸친 사람이 사무소 문을 열었다. 의뢰서를 꺼내는 대신 작은 쪽지를 펼쳤다."],["대행자","오늘 제게 온 지령에 이곳의 간판과 대표가 적혀 있습니다."],["대행자","이전 의뢰에 대한 일은 아닙니다. 제가 받은 지령을 이행하겠습니다."]],win:"검지 조직원은 쪽지를 접고 물러났다. 지령의 다른 내용은 확인할 수 없었다.",fail:"검지 조직원은 사무소를 떠나기 전 간판을 확인했다. 다음 지령은 아직 오지 않았다."},
     thumb:{foe:"엄지 솔다토",title:"예의를 가르치는 손님",line:[["","붉은 코트를 입은 솔다토가 다시 찾아왔다. 이번에는 혼자가 아니었다."],["솔다토","카포께 보고드렸습니다. 사무소가 보인 처신에 문제가 있다고 하시는군요."],["솔다토","말로 끝내라는 지시는 받지 않았습니다."]],win:"솔다토는 쓰러진 동료를 데리고 물러났다. 더는 말을 섞지 않았다.",fail:"솔다토는 카포께 결과를 보고하겠다며 돌아갔다."},
     middle:{foe:"중지 작은 아우",title:"새로 적힌 이름",line:[["","문을 열고 들어온 아우가 앙갚음 장부를 펼쳤다. 이번 페이지에는 사무소 이름이 적혀 있었다."],["작은 아우","식구 일인데 모른 척하겠다면서? 형님이 그럼 우리도 가만있을 이유 없다고 하시더라."],["작은 아우","자, 누구부터 나올래?"]],win:"아우는 일어나지 못하는 동료를 부축했다. 장부를 챙겨 골목 밖으로 나갔다.",fail:"아우는 장부를 펴고 집행한 건을 표시했다. 남은 식구들에게 연락했다."},
     ring:{foe:"약지 인체 예술 분파 스튜던트",title:"대체 재료",line:[["","작업복을 입은 스튜던트가 사무소를 찾아왔다. 그는 해결사들을 차례로 살폈다."],["스튜던트","도슨트께서 모델을 새로 구해 오라고 하셨거든요. 지난번에 보니 여기에도 괜찮은 분이 계시더라고요."],["","학생이 들고 있던 도구를 꺼냈다."]],win:"스튜던트는 도구를 떨어뜨리고 도망쳤다. 사무소에는 빈 재료 상자만 남았다.",fail:"학생은 도구를 거두며 이번 작업에 쓸 재료는 다른 곳에서 구하겠다고 했다."}
@@ -59,8 +59,6 @@ const previewExpansion = (function officeExpansionFactory(){
     if(!x.fingerJobs||typeof x.fingerJobs!=="object"||Array.isArray(x.fingerJobs))x.fingerJobs={};
     const f=x.fingerJobs;
     if(!Array.isArray(f.seen))f.seen=[];
-    if(f.pending!=null&&!S.requests.some(q=>q.id===f.pending))delete f.pending;
-    if(f.reprisal?.requestId!=null&&!S.requests.some(q=>q.id===f.reprisal.requestId))delete f.reprisal;
     return f;
   }
   function fingerRisk(key,job,rude=false){
@@ -73,7 +71,7 @@ const previewExpansion = (function officeExpansionFactory(){
     const f=fingerState(), risk=fingerRisk(key,job,rude);
     const attacked=risk>0&&Math.random()<risk;
     if(attacked&&!f.reprisal)f.reprisal={key,job:job.id,due:S.day};
-    const note=key==="index"?"전령은 다른 곳에 물어보겠다고 했다. 거절 또한 지령의 뜻일 것이다.":attacked?
+    const note=key==="index"?"수행자는 지령의 마지막 문장을 확인하고 자리를 떴다.":attacked?
       ({thumb:"솔다토가 답변을 카포에게 보고했다. 엄지가 사무소의 처신을 문제 삼았다.",middle:"아우가 사무소 이름을 앙갚음 장부에 적었다.",ring:"도슨트가 학생에게 다른 재료를 찾아오라고 했다. 학생은 사무소를 눈여겨보았다."})[key]:
       ({thumb:"솔다토는 카포에게 보고하겠다고 하고 물러났다.",middle:"아우는 불쾌한 얼굴로 돌아갔다. 이번 건은 식구끼리 처리하겠다고 했다.",ring:"약지는 다른 재료를 구하기로 했다."})[key];
     log(factions[key].name+" · "+job.title,note);
@@ -138,7 +136,8 @@ const previewExpansion = (function officeExpansionFactory(){
   async function startFingerDefense(){
     const game=S,f=fingerState(),r=f.reprisal;
     if(!r||r.requestId!=null||!S.fixers.some(canGo)||!forgottenAllowed(null))return;
-    const d=fingerReprisal[r.key];if(!d)return;
+    let d=fingerReprisal[r.key];if(!d)return;
+    if(r.key==="index"&&Number(S.officeGrade)>3)d={...d,foe:"검지 수행자",line:d.line.map(([speaker,line])=>[speaker==="대행자"?"수행자":speaker,line])};
     const defenseScene=r.key==="index"?indexAttackScene(d):d.line;
     const grade=Math.max(1,Math.min(9,(Number(S.officeGrade)||8)-1));
     const q=makeRequest(grade,{kind:"일반",attrs:["str"],goal:"제압",noRelic:true,noAnomaly:true,noKw:true});
@@ -286,6 +285,8 @@ const previewExpansion = (function officeExpansionFactory(){
   function factionReady(key){return fingerOfferReady().includes(key);}
   function nextFactionStory(){
     const fingers=fingerState();
+    if(fingers.pending!=null&&!S.requests.some(q=>q.id===fingers.pending))delete fingers.pending;
+    if(fingers.reprisal?.requestId!=null&&!S.requests.some(q=>q.id===fingers.reprisal.requestId))delete fingers.reprisal;
     if(fingers.reprisal&&fingers.reprisal.requestId==null&&S.fixers.some(canGo)&&forgottenAllowed(null))return {kind:"officeFaction",key:"fingerDefense"};
     if(fingerOfferReady().length)return {kind:"officeFaction",key:"fingerOffer"};
     return null;
