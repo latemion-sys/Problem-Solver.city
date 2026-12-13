@@ -86,7 +86,7 @@ const Outskirts = (() => {
       ()=>pick([ask(s.status,"적중 시 고정 체력 피해를 주는 대표 상태이상은?","파열","호흡","충전"),ask(s.status,"공격 코인 판정 시 자신의 체력 피해를 일으키는 상태이상은?","출혈","침잠","진동")]),
       ()=>pick([ask(s.status,"정신력이 있는 대상이 침잠 상태에서 공격 스킬에 적중당하면 감소하는 것은?","정신력","공격 레벨","빛"),ask(s.status,"합에서 깨져도 공격에 사용될 수 있는 특수 코인은?","파괴 불가 코인","일반 코인","재사용 코인")]),
       ()=>{const p=rnd(3,12),count=rnd(2,4),hits=count+rnd(1,2);return numberQ(s.status,"파열 위력 "+p+", 횟수 "+count+"인 적에게 "+hits+"코인이 적중했다. 추가 파열 부여가 없다면 파열 피해 총량은?",p*count,p*hits,p*(count-1));},
-      ()=>{const base=rnd(15,22),coin=rnd(2,4),n=rnd(3,4),lost=rnd(1,n-1),bonus=rnd(1,3),power=base-coin*(n-lost)+bonus;return numberQ(s.status,"기본 위력 "+base+", 코인 위력 -"+coin+", "+n+"코인인 공격 스킬이 합에서 코인 "+lost+"개를 잃었다. 남은 코인은 전부 앞면이다. 자신의 공격 레벨이 상대보다 "+(bonus*3)+" 높다면 다른 보정 없는 합 위력은?",power,power-bonus,power-coin*lost,power+coin);},
+      ()=>{const base=rnd(15,22),coin=rnd(2,4),n=rnd(3,4),lost=rnd(1,n-1),bonus=rnd(1,3),power=base-coin*(n-lost)+bonus;return numberQ(s.status,"기본 위력 "+base+", 코인 위력 -"+coin+", "+n+"코인인 공격 스킬이 합에서 코인 "+lost+"개를 잃었다. 다음 합에서 남은 코인은 전부 앞면이다. 자신의 공격 레벨이 상대보다 "+(bonus*3)+" 높다면 다른 보정 없는 합 위력은?",power,power-bonus,power-coin*lost,power+coin);},
       ()=>{const r=rnd(5,12),rc=rnd(2,3),sl=rnd(4,8),sc=rnd(2,4),hits=rnd(3,5),sp=40,base=rnd(16,21),coin=rnd(2,4),bonus=rnd(1,3);
         const power=base-2*coin+bonus,damage=r*Math.min(rc,hits),mind=sp-sl*Math.min(sc,hits);
         return ask(s.status,"공격 레벨이 상대보다 "+(bonus*3)+" 높은 기본 위력 "+base+", 코인 위력 -"+coin+"의 3코인 스킬이 합에서 코인 하나를 잃었다. 남은 두 코인이 모두 앞면이면 합 위력은 얼마인가? 이어 별도의 "+hits+"회 적중으로 파열 "+r+"/"+rc+", 침잠 "+sl+"/"+sc+"인 정신력 "+sp+"의 적을 공격했다. 추가 부여와 다른 효과가 없을 때 합 위력 / 파열 피해 / 적 정신력은?",power+" / "+damage+" / "+mind,(power-bonus)+" / "+damage+" / "+mind,power+" / "+(damage+r)+" / "+mind);}
@@ -102,7 +102,93 @@ const Outskirts = (() => {
         return ask(s.hong,"연속 전투에서 홍원 군주 홍루가 흑수이조를 실제 사용했다. 전투 시작 시 출전 흑수의 현재/최대 체력은 "+rows.map(x=>x.name+" "+x.hp+"/"+x.max).join(", ")+"이다. 턴 종료까지 체력 변화는 없고, 대기 중인 "+(reserve?"흑수":"흑수·가씨 가문 이외의 일반")+" 인격이 퇴각으로 처음 출전한다. 홍루의 정신력은 "+initial+"이며 다른 정신력 변화는 없다. 퇴각 인격 / 퇴각 직후 체력 / 홍루 정신력 / 새 아군에게 명령할 기본 스킬은?",target.name+" / "+(target.hp+target.max/10)+" / "+(initial+gain)+" / "+skill,other.name+" / "+(other.hp+other.max/10)+" / "+(initial+gain)+" / "+skill,target.name+" / "+(target.hp+target.max/10)+" / "+(initial+(reserve?10:20))+" / "+(reserve?1:3)); }
     ]
   ];
-  const questionTiers=Array.from({length:5},(_,level)=>themes.map(theme=>theme[level]));
+
+  // 난이도는 문장 길이가 아닌 독립 판단, 조건 적용, 계산의 단계 수로 높인다.
+  // 6개 주제 및 단계별 6개 원형은 그대로 유지한다.
+  function compound(a,b){
+    const wrongA=sample(a.slice(3),2),wrongB=sample(b.slice(3),2);
+    const answer=a[2]+" | "+b[2];
+    const mode=rnd(0,2);
+    const wrong=mode===0?[wrongA[0]+" | "+b[2],wrongA[1]+" | "+wrongB[0]]:
+      mode===1?[a[2]+" | "+wrongB[0],wrongA[0]+" | "+wrongB[1]]:
+      [wrongA[0]+" | "+wrongB[0],wrongA[1]+" | "+wrongB[1]];
+    return ask(a[0],"① "+a[1]+" ② "+b[1]+" (① | ② 순서)",answer,...wrong);
+  }
+  const finalQuestions=[
+    // 조직: 인물의 직책에 더해 의뢰의 종류별 담당 협회를 함께 판별한다.
+    ()=>{
+      const roles=matchQ(s.city,"검지 인물의 직책을 대조하시오.",[
+        ["얀 비스모크","전령"],["모이라이","방직자"],["에스더","대행자"]],3);
+      const jobs=matchQ(s.city,"각 의뢰의 담당 협회를 고르시오.",assocData,3);
+      return compound(roles,jobs);
+    },
+    // 날개: 여러 기술의 출처와 구역을 동시에 구별한다. 구역명으로 정답을 노출하지 않는다.
+    ()=>{
+      const tech=matchQ(s.wing,"다음 기술의 관련 날개를 대조하시오.",[
+        ["현상 보존 포장","U사"],["승객의 현상 복구","W사"],["시간 조작","T사"],
+        ["회복 앰플","K사"],["환상체를 이용한 에너지 생산","L사"]],5);
+      const district=matchQ(s.wing,"다음 구역의 날개를 고르시오.",[
+        ["21구","U사"],["23구","W사"],["20구","T사"],["11구","K사"]],3);
+      return compound(tech,district);
+    },
+    // 로보토미: 작업 능력치와 네 피해 유형, 내성 배율을 각각 적용한다.
+    ()=>{
+      const hp=rnd(7,10)*20,sp=rnd(6,9)*20;
+      const red=rnd(1,3)*10,white=rnd(1,3)*10,black=rnd(1,2)*10,pale=rnd(1,2)*10;
+      const [r,w,b,p]=Array.from({length:4},()=>pick([0.5,1,1.5]));
+      const life=hp-red*r-black*b-hp*pale*p/100,mind=sp-white*w-black*b;
+      const heal=rnd(1,3)*5,work=pick(workData);
+      const prompt="최대 체력 "+hp+", 최대 정신력 "+sp+"인 직원이 두 수치 모두 최대에서 시작한다. RED "+red+"(내성 "+r+"), WHITE "+white+"(내성 "+w+"), BLACK "+black+"(내성 "+b+"), PALE "+pale+"(내성 "+p+") 피해를 각각 한 번 받은 뒤 정신력 "+heal+"을 회복했다. 등급 보정과 그 외 효과는 없다. "+work[2]+"을 높이기 위해 해야 하는 작업과 최종 체력, 정신력은?";
+      const cap=Math.min(sp,mind+heal);
+      return ask(s.lab,prompt,work[0]+" / "+life+" / "+cap,
+        work[0]+" / "+(life+black*b)+" / "+cap,
+        pick(workData.filter(x=>x!==work))[0]+" / "+life+" / "+Math.min(sp,mind+black*b+heal));
+    },
+    // 도서관: 사서 사망에 따른 재사용 요구량 변화, 두 차례 감정 단계 상승, 빛 소모.
+    ()=>{
+      const start=5,dead=rnd(1,2),n=start-dead,coins=rnd(4,10),more=rnd(2,5);
+      const max=rnd(3,5),left=rnd(1,max-1),cost=rnd(1,max),lastCost=rnd(1,max+1);
+      const need=n*10-coins-more,light=max+2-lastCost;
+      return ask(s.library,"E.G.O 책장 사용 뒤 사서 "+start+"명 중 "+dead+"명이 사망했다. 감정 단계가 2회 오를 수 있는 생존 사서 한 명의 최대 빛은 "+max+", 현재 빛은 "+left+"다. 감정 단계 1회 상승 → 빛 "+cost+" 소모 → 다시 1회 상승 → 빛 "+lastCost+" 소모 순으로 진행했다. 모든 사건 직후 재사용용 감정 코인은 "+coins+"개이며, 그 뒤 다른 변화 없이 "+more+"개를 더 모았다. 재사용에 필요한 추가 코인 / 해당 사서 최대 빛 / 현재 빛은?",
+        need+" / "+(max+2)+" / "+light,
+        (start*10-coins-more)+" / "+(max+2)+" / "+light,
+        need+" / "+(max+2)+" / "+(max+1-lastCost));
+    },
+    // 림버스: 합 판정과 두 차례 공격 사이의 횟수 보충을 추적한다.
+    ()=>{
+      const base=rnd(17,24),coin=rnd(2,4),n=rnd(3,4),lost=rnd(1,n-1),front=rnd(1,n-lost),gap=rnd(4,11),power=base-coin*front+Math.floor(gap/3);
+      const r=rnd(5,12),rc=rnd(3,5),sl=rnd(4,8),sc=rnd(3,5),first=rnd(1,2),addR=rnd(1,3),addS=rnd(1,3),second=rnd(2,4),sp=40;
+      const r2=rc-first+addR,s2=sc-first+addS,rt=first+Math.min(r2,second),st=first+Math.min(s2,second);
+      const damage=r*rt,mind=sp-sl*st,remainR=Math.max(0,r2-second),remainS=Math.max(0,s2-second);
+      const format=(a,b,c,d,e)=>[a,b,c,d,e].join(" / ");
+      return ask(s.status,"공격 레벨 차이 +"+gap+", 기본 위력 "+base+", 코인 위력 -"+coin+", "+n+"코인 스킬이 합에서 코인 "+lost+"개를 잃었다. 남은 코인 중 "+front+"개만 앞면이다. 별도의 적(정신력 "+sp+", 파열 "+r+"/"+rc+", 침잠 "+sl+"/"+sc+")에게 "+first+"회 적중 후 파열 횟수 "+addR+", 침잠 횟수 "+addS+"를 추가하고 다시 "+second+"회 적중했다. 그 외 효과는 없다. 합 위력 / 파열 피해 총량 / 최종 적 정신력 / 남은 파열 횟수 / 남은 침잠 횟수는?",
+        format(power,damage,mind,remainR,remainS),format(power-Math.floor(gap/3),damage,mind,remainR,remainS),
+        format(power,r*(first+Math.min(rc-first,second)),sp-sl*(first+Math.min(sc-first,second)),Math.max(0,rc-first-second),Math.max(0,sc-first-second)));
+    },
+    // 홍원 군주: 흑수 인원수에 따른 상한과 대기해제 소속별 효과를 함께 계산한다.
+    ()=>{
+      const total=rnd(5,10),reserve=rnd(1,total-2),start=rnd(-30,-10);
+      const group=sample(["흑수 소속","가씨 가문 소속","두 소속 모두 아닌 일반"],3);
+      const gains=group.map(g=>g==="두 소속 모두 아닌 일반"?10:20);
+      const commands=gains.map(x=>x===20?3:1);
+      const speedMax=Math.min(5,total),speedMin=Math.min(2,Math.floor(total/2)),attack=Math.min(3,Math.floor(total/3)),defense=Math.min(5,Math.floor(total/2));
+      const fmt=(a,b,c,d,e,f)=>[a,b,c,d,e,f].join(" / ");
+      const mind=Math.min(45,start+gains.reduce((x,y)=>x+y,0));
+      const cmd=commands.join("-");
+      const wrongCmd=commands.map(x=>x===3?1:3).join("-");
+      return ask(s.hong,"홍원 군주 홍루가 흑수 "+total+"명을 편성했고 그중 "+reserve+"명은 대기 중이다. 스테이지 시작 직후 '모든 흑수의 주인'으로 얻는 속도 최댓값·최솟값 증가량과 공격·방어 레벨 증가량(홍루 본인의 해당 효과만)을 계산하시오. 이어 정신력 "+start+"에서 서로 다른 아군이 "+group.join(" → ")+" 순으로 각각 처음 대기 해제되었다. 다른 정신력 변화는 없다. 속도 최대 증가 / 속도 최소 증가 / 공격 레벨 증가 / 방어 레벨 증가 / 최종 정신력 / 기본 스킬 명령 순서는?",
+        fmt(speedMax,speedMin,attack,defense,mind,cmd),
+        fmt(Math.min(5,total-reserve),Math.min(2,Math.floor((total-reserve)/2)),Math.min(3,Math.floor((total-reserve)/3)),Math.min(5,Math.floor((total-reserve)/2)),mind,wrongCmd),
+        fmt(speedMax,speedMin,attack,defense,Math.min(45,start+30), "1-1-1"));
+    }
+  ];
+  const questionTiers=Array.from({length:5},(_,level)=>themes.map((theme,i)=>{
+    if(level===4)return finalQuestions[i];
+    if(level===3)return ()=>compound(theme[3](),theme[2]());
+    if(level===2 && [0,1,2,3,4,5].includes(i))return ()=>compound(theme[2](),theme[1]());
+    if(level===1)return ()=>compound(theme[1](),theme[0]());
+    return theme[level];
+  }));
 
   const relics = [
     {id:"mjolnir", name:"묠니르", slot:"weapon", kind:"blunt", power:30, look:{v:0,len:.86,metal:"#7396bc",glow:"#8fcfff"},
