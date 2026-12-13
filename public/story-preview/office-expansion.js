@@ -37,6 +37,124 @@ const previewExpansion = (function officeExpansionFactory(){
       {title:"반출 목록",client:"공방장",line:"마에스트로의 심사와 경매가 다가오자 스튜던트들은 출품물을 옮기기 시작했다. 전시장 관계자는 반출을 허락받은 물건만 가져갈 수 있다고 한다. 공방장은 의체의 주인이 전시 준비에 끌려갔을 가능성을 듣고, 물건을 찾는 일과 사람을 데려오는 일 중 어느 쪽을 먼저 할지 부탁한다.",choices:[["합의한 물건을 공방으로 옮긴다.","호위",["str","agi"],"반출이 허락된 의체를 공방까지 호송한다.","contract"],["확인된 생존자의 철수를 돕는다.","호위",["str","agi"],"전시장 밖에서 만난 구매자를 안전한 곳까지 호위한다.","people"]]}
     ],end:["공방장은 돌아온 의체를 확인하고 더는 그 번호를 쓰지 않겠다고 했다. 전시장에서는 다른 작품을 준비한다는 소식이 들렸다.","돌아온 구매자는 자신이 보았던 작품에 대해서는 말하지 않았다. 공방장은 받지 못한 물건 값을 청구하지 않기로 했다."],fail:"전시장 목록이 바뀌었다. 공방장은 사라진 물건의 행방을 더 알아보는 일을 보류했다."}
   };
+
+  // 손가락의 직접 발주. 기존 3단계 사건과 독립된 반복 의뢰이며 검지의 일반 지령(prescript)과 구별한다.
+  const fingerJobs={
+    thumb:[
+      {id:"late-interest",title:"사흘 치 이자",client:"엄지 솔다토",kind:"일반",attrs:["str"],foe:"채무자가 고용한 해결사",task:"채무자가 고용한 경비를 제압하고 밀린 상환금을 받아 수금 담당에게 넘긴다.",scene:[["솔다토","기한이 사흘 지났습니다. 이자까지 계산한 금액은 여기 있습니다."],["","봉투에서 차용증이 나왔다. 돈을 빌린 쪽은 점포를 닫고 다른 사무소의 경비를 붙여 놓았다."],["솔다토","금액을 깎아 주겠다는 약속은 하지 마십시오. 그건 제 권한도 아닙니다."]],win:"솔다토는 지폐를 세어 본 뒤 수령증을 끊었다. 카포에게 보고하겠다며 봉투를 챙겼다.",fail:"수금 담당이 빈 봉투를 가져갔다. 다음 수금일에 누가 올지는 알려 주지 않았다."},
+      {id:"monthly-dues",title:"월말의 몫",client:"엄지 카포의 수금 담당",kind:"호위",attrs:["str","agi"],task:"산하 상점에서 걷은 상납금이 든 가방을 엄지의 수금소까지 호송한다.",scene:[["","수금 담당이 사무소에 들어왔다. 함께 온 상인은 그가 앉을 때까지 서 있었다."],["수금 담당","이번 달 돈은 다 모였습니다. 지난달에는 가방을 운반하던 자가 죽었지요."],["수금 담당","카포께서 받기로 한 물건입니다. 중간에 열어 보지는 마십시오."]],win:"수금소에서 가방을 받은 솔다토가 인수증을 써 주었다. 상인은 그제야 집에 가도 되느냐고 물었다.",fail:"가방이 수금소에 닿지 못했다. 상인회에 다시 납부하라는 연락이 갔다."},
+      {id:"unauthorized-talk",title:"허락받지 않은 발언",client:"엄지 카포",kind:"수색",attrs:["agi","tec"],task:"접견 중 무례를 범하고 달아난 산하 조직의 간부를 찾아 엄지에 소재를 알린다.",scene:[["카포","제게 발언을 허락받지도 않고 항의부터 하더군요."],["","카포는 책상에 앉은 채 사진을 밀었다. 사진 속 남자는 산하 조직의 간부였다."],["카포","제 부하들은 다른 일로 바쁩니다. 그자가 어디에 있는지만 알아 오십시오. 나머지는 제가 처리하겠습니다."]],win:"카포는 주소를 받아 부하 한 명에게 건넸다. 해결사들에게는 수고했다는 인사를 남겼다.",fail:"카포는 사진을 회수했다. 더는 찾지 않아도 된다고 했다."},
+      {id:"pawned-stock",title:"담보로 잡힌 재고",client:"엄지 산하 사채업자",kind:"일반",attrs:["tec"],chase:"item",task:"차용증에 기재된 담보 물품과 창고 재고의 일치 여부를 조사한다.",scene:[["사채업자","공방에서 빌려 간 돈이 있습니다. 대신 이 창고 물건을 담보로 잡았고요."],["","그가 가져온 재고표에는 이미 다른 곳에 팔렸다는 물건들이 적혀 있었다."],["사채업자","실제로 남은 것이 얼마인지 확인해 주세요. 위에 보고할 숫자가 필요합니다."]],win:"사채업자는 조사표를 넘겨받고 부족분을 다시 계산했다. 해결사 몫은 그 자리에서 지급했다.",fail:"재고를 확인하지 못하자 사채업자는 계약서를 접었다. 다음에는 직접 솔다토를 보내겠다고 했다."}
+    ],
+    index:[
+      {id:"blue-bell",title:"파란 종 세 개",client:"검지 수행자",kind:"수색",attrs:["agi","tec"],task:"폐업한 시계점의 파란 종 세 개를 찾아 마지막으로 울린 종만 수행자에게 전달한다.",scene:[["수행자","오늘 받은 지령입니다. 저 혼자서는 가게 안에 들어갈 수 없어서요."],["","그가 펼친 쪽지에는 종의 색과 개수, 마지막으로 울릴 종을 구하라는 문장이 있었다."],["수행자","이유는 적혀 있지 않습니다. 혹시 맡아 주시겠습니까?"]],win:"수행자는 종을 받아 바닥에 내려놓았다. 다음 지령을 기다리겠다며 그대로 앉아 있었다.",fail:"수행자는 빈손으로 돌아갔다. 쪽지를 다시 읽은 뒤 다른 해결사 사무소를 찾아갔다."},
+      {id:"left-shoe",title:"왼쪽 구두",client:"검지 전령",kind:"일반",attrs:["tec"],chase:"item",task:"구두 수선점에 맡겨진 왼쪽 구두 중 안쪽에 숫자 8이 적힌 것을 찾아낸다.",scene:[["전령","지령을 전하러 왔습니다. 의뢰를 제안하라는 문장도 따로 있군요."],["","수선점 세 곳의 주소가 적힌 쪽지였다. 이름은 없고 숫자 하나만 있었다."],["전령","어느 가게부터 가실지는 제게 물으셔도 답할 수 없습니다."]],win:"전령은 구두 안쪽의 숫자를 확인하고 맡긴 자에게 넘겨주겠다고 했다.",fail:"전령은 결과만 전해 달라고 했다. 다음에 할 일은 지령이 정할 것이라고 답했다."},
+      {id:"seven-steps",title:"일곱 번째 계단",client:"검지 수행자",kind:"호위",attrs:["str","agi"],task:"지령을 받은 수행자를 지정 건물까지 호위하고 일곱 번째 계단에 도착할 때까지 지킨다.",scene:[["수행자","제가 이 건물에 들어가야 합니다. 일곱 번째 계단에서 잠깐 멈추라고 적혀 있습니다."],["","건물은 다른 조직이 차지하고 있었다. 그는 문 앞을 지키는 자들에게 이미 한 번 쫓겨났다고 했다."],["수행자","계단까지만 가면 됩니다. 그 뒤에 받을 지령은 아직 없습니다."]],win:"수행자는 일곱 번째 계단에서 한동안 서 있었다. 그 뒤 아래층으로 내려가 보수를 건넸다.",fail:"수행자는 다른 입구를 찾아보겠다며 돌아갔다. 해결사에게 책임을 묻지는 않았다."},
+      {id:"empty-drawer",title:"비어 있어야 할 서랍",client:"검지 수행자",kind:"일반",attrs:["str"],foe:"창고를 점거한 조직원",task:"지령에 지정된 빈 서랍을 확보할 수 있도록 창고의 점거 조직원을 제압한다.",scene:[["수행자","세 번째 창고, 두 번째 책상입니다. 맨 아래 서랍은 비어 있어야 한다고 합니다."],["","수행자는 창고가 이미 점거됐다는 말을 듣고도 주소를 바꾸지 않았다."],["수행자","안에 든 것이 있으면 제게 알려 주십시오. 지령대로 처리해야 하니까요."]],win:"서랍을 확인한 수행자는 한참 들여다본 뒤 닫았다. 무엇을 기다렸는지는 말하지 않았다.",fail:"수행자는 지령이 적힌 쪽지를 챙겼다. 다음 수단을 찾아보겠다고 했다."}
+    ],
+    middle:[
+      {id:"smashed-table",title:"엎어진 술상",client:"중지 작은 아우",kind:"일반",attrs:["str"],foe:"중지의 식구를 폭행한 해결사",task:"중지의 식구를 폭행한 해결사를 찾아 제압한다.",scene:[["작은 아우","우리 식구가 오랜만에 술 좀 먹으러 갔거든? 근데 어떤 놈이 술상을 엎더니 먼저 손을 댔대."],["","그는 손바닥만 한 앙갚음 장부를 열고 상대의 얼굴을 보여 주었다."],["작은 아우","형님이 다른 건으로 바쁘셔서 말이지. 네가 좀 데려와. 식구한테 사과는 받아야 할 거 아냐."]],win:"작은 아우는 상대가 있는 곳을 듣고 형님께 전화를 걸었다. 저녁은 자기들이 사겠다며 보수를 내밀었다.",fail:"아우는 장부를 다시 폈다. 다음에는 식구들끼리 직접 간다고 했다."},
+      {id:"broken-chain",title:"끊어진 목걸이",client:"중지 작은 누님",kind:"수색",attrs:["agi","tec"],task:"중지 아우의 목걸이를 훔쳐 달아난 자를 추적하고 소재를 작은 누님에게 전한다.",scene:[["작은 누님","내가 생일에 준 목걸이야. 우리 막내가 끊어진 사슬만 들고 와서는 미안하다고 울더라."],["","누님은 사진 두 장을 꺼냈다. 하나는 목걸이, 하나는 도둑의 얼굴이었다."],["작은 누님","물건이야 새로 사 줄 수 있어. 근데 우리 막내한테 저런 얼굴을 하게 만든 놈은 봐야겠지?"]],win:"누님은 주소를 듣자마자 아우들을 불렀다. 한 녀석에게는 막내를 데려오라고 했다.",fail:"누님은 다른 구역의 식구에게도 사진을 보냈다. 찾을 때까지 계속 뒤지겠다고 했다."},
+      {id:"late-brother",title:"돌아오지 않은 아우",client:"중지 작은 형님",kind:"일반",attrs:["str"],foe:"중지 아우를 죽인 조직의 행동대원",task:"중지 아우를 죽인 조직의 행동대원을 찾아 사살한다.",goal:"사살",scene:[["작은 형님","지난주에 우리 아우 하나가 죽었어. 장례식에도 못 온 녀석들이 지금 저놈을 찾고 있고."],["","형님은 앙갚음 장부에서 한 페이지를 펼쳤다. 사진 아래에는 아우의 이름이 적혀 있었다."],["작은 형님","나는 그놈 두목한테 갈 거다. 네 사무소는 여기 적힌 녀석을 맡아. 식구 몫은 남겨 두면 안 되니까."]],win:"형님은 한참 장부를 내려다보다가 아우들에게 오늘은 모여서 밥을 먹자고 했다.",fail:"형님은 장부를 닫지 않았다. 그 이름 옆에 아직 끝나지 않았다는 표시가 남았다."},
+      {id:"family-truck",title:"식구의 짐차",client:"중지 큰 아우",kind:"일반",attrs:["str"],foe:"중지 산하 운송조직 습격범",task:"산하 운송조직의 짐차를 습격한 패거리의 행동대원을 제압한다.",scene:[["큰 아우","우리 밑에서 일하는 운전수 있지. 그 형씨 차를 박살 내고 병원까지 보내 놨더라."],["","그는 부서진 차량 사진과 상대의 이름을 꺼냈다. 운전수 치료비는 이미 중지에서 냈다고 했다."],["큰 아우","밑에 있다고 남이냐? 식구 건드린 놈들한테 우리가 가는 게 맞지. 이번 건 좀 거들어 줘."]],win:"큰 아우는 병원에 들를 참이라며 운전수에게 가져갈 과일을 샀다. 해결사에게도 한 봉지를 건넸다.",fail:"다른 아우들이 짐차를 습격한 패거리를 찾아 나섰다. 큰 아우는 연락처를 지우지 않았다."}
+    ],
+    ring:[
+      {id:"rust-pigment",title:"녹청 안료",client:"약지 점묘파 스튜던트",kind:"수색",attrs:["agi","tec"],task:"폐쇄된 도금 작업장에서 오래 산화된 구리판과 녹청 안료를 찾아 가져온다.",scene:[["스튜던트","공방에서 파는 녹색은 너무 일정해요. 얼룩마다 색이 다른 것이 필요합니다."],["","그가 천에 싸 온 견본에는 초록색과 푸른색 얼룩이 뒤섞여 있었다."],["스튜던트","도슨트께서 다음 심사 때 이 색을 써 보라고 하셨거든요. 견본과 비슷한 것이면 됩니다."]],win:"스튜던트는 구리판을 창가에 세워 색을 비교했다. 견본 하나를 따로 떼어 보냈다.",fail:"그는 견본을 도로 싸매고 다른 작업장의 주소를 물어보러 갔다."},
+      {id:"glass-voice",title:"유리의 소리",client:"약지 스튜던트",kind:"호위",attrs:["str","agi"],task:"공방에서 주문 제작한 두께가 다른 유리판을 파손 없이 전시장까지 운반한다.",scene:[["스튜던트","이번에는 소리입니다. 판을 두드리면 저마다 다른 음이 나요."],["","운반 상자마다 두께와 무게가 적혀 있었다. 지난번 운반자는 한 장을 깨뜨려 심사를 망쳤다고 한다."],["스튜던트","깨진 것도 쓸 수는 있지만 제 작품에는 온전한 판이 필요해요."]],win:"스튜던트는 판을 하나씩 꺼내 가볍게 두드렸다. 마지막 판까지 확인한 뒤 보수를 냈다.",fail:"깨진 판을 모아 본 스튜던트는 새 주문서를 썼다. 이번 심사는 포기하기로 했다."},
+      {id:"wild-frame",title:"살아 있는 모형",client:"약지 야수파 도슨트",kind:"일반",attrs:["agi"],chase:"person",human:true,task:"지정된 전직 공방 모델을 찾아 생포한 뒤 작업실에 인계한다.",scene:[["도슨트","지난 전시에서 제 학생의 모델이 도망쳤습니다. 아직 과제가 끝나지도 않았는데 말이지요."],["","그는 모델의 사진과 사례금을 내놓았다. 사진 속 사람은 포즈를 취한 채 굳어 있었다."],["도슨트","상태는 온전해야 합니다. 표정까지 이미 구상해 두었거든요."]],win:"도슨트는 모델을 인수했다. 학생에게 이번에는 놓치지 말라며 작업실 문을 닫았다.",fail:"도슨트는 사진을 접어 주머니에 넣었다. 비슷한 모델을 찾아야 할지도 모르겠다고 했다."},
+      {id:"warm-colors",title:"식지 않은 색",client:"약지 점묘파 도슨트",kind:"일반",attrs:["str"],foe:"재료 창고를 차지한 불법 거래상",human:true,task:"재료 거래상을 제압하고 약지가 주문한 인체 재료가 보관된 상자를 회수한다.",scene:[["도슨트","학생이 주문한 안료의 원료가 도착하지 않았습니다. 중간에서 거래상이 값을 올려 달라더군요."],["","도슨트가 펼친 견적서에는 안료 대신 인체 재료의 목록이 적혀 있었다."],["도슨트","색이 변하기 전에 받아야 합니다. 저 학생은 이번에도 심사를 통과하지 못하면 곤란하거든요."]],win:"도슨트는 상자를 학생에게 넘겼다. 학생은 뚜껑을 열기도 전에 빈 캔버스를 가져왔다.",fail:"그는 운반 기한을 넘긴 재료에는 관심이 없다고 했다. 학생에게 새 재료부터 알아보라고 했다."}
+    ]
+  };
+  const fingerReprisal={
+    thumb:{foe:"엄지 솔다토",title:"예의를 가르치는 손님",line:[["","붉은 코트를 입은 솔다토가 다시 찾아왔다. 이번에는 혼자가 아니었다."],["솔다토","카포께 보고드렸습니다. 사무소가 보인 처신에 문제가 있다고 하시는군요."],["솔다토","말로 끝내라는 지시는 받지 않았습니다."]],win:"솔다토는 쓰러진 동료를 데리고 물러났다. 더는 말을 섞지 않았다.",fail:"솔다토는 카포께 결과를 보고하겠다며 돌아갔다."},
+    middle:{foe:"중지 작은 아우",title:"새로 적힌 이름",line:[["","문을 열고 들어온 아우가 앙갚음 장부를 펼쳤다. 이번 페이지에는 사무소 이름이 적혀 있었다."],["작은 아우","식구 일인데 모른 척하겠다면서? 형님이 그럼 우리도 가만있을 이유 없다고 하시더라."],["작은 아우","자, 누구부터 나올래?"]],win:"아우는 일어나지 못하는 동료를 부축했다. 장부를 챙겨 골목 밖으로 나갔다.",fail:"아우는 장부를 펴고 집행한 건을 표시했다. 남은 식구들에게 연락했다."},
+    ring:{foe:"약지 인체 예술 분파 스튜던트",title:"대체 재료",line:[["","작업복을 입은 스튜던트가 사무소를 찾아왔다. 그는 해결사들을 차례로 살폈다."],["스튜던트","도슨트께서 모델을 새로 구해 오라고 하셨거든요. 지난번에 보니 여기에도 괜찮은 분이 계시더라고요."],["","학생이 들고 있던 도구를 꺼냈다."]],win:"스튜던트는 도구를 떨어뜨리고 도망쳤다. 사무소에는 빈 재료 상자만 남았다.",fail:"학생은 도구를 거두며 이번 작업에 쓸 재료는 다른 곳에서 구하겠다고 했다."}
+  };
+  function fingerState(){
+    const x=state();
+    if(!x.fingerJobs||typeof x.fingerJobs!=="object"||Array.isArray(x.fingerJobs))x.fingerJobs={};
+    const f=x.fingerJobs;
+    if(!Array.isArray(f.seen))f.seen=[];
+    return f;
+  }
+  function fingerRisk(key,job,rude=false){
+    if(key==="thumb")return rude?1:.70;
+    if(key==="middle")return .95;
+    if(key==="ring"&&job.human)return .20;
+    return 0;
+  }
+  function fingerDecline(key,job,rude=false){
+    const f=fingerState(), risk=fingerRisk(key,job,rude);
+    const attacked=risk>0&&Math.random()<risk;
+    if(attacked&&!f.reprisal)f.reprisal={key,job:job.id,due:S.day};
+    const note=key==="index"?"전령은 다른 곳에 물어보겠다고 했다. 거절 또한 지령의 뜻일 것이다.":attacked?
+      ({thumb:"솔다토가 답변을 카포에게 보고했다. 엄지가 사무소의 처신을 문제 삼았다.",middle:"아우가 사무소 이름을 앙갚음 장부에 적었다.",ring:"도슨트가 학생에게 다른 재료를 찾아오라고 했다. 학생은 사무소를 눈여겨보았다."})[key]:
+      ({thumb:"솔다토는 카포에게 보고하겠다고 하고 물러났다.",middle:"아우는 불쾌한 얼굴로 돌아갔다. 이번 건은 식구끼리 처리하겠다고 했다.",ring:"약지는 다른 재료를 구하기로 했다."})[key];
+    log(factions[key].name+" · "+job.title,note);
+    return attacked;
+  }
+  function fingerOfferReady(){
+    const f=fingerState();
+    if(f.pending!=null||f.reprisal||S.day<(f.nextDay||12))return [];
+    const eligible=Object.keys(fingerJobs).filter(k=>S.day>=factions[k].day&&Number(S.officeGrade)<=factions[k].grade);
+    if(eligible.length>1&&f.lastKey) return eligible.filter(k=>k!==f.lastKey);
+    return eligible;
+  }
+  async function startFingerOffer(){
+    const keys=fingerOfferReady();if(!keys.length)return;
+    const game=S,f=fingerState(),key=keys[Math.floor(Math.random()*keys.length)],jobs=fingerJobs[key];
+    let pool=jobs.filter(j=>!f.seen.includes(j.id));if(!pool.length)pool=jobs.filter(j=>j.id!==f.lastJob);
+    const job=pool[Math.floor(Math.random()*pool.length)];
+    const answer=await vnPlay(factions[key].name+" · "+job.title,job.scene,"어떻게 답할까?",[
+      {t:"의뢰를 게시판에 올린다.",k:1},
+      {t:key==="thumb"?"죄송합니다만, 지금은 맡기 어렵겠습니다.":"이번 의뢰는 맡지 않겠습니다.",k:0},
+      ...(key==="thumb"?[{t:"싫습니다. 다른 데 알아보시죠.",k:-1}]:[])
+    ]);
+    if(S!==game||!answer||!fingerOfferReady().includes(key))return;
+    f.lastKey=key;f.lastJob=job.id;f.nextDay=S.day+6;f.seen=[...f.seen.filter(id=>id!==job.id),job.id];
+    if(answer.k!==1){
+      const attack=fingerDecline(key,job,answer.k===-1);save();render();
+      if(attack&&S===game&&S.fixers.some(canGo))await startFingerDefense();
+      return;
+    }
+    const grade=Math.max(1,Math.min(9,Number(S.officeGrade)||8));
+    const q=makeRequest(grade,{kind:job.kind,attrs:job.attrs.slice(),goal:job.goal||"제압",noRelic:true,noAnomaly:true,noKw:true});
+    Object.assign(q,{client:job.client,text:job.task,story:[...job.scene.map(([speaker,line])=>speaker?speaker+": "+line:line),job.task],storyAuth:true,spVN:true,companionTitle:factions[key].name+" · "+job.title,officeExpansion:{type:"fingerJob",key,job:job.id},deadline:4,loot:null,foe:job.foe||null,chase:job.chase||null});
+    delete q.sourceText;S.requests.unshift(q);f.pending=q.id;log(q.companionTitle,"게시판에 의뢰가 올라왔다.");save();render();
+  }
+  async function startFingerDefense(){
+    const game=S,f=fingerState(),r=f.reprisal;
+    if(!r||r.requestId!=null||!S.fixers.some(canGo))return;
+    const d=fingerReprisal[r.key];if(!d)return;
+    const grade=Math.max(1,Math.min(9,(Number(S.officeGrade)||8)-1));
+    const q=makeRequest(grade,{kind:"일반",attrs:["str"],goal:"제압",noRelic:true,noAnomaly:true,noKw:true});
+    Object.assign(q,{client:factions[r.key].name+"의 습격",foe:d.foe,goal:"제압",text:"사무소에 들이닥친 조직원을 막아낸다.",story:[...d.line.map(([speaker,line])=>speaker?speaker+": "+line:line),"사무소에 들이닥친 조직원을 막아낸다."],storyAuth:true,spVN:true,companionTitle:d.title,officeExpansion:{type:"fingerDefense",key:r.key,job:r.job},fingerDefense:true,companionDirect:true,accepted:true,deadline:null,reward:0,loot:null,chase:null});
+    delete q.sourceText;
+    if(!forgottenAllowed(q))return;
+    S.requests.unshift(q);r.requestId=q.id;save();
+    await vnPlay(d.title,d.line,null,null);
+    if(S!==game||!S.requests.includes(q))return;
+    render();
+    const team=S.fixers.filter(canGo).sort((a,b)=>a.grade-b.grade||b.hp-a.hp).slice(0,partyMax(q)).map(v=>v.id);
+    if(team.length)await dispatch(q.id,team,"play");
+  }
+  function finishFinger(q,result,lines){
+    const tag=q.officeExpansion,f=fingerState();
+    if(tag.type==="fingerDefense"){
+      if(f.reprisal?.requestId!==q.id||!["success","failure"].includes(result))return;
+      const d=fingerReprisal[tag.key],note=result==="success"?d.win:d.fail;
+      delete f.reprisal;log(d.title,note);if(Array.isArray(lines))lines.push(esc(note));return;
+    }
+    if(f.pending!==q.id)return;
+    const job=fingerJobs[tag.key]?.find(j=>j.id===tag.job);if(!job)return;
+    delete f.pending;f.nextDay=Math.max(f.nextDay||0,S.day+3);
+    if(result==="decline"||result==="expired"&&!q.accepted){
+      fingerDecline(tag.key,job);return;
+    }
+    const note=result==="success"?job.win:job.fail;
+    log(q.companionTitle,note);if(Array.isArray(lines))lines.push(esc(note));
+  }
+
   function hash(s){let h=2166136261;for(const c of String(s)){h=Math.imul(h^c.charCodeAt(0),16777619);}return h>>>0;}
   function state(g=S){
     const isRecord=value=>value && typeof value==="object" && !Array.isArray(value);
@@ -113,12 +231,15 @@ const previewExpansion = (function officeExpansionFactory(){
   function log(title,note){const x=state();x.history.unshift({day:S.day,title,note});x.history=x.history.slice(0,60);addLog(title+" · "+note);}
   function value(k,n=1){const x=state();if(k==="people"||k==="contract")x.values[k]=Math.min(999,(Number(x.values[k])||0)+n);}
   function record(q,team,success,lines){if(!S||!q)return;const x=state();if(success&&q.kind!=="특색 심사"){const k=category(q);x.wins[k]=(x.wins[k]||0)+1;if(q.kind==="호위")value("people");else value("contract");}finish(q,success?"success":"failure",team,lines);}
-  function finish(q,result,team=[],lines=[]){const tag=q?.officeExpansion;if(!tag||!S)return;const x=state();const entry=tag.type==="personal"?x.personal[tag.key]:x.factions[tag.key];if(!entry||entry.pending!==q.id)return;delete entry.pending;entry.lastDay=S.day;entry.lastResult=result;const success=result==="success";if(tag.type==="personal"){const f=S.fixers.find(v=>String(v.id)===tag.key),c=personal[entry.caseIndex];if(!c)return;if(success&&f&&team.some(v=>v.id===f.id)){entry.step++;changeFixerTrust(f,4,"개인 의뢰를 함께 마쳤다");if(entry.step>=2){entry.ending=c.end;value("people",3);}else entry.ending=null;}else if(success&&f){entry.step++;changeFixerTrust(f,1,"개인 의뢰를 대신 처리했다");if(entry.step>=2)entry.ending=c.end;}else{entry.ending=c.fail;if(f)changeFixerTrust(f,-2,"개인 의뢰를 마치지 못했다");}log(c.title,entry.ending||"첫 의뢰를 마쳤다. 다음날 후속 의뢰를 받을 수 있다.");}else{const c=factions[tag.key];if(!c)return;if(success){entry.step++;value(tag.choice,2);entry.choices.push(tag.choice);if(entry.step>=c.stages.length){const contracts=entry.choices.filter(v=>v==="contract").length, last=entry.choices.at(-1);if(tag.key==="thumb"){entry.ending=c.end[contracts>=2&&last==="contract"?0:1];entry.relation=contracts>=2&&last==="contract"?"정식 계약 확인":"상점 철수 지원";}else if(tag.key==="index"){entry.ending=c.end[contracts===3?0:1];entry.relation=contracts===3?"이행 절차 확인":"지령 결과 불명";}else if(tag.key==="middle"){entry.ending=c.end[last==="contract"&&contracts>=2?0:1];entry.relation=last==="contract"&&contracts>=2?"진술 전달 · 앙갚음 주의":"추적 주의";}else{entry.ending=c.end[last==="contract"?0:1];entry.relation=last==="contract"?"물품 반출":"생존자 구조";}}else entry.relation="접촉 중";}else{entry.ending=c.fail;entry.relation=tag.key==="middle"?"추적 중 · 주의":"사건 미해결";}log(c.title,entry.ending||"다음 의뢰가 준비될 때까지 하루를 기다린다.");}if(tag.type==="faction"&&entry.ending)entry.followupDue=S.day+1;if(lines&&Array.isArray(lines))lines.push(`<span style="color:#d8c9a0">${esc(tag.type==="personal"?"개인 이야기":"손가락 사건")} · ${esc(entry.ending?"후일담을 확인할 수 있다.":"후속 의뢰가 준비된다.")}</span>`);}
+  function finish(q,result,team=[],lines=[]){const tag=q?.officeExpansion;if(!tag||!S)return;if(tag.type==="fingerJob"||tag.type==="fingerDefense")return finishFinger(q,result,lines);const x=state();const entry=tag.type==="personal"?x.personal[tag.key]:x.factions[tag.key];if(!entry||entry.pending!==q.id)return;delete entry.pending;entry.lastDay=S.day;entry.lastResult=result;const success=result==="success";if(tag.type==="personal"){const f=S.fixers.find(v=>String(v.id)===tag.key),c=personal[entry.caseIndex];if(!c)return;if(success&&f&&team.some(v=>v.id===f.id)){entry.step++;changeFixerTrust(f,4,"개인 의뢰를 함께 마쳤다");if(entry.step>=2){entry.ending=c.end;value("people",3);}else entry.ending=null;}else if(success&&f){entry.step++;changeFixerTrust(f,1,"개인 의뢰를 대신 처리했다");if(entry.step>=2)entry.ending=c.end;}else{entry.ending=c.fail;if(f)changeFixerTrust(f,-2,"개인 의뢰를 마치지 못했다");}log(c.title,entry.ending||"첫 의뢰를 마쳤다. 다음날 후속 의뢰를 받을 수 있다.");}else{const c=factions[tag.key];if(!c)return;if(success){entry.step++;value(tag.choice,2);entry.choices.push(tag.choice);if(entry.step>=c.stages.length){const contracts=entry.choices.filter(v=>v==="contract").length, last=entry.choices.at(-1);if(tag.key==="thumb"){entry.ending=c.end[contracts>=2&&last==="contract"?0:1];entry.relation=contracts>=2&&last==="contract"?"정식 계약 확인":"상점 철수 지원";}else if(tag.key==="index"){entry.ending=c.end[contracts===3?0:1];entry.relation=contracts===3?"이행 절차 확인":"지령 결과 불명";}else if(tag.key==="middle"){entry.ending=c.end[last==="contract"&&contracts>=2?0:1];entry.relation=last==="contract"&&contracts>=2?"진술 전달 · 앙갚음 주의":"추적 주의";}else{entry.ending=c.end[last==="contract"?0:1];entry.relation=last==="contract"?"물품 반출":"생존자 구조";}}else entry.relation="접촉 중";}else{entry.ending=c.fail;entry.relation=tag.key==="middle"?"추적 중 · 주의":"사건 미해결";}log(c.title,entry.ending||"다음 의뢰가 준비될 때까지 하루를 기다린다.");}if(tag.type==="faction"&&entry.ending)entry.followupDue=S.day+1;if(lines&&Array.isArray(lines))lines.push(`<span style="color:#d8c9a0">${esc(tag.type==="personal"?"개인 이야기":"손가락 사건")} · ${esc(entry.ending?"후일담을 확인할 수 있다.":"후속 의뢰가 준비된다.")}</span>`);}
   function post(kind,attrs,client,title,description,story,tag){const grade=Math.max(1,Math.min(9,(Number(S.officeGrade)||8)+1));const q=makeRequest(grade,{kind,attrs,noRelic:true,noAnomaly:true,noKw:true,goal:"제압"});Object.assign(q,{client,text:description,story:[story,description],companionTitle:title,officeExpansion:tag,deadline:4,loot:null,foe:null,chase:null});delete q.sourceText;delete q.storyAuth;S.requests.unshift(q);return q;}
   function personalReady(f){const x=state(),entry=x.personal[String(f.id)];if(entry?.pending||entry?.ending||entry?.lastDay===S.day)return false;return !f.isLeader&&(f.done||0)>=3&&fixerTrust(f)>=55&&S.day-(f.hiredDay||1)>=5&&(!f.founder||S.officeStory?.companions?.ended||S.day>=105);}
   async function startPersonal(f){if(!personalReady(f))return;const game=S,x=state(),key=String(f.id),p=profile(f),e=x.personal[key]||{caseIndex:p.caseIndex,step:0};const c=personal[e.caseIndex],j=c.jobs[e.step];if(!j)return;const personality=f.personality||"";const voices={"공격적":["괜히 돌아가면서 시간 끌 생각은 없습니다.","이번에는 직접 가겠습니다."],"신중함":["먼저 계약 조건부터 확인해 주셨으면 합니다.","지난번에 확인한 것부터 다시 살펴보겠습니다."],"헌신":["제가 맡은 일이라 끝까지 보고 싶습니다.","동행해 주시면 고맙겠습니다."],"냉소":["돈이 될 만한 얘기는 아니죠. 그래도 제 일이라서요.","이쯤 됐으면 마무리는 봐야죠."],"충동적":["지금 갈 수 있으면 좋겠습니다.","이번에는 기다리지 않고 가 보죠."],"침착함":["일정은 사무소 사정에 맞추겠습니다.","남은 일도 순서대로 처리하겠습니다."],"집요함":["이제 와서 모른 척하고 싶지는 않습니다.","끝까지 확인할 생각입니다."],"낙천적":["이번에 잘 풀리면 좋겠네요.","여기까지 왔는데 잘 되겠죠."],"비관적":["잘 풀릴 거라고는 기대하지 않습니다만.","여기서 또 틀어지지는 않았으면 좋겠습니다."],"오만함":["제 몫은 알아서 해낼 수 있습니다.","남은 일은 제가 마무리하죠."],"소심함":["괜찮으시다면, 같이 가 주실 수 있을까요?","혼자 가는 건 조금 걱정됩니다."],"정의감":["그대로 두면 다른 사람도 손해를 볼 겁니다.","적어도 맡은 사람에게는 책임을 다해야죠."],"탐욕":["일을 맡는다면 적어도 받을 건 받아야겠죠.","이번 몫은 제대로 계산해 두겠습니다."],"다정함":["바쁘시다면 먼저 말씀해 주세요. 다른 사람에게도 폐를 끼치고 싶지 않아서요.","다들 무사했으면 좋겠습니다."],"무심함":["급하지는 않습니다. 시간 되면 가죠.","일단 마저 해 두겠습니다."],"광기":["이렇게 다시 볼 일이 생길 줄은 몰랐네요. 재미있죠?","어디까지 가는지 끝은 봅시다."]};const line=(e.step===0?c.intro:"지난번에 부탁드린 일 말인데요. 마저 처리해야 할 일이 생겼습니다.")+" "+(voices[personality]?.[e.step]||"시간을 내 주시면 고맙겠습니다.");const cost=Math.max(1000,Math.round((REQ_BASE[Math.max(1,Math.min(9,f.grade))]?.[0]||3375)*.3/100)*100);const choice=await modal(esc(c.title),`<p><b>${esc(f.name)}</b> · ${esc(personality)}</p><p>${esc(line)}</p><p>${esc(j[1])}</p>${e.step===0?`<p class="muted">사전 조사비 ${won(cost)}을 지원하면 개인 신뢰 +3, 인원 보호 성향 +2. 의뢰는 별도로 수행해야 합니다.</p>`:""}`,[{t:"나중에",v:"later"},{t:"정식 의뢰로 접수한다",v:"contract",primary:true},...(e.step===0&&S.money>=cost?[{t:"사전 조사비를 지원하고 접수한다",v:"support"}]:[])]);if(!["contract","support"].includes(choice)||S!==game||!S.fixers.includes(f)||!personalReady(f))return;if(choice==="support"){if(e.step!==0||S.money<cost)return;S.money-=cost;changeFixerTrust(f,3,"개인 의뢰 사전 조사비 지원");value("people",2);e.supported=true;}else value("contract");x.personal[key]=e;const q=post(j[2],j[3],j[4],j[0],j[1],line,{type:"personal",key});e.pending=q.id;log(c.title,f.name+"의 의뢰를 게시했다.");save();render();}
   function factionReady(key){const c=factions[key],x=state(),e=x.factions[key];return S.day>=c.day&&Number(S.officeGrade)<=c.grade&&!e?.ending&&!e?.pending&&e?.lastDay!==S.day&&!(e?.returnDay>S.day)&&!Object.values(x.factions).some(v=>v.pending);}
   function nextFactionStory(){
+    const fingers=fingerState();
+    if(fingers.reprisal&&fingers.reprisal.requestId==null&&S.fixers.some(canGo)&&forgottenAllowed(null))return {kind:"officeFaction",key:"fingerDefense"};
+    if(fingerOfferReady().length)return {kind:"officeFaction",key:"fingerOffer"};
     const entries=state().factions;
     const followup=Object.keys(factions).find(key=>entries[key]?.followupDue<=S.day);
     if(followup)return {kind:"officeFactionFollowup",key:followup};
@@ -135,6 +256,8 @@ const previewExpansion = (function officeExpansionFactory(){
     save();
   }
   async function startFaction(key){
+    if(key==="fingerOffer")return startFingerOffer();
+    if(key==="fingerDefense")return startFingerDefense();
     if(!factionReady(key))return;
     const game=S, x=state(), c=factions[key];
     const entry=x.factions[key] || {step:0,choices:[],relation:"미접촉"};
@@ -165,5 +288,5 @@ const previewExpansion = (function officeExpansionFactory(){
   async function invest(id){const p=plans.find(v=>v.id===id);if(!p)return;const game=S,x=state();if(x.investments[id]||S.officeGrade>p.grade||S.money<p.cost)return;const ok=await confirmBox(p.name,won(p.cost)+"을 지출한다. "+p.desc+". 신규 일반 의뢰부터 적용되며 기존 보수는 변경하지 않는다.");if(!ok||S!==game||x.investments[id]||S.money<p.cost||S.officeGrade>p.grade)return;S.money-=p.cost;x.investments[id]={day:S.day,cost:p.cost};value("contract",2);log("사무소 투자",p.name);save();render();}
   function direction(){const x=state(),rank=Object.entries(disciplines).sort((a,b)=>(x.wins[b[0]]||0)-(x.wins[a[0]]||0));const top=(x.wins[rank[0][0]]||0)>=5?rank[0][1]+" 전문":"종합 사무소";const a=x.values.people||0,b=x.values.contract||0;return top+" · "+(a+b<5||Math.abs(a-b)<3?"균형 운영":a>b?"인원 보호 중시":"계약 이행 중시");}
   async function open(){if(!S||S.over||S.ending||scene)return;const game=S;let again=true;while(again&&S===game&&!S.over){again=false;const x=state();let selected=null;const panel=`<p><b>${esc(direction())}</b> · ${esc(S.officeName)}<br><span class="muted">신규 의뢰의 성공과 이야기 선택으로 전문 분야가 형성됩니다. 현재 회차에서만 적용됩니다.</span></p><div class="kv">${Object.entries(disciplines).map(([k,n])=>`<span>${n}</span><b>${x.wins[k]||0}건 · 보수 ${level(x.wins[k]||0)*5}% 가산</b>`).join("")}<span>인원 보호 / 계약 이행</span><b>${x.values.people||0} / ${x.values.contract||0}</b></div><h4>사무소 장기 목표</h4><p>보유 자금 ${won(S.money)} · 남은 빚 ${won(S.debt)}</p><div class="list">${plans.map(p=>`<div class="item"><div><b>${p.name}</b><div class="d">${p.desc} · ${p.grade}급 이상</div><div class="d">${x.investments[p.id]?"완료":won(p.cost)+" · "+Math.floor(Math.min(1,S.money/p.cost)*100)+"% 확보"}</div></div><button data-ox="invest:${p.id}" ${x.investments[p.id]||S.officeGrade>p.grade||S.money<p.cost?"disabled":""}>${x.investments[p.id]?"완료":"투자"}</button></div>`).join("")}</div><h4>동료의 개인 이야기</h4><div class="list">${S.fixers.filter(f=>!f.isLeader).map(f=>{const p=profile(f),e=x.personal[String(f.id)],ready=personalReady(f);return `<div class="item" style="flex-wrap:wrap"><div><b>${esc(f.name)}</b><div class="d">${esc(p.past)} · ${esc(p.goal)}</div><div class="d">${e?.ending?esc(e.ending):e?.pending?"게시판에 의뢰가 올라와 있다.":ready?esc(personal[p.caseIndex].title):"함께 의뢰를 수행하며 신뢰를 쌓는다."}</div></div><button data-ox="personal:${esc(String(f.id))}" ${ready?"":"disabled"}>이야기 듣기</button></div>`;}).join("")}</div><h4>사무소의 지난 일</h4>${x.history.length?x.history.slice(0,12).map(h=>`<p class="muted">${h.day}일차 · ${esc(h.title)} · ${esc(h.note)}</p>`).join(""):"<p class='muted'>아직 남긴 일이 없다.</p>"}`;await modal("사무소 운영",panel,[{t:"닫기"}],false,root=>{root.addEventListener("click",e=>{const b=e.target.closest("[data-ox]");if(!b||b.disabled)return;selected=b.dataset.ox;root.querySelector(".mf button")?.click();});});if(!selected||S!==game)break;const [type,key]=selected.split(":");if(type==="invest")await invest(key);if(type==="personal"){const f=S.fixers.find(v=>String(v.id)===key);if(f)await startPersonal(f);}again=true;}}
-  return {state,profile,appearance,category,level,adjust,record,finish,direction,open,plans,factions,personal,hash,personalReady,factionReady,startPersonal,startFaction,nextFactionStory,factionFollowup,invest};
+  return {state,profile,appearance,category,level,adjust,record,finish,direction,open,plans,factions,personal,hash,personalReady,factionReady,startPersonal,startFaction,nextFactionStory,factionFollowup,invest,fingerJobs,fingerRisk,fingerState};
 })();

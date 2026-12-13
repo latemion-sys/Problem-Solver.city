@@ -1687,7 +1687,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
-<script src="/story-preview/office-expansion.js?v=5"></script>
+<script src="/story-preview/office-expansion.js?v=6"></script>
 <script src="/bloodfiend-preview/preview-contracts.js?rev=outskirts"></script>
 <script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
@@ -3969,7 +3969,7 @@ function officeTrustSpecial(q){
   return !!(q && (["뒤틀림","죄종","환상체"].some(k=>String(q.kind||"").includes(k)) || q.abno || q.abnoFoe || q.distFoe || q.risk==="죄종"));
 }
 function contractResult(q,success){
-  if(!q || q.kind==='특색 심사') return null;
+  if(!q || q.fingerDefense || q.kind==='특색 심사') return null;
   if(!success) return changeOfficeTrust(-4,`의뢰 실패 · ${q.client}`);
   const base = Math.random()<0.5 ? 1 : 2, extra = officeTrustSpecial(q) ? 2 : 0;
   if(startedAsBloodfiend())return changeOfficeTrust(Math.max(0,base+extra-1),`계약 이행 · ${q.client} · 혈귀 사무소 보정`);
@@ -20107,10 +20107,10 @@ async function openAccept(qid){
   const v = await modal(`[${requestTitle(q)}] — ${q.client}`, `<div class="acc-story${q.relic ? " relic" : ""}${q.hanaStar ? " hana" : ""}">${story}</div>
     <div class="kv"><span>의뢰</span><b>[${esc(requestTitle(q))}]</b><span>종류</span><b>${esc(requestDisplayKind(q))}${q.goal ? ` · ${q.goal}` : ""}</b><span>하나 협회 추정 등급</span><b style="color:${THREAT_COL[threatOf(q)]||"#ccc"}">${threatOf(q)} <span class="muted" style="font-weight:400">(${gName(q.grade)} 수준)</span></b>
     <span>요구</span><b>${q.attrs.map(a=>ATTR_NAME[a]).join("·")} ${q.req}</b><span>보수</span><b>${won(q.reward)}</b>${q.personalNom?`<span>지명 해결사</span><b>${esc(q.personalNom.name)} · ${gName(q.personalNom.grade)}</b><span>지명 출동</span><b>${won(personalNomPay(q,true))} (+25%)</b><span>다른 해결사 출동</span><b>${won(personalNomPay(q,false))} (-15%)</b>`:""}<span>마감</span><b>${requestDeadlineText(q)}</b><span>출동 인원</span><b>최대 ${partyMax(q)}명 · 권장 ${partyRec(q)}명</b>${q.loot ? `<span>특수 전리품 소문</span><b>${esc(lootName(q))}</b>` : ""}</div>`,
-    [{t:"닫기", v:"close", x:true}, ...(q.boss==="forgotten"?[]:[{t:"거절한다", v:"no"}]), {t:"사람을 보낸다", v:"yes", primary:true}]);
+    [{t:"닫기", v:"close", x:true}, ...(q.boss==="forgotten"||q.fingerDefense?[]:[{t:"거절한다", v:"no"}]), {t:"사람을 보낸다", v:"yes", primary:true}]);
   if(!S || !S.requests.includes(q) || v==="close") return;
   if(v==="yes"){ acceptRequest(q); save(); render(); return; }
-  if(v==="no"&&q.boss!=="forgotten"){ officeStoryModule.refuse(q); if(q.accepted) changeOfficeTrust(-6, `수락한 계약 포기 · ${q.client}`); S.requests = S.requests.filter(x=>x!==q); ac("refuse"); delete teamSel[q.id];
+  if(v==="no"&&q.boss!=="forgotten"&&!q.fingerDefense){ officeStoryModule.refuse(q); previewExpansion.finish(q,"decline"); if(q.accepted) changeOfficeTrust(-6, `수락한 계약 포기 · ${q.client}`); S.requests = S.requests.filter(x=>x!==q); ac("refuse"); delete teamSel[q.id];
     if(q.prescript){ idxFail(); addLog("지령을 거절했다. 그날 밤부터 출근길마다 누군가 뒤를 밟았다. 모두 체력 -10%"); }
     else addLog(`의뢰를 거절했다 — ${q.client}`);
     save(); render(); } }
@@ -20233,8 +20233,8 @@ function reqPanel(q, opts){
       <div class="chips">${opts.length?opts.map(f=>`<button class="chip${canGo(f) ? "" : " march"}" data-chip="${f.id}" data-q="${q.id}" title="${canGo(f) ? "" : "오늘 이미 출동했다 · 강행군"}">${esc(f.name)} <small>${q.personalNom&&f.id===q.personalNom.id?"지명 · ":""}${canGo(f) ? gName(f.grade) : "강행군"}${f.tired ? " · 피로" : ""}</small></button>`).join(""):`<span class="muted" style="font-size:12px">${S.fixers.some(f=>f.body&&f.body.full&&(f.body.upkeepDue||0)>0) ? "전신 의체 정비비 미납 시 출동 불가 · 공방 → 의체에서 정비비를 납부하세요." : "보낼 수 있는 해결사가 없다"}</span>`}</div>
       ${q.outskirts==="survey"?"":directOnly(q) ? `<div class="modes"><div class="muted" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px">직접 수행 전용 · ${games.map(a=>MG_NAME[a]).join(" → ")}</div></div>` : hasGame ? `<div class="modes"><button class="${md==="play"?"on":""}" data-mode="play" data-q="${q.id}"><b>직접 수행</b><small>${games.map(a=>MG_NAME[a]).join(" → ")} · 목표를 달성하면 확정 성공</small></button><button class="${md==="auto"?"on":""}" data-mode="auto" data-q="${q.id}"><b>자동 진행</b><small>성공률로 판정 · 보수 80% · 성공해도 출동 피로 피해</small></button></div>` : ""}
       <div class="est" id="est-${q.id}"></div>
-      <div class="assign">${q.kind!=="특색 심사"&&q.boss!=="forgotten" ? `<button data-refuse="${q.id}">${q.accepted?'계약 포기':'거절'}</button>` : ""}<button data-fold="${q.id}">접기</button>${q.accepted ? `<span style="font-size:12px;color:#9fe8b0;align-self:center">계약 수락됨</span>` : `<button class="primary" data-accept="${q.id}">계약 수락</button>`}<button class="primary" data-go="${q.id}" disabled>${q.outskirts==="survey"?"탐사 시작":"출동"}</button></div></div></div>`; }
-async function refuseReq(qid){ const q = S.requests.find(x=>x.id===qid); if(!q) return;if(q.boss==="forgotten"){toast("이 강제 의뢰는 거절할 수 없습니다.");return;}
+      <div class="assign">${q.kind!=="특색 심사"&&q.boss!=="forgotten"&&!q.fingerDefense ? `<button data-refuse="${q.id}">${q.accepted?'계약 포기':'거절'}</button>` : ""}<button data-fold="${q.id}">접기</button>${q.accepted ? `<span style="font-size:12px;color:#9fe8b0;align-self:center">계약 수락됨</span>` : `<button class="primary" data-accept="${q.id}">계약 수락</button>`}<button class="primary" data-go="${q.id}" disabled>${q.outskirts==="survey"?"탐사 시작":"출동"}</button></div></div></div>`; }
+async function refuseReq(qid){ const q = S.requests.find(x=>x.id===qid); if(!q) return;if(q.boss==="forgotten"||q.fingerDefense){toast("이 강제 의뢰는 거절할 수 없습니다.");return;}
   if(q.prescript && !await confirmBox("지령 거절", "지령을 거절하면 대가가 따른다. 정말 거절할까?")) return;
   if(q.accepted){ if(!await confirmBox('계약 포기', `이미 수락한 의뢰입니다. 포기하면 사무소 신뢰도가 6 감소합니다. ${esc(q.client)}의 계약을 포기하시겠습니까?`)) return;
     changeOfficeTrust(-6, `수락한 계약 포기 · ${q.client}`); }
