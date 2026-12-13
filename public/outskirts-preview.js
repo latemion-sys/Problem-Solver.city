@@ -6,43 +6,103 @@ const Outskirts = (() => {
     [5, "경계의 짐수레", "일반", ["str"], "마을에서 보낸 짐수레를 가로막는 약탈꾼을 제압한다.", "“고철은 줄 테니 바퀴만 달라고 했는데, 그것도 싫답니다. 수레가 없으면 이번 겨울에 땔감도 못 실어요.”"],
     [3, "돌무더기 아래의 연락책", "수색", ["agi","tec"], "무너진 외벽 아래에서 마을과 도시를 오가던 연락책을 찾아낸다.", "의뢰인은 연락책이 마지막으로 남긴 종이를 꺼냈다. 주소 대신 돌에 난 자국을 그려 둔 쪽지였다. “길을 잃을 사람이 아닙니다. 길이 없어진 거예요.”"],
   ];
-  const basicQuestions = [
-    ["마을 사람들이 쓰는 지도에는 날개 이름 대신 ‘둥지’라는 글씨가 남아 있었다. 아이가 그곳이 누구 집이냐고 물었다.", "둥지는 누가 관장하는가?", "해당 구역의 날개", "뒷골목의 사무소", "외곽 마을의 주민"],
-    ["갈림길 한쪽에 부러진 표지판이 있었다. 마중 나온 주민이 나무판 자국을 손으로 훑었다. “이 글씨가 있으면 배부터 찾아야 했는데.”", "도시의 21구에서 배를 타고 나가 만나는 곳은?", "대호수", "도서관", "11구의 둥지"],
-    ["젖은 소매를 짜던 주민이 옛 의뢰서를 꺼냈다. 난간을 지키는 그림 옆에 협회의 이름만 뭉개져 있었다.", "경호와 치안 의뢰를 주로 맡는 협회는?", "츠바이 협회", "섕크 협회", "리우 협회"],
-    ["전에 내려온 사람이 돌바닥에 글을 남겨 둔 모양이었다. ‘백야 뒤 폐쇄된 지부. 옮기지 못한 것들이 남아 있음.’", "이 기록에서 말하는 폐쇄 지부가 속했던 날개는?", "L사", "U사", "K사"],
-    ["주민이 돌 틈에서 찢어진 종이를 빼냈다. 무엇을 몇 번 두드리라는 기묘한 명령만 남아 있었다.", "지령을 받아 그대로 수행하는 손가락은?", "검지", "엄지", "약지"],
-    ["유적 입구에서 주운 서류 가방에는 상처 하나면 승패가 갈린다는 계약서가 들어 있었다.", "청부 결투를 맡는 협회는?", "섕크 협회", "세븐 협회", "츠바이 협회"],
-    ["‘재해 등급은 심사가 끝날 때까지 잠정.’ 누군가 예전 표지판을 주워 조사 기록의 받침으로 쓴 모양이다.", "도시가 쓰는 재해 등급을 심사하는 협회는?", "하나 협회", "리우 협회", "세븐 협회"],
-    ["주민이 시내에서 구했다는 응급 키트를 펼쳤다. 누렇게 바랜 사용 설명서 맨 앞에 앰플 그림이 있었다.", "치유 앰플로 알려진 날개는?", "K사", "W사", "T사"],
+  // 6개 주제 × 5단계 = 30개 문제 원형. 동일 주제는 여러 단계에서 다시 출제될 수 있다.
+  // 각 원형은 출제 직전에 인물, 조건, 숫자, 보기 등을 바꾸고 정답을 함께 산출한다.
+  const rnd=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1));
+  const sample=(xs,n)=>searchShuffle(xs.slice()).slice(0,n);
+  const ask=(story,prompt,answer,...wrong)=>[story,prompt,String(answer),...wrong.map(String)];
+  const numberQ=(story,prompt,answer,...wrong)=>ask(story,prompt,answer,...[...new Set([...wrong,answer+1,answer+2])].filter(x=>x!==answer).slice(0,2));
+  const choiceQ=(story,prompt,answer,others)=>ask(story,prompt,answer,...sample(others.filter(x=>x!==answer),2));
+  // 복수 항목의 연결 순서를 답하는 문제. 오답은 실제로 서로 다른 순열만 만든다.
+  function matchQ(story,prefix,rows,n){
+    const chosen=sample(rows,n), labels=chosen.map(x=>x[0]), answers=chosen.map(x=>x[1]);
+    const swapped=answers.slice(), i=rnd(0,n-2);
+    [swapped[i],swapped[i+1]]=[swapped[i+1],swapped[i]];
+    const rotated=answers.slice(1).concat(answers[0]);
+    return ask(story,prefix+" "+labels.join(" → ")+" 순서로 고르시오.",answers.join(" / "),swapped.join(" / "),rotated.join(" / "));
+  }
+  const wingData=[
+    ["회복 앰플","K사"],["워프 열차","W사"],["시간 조작","T사"],["토끼팀","R사"],["공명 굽쇠","U사"]
   ];
-  // 탐사마다 난이도별 문제를 하나씩 뽑는다. 각 단계 안에서만 무작위로 선정한다.
-  const questionTiers = [basicQuestions,
+  const assocData=[
+    ["치안과 경호","츠바이 협회"],["암살","시 협회"],["결투","섕크 협회"],["전투","리우 협회"],["정보 조사","세븐 협회"],["해결사와 재해 등급 관리","하나 협회"]
+  ];
+  const indexData=[
+    ["지령을 전달하는 직책","전령"],["지령을 무력으로 집행하는 간부","대행자"],["대행자 휘하의 말단 전투원","수행자"],["도시의 진동을 읽어 지령을 짜는 직책","방직자"]
+  ];
+  const workData=[
+    ["본능","용기","최대 체력"],["통찰","지혜","최대 정신력"],["애착","절제","작업 속도와 성공률"],["억압","정의","이동 속도와 공격 속도"]
+  ];
+  const stories={
+    city:"마을에서 빌려 온 의뢰서를 펼쳤다. 발신인 이름만 빠져 있다.",
+    wing:"깨진 보관함에서 도시의 물품 거래 명세서를 꺼냈다.",
+    lab:"철제 서랍에서 직원 교육 자료를 찾아냈다.",
+    library:"책장 사이에 사서의 전투 메모가 끼워져 있었다.",
+    status:"수감자의 전투 보고서에 몇 군데 빈칸이 남아 있다.",
+    hong:"가문의 전투를 조사하던 사람이 남긴 인격 분석표다."
+  };
+  const s=stories;
+  const themes=[
+    // 조직: 손가락·협회 → 실제 직책·인물과 복합 의뢰
     [
-      ["지도 뒤에 열차 승차권이 붙어 있었다.","차원 이동을 이용하는 워프 열차를 운행하는 날개는?","W사","T사","R사"],
-      ["마을의 장부에는 전투 인력을 빌리는 계약이 끼워져 있었다.","토끼팀과 코뿔소팀을 운용하는 날개는?","R사","K사","U사"],
-      ["기차역에서 가져온 신문에는 모래시계 그림이 있었다.","시간을 자원으로 다루는 날개는?","T사","W사","L사"],
-      ["접힌 의뢰서에는 전면전에서 싸울 해결사를 구한다고 적혀 있었다.","대규모 전투에 특화된 협회는?","리우 협회","세븐 협회","츠바이 협회"]
+      ()=>pick([
+        ask(s.city,"뒷골목의 손가락 중 내부 조직에 관한 정보가 가장 적은 곳은?","소지","엄지","검지"),
+        ask(s.city,"지령을 따라 움직이는 손가락은?","검지","엄지","중지"),
+        ask(s.city,"해결사 등급을 관리하는 협회는?","하나 협회","리우 협회","세븐 협회")
+      ]),
+      ()=>{const [job,name]=pick(assocData);return choiceQ(s.city,job+"를 전문으로 하는 협회는?",name,assocData.map(x=>x[1]));},
+      ()=>{const [job,name]=pick(indexData);return choiceQ(s.city,"검지에서 "+job+"의 명칭은?",name,indexData.map(x=>x[1]));},
+      ()=>matchQ(s.city,"세 의뢰를 각 전문 협회에 맡기려 한다. 업무별 협회는?",assocData,3),
+      ()=>matchQ(s.city,"검지의 인물과 직책을 연결하시오. 얀 비스모크, 모이라이, 에스더 외에 검은 안대를 착용한 말단 조직원까지 조사했다. 다음 대상들의 직책은?",[["얀 비스모크","전령"],["모이라이","방직자"],["에스더","대행자"],["안대를 착용한 말단 전투원","수행자"]],4)
     ],
+    // 날개: 대표 상품 → 기술·구역·제휴 구분
     [
-      ["유적 벽면에 작업실 네 곳의 표지가 붙어 있다.","로보토미 코퍼레이션의 환상체 작업 중 기본 성공률을 높이는 직원 능력치는?","절제","정의","용기"],
-      ["누군가 도서관의 접대에서 쓰던 책장을 분류해 놓았다.","라이브러리 오브 루이나에서 사서의 기본 능력과 피해 내성을 정하는 책장은?","핵심 책장","전투 책장","환상체 책장"],
-      ["종이에 같은 숫자가 적힌 두 개의 상태 표시가 그려져 있다.","림버스 컴퍼니에서 공격 스킬의 코인을 직접 판정할 때 자신에게 피해를 주는 상태는?","출혈","파열","침잠"],
-      ["책상 위 전투 보고서에는 합에서 진 공격의 붉은 코인이 표시되어 있었다.","림버스 컴퍼니에서 합 패배로 사라지지 않고 공격에 사용될 수 있는 코인은?","파괴 불가 코인","재사용 코인","일반 코인"]
+      ()=>{const [product,wing]=pick(wingData.slice(0,3));return choiceQ(s.wing,product+"로 잘 알려진 날개는?",wing,wingData.map(x=>x[1]));},
+      ()=>{const [product,wing]=pick(wingData.slice(3));return choiceQ(s.wing,product+"와 관련된 날개는?",wing,wingData.map(x=>x[1]));},
+      ()=>matchQ(s.wing,"물품 및 기술의 출처를 확인하시오.",wingData,3),
+      ()=>matchQ(s.wing,"거래 명세서의 발주처를 확인하시오.",[["21구의 공명 굽쇠","U사"],["23구의 워프 열차","W사"],["시간을 거래하는 20구","T사"],["치유 앰플을 제조하는 11구","K사"]],4),
+      ()=>matchQ(s.wing,"날개의 특이점과 기술을 혼동한 조사원이 있다. 다음 기술을 실제 관련 날개와 연결하시오.",[["현상 보존 포장","U사"],["승객의 현상 복구","W사"],["시간 조작","T사"],["회복 앰플","K사"],["환상체를 이용한 에너지 생산","L사"]],5)
     ],
+    // 로보토미: 가치관 → 작업·관리와 피해 계산
     [
-      ["연습용 전투표에 적의 상태가 기입되어 있다.","림버스 컴퍼니에서 파열 위력 9, 횟수 2인 적에게 상태를 추가로 부여하지 않는 3코인 공격이 모두 적중했다. 파열로만 입힌 고정 피해는?","18","27","9"],
-      ["유적 안에서 접대 중 작성한 계산표를 발견했다.","라이브러리 오브 루이나에서 최대 빛 4, 남은 빛 1인 사서가 감정 단계 상승으로 빛 최대치가 증가했다. 직후 남은 빛은?","5","4","2"],
-      ["전투 중 주고받은 피해가 적힌 종이가 한 장 남아 있다.","림버스 컴퍼니에서 기본 위력 16, 코인 위력 -4, 코인 3개인 스킬이 합에서 코인 하나를 잃었다. 남은 코인이 모두 앞면이면 보정 없는 위력은?","8","4","12"],
-      ["벽에는 이전 조사자가 정신력 피해를 계산한 흔적이 있다.","림버스 컴퍼니에서 정신력이 30인 적에게 침잠 위력 7, 횟수 3이 있다. 침잠을 추가하지 않는 공격이 네 번 적중하면 적의 정신력은? (다른 정신력 변화 없음)","9","2","16"]
+      ()=>{const [work,stat]=pick(workData);return choiceQ(s.lab,"로보토미 코퍼레이션에서 "+work+" 작업으로 성장시키는 가치관은?",stat,workData.map(x=>x[1]));},
+      ()=>{const [,stat,effect]=pick(workData);return choiceQ(s.lab,stat+"가 높아질 때 개선되는 항목은?",effect,workData.map(x=>x[2]));},
+      ()=>matchQ(s.lab,"직원의 가치관이 부족하다. 다음 능력 개선을 위해 반복할 작업은?",workData.map(([work,,effect])=>[effect,work+" 작업"]),3),
+      ()=>{const hp=rnd(5,10)*20,pale=rnd(2,6)*5,damage=hp*pale/100;return numberQ(s.lab,"최대 체력 "+hp+"인 직원이 피해 보정 없는 "+pale+"의 PALE 공격에 한 번 맞았다. 감소하는 체력은?",damage,pale,hp-damage,damage+10);},
+      ()=>{const hp=rnd(6,10)*20,sp=rnd(5,9)*20,red=rnd(2,4)*10,white=rnd(2,4)*10,pale=rnd(1,3)*10,black=rnd(1,3)*10;
+        const life=hp-red-black-hp*pale/100,mind=sp-white-black;
+        return ask(s.lab,"최대 체력 "+hp+", 최대 정신력 "+sp+"인 직원이 두 수치 모두 최대인 상태에서 피해 배율 1.0으로 RED "+red+", WHITE "+white+", BLACK "+black+", PALE "+pale+" 피해를 각각 한 번 받았다. 등급 보정, 보호막, 회복 등은 없다. 최종 체력과 정신력은?",life+" / "+mind,(life+black)+" / "+mind,life+" / "+(mind+black));}
     ],
+    // 도서관: 책장·감정 → 빛과 E.G.O 재사용
     [
-      ["낯선 가문의 전투를 분석한 서류가 발견되었다.","림버스 컴퍼니 연속 전투에서 홍원 군주 홍루가 흑수이조를 실제 사용했다. 대기 인원이 있고, 전투 시작 시 출전한 흑수의 현재/최대 체력은 오 필두 90/180, 사 필두 80/200, 유 필두 70/140이었다. 턴 종료까지 체력이 변하지 않았다면 퇴각하는 인격과 퇴각 직후 체력은?","흑수 사 필두, 100","흑수 유 필두, 84","흑수 오 필두, 108"],
-      ["인격별 전투 보고서 사이에 군주의 명령을 분석한 쪽지가 끼어 있다.","림버스 컴퍼니에서 홍원 군주 홍루의 정신력이 5인 상태에서 가씨 가문 소속 아군 인격이 처음 대기 해제되었다. 흑수군주 패시브가 발동하고 다른 정신력 변화가 없다면 홍루의 정신력과 아군에게 명령할 기본 스킬은?","25, 스킬 3","15, 스킬 1","25, 스킬 1"],
-      ["두 해결사의 합을 분석하던 사람이 수치만 남겨 두었다.","림버스 컴퍼니에서 공격 레벨 57인 아군의 기본 위력 18, 코인 위력 -4인 3코인 스킬이 공격 레벨 50인 적과 합한다. 아군이 코인 하나를 잃은 뒤 나머지 두 코인이 모두 앞면이라면 다른 보정 없는 아군의 합 위력은?","12","10","14"],
-      ["도서관에서 회수한 접대 자료에는 에고 책장의 재사용 조건이 적혀 있었다.","라이브러리 오브 루이나에서 에고 책장을 한 번 사용했다. 재사용에 필요한 감정 코인을 모으기 전에 사서가 두 명 사망해 세 명만 남았다. 생존 사서 수를 기준으로 재사용에 필요한 감정 코인 총량은?","30개","50개","15개"]
+      ()=>pick([ask(s.library,"사서의 기본 체력과 내성을 정하는 책장은?","핵심 책장","전투 책장","환상체 책장"),ask(s.library,"전투 책장을 사용하는 데 소모하는 자원은?","빛","감정 코인","흐트러짐 저항")]),
+      ()=>pick([ask(s.library,"합의 승패나 주사위의 최댓값·최솟값 판정 등으로 쌓이는 것은?","감정 코인","빛","전투 표상"),ask(s.library,"감정 단계가 상승할 때 빛 최대치와 현재 빛은 어떻게 되는가?","최대치 1 증가, 전부 회복","최대치 유지, 1 회복","최대치 1 증가, 현재 빛 유지")]),
+      ()=>{const max=rnd(3,7),left=rnd(0,max-2);return numberQ(s.library,"최대 빛 "+max+", 현재 빛 "+left+"인 사서의 감정 단계가 한 단계 올랐다. 직후 현재 빛은?",max+1,max,left+1);},
+      ()=>{const n=rnd(2,5),old=rnd(0,n*10-2);return numberQ(s.library,"E.G.O 책장을 사용한 이후 생존 사서 "+n+"명이 감정 코인 "+old+"개를 모았다. 생존 인원이 변하지 않는다면 재사용 가능해지기까지 필요한 추가 코인 수는?",n*10-old,n*10,old+1,n*10-old+10);},
+      ()=>{const start=rnd(4,5),dead=rnd(1,2),n=start-dead,old=rnd(1,n*10-2),max=rnd(3,7),left=rnd(0,max-2);return ask(s.library,"E.G.O 책장 사용 후 처음 "+start+"명이던 사서 중 "+dead+"명이 사망했다. 재사용용 감정 코인은 현재 "+old+"개가 누적되어 있다. 살아남은 사서 한 명은 최대 빛 "+max+", 현재 빛 "+left+"에서 감정 단계가 1 상승했다. 이후 필요한 추가 코인 수와 해당 사서의 현재 빛은? (다른 변화 없음)",(n*10-old)+" / "+(max+1),(start*10-old)+" / "+(max+1),(n*10-old)+" / "+max);}
+    ],
+    // 림버스 공통 전투: 키워드 → 코인·상태이상 복합 계산
+    [
+      ()=>pick([ask(s.status,"적중 시 고정 체력 피해를 주는 대표 상태이상은?","파열","호흡","충전"),ask(s.status,"공격 코인 판정 시 자신의 체력 피해를 일으키는 상태이상은?","출혈","침잠","진동")]),
+      ()=>pick([ask(s.status,"정신력이 있는 대상이 침잠 상태에서 공격 스킬에 적중당하면 감소하는 것은?","정신력","공격 레벨","빛"),ask(s.status,"합에서 깨져도 공격에 사용될 수 있는 특수 코인은?","파괴 불가 코인","일반 코인","재사용 코인")]),
+      ()=>{const p=rnd(3,12),count=rnd(2,4),hits=count+rnd(1,2);return numberQ(s.status,"파열 위력 "+p+", 횟수 "+count+"인 적에게 "+hits+"코인이 적중했다. 추가 파열 부여가 없다면 파열 피해 총량은?",p*count,p*hits,p*(count-1));},
+      ()=>{const base=rnd(15,22),coin=rnd(2,4),n=rnd(3,4),lost=rnd(1,n-1),bonus=rnd(1,3),power=base-coin*(n-lost)+bonus;return numberQ(s.status,"기본 위력 "+base+", 코인 위력 -"+coin+", "+n+"코인인 공격 스킬이 합에서 코인 "+lost+"개를 잃었다. 남은 코인은 전부 앞면이다. 자신의 공격 레벨이 상대보다 "+(bonus*3)+" 높다면 다른 보정 없는 합 위력은?",power,power-bonus,power-coin*lost,power+coin);},
+      ()=>{const r=rnd(5,12),rc=rnd(2,3),sl=rnd(4,8),sc=rnd(2,4),hits=rnd(3,5),sp=40,base=rnd(16,21),coin=rnd(2,4),bonus=rnd(1,3);
+        const power=base-2*coin+bonus,damage=r*Math.min(rc,hits),mind=sp-sl*Math.min(sc,hits);
+        return ask(s.status,"공격 레벨이 상대보다 "+(bonus*3)+" 높은 기본 위력 "+base+", 코인 위력 -"+coin+"의 3코인 스킬이 합에서 코인 하나를 잃었다. 남은 두 코인이 모두 앞면이면 합 위력은 얼마인가? 이어 별도의 "+hits+"회 적중으로 파열 "+r+"/"+rc+", 침잠 "+sl+"/"+sc+"인 정신력 "+sp+"의 적을 공격했다. 추가 부여와 다른 효과가 없을 때 합 위력 / 파열 피해 / 적 정신력은?",power+" / "+damage+" / "+mind,(power-bonus)+" / "+damage+" / "+mind,power+" / "+(damage+r)+" / "+mind);}
+    ],
+    // 홍원 군주: 소속 → 대기 해제·퇴각 선택과 연계 효과
+    [
+      ()=>pick([ask(s.hong,"림버스 컴퍼니의 홍원 군주 인격은 어느 수감자의 것인가?","홍루","뫼르소","이상"),ask(s.hong,"홍원 군주 홍루와 연계하는 조직은?","흑수","흑운회","시 협회")]),
+      ()=>pick([ask(s.hong,"홍원 군주 홍루의 흑수이조는 어느 종류의 수비 스킬인가?","강화 반격","강화 방어","회피"),ask(s.hong,"흑수군주 패시브로 흑수 인격이 대기 해제될 때 홍루가 명령하는 기본 스킬은?","스킬 3","스킬 1","스킬 2")]),
+      ()=>{const black=rnd(2,7),reserve=rnd(1,black-1);return numberQ(s.hong,"홍원 군주 홍루와 흑수 "+black+"명을 편성했다. 그중 흑수 "+reserve+"명은 대기 인원이다. 스테이지 시작 시 홍루가 얻는 '모든 흑수의 주인' 수치는?",black,black-reserve,black+1);},
+      ()=>{const initial=rnd(-20,15),black=!!rnd(0,1),gain=black?20:10,skill=black?3:1;return ask(s.hong,"정신력 "+initial+"인 홍원 군주 홍루의 아군 중 "+(black?"흑수 소속":"흑수·가씨 가문 이외의 일반")+" 인격이 처음으로 대기 해제되었다. 흑수군주 발동 후 홍루의 정신력과 명령하는 기본 스킬은? (다른 변화 없음)",(initial+gain)+" / 스킬 "+skill,(initial+(black?10:20))+" / 스킬 "+(black?1:3),(initial+gain)+" / 스킬 2");},
+      ()=>{const names=sample(["흑수 묘 필두 파우스트","흑수 오 필두 이상","흑수 유 필두 히스클리프"],3),low=rnd(0,2),lowRatio=rnd(2,4),rows=names.map((name,i)=>{const max=rnd(12,24)*10,ratio=i===low?lowRatio:rnd(5,8);return {name,max,hp:max*ratio/10};});
+        const target=rows[low], initial=rnd(-15,15),reserve=!!rnd(0,1),gain=reserve?20:10,skill=reserve?3:1;
+        return ask(s.hong,"연속 전투에서 홍원 군주 홍루가 흑수이조를 실제 사용했다. 전투 시작 시 출전 흑수의 현재/최대 체력은 "+rows.map(x=>x.name+" "+x.hp+"/"+x.max).join(", ")+"이다. 턴 종료까지 체력 변화는 없고, 대기 중인 "+(reserve?"흑수":"흑수·가씨 가문 이외의 일반")+" 인격이 퇴각으로 처음 출전한다. 홍루의 정신력은 "+initial+"이며 다른 정신력 변화는 없다. 퇴각 인격 / 퇴각 직후 체력 / 홍루 정신력 / 새 아군에게 명령할 기본 스킬은?",target.name+" / "+(target.hp+target.max/10)+" / "+(initial+gain)+" / "+skill,...rows.filter(x=>x!==target).map(x=>x.name+" / "+(x.hp+x.max/10)+" / "+(initial+(reserve?10:20))+" / "+(reserve?1:3))); }
     ]
   ];
+  const questionTiers=Array.from({length:5},(_,level)=>themes.map(theme=>theme[level]));
 
   const relics = [
     {id:"mjolnir", name:"묠니르", slot:"weapon", kind:"blunt", power:30, look:{v:0,len:.86,metal:"#7396bc",glow:"#8fcfff"},
@@ -94,7 +154,7 @@ const Outskirts = (() => {
     try {
       let correct=0;
       for(const [index,tier] of questionTiers.entries()){
-        const [story,prompt,answer,...wrong] = pick(tier);
+        const [story,prompt,answer,...wrong] = pick(tier)();
         const choices=searchShuffle([answer,...wrong]).map(t=>({t,v:t}));
         const picked=await modal("외곽 미발견 유적",`<small>조사 ${index+1}/5</small><p>${esc(story)}</p><p><b>${esc(prompt)}</b></p>`,choices,false,foreground);
         if(!picked||S!==game)return;
