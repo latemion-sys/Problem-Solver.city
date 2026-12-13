@@ -548,12 +548,20 @@ test('일반 장비는 해제와 재장착이 가능하고 고유 장비는 저�
   assert.equal(saved.state.inventory.length,1);
   assert.equal(saved.state.inventory[0].name,'교체 무기');
   const accessory={slot:'acc',name:'공방 장신구'};
-  const bound={slot:'armor',relic:true};
-  const wearer={id:3,bloodkin:true,gear:{acc:accessory,armor:bound}};
-  assert.equal(store.unequipEquipment(saved.state,wearer,'armor'),null);
-  assert.equal(store.unequipEquipment(saved.state,wearer,'acc'),accessory);
+  const bound={slot:'armor',relic:true,bound:3,boundName:'귀속자',seal:1,sealFree:false};
+  const wearer={id:3,name:'귀속자',bloodkin:true,gear:{acc:accessory,armor:bound}};
+  assert.equal(store.unequipEquipment(saved.state,wearer,'armor'),bound);
+  assert.equal(wearer.gear.armor,null);
+  assert.match(store.equipStoredEquipment(saved.state,other,1),/귀속/);
+  wearer.ego='armor';
+  assert.match(store.equipStoredEquipment(saved.state,wearer,1),/E.G.O./);
+  wearer.ego=null;
+  const reloaded=JSON.parse(JSON.stringify(saved.state));
+  assert.equal(store.equipStoredEquipment(reloaded,wearer,1),'');
+  assert.deepEqual(wearer.gear.armor,bound);
+  assert.equal(store.unequipEquipment(reloaded,wearer,'acc'),accessory);
   assert.equal(wearer.gear.acc,null);
-  assert.equal(store.equipStoredEquipment(saved.state,other,1),'');
+  assert.equal(store.equipStoredEquipment(reloaded,other,1),'');
   assert.equal(other.gear.acc,accessory);
 });
 
@@ -877,4 +885,16 @@ test('망으로 정신력이 소진되면 신과 망이 해당 전투에서 해�
       damageAfterExhaustion,canReactivate,outOfReserve.shinLive,outOfReserve.mangLive];
   })()`,cx);
   assert.deepEqual(Array.from(result),[15,0,true,false,0,19,false,false,0]);
+});
+
+
+test('사무소 유물은 장착 여부와 관계없이 무기·방어구·장신구당 하나만 신규 획득한다',()=>{
+  const owned=vm.runInNewContext(section('function ownedRelicSlots','function relicFit')+'\nownedRelicSlots');
+  const gameState={fixers:[{gear:{weapon:{slot:'weapon',relic:true}}}],inventory:[{slot:'acc',relic:true},{slot:'armor',unique:true}]};
+  assert.deepEqual(Array.from(owned(gameState)).sort(),['acc','weapon']);
+  const candidates=[{slot:'weapon'},{slot:'armor'},{slot:'acc'}];
+  assert.deepEqual(candidates.filter(r=>!owned(gameState).has(r.slot)).map(r=>r.slot),['armor']);
+  gameState.inventory.push({slot:'armor',relic:true});
+  assert.equal(candidates.filter(r=>!owned(gameState).has(r.slot)).length,0);
+  assert.match(game,/ownedRelicSlots\(S\)\.has\(R\.slot\)/);
 });
