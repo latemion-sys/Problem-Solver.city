@@ -1697,6 +1697,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=relic-surfaces"></script>
 <script src="/relic-attack-fx.js?rev=3"></script>
+<script src="/weapon-arts-preview.js?rev=1"></script>
 <script src="/laevateinn-mesh.js?rev=4"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
 <script src="/dainsleif-mesh.js?rev=3"></script>
@@ -5930,7 +5931,7 @@ function level(cur,max){ const p = cur/max*100; return p>=60?["안정","s"]:p>30
 /* ================= 장비 정보(연출용) ================= */
 function weaponTypeOf(g){ if(!g) return null; if(g.wtype) return g.wtype==="drill" ? "lance" : g.wtype; const s = SHOP.find(i=>i.name===g.name); return s ? s.wtype : "blade"; }
 // E.G.O.가 형상을 갖추면 그 무기·방어구 모습으로 나선다(가진 장비 대신)
-function wGear(f){const blood=activeBloodWeapons.get(f); if(blood)return blood; const w=needsRepair(f.gear.weapon)?null:combatEquippedWeapon(f);if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look,ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
+function wGear(f){const blood=activeBloodWeapons.get(f); if(blood)return blood; const w=needsRepair(f.gear.weapon)?null:combatEquippedWeapon(f);if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look:f.ego.art?{...look,egoArt:WeaponArts.settings(f.ego.art)}:look,ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
 function aGear(f){
   if(!egoHasArmor(f.ego)) return (f.ab?.coatOff&&S&&S.day<=f.ab.coatOff)?null:f.gear.armor;
   const e = f.ego;
@@ -6523,11 +6524,19 @@ const CombatGL = (function(){
   // ④ 후처리
   const FS_POST = `#version 300 es
   precision highp float; in vec2 vUv; out vec4 o;
-  uniform sampler2D uTex; uniform vec2 uRes; uniform float uT, uAb, uFlash; uniform vec4 uWave[2]; uniform vec2 uShake; uniform vec3 uFlashCol;
+  uniform sampler2D uTex; uniform vec2 uRes; uniform float uT, uAb, uFlash; uniform vec4 uWave[2]; uniform vec4 uHeat; uniform vec2 uShake; uniform vec3 uFlashCol;
   ${NOISE}
   void main(){
     vec2 uv = vUv + uShake/uRes;
     vec2 px = vec2(uv.x, 1.-uv.y)*uRes;
+    vec2 blade=uHeat.zw-uHeat.xy;
+    if(dot(blade,blade)>1.){
+      vec2 pos=px-uHeat.xy+vec2(0.,5.);
+      float h=clamp(dot(pos,blade)/dot(blade,blade),0.,1.);
+      float dist=length(pos-h*blade);
+      float heat=(1.-smoothstep(3.,18.,dist))*smoothstep(0.,.14,h);
+      uv.x+=heat*(1.65*sin(px.y*.31+uT*9.)+.85*sin(px.x*.17+px.y*.23+uT*6.))/uRes.x;
+    }
     for(int i=0;i<2;i++){ vec4 w=uWave[i]; if(w.w<=0.) continue;
       vec2 d = px-w.xy; float r=length(d), R=w.z, band=exp(-pow((r-R)/14.,2.));
       uv -= (d/max(r,1.))/uRes*band*16.*w.w*vec2(1.,-1.); }
@@ -6650,7 +6659,7 @@ const CombatGL = (function(){
         gl.useProgram(P.post.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(P.post.u.uTex, 0);
         gl.uniform2f(P.post.u.uRes, W, H); gl.uniform1f(P.post.u.uT, t); gl.uniform1f(P.post.u.uAb, S.aberr||0); gl.uniform1f(P.post.u.uFlash, S.flash||0);
         gl.uniform3fv(P.post.u.uFlashCol, S.flashCol||[1,1,1]); gl.uniform2f(P.post.u.uShake, S.shake[0], S.shake[1]);
-        const wv = new Float32Array(8); (S.waves||[]).slice(0,2).forEach((w,i)=>wv.set(w, i*4)); gl.uniform4fv(P.post.u.uWave, wv);
+        const wv = new Float32Array(8); (S.waves||[]).slice(0,2).forEach((w,i)=>wv.set(w, i*4)); gl.uniform4fv(P.post.u.uWave, wv); gl.uniform4fv(P.post.u.uHeat,S.heat||[0,0,0,0]);
         gl.bindVertexArray(vaoFull); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
       dispose(){ const e = gl.getExtension("WEBGL_lose_context"); if(e) e.loseContext(); }
@@ -8608,7 +8617,11 @@ function mgCombat(ctx){
       if(q.bloodfiend&&by==="foe"){st.bloodfiendStrike={start:clock,source:chestOf("foe"),target:[x,y],impact:imp,heavy:!!card?.heavy};} // bloodfiend-preview
       const meshEffect = by==="me" && !party[act].bloodStrike ? (myWeapon?.relic || myWeapon?.workshopModel) : null;
       const relicVisual = typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(meshEffect);
-      if(relicVisual){ event.relicVisual={id:meshEffect,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:!!st.techAnimating,impact:imp}; }
+      const art=by==="me" && !party[act].bloodStrike && myWeapon?.egoArt;
+      const customMain=art && art.main!=="none";
+      if(art && (customMain || art.sub!=="none"))event.egoImpact={x,y,dir,art,imp};
+      if(relicVisual && !customMain){ event.relicVisual={id:meshEffect,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:!!st.techAnimating,impact:imp}; }
+      else if(customMain){ /* Drawn on the target by overlay at contact. */ }
       else if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
       else if(SFX){ const spec = by==="me" ? myWeapon : foe.spec, from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
         slashAt(SFX, wt0, x, y, (tgt==="foe" ? 76 : 108)*(st.crit?1.15:1), {face:dir, spec, style: st.ev[st.ev.length-1].style, multi: st.ev[st.ev.length-1].multi, groundY: POS[tgt].gy, fromX:from[0], fromY:from[1],
@@ -8620,8 +8633,8 @@ function mgCombat(ctx){
       else if(wt!=="blunt"){ const R = (wt==="great"?96:78)*sc, cx = x - dir*R*0.32, cy = y + R*0.62, a0 = dir>0 ? -2.45 : -0.7, a1 = dir>0 ? -0.15 : -3.0+0.01;
         addFx({kind:"arc", x:cx, y:cy, R, a0, a1, w:(wt==="great"?13:9)*sc, col}, 360, imp-90);
         if(card && card.cleave) addFx({kind:"arc", x:cx+dir*8, y:cy-10, R:R*0.86, a0:a0+0.15*dir, a1:a1+0.15*dir, w:4*sc, col}, 320, imp-50); }
-      if(!relicVisual && !SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"hit", x, y, R:(wt==="blunt"?80:50)*sc*big, col: tgt==="foe" ? [1,0.86,0.62] : [1,0.45,0.4]}, wt==="blunt"?460:340, imp);
-      if(!relicVisual && !SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"pt", x, y, n:Math.min(150, 26+dmg*3), spd:(90+dmg*3)*sc, dx:dir, dy:-0.4, col: tgt==="foe" ? [1,0.75,0.4] : [1,0.4,0.35], seed:Math.random()*99}, 900, imp);
+      if(!customMain && !relicVisual && !SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"hit", x, y, R:(wt==="blunt"?80:50)*sc*big, col: tgt==="foe" ? [1,0.86,0.62] : [1,0.45,0.4]}, wt==="blunt"?460:340, imp);
+      if(!customMain && !relicVisual && !SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"pt", x, y, n:Math.min(150, 26+dmg*3), spd:(90+dmg*3)*sc, dx:dir, dy:-0.4, col: tgt==="foe" ? [1,0.75,0.4] : [1,0.4,0.35], seed:Math.random()*99}, 900, imp);
       setTimeout(()=>{ st.waves.push({x, y, t0:clock, k: (wt==="blunt"?1:0.6)*big}); st.shake = (wt==="blunt"?10:6)*big + dmg/5; st.aberr = 1*big; st.stopUntil = clock + (st.crit?140:70);
         foe.shownHp = foe.hp; party.forEach(p=>p.shownHp = p.hp); if(st.crit) st.flash = 0.4; st.pop.push({x:x+(tgt==="foe"?30:40), y:y-30, t0:clock, txt: tgt==="foe" ? `-${dmg}` : (party[act].hp<=0 ? "쓰러짐" : WOUND[woundOf(party[act].hp,party[act].max)]), col: tgt==="foe" ? "#ffe2a8" : "#ff8a7a"}); }, imp);
     }
@@ -8642,7 +8655,7 @@ function mgCombat(ctx){
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
-          atk = {style, ph: atkPhase(k/1000, multi, tm)};
+          atk = {style, clash:e.by==="tie", ph: atkPhase(k/1000, multi, tm)};
           if(who==="me" && e.magicMotion && k<holdK+tm[3]){
             atk.magicMotion = e.magicMotion;
             if(e.magicMotion==="shot"){
@@ -8665,6 +8678,7 @@ function mgCombat(ctx){
     }
     // 두 사람을 그린다. GL이면 이 그림을 텍스처로 넘겨 명암을 더한다
     function drawFighters(c, now){
+      st.heat=null;
       const me = party[act], fp = poseFor("foe", now), mp = poseFor("me", now);
       let frot = 0, fdim = 0;
       if(outcome && st.koAt!=null){ const k = ease(clamp((clock-st.koAt)/600,0,1));
@@ -8689,13 +8703,19 @@ function mgCombat(ctx){
       if(me.hp<=0){ st.downAt = st.downAt || clock; mrot = -1.25*ease(clamp((clock-st.downAt)/500,0,1)); mdim = 0.45; } else st.downAt = 0;
       const mcol = hexMix(hexMix(SIDE_COL.ally.fill, "#000000", mdim), "#fff4e8", mp.flash);
       const mhp = me.shownHp==null ? me.hp : me.shownHp;
-      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, col:mcol, state:"combat", weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
+      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, col:mcol, state:"combat", onHeat:G ? segment=>{st.heat=segment;} : null, weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
         acc: me.lg && me.lg.acc ? me.lg.accColor : null});
     }
     function overlay(now, keep){
       const c = m.c, me = party[act]; if(!keep) c.clearRect(0,0,W,H);
       if(SFX && SFX.active()){ SFX.render(); c.drawImage(SFX.canvas, 0, 0, W, H); }
-      for(const e of st.ev)if(e.relicVisual)RelicAttackFX.draw(c,e.relicVisual,clock-e.t0-e.relicVisual.impact);
+      for(const e of st.ev){
+        if(e.relicVisual)WeaponArts.drawHit(c,e.relicVisual,clock-e.t0-e.relicVisual.impact);
+        if(e.egoImpact){
+          const {x,y,dir,art,imp}=e.egoImpact;
+          WeaponArts.impact(c,x,y,76,dir,clock-e.t0-imp,art.main,art.sub,WeaponArts.colors[art.pigment]);
+        }
+      }
       if(q.bloodfiend)BloodfiendEffects.draw(m.c,clock,{...POS.foe,hp:foe.hp},poseFor("foe",now),foe.hp<=foe.max*.5,st.bloodfiendStrike); // bloodfiend-preview
       const box = (x, y, w, h, edge)=>{ c.fillStyle = "rgba(10,9,14,0.82)"; c.strokeStyle = edge; c.lineWidth = 1.2; c.beginPath(); c.roundRect(x,y,w,h,8); c.fill(); c.stroke(); };
       // 적 정보(왼쪽 위): 이름, 개조, 몸 상태는 글로만
@@ -8777,7 +8797,7 @@ function mgCombat(ctx){
         const waves = st.waves.map(w=>{ const k = (clock-w.t0)/520; return [w.x, w.y, 20+k*170, (1-k)*w.k]; });
         const dis = outcome==="사살" && st.koAt!=null ? {v: clamp((clock-st.koAt-500)/1400,0,1)*0.95, rect:[POS.foe.x-160, POS.foe.gy-150, POS.foe.x+160, POS.foe.gy+40]} : null;
         try{
-          G.render({t: now/1000, horizon: 150, plats: PLATS, fig: fcv, dis, feet:[POS.foe.gy, POS.me.gy, 360, 0], fx, waves, aberr: st.aberr, flash: st.flash, flashCol:[1,0.96,0.9], shake:[(Math.random()-0.5)*st.shake, (Math.random()-0.5)*st.shake]});
+          G.render({t: now/1000, horizon: 150, plats: PLATS, fig: fcv, dis, heat:st.heat, feet:[POS.foe.gy, POS.me.gy, 360, 0], fx, waves, aberr: st.aberr, flash: st.flash, flashCol:[1,0.96,0.9], shake:[(Math.random()-0.5)*st.shake, (Math.random()-0.5)*st.shake]});
           if(!G.gl.isContextLost()){
             if(stage.dataset.combatRenderer!=="webgl"){
               if(G.gl.getError()!==G.gl.NO_ERROR)throw new Error("Combat WebGL frame failed");
@@ -13468,7 +13488,7 @@ async function openManage(){
       ${bfManage(f)}
       <span>체력</span><b>${f.hp}/${f.hpMax} <span class="lv ${level(f.hp,f.hpMax)[1]}">${level(f.hp,f.hpMax)[0]}</span></b>
       <span>정신력</span><b>${f.mp}/${f.mpMax} <span class="lv ${level(f.mp,f.mpMax)[1]}">${level(f.mp,f.mpMax)[0]}</span></b>
-      ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
+      ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} ${egoHasWeapon(f.ego)?'<button data-egoart="1" style="padding:2px 8px">무기·명중 효과 꾸미기</button>':""} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
         ${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
       <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
       ${f.bloodkin&&f.bloodKnown?`<span>혈류 모방 무기</span><b>선호 · ${esc(WEAPON_KINDS[bloodPreference(f)].n)}${bloodProtection(f).hp?`<br>혈류 보호 · 출혈 피해 −${bloodProtection(f).bleed} · 체력 피해 −${Math.round(bloodProtection(f).hp*100)}%`:""}</b>`:""}
@@ -13535,6 +13555,7 @@ async function openManage(){
       }
       else if(d.seal!==undefined && f && f.gear[d.sslot||"weapon"] && f.gear[d.sslot||"weapon"].relic && f.gear[d.sslot||"weapon"].sealFree){ const sl = d.sslot||"weapon", g = f.gear[sl], R = RELICS.find(r=>"relic-"+r.id===g.id); if(R){ const it = relicItem(R, {id:g.bound, name:g.boundName}, +d.seal); it.sealFree = true; f.gear[sl] = it; } save(); }
       else if(d.egoforge && f){ if(egoFormLocked(f.ego)){toast("이미 확정한 E.G.O. 형상은 변경할 수 없습니다.");return;} await openForge(f, null, "ego"); }
+      else if(d.egoart && f){ await WeaponArts.edit(f); }
       else if(d.egonames && f){ await nameEgoSkills(f); }
       else if(d.sel){ const selected=S.fixers.find(x=>String(x.id)===d.sel); if(!selected)return; sel=selected.id; }
       else if(d.counselrest){
@@ -22623,7 +22644,7 @@ const RTW = (()=>{
   const FS = `#version 300 es
     precision highp float;
     in vec3 wpos; in vec3 wn; in float vm; in vec3 opos; out vec4 o;
-    uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
+    uniform int egoFinish; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
     float hsh(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
     float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
       return mix(mix(mix(hsh(i), hsh(i+vec3(1,0,0)), f.x), mix(hsh(i+vec3(0,1,0)), hsh(i+vec3(1,1,0)), f.x), f.y),
@@ -22799,6 +22820,16 @@ const RTW = (()=>{
       float fac = 1.0 - sqrt(abs(dot(N, eye)));
       float r = clamp((fac-0.55)/0.40, 0.0, 1.0)*rk + clamp((N.z-0.2)/0.7, 0.0, 1.0)*tk; r = clamp(r, 0.0, 1.0);
       c = 1.0 - ((1.0-r) + r*(1.0-rim))*(1.0-c);
+      if(egoFinish>0){
+        vec2 uv=vec2(opos.z,opos.x+opos.y);
+        float band;
+        if(egoFinish==1)band=sin(27.*uv.x+5.*sin(16.*uv.y+5.*uv.x));
+        else if(egoFinish==2)band=cos(38.*uv.x+2.*cos(48.*uv.y));
+        else if(egoFinish==3)band=max(cos(dot(uv,vec2(39.,48.))),cos(dot(uv,vec2(39.,-48.))));
+        else band=cos(32.*uv.y+4.*sin(14.*uv.x));
+        float aa=clamp(fwidth(band),.02,.28);
+        c=mix(c,egoTint*(.45+.55*lam)+.12,smoothstep(.72-aa,.72+aa,band)*.82);
+      }
       o = vec4(srgb(c),1.0); }`;
   // 몸: 자른 사각형 위의 네모 하나. 깊이 그림: R = 깊이 위 8비트, G = 깊이 아래 4비트 · 앞섶 표시, B = 코트 높이(시트 px)
   const VSB = `#version 300 es
@@ -22853,7 +22884,7 @@ const RTW = (()=>{
       gl = cv.getContext("webgl2", {antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true, alpha:true});
       if(!gl) return ok = false;
       PM = prog(VS, FS); PB = prog(VSB, FSB);
-      ["M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
+      ["egoFinish","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
       ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
       quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 1,1]), gl.STATIC_DRAW);
@@ -23074,6 +23105,11 @@ const RTW = (()=>{
       return IDX.mesh[key] || !Number.isInteger(length) ? key : `${k}@${length.toFixed(1)}`;
     }
     return k; }
+  function setEgoFinish(art){
+    const finish=art && ({vein:1,scale:2,weave:3,tide:4})[art.finish];
+    gl.uniform1i(ULm.egoFinish,finish||0);
+    if(finish)gl.uniform3fv(ULm.egoTint,lin(WeaponArts.colors[art.pigment]));
+  }
   function frameOf(ph){ if(ph==null) return 0; if(ph>=2.75) return 0; const P = IDX.phs; let b = 0, d = 9; P.forEach((p,i)=>{ const dd = Math.abs(p - ph); if(dd<d){ d = dd; b = i; } }); return b; }
   const ARM_VB = [340, 440, 526, 440];
   /* c에 인물 하나: o = drawFixer 옵션(col · state · face · atk · weapon · armor · rot · alpha · t) */
@@ -23083,14 +23119,15 @@ const RTW = (()=>{
     const st = o.state || "idle", foe = (o.face||1)===-1;
     const magicBullet = s?.relic==="magicbullet";
     const stockSwing = magicBullet && o.atk?.magicMotion==="stock";
-    const kk = stockSwing ? "blunt" : s?.relic==="gungnir" && st==="combat" ? "rapier" : kindKey(s)||"fist";
+    const signature=st==="combat" && WeaponArts.pose(s?.relic,o.atk,o.t??performance.now()/1000);
+    const kk=stockSwing ? "blunt" : signature?.rig || kindKey(s)||"fist";
     let role, R, bodyP, depP, fi = 0, nf = 8, mats = [], bones = null, acc = [];
     const mk = s && s.kind!=="none" ? modelKey(s) : null;
 
     if(st==="combat"){
       role = foe ? "foe" : "ally"; R = IDX.roles[role];
-      const sts = IDX.styles[kk]; const style = o.atk && sts.includes(o.atk.style) ? o.atk.style : sts[0];
-      fi = o.atk ? frameOf(o.atk.ph) : 0; const key = `${kk}_${style}_${role}`;
+      const sts = IDX.styles[kk]; const style = signature?.style || (o.atk && sts.includes(o.atk.style) ? o.atk.style : sts[0]);
+      fi = signature ? frameOf(signature.phase) : o.atk ? frameOf(o.atk.ph) : 0; const key = `${kk}_${style}_${role}`;
       bodyP = `b/${key}.webp`; depP = `d/${key}.webp`;
       const F = IDX.frames[key]; if(!F) return false;
       if(mk) mats = F[fi]; bones = IDX.bones[key] ? IDX.bones[key][fi] : null;
@@ -23108,7 +23145,7 @@ const RTW = (()=>{
     const sty = s && s.style ? `sty_${s.style}_${s.kind}_v${s.v||0}` : null;
     // Relic meshes are displayed along Z. The rifle rig points along X.
     // During a clash the blunt swing rig instead carries the stock forward.
-    let weaponMount = null;
+    let weaponMount = signature?.mount || null;
     if(magicBullet){
       if(stockSwing){
         const ph = o.atk.ph, wind = ph<1 ? ease(ph) : 1-ease(clamp(ph-1,0,1));
@@ -23125,6 +23162,8 @@ const RTW = (()=>{
     }
     if(mk) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
       if(sty && IDX.adds[sty]) parts.push([sty, m, "sty", s.metal]); });
+    const profile=WeaponArts.profileMatrix(s?.egoArt);
+    if(profile)for(const part of parts)part[1]=mul(part[1],profile);
     acc.forEach(([k, m])=>parts.push([k, m || [1,0,0,0, 0,1,0,0, 0,0,1,0], m ? lw : [0,0], "#8e959e"]));
     const A = o.armor && !o.armor.relic && !o.armor.none ? o.armor : null;
     if(A && bones){ const pad = A.type===3 ? 2 : (A.pad||0);
@@ -23170,6 +23209,7 @@ const RTW = (()=>{
       gl.uniform3fv(ULm.cloth, lin(glow && !A ? glow : "#b0403a"));
       const lc = [0.03,0.035,0.04];
       for(const [m, M, lwv, met] of GM){
+        setEgoFinish(m===mainM ? s?.egoArt : null);
         const st = m.H.st; gl.uniform3f(ULm.sr, st ? st[0] : 0, st ? st[1] : 1, st ? st[2]*act : 0);
         gl.uniformMatrix4fv(ULm.M, false, m4(M)); gl.uniform2f(ULm.LW, lwv[0], lwv[1]); gl.uniform3fv(ULm.metal, lin(met || "#aab5b1"));
         if(m.H.armor==="collar") gl.uniform3fv(ULm.cloth, lin(hexMix(o.col || "#3d9fd6", "#000000", 0.25)));
@@ -23179,6 +23219,7 @@ const RTW = (()=>{
         gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1i(ULm.outline, 1); gl.uniform3fv(ULm.lineCol, lc);
         gl.uniform1f(ULm.ext, m.H.armor ? R.lwb*0.5 : R.lw*(kk==="fist" ? 0.85 : 1)); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
       }
+      setEgoFinish(null);
       // 망(望): 주 무기마다 익힌(감은) 만큼 고리를 감는다
       if(mangN > 0){ const RG = ringMesh(), tt = (o.t!=null ? o.t : performance.now()/1000) % 1000; gl.uniform1f(ULm.mk, o.mk||0); gl.uniform2f(ULm.LW, 0, 0); gl.uniform3f(ULm.sr, 0, 1, 0); gl.bindVertexArray(RG.vao);
         for(const [m, M] of GM){ if(m !== mainM || !m.prof) continue;
@@ -23207,6 +23248,17 @@ const RTW = (()=>{
       c.restore();
       if(o.shin.ally) shinPlume(c, h, t, false, mv); }
     put();
+    if(st==="combat" && s?.relic==="laevateinn" && !s.seal && mainM && mats.length){
+      const mount=mul(inv(R.cam),mul(mats[0],weaponMount)), length=mainM.H.bb[1][2];
+      const project=z=>[(R.res/2+R.ppm*(mount[2]*z+mount[3])-R.gx)*k,(R.res/2-R.ppm*(mount[6]*z+mount[7])-R.gy)*k];
+      const base=project(length*.16), tip=project(length*.97);
+      if(o.onHeat){
+        const a=Math.cos(o.rot||0), b=Math.sin(o.rot||0);
+        o.onHeat([base,tip].flatMap(([u,v])=>[x+u*a-v*b,gy+u*b+v*a]));
+      }else{
+        WeaponArts.wisps(c,base,tip,t,h);
+      }
+    }
     if(magicBullet && o.atk?.onMuzzle && mainM && mats.length){
       const cameraMount = mul(inv(R.cam),mul(mats[0],weaponMount));
       const z = mainM.H.bb[1][2], boreHeight = .052;
@@ -23263,18 +23315,21 @@ const RTW = (()=>{
     const rot = v => [v[0]*cr - v[1]*sr, v[0]*sr + v[1]*cr, v[2]];
     const X = rot(cx_), Y = rot(cy_), Z = rot(cz_);
     const Lm = [X[0], Y[0], Z[0], -Z[0]*cz, X[1], Y[1], Z[1], -Z[1]*cz, X[2], Y[2], Z[2], -Z[2]*cz - 5];
-    const M = mul(cam, Lm);
+    const profile=WeaponArts.profileMatrix(s.egoArt);
+    if(profile){Lm[3]*=profile[10];Lm[7]*=profile[10];}
+    const M = mul(cam,profile?mul(Lm,profile):Lm);
     const tf = c.getTransform ? c.getTransform() : {a:1}, dpr = Math.hypot(tf.a, tf.b) || 1;
     const W = Math.max(8, Math.round(w*dpr)), H = Math.max(8, Math.round(h*dpr));
     let ey0 = rad, mid = 0;
     if(o.tight){ ey0 = Math.max(mx[0]-mn[0], mx[1]-mn[1])/2*1.08; let lo = 1e9, hi = -1e9;
       for(const xx of [mn[0], mx[0]]) for(const yy of [mn[1], mx[1]]){ const v = xx*ca - yy*sa; lo = Math.min(lo, v); hi = Math.max(hi, v); } mid = (lo + hi)/2; }
-    const ex = Math.abs(cr)*len/2 + Math.abs(sr)*ey0, ey = Math.abs(sr)*len/2 + Math.abs(cr)*ey0;
+    const halfLength=len/2*(profile?.[10]||1), radius=ey0*(profile?Math.max(profile[0],profile[5]):1);
+    const ex=Math.abs(cr)*halfLength+Math.abs(sr)*radius, ey=Math.abs(sr)*halfLength+Math.abs(cr)*radius;
     const sc = Math.min(W*0.46/ex, H*0.46/ey);   // 픽셀/미터
     if(cv.width < W || cv.height < H){ cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(PM); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+    gl.useProgram(PM); setEgoFinish(s.egoArt); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
     const P = new Float32Array([2*sc/W,0,0,0, 0,2*sc/H,0,0, 0,0,-0.1,0, 0,-mid*2*sc/H,-1,1]);
     gl.uniformMatrix4fv(ULm.V, false, m4(inv(cam))); gl.uniformMatrix4fv(ULm.P, false, P); gl.uniformMatrix4fv(ULm.M, false, m4(M));
     gl.uniform3fv(ULm.sun, R.sun); gl.uniform3fv(ULm.eye, [cam[2], cam[6], cam[10]]);
@@ -24640,13 +24695,14 @@ function fxTestPanel(){
     modal(R.name+" · 공격 이펙트",`<canvas data-relic-fx-canvas width="720" height="380" style="width:100%;height:auto;display:block;background:#14121c;border-radius:6px"></canvas><p class="muted">원본 무기 공격 연출 · 자동 반복</p>`,[{t:"닫기"}],null,root=>{
       const canvas=root.querySelector("[data-relic-fx-canvas]"),c=canvas.getContext("2d"),start=performance.now();
       const weapon=weaponSpecOf(shopWeapon || relicItem(R,{id:0,name:"시험"},0)), magic=id==="magicbullet";
-      const workshopTiming=shopWeapon ? timingOf(weapon.kind) : null;
+      const signature=id==="gungnir" || id==="laevateinn";
+      const workshopTiming=timingOf(weapon.kind);
       const workshopStyle=shopWeapon ? atkStyle(weapon.kind,normalAttackCards(weapon.kind,shopWeapon)[1]) : null;
       const fx={id,x:528,y:122,fromX:248,fromY:242,groundY:182,R:76,face:1,seal:0};
       const loop=now=>{
         if(!canvas.isConnected)return;
         c.clearRect(0,0,720,380); c.fillStyle="#181521";c.fillRect(0,0,720,380);
-        const t=(now-start)%(magic?2300:1800);
+        const t=(now-start)%((magic||signature)?2400:1800);
         let atk=null, advance=0, impact=t-300;
         if(magic){
           const clash=t-160, shot=t-1030, tm=timingOf("gun");
@@ -24661,14 +24717,21 @@ function fxTestPanel(){
             if(impact<=35)atk.onMuzzle=(x,y)=>{fx.fromX=x;fx.fromY=y;};
           }
         }
-        if(shopWeapon){
-          const elapsed=t-180;
-          impact=elapsed-workshopTiming[0]-workshopTiming[1];
-          if(elapsed>=0)atk={style:workshopStyle,ph:atkPhase(elapsed/1000,1,workshopTiming)};
+        if(signature && t>=120 && t<860){
+          atk={clash:true,ph:atkPhase((t-120)/1000)};
+          advance=76*Math.sin(Math.PI*(t-120)/740);
         }
-        drawFixer(c,180+advance,352-advance*.25,150,{face:1,state:"combat",spr:magic||!!shopWeapon,weapon,atk,col:"#c5d6e2"});
+        if(!magic){
+          const elapsed=t-(signature?1040:180);
+          impact=elapsed-workshopTiming[0]-workshopTiming[1];
+          if(elapsed>=0 && elapsed<workshopTiming.reduce((a,b)=>a+b,0)){
+            atk={style:workshopStyle,ph:atkPhase(elapsed/1000,1,workshopTiming)};
+            advance=130*Math.sin(Math.PI*elapsed/workshopTiming.reduce((a,b)=>a+b,0));
+          }
+        }
+        drawFixer(c,180+advance,352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
         drawFixer(c,528-advance*.7,182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
-        if(!magic || impact>=-160)RelicAttackFX.draw(c,fx,impact);
+        WeaponArts.drawHit(c,fx,impact);
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
