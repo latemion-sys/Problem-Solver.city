@@ -7720,10 +7720,10 @@ function mgCombat(ctx){
     const mangCap = f => f.mangOff === true ? 0 : Math.min(MANG_MAX, f.mang||0);
     function shinBtn(me){ const f=me.f; if(!f.shin) return "";
       const used=me.extraTurn===turn, cap=mangCap(f);
-      if(!me.shinLive && !me.shinExhausted && f.mp>0 && me.hp>0) return '<button data-sk="4" class="pk-shin"><b>마음을 먹고 신(心)을 두른다</b><small>체력을 경상까지 낮추고 신을 발동한다 · 추가 행동</small></button>';
+      if(!me.shinLive && !me.shinExhausted && f.mp>0 && me.hp>0) return '<button data-sk="4" class="pk-shin"><b>마음을 먹고 신(心)을 두른다</b><small>체력을 경상까지 낮추고 신을 발동한다 · 추가 행동 · 망은 다음 턴부터 사용 가능</small></button>';
       if(!me.shinLive || me.mangLive>=cap) return `<button data-sk="4" class="pk-shin" disabled><b>신을 다듬어 망(望)을 감는다</b><small>${me.shinExhausted?"정신력이 바닥나 이번 전투의 신과 망이 풀렸다":!me.shinLive?"경상 이상에서 신이 발동하면 사용할 수 있다":cap?"익힌 망을 모두 감았다":"사용할 수 있는 망이 없다"}</small></button>`;
       const c = MANG_MP[me.mangLive], no = used || f.mp<c;
-      return `<button data-sk="4" class="pk-shin" ${no?"disabled":""}><b>신을 다듬어 망(望)을 감는다</b><small>추가 행동 — 턴을 쓰지 않는다 · 망 ${me.mangLive} → ${me.mangLive+1} · ${mangEffectText(me.mangLive+1)} · 사용 정신력 -${c}${used?"<br>이번 턴에는 이미 썼다":f.mp<c?"<br>사용할 정신력이 부족하다":""}</small></button>`; }
+      return `<button data-sk="4" class="pk-shin" ${no?"disabled":""}><b>신을 다듬어 망(望)을 감는다</b><small>추가 행동 — 턴을 쓰지 않는다 · 망 ${me.mangLive} → ${me.mangLive+1} · ${mangEffectText(me.mangLive+1)} · 사용 정신력 -${c}${used?"<br>망은 다음 턴부터 감을 수 있다":f.mp<c?"<br>사용할 정신력이 부족하다":""}</small></button>`; }
     // 환상체 고유 기믹: 현재 전투원의 행동으로 대응 · 놓치면 턴 종료 시 피해
     const ruinsSign=q.previewRuins&&PreviewRuinsCombat.sign(AB?.id); // preview-ruins-hook
     const FSG = AB && !AB.kill && (!AB.possessed || AB.id==="redshoes") ? ((signOf(AB)||{}).rage || null) : null; const BGMK=FSG&&AB_BATTLE_ACTION[AB.id]; foe.signLast = 0; let lastAbMove=null;
@@ -7785,6 +7785,7 @@ function mgCombat(ctx){
     function shinAct(){ const me=party[act], f=me.f;
       if(!me.shinLive){
         if(!forceBattleShin(me))return;
+        me.extraTurn=turn;
         tick=[`<b style="color:#ffe6a8">${esc(me.name)}: 신(心)을 강제로 둘렀다 · 경상</b>`,tick].filter(Boolean).join("<br>");
         skillMenu();return;
       }
