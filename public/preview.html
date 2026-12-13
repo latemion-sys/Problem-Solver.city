@@ -1702,8 +1702,8 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/dainsleif-mesh.js?rev=3"></script>
 <script src="/magicbullet-mesh.js?rev=5"></script>
 <script src="/workshop-meshes.js?rev=2"></script>
-<script src="/gungnir-mesh.js?rev=5"></script>
-<script src="/relic-meshes.js?rev=1"></script>
+<script src="/gungnir-mesh.js?rev=6"></script>
+<script src="/relic-meshes.js?rev=2"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -22676,13 +22676,13 @@ const RTW = (()=>{
           + pow(max(dot(reflect(-sun,N),eye),0.0),m==55?15.0:45.0)*.18;
       }
 
-      vec3 tint = m==56 ? vec3(.62,.37,.13) :
+      vec3 tint = m==62 ? vec3(.97,.74,.32) : m==56 ? vec3(.62,.37,.13) :
         m==54 ? vec3(.64,.046,.009) : m==44 ? vec3(.88,.50,.105) :
         m==50 ? vec3(.47,.28,.102) :
         m==43 ? vec3(.13,.156,.188) :
         m==48 ? vec3(.077,.085,.096) :
         m==42 ? vec3(.78,.81,.85) : vec3(.49,.53,.57);
-      float polish = m==42 || m==44 ? 1.0 : m==43 ? .72 : .42;
+      float polish = m==42 || m==44 || m==62 ? 1.0 : m==43 ? .72 : .42;
       float scratches = vnoise(q*vec3(290.0,290.0,18.0));
       float pass = q.z*230.0 + q.x*1120.0 + 9.0*scratches;
       float brush = .5+.5*cos(pass)*exp(-.26*fwidth(pass));
@@ -22700,7 +22700,11 @@ const RTW = (()=>{
         + vec3(.72,.82,1.0)*softbox*(.26+.28*polish);
       float finish = mix(.62+.40*hammered+.11*pitting,.58+.30*scratches+.12*pitting+.22*brush,polish);
       // Gold catches a warm, broad reflection as well as the narrow polished rim.
-      if(m==44 || m==50 || m==56)reflected += vec3(.24,.19,.115)*(m==44 ? 1.0 : .57);
+      if(m==44 || m==50 || m==56 || m==62)reflected += vec3(.24,.19,.115)*(m==44 ? 1.0 : .57);
+      if(m==62){
+        // Pale ground bevels carry a broad warm reflection beside the dark channel.
+        reflected += vec3(.48,.42,.29)*(.58+.42*light);
+      }
       return tint*(reflected+vec3(light*.19))*finish;
     }
     // Animated layers are tied to the few inlaid surfaces that emit light.
@@ -22743,7 +22747,7 @@ const RTW = (()=>{
         float mask = m==58 ? 1.0-smoothstep(.012,.028,abs(opos.x)) : 1.0;
         o=vec4(srgb(base + ink*mask*(.13+.61*flow)),1.0); return;
       }
-      if(m>=41 && m<=60){ o=vec4(srgb(relicSurface(m,N,opos)),1.0); return; }
+      if((m>=41 && m<=60) || m==62){ o=vec4(srgb(relicSurface(m,N,opos)),1.0); return; }
       if(m==3 || (m==8 && glowOn==1)){ o = vec4(srgb(glow*1.6),1.0); return; }
       if(m==18){ o = vec4(srgb(energy(N)),1.0); return; }
       if(m==40){ vec3 b = mangCol(opos); float f = pow(abs(dot(N, eye)), 0.7);
