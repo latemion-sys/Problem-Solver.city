@@ -5709,7 +5709,13 @@ function workshopBenefits(g){
     hpRed:scale(g.hpRed,100), mpRed:scale(g.mpRed,100)
   };
 }
-function gearList(f){ return bodyItems(f).concat(augItems(f), [activeBloodWeapons.get(f) || (needsRepair(f.gear.weapon) ? null : f.gear.weapon), f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc, ...equippedGifts(f)].filter(Boolean).map(workshopBenefits)); }
+// 레바테인의 전투 중 봉인 해제는 저장 장비를 바꾸지 않는다.
+const laevateinnCombatWeapons = new WeakMap();
+function combatEquippedWeapon(f){
+  const w=f.gear.weapon, live=laevateinnCombatWeapons.get(f);
+  return live?.source===w ? live.weapon : w;
+}
+function gearList(f){ return bodyItems(f).concat(augItems(f), [activeBloodWeapons.get(f) || (needsRepair(f.gear.weapon) ? null : combatEquippedWeapon(f)), f.ab && f.ab.coatOff && S && S.day <= f.ab.coatOff ? null : f.gear.armor, f.gear.acc, ...equippedGifts(f)].filter(Boolean).map(workshopBenefits)); }
 // 표시 전용: 기존 의뢰 판정에 적용되는 장비별 능력치 보정만 합산한다.
 function equipmentStatBonus(f){
   const bonus=Object.fromEntries(ATTRS.map(a=>[a,0]));
@@ -5921,7 +5927,7 @@ function level(cur,max){ const p = cur/max*100; return p>=60?["안정","s"]:p>30
 /* ================= 장비 정보(연출용) ================= */
 function weaponTypeOf(g){ if(!g) return null; if(g.wtype) return g.wtype==="drill" ? "lance" : g.wtype; const s = SHOP.find(i=>i.name===g.name); return s ? s.wtype : "blade"; }
 // E.G.O.가 형상을 갖추면 그 무기·방어구 모습으로 나선다(가진 장비 대신)
-function wGear(f){const blood=activeBloodWeapons.get(f); if(blood)return blood; const w=needsRepair(f.gear.weapon)?null:f.gear.weapon;if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look,ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
+function wGear(f){const blood=activeBloodWeapons.get(f); if(blood)return blood; const w=needsRepair(f.gear.weapon)?null:combatEquippedWeapon(f);if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look,ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
 function aGear(f){
   if(!egoHasArmor(f.ego)) return (f.ab?.coatOff&&S&&S.day<=f.ab.coatOff)?null:f.gear.armor;
   const e = f.ego;
@@ -7371,6 +7377,12 @@ function mgCombat(ctx){
     const mobile=isMobileCanvas(), useCombat3D=combat3D;
     const m = mgOpen(`정면 돌파 · ${goal} 의뢰`, `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
     const party = ctx.team.slice(0,5).map(f=>({f, usedEquippedWeapon:!!f.gear.weapon&&wGear(f)===f.gear.weapon, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && (!wGear(f)?.bloodMimic || EGO_SPECIAL.armor.some(x=>x.id===f.ego.special)) ? f.ego.special || null : null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
+    const laevateinnOwners=party.filter(p=>p.usedEquippedWeapon&&p.f.gear.weapon?.id==="relic-laevateinn").map(p=>p.f);
+    for(const f of laevateinnOwners){
+      const source=f.gear.weapon;
+      laevateinnCombatWeapons.set(f,{source,weapon:{...source}});
+    }
+    const resetLaevateinn=()=>{for(const f of laevateinnOwners)laevateinnCombatWeapons.delete(f);};
     if(FXTEST){ const w = document.querySelector("#fxw"); if(w && w.value && !wGear(party[0].f)) party.forEach(p=>{ p.wt = w.value; p.spec = defaultSpec(w.value); }); }
     for(const p of party){const previous=ctx.previousBattle?.find(b=>b.f===p.f);if(previous){p.hp=p.shownHp=Math.max(1,Math.round(p.max*previous.hp/100));}}
     party.forEach(p=>{ p.resolve=0; p.resolveTurn=0; p.resolveBoost=0; p.guardStreak=0; p.guardMode="guard"; p.shinLive = false; p.mangLive = 0; p.shinUsed = false; p.mangPeak = 0; p.extraTurn = 0; });   // 신(心) · 망(望): 전투 안에서 두르고 감는다
@@ -8448,6 +8460,7 @@ function mgCombat(ctx){
       if(saved.length)text+=" · "+saved.join(" · ");
       if(win && score < CLEAN_WIN && !AB) text += " · 상처가 깊지만 의뢰 성공은 확정됐다";
       const res = {win, score: clamp(score,0,1), outcome, battle: battleResults(), bloodOwner:q.__bloodOwner, bloodLost:why==="lost"&&!outcome};
+      resetLaevateinn();
       if(q.bloodfiend)Object.assign(res,{bloodDefeat:why==="lost"&&!outcome&&foe.hp>0&&party.every(p=>p.hp<=0),bloodProgress:prog,bloodTurns:turn}); // bloodfiend-preview
       setTimeout(()=>{ mgResult(m, res.score, text, res.win).then(()=>resolve(res)); }, outcome ? 1500 : 600);
     }
@@ -8484,7 +8497,7 @@ function mgCombat(ctx){
         if(b.dataset.lamp==="out"){ party.splice(party.indexOf(mk), 1); act = 0; tick = `${esc(jo(mk.name,"을"))} 어둠 밖으로 빼냈다. 남은 이들이 싸운다.`; }
         else { foe.lampMark = mk; tick = `${esc(jo(mk.name,"을"))} 그대로 두었다 — 3턴 안에 쓰러뜨려야 한다.`; }
         skillMenu(); } };
-    m.quit.onclick = ()=>{ if(done||confirmingAbnoTurn) return; done=true; m.close(); resolve({win:false, score:0, outcome:null, battle: battleResults()}); };
+    m.quit.onclick = ()=>{ if(done||confirmingAbnoTurn) return; done=true; const battle=battleResults(); resetLaevateinn(); m.close(); resolve({win:false, score:0, outcome:null, battle}); };
     /* ---- 연출: 포켓몬식 구도(적은 오른쪽 위 먼 발판, 우리는 왼쪽 아래 가까운 발판) ---- */
     const W = 720, H = 380;
     const POS = { foe:{x:528, gy:182, h:116, face:-1, z:0.62}, me:{x:178, gy:352, h:176, face:1, z:0.3} };
