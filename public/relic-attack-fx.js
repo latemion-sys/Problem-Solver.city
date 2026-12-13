@@ -1,4 +1,4 @@
-/* Relic-only attack rendering. Coordinates are logical canvas pixels; no WebGL dependency. */
+/* Relic-only attack rendering: procedural meshes, WebGL shaders, software mesh fallback. */
 const RelicAttackFX = (() => {
   const palette = Object.freeze({
     mjolnir:["#83c6ff","#edfaff"], dainsleif:["#c3224f","#ffb7ce"],
@@ -11,7 +11,7 @@ const RelicAttackFX = (() => {
   const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
   const ease=v=>1-(1-clamp(v))**3;
   const tau=Math.PI*2;
-  function draw(c,e,ms){
+  function drawLegacy(c,e,ms){
     if(!has(e.id)||ms< -160||ms>880)return false;
     const {id,x,y,fromX=x-200,fromY=y+35,face=1,groundY=y+65}=e;
     const R=(e.R||76)*(e.seal===2?.82:e.seal===1?.91:1)*(e.special?1.12:1);
@@ -127,6 +127,288 @@ const RelicAttackFX = (() => {
       }
       return true;
     } finally {c.restore();}
+  }
+
+  // A single transparent GPU tile, shared by combat and the preview inspector.
+  // All geometry is generated in target-local space; it never changes combat state.
+  const TILE=[-4.8,-3.0,7.6,6.0], W=768,H=608;
+  const VS="attribute vec2 aPos;attribute vec2 aUV;attribute vec3 aData;varying vec2 vUV;varying vec3 vData;void main(){gl_Position=vec4((aPos.x+4.8)/7.6*2.0-1.0,1.0-(aPos.y+3.0)/6.0*2.0,0.0,1.0);vUV=aUV;vData=aData;}";
+  const FS=[
+    "precision mediump float;varying vec2 vUV;varying vec3 vData;uniform vec3 uColor;uniform vec3 uHot;uniform float uTime;",
+    "float hash(vec2 p){return fract(sin(dot(p,vec2(41.73,289.19)))*4375.1);}",
+    "float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}",
+    "float fb(vec2 p){return .58*noise(p)+.28*noise(p*2.13+7.2)+.14*noise(p*4.07-3.1);}",
+    "void main(){float u=vUV.x,v=vUV.y,m=vData.y,s=vData.z,t=uTime;",
+    "float n=fb(vec2(u*13.0+s,v*3.7-t*2.4));float n2=fb(vec2(u*23.0-s,v*7.0+t*3.0));",
+    "float edge=abs(v+.13*(n-.5));float body=1.0-smoothstep(.63,1.0,edge);",
+    "float core=exp(-edge*edge*19.0);float tip=smoothstep(0.0,.095,u)*(1.0-smoothstep(.9,1.0,u));",
+    "vec3 color=mix(uColor,uHot,core*.82);float a=body*(.55+.45*n)*tip;",
+    // 0: luminous swept blade; 1: dark dimensional tear with a filament on each bank.
+    "if(m<.5){float rim=exp(-pow((v-.47-.11*n)*6.5,2.0));color=mix(uColor,uHot,max(core*.65,rim));a=body*(.25+.65*rim+.45*n)*tip;}",
+    "else if(m<1.5){float slit=1.0-smoothstep(.38,.69,edge);float lip=exp(-pow((edge-.57)*10.0,2.0));color=mix(vec3(.018,.012,.032),mix(uColor,uHot,n*.65+.22),lip);a=max(slit*.94,lip*.95+body*.12)*tip;}",
+    // 2: rising combustion; 3: plasma filament; 4: soft flash / pressure volume.
+    "else if(m<2.5){float f=fb(vec2(u*8.0-t*5.0+s,v*4.0+t*1.8));float e=abs(v+(f-.5)*.55);a=(1.0-smoothstep(.35,.91,e))*smoothstep(.22,.53,f)*tip;color=mix(uColor,uHot,smoothstep(.35,.77,f)*(.85-e*.42));}",
+    "else if(m<3.5){float jag=abs(v+(n2-.5)*.22);a=(exp(-jag*jag*26.0)+.24*exp(-jag*jag*3.5))*(.62+.38*n)*tip;color=mix(uColor,uHot,exp(-jag*jag*48.0));}",
+    "else if(m<4.5){float r=length(vec2((u-.5)*2.0,v));a=exp(-r*r*5.5)*(1.0-smoothstep(.65,1.0,r))*(.65+.35*n);color=mix(uColor,uHot,exp(-r*r*11.0)*.8);}",
+    // 5: dust cloud, 6: tapered debris / grain, 7: compressed air or ground shock.
+    "else if(m<5.5){float r=length(vec2((u-.5)*2.0,v));a=(1.0-smoothstep(.2,1.0,r))*smoothstep(.2,.72,n2);color=mix(uColor*.43,uColor,n);}",
+    "else if(m<6.5){float k=abs((u-.5)*2.0)+abs(v)*.77;a=(1.0-smoothstep(.72,1.0,k))*(.55+.45*n);color=mix(uColor,uHot,smoothstep(.18,.85,1.0-abs(v)));}",
+    "else if(m<7.5){float rim=exp(-pow((v+.32+.2*n)*6.0,2.0));a=body*(rim*.82+.18*n)*tip;color=mix(uColor,uHot,rim*.7);}",
+    // 8: tapered projectile; 9: restrained ink-cut; 10: metallic compression bands.
+    "else if(m<8.5){float k=abs(v)*(.65+u*.65);a=(exp(-k*k*14.0)+.24*body)*tip;color=mix(uColor,uHot,exp(-k*k*32.0));}",
+    "else if(m<9.5){float lip=exp(-pow((edge-.48)*12.0,2.0));a=max((1.0-smoothstep(.25,.65,edge))*.93,lip*.86)*tip;color=mix(vec3(.018,.025,.032),uHot,lip*.9);}",
+    "else{float bands=pow(.5+.5*sin(u*64.0-t*15.0),12.0);a=body*tip*(.45+.4*core+.15*n);color=mix(uColor,uHot,max(core*.82,bands*.8));}",
+    "a=clamp(a*vData.x,0.0,1.0);gl_FragColor=vec4(color*a,a);}"
+  ].join("\n");
+  let gpu=null, attempted=false, lost=false;
+  function getGPU(){
+    if(gpu && !lost)return gpu;
+    if(attempted || typeof document==="undefined")return null;
+    attempted=true;
+    let gl;
+    try{
+      const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
+      gl=canvas.getContext("webgl",{alpha:true,premultipliedAlpha:true,antialias:true,depth:false,stencil:false,preserveDrawingBuffer:true});
+      if(!gl)return null;
+      canvas.addEventListener("webglcontextlost",ev=>{ev.preventDefault();lost=true;gpu=null;});
+      canvas.addEventListener("webglcontextrestored",()=>{lost=false;gpu=null;attempted=false;});
+      const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(sh);gl.deleteShader(sh);throw Error(msg);}return sh;};
+      const vs=compile(gl.VERTEX_SHADER,VS),fs=compile(gl.FRAGMENT_SHADER,FS),program=gl.createProgram();
+      gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      for(const [name,size,offset] of [["aPos",2,0],["aUV",2,8],["aData",3,16]]){const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,28,offset);}
+      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
+      gpu={canvas,gl,program,buffer,color:gl.getUniformLocation(program,"uColor"),hot:gl.getUniformLocation(program,"uHot"),time:gl.getUniformLocation(program,"uTime")};
+      return gpu;
+    }catch(err){if(typeof console!=="undefined")console.warn("Relic VFX shader unavailable; using mesh fallback.",err);return null;}
+  }
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+  const rand=i=>{const n=Math.sin(i*71.719+13.12)*17319.73;return n-Math.floor(n);};
+  const rot=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
+  const mix=(a,b,t)=>a+(b-a)*t;
+  function geometry(e,ms){
+    const p=clamp(ms/750),q=ease(p),a=Math.pow(1-p,1.3),pre=clamp((ms+160)/160);
+    const R=(e.R||76)*(e.seal===2?.82:e.seal===1?.91:1)*(e.special?1.12:1);
+    const face=e.face===-1?-1:1,x=e.x,y=e.y;
+    const sx=clamp(((e.fromX??x-200)-x)*face/R,-4.25,-.35),sy=clamp(((e.fromY??y+35)-y)/R,-2,2);
+    const gy=clamp(((e.groundY??y+65)-y)/R,.1,2.15);
+    const ang=({down:.64,smash:.85,up:-.8,diag:-.55,horiz:-.08,swing:-.15,drawcut:-.18})[e.style]??-.48;
+    const shapes=[];
+    // Each ribbon is a sampled swept surface, not a stroked path.
+    function strip(fn,width,alpha,mode,seed=0,n=30){
+      if(alpha<.003)return;
+      const rows=[];
+      for(let i=0;i<=n;i++){
+        const u=i/n,pt=fn(u),before=fn(Math.max(0,u-.001)),after=fn(Math.min(1,u+.001));
+        const vx=after[0]-before[0],vy=after[1]-before[1],l=Math.hypot(vx,vy)||1,w=Math.max(.001,typeof width==="function"?width(u):width);
+        rows.push({x:pt[0],y:pt[1],nx:-vy/l*w,ny:vx/l*w,u});
+      }
+      shapes.push({rows,alpha:clamp(alpha),mode,seed});
+    }
+    function quad(x,y,rx,ry,alpha,mode,angle=0,seed=0){
+      if(alpha<.003||rx<=0||ry<=0)return;
+      const [vx,vy]=rot(rx,0,angle),[nx,ny]=rot(0,ry,angle);
+      shapes.push({rows:[{x:x-vx,y:y-vy,nx,ny,u:0},{x:x+vx,y:y+vy,nx,ny,u:1}],alpha:clamp(alpha),mode,seed,quad:true,x,y,rx,ry,angle});
+    }
+    const taper=u=>Math.pow(Math.max(0,Math.sin(Math.PI*u)),.55);
+    function arc(angle,r,ry,w,alpha,mode,seed=1,start=-2.65,end=.78,ox=-.24,oy=.16){
+      strip(u=>{const th=mix(start,end,u),[x,y]=rot(ox+r*Math.cos(th),oy+ry*Math.sin(th),angle);return [x,y];},u=>w*taper(u)*(.76+.24*u),alpha,mode,seed,42);
+    }
+    function tear(angle,len,w,alpha,mode,seed=2,offset=0){
+      strip(u=>rot((u-.5)*2*len,offset+Math.sin(u*11+seed)*.027+Math.sin(u*29+seed)*.012,angle),u=>w*taper(u)*(.72+.28*rand(Math.floor(u*20)+seed)),alpha,mode,seed,48);
+    }
+    function beam(x0,y0,x1,y1,w,alpha,mode,seed=4,curve=0){
+      strip(u=>[mix(x0,x1,u),mix(y0,y1,u)+curve*Math.sin(Math.PI*u)],u=>w*taper(u)*(.55+.45*u),alpha,mode,seed,32);
+    }
+    function bolt(x0,y0,x1,y1,w,alpha,seed,jag=.12){
+      const count=12, dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy)||1;
+      const pts=Array.from({length:count+1},(_,i)=>{let u=i/count,j=(i===0||i===count)?0:(rand(i+seed*19)-.5)*jag*2;return [mix(x0,x1,u)-dy/l*j,mix(y0,y1,u)+dx/l*j];});
+      const fn=u=>{let k=u*count,i=Math.min(count-1,Math.floor(k)),f=k-i;return [mix(pts[i][0],pts[i+1][0],f),mix(pts[i][1],pts[i+1][1],f)];};
+      strip(fn,u=>w*(.5+.5*taper(u)),alpha*.42,3,seed,count*3);
+      strip(fn,u=>w*.28*(.65+.35*taper(u)),alpha,3,seed+1,count*3);
+    }
+    function ring(cx,cy,r,ry,w,alpha,seed=1,angle=0){
+      for(let j=0;j<2;j++)arc(angle,r,ry,w,alpha,7,seed+j,j*Math.PI-.1,(j+1)*Math.PI+.12,cx*Math.cos(angle)+cy*Math.sin(angle),-cx*Math.sin(angle)+cy*Math.cos(angle));
+    }
+    function debris(n,angle,spread,speed,gravity,mode,seed){
+      for(let i=0;i<n;i++){
+        const k=i+seed,th=angle+(rand(k*2)-.5)*spread,v=speed*(.35+.65*rand(k*3)),u=q*v;
+        const xx=Math.cos(th)*u,yy=Math.sin(th)*u+gravity*p*p;
+        const len=(.04+.16*rand(k*5))*(1-.66*p);
+        quad(xx,yy,len,len*(mode===5?1:.32),a*(.35+.55*rand(k*7)),mode,th+.9*p,k);
+      }
+    }
+    if(ms<0){
+      if(["magicbullet","gungnir","astrape"].includes(e.id)){
+        quad(sx,sy,.31*pre,.22*pre,pre*.65,4,0,1);
+        if(e.id==="astrape")for(let i=0;i<3;i++)bolt(sx-.3,sy+(i-1)*.2,sx,sy,.052,pre*.58,i+2,.06);
+        else ring(sx,sy,.16+.19*pre,.23+.19*pre,.035,pre*.55,3,-.25);
+      }else if(e.id==="mjolnir"||e.id==="ruyi"){
+        beam(-1.3,-1.35,-.12,-.2,.12*pre,pre*.44,e.id==="mjolnir"?3:10,6);
+      }else{
+        arc(ang,.85+.55*pre,.7+.2*pre,.105,pre*.48,e.id==="laevateinn"?2:0,4);
+      }
+      return {R,face,shapes};
+    }
+    switch(e.id){
+      case "claiomh":
+        quad(0,0,.68,.53,a*.78,4,ang,1);
+        arc(ang,1.54+.25*q,1.14+.12*q,.35,a*.88,0,3);
+        arc(ang-.09,1.94,1.32,.11,a*.53,0,8);
+        tear(ang,1.92+.14*q,.20+.07*q,a*.94,1,12);
+        tear(ang+.035,1.72,.045,a*.69,0,5,-.23*q);
+        debris(20,ang,2.4,1.85,-.12,6,40);break;
+      case "gyeongui":
+        // A restrained, precise ink-black incision with silver banks.
+        tear(ang,1.88,.095+.10*q,a,9,20);
+        tear(ang-.025,1.64,.025,a*.58,0,11,-.18*q);
+        for(let i=0;i<9;i++){
+          const [xx,yy]=rot((i-4)*.32,(i%2?1:-1)*(.11+.29*q),ang);
+          quad(xx,yy,.10*(1-p*.5),.016,a*.6,6,ang,i+40);
+        }break;
+      case "dainsleif":
+        arc(ang,1.47,1.01,.34,a*.8,0,9);
+        tear(ang,1.73,.24+.16*q,a,1,25);
+        for(let i=0;i<8;i++){
+          const off=(i-3.5)*.095,angle=ang+(i-3.5)*.045;
+          tear(angle,.65+rand(i+5)*.85,.04,a*.47,0,i+31,off*q);
+        }
+        debris(24,ang,3.6,1.8,.75,6,65);break;
+      case "laevateinn":
+        quad(0,0,.85,.65,a*.7,4,ang,1);
+        arc(ang,1.65+.21*q,1.15,.42,a*.92,2,8);
+        tear(ang,1.82,.17,a*.77,0,11);
+        for(let i=0;i<12;i++){
+          const u=(i/11-.5)*3.0,[xx,yy]=rot(u,0,ang),h=(.42+rand(i+40)*.93)*(.65+.35*q);
+          strip(k=>[xx+.13*Math.sin(k*6+i+p*4)*k,yy-k*h-.26*q],k=>.16*taper(k)*(1-.6*k),a*(.55+.35*rand(i)),2,i+10,22);
+        }
+        debris(22,-1.3,2.7,1.8,-.5,6,80);break;
+      case "drepanon":
+        arc(.32,1.58+.16*q,1.13,.37,a,0,3,-2.9,.95);
+        arc(-.52,1.1,.75,.16,a*.63,0,5,-2.15,.8);
+        arc(.36,1.85,1.28,.065,a*.59,7,9,-2.8,.65);
+        for(let i=0;i<18;i++){
+          const th=-2.6+i*.20,rr=1.1+q*.65+rand(i+60)*.2;
+          quad(Math.cos(th)*rr,Math.sin(th)*rr*.74+p*.62,.125*(1-p*.55),.054,a*.85,6,th+.9,i+15);
+        }break;
+      case "gungnir":
+        beam(sx,sy,1.6,-.12,.27,a*.33,7,9);
+        beam(sx,sy,1.65,-.13,.135,a,8,7);
+        for(let i=0;i<3;i++){const u=-1.35+i*.75+q*.31;ring(u,sy*Math.max(0,-u/-sx),.12+.09*q,.32+.15*q,.045,a*.76,i+3,-.13);}
+        quad(.48+q*.64,-.05,.39,.13,a,8,-.08,4);
+        debris(16,0,1.05,1.9,.08,6,100);break;
+      case "astrape":
+        bolt(sx,sy,.98,-.05,.24,a,6,.19);
+        for(let i=0;i<5;i++){
+          const sg=i%2?1:-1,xx=(i-2)*.32;
+          bolt(xx,0,xx+.3+q*.38,sg*(.56+.64*q),.09,a*.84,i+12,.13);
+        }
+        if(p>.24)bolt(.2,-.03,sx,sy,.095,a*.56,23,.13);
+        quad(0,0,.46,.43,a*.85,4,0,7);
+        debris(14,0,3.1,1.5,0,6,130);break;
+      case "mjolnir":
+        beam(-.85,-1.5,.05,.09,.38,a*.68,7,8);
+        bolt(-.44,-2.0,0,.06,.24,a,3,.24);
+        quad(0,gy,.86,.27,a*.84,4,0,2);
+        for(let i=0;i<5;i++){
+          const xx=(i-2)*(.48+.27*q);
+          bolt(0,gy,xx,gy-.10+rand(i+16)*.24,.093,a*.76,i+17,.08);
+        }
+        ring(0,gy,.35+1.65*q,.10+.24*q,.095,a*.88,7);
+        ring(0,gy,.22+1.12*q,.07+.16*q,.055,a*.58,8);
+        for(let i=0;i<8;i++)quad((i-3.5)*.34*q,gy-.08-q*rand(i+5)*.45,.29,.18,a*.48,5,i,27+i);
+        debris(20,-Math.PI/2,3.1,1.75,.85,6,160);break;
+      case "ruyi":
+        beam(-1.86-.59*q,-.92,1.38+.35*q,.60,.25,a*.78,10,9);
+        beam(-1.88-.59*q,-.94,1.42+.35*q,.60,.061,a*.92,8,8);
+        arc(.36,1.42+.37*q,.74,.20,a*.67,7,3,-2.72,.88);
+        ring(0,gy,.31+1.58*q,.08+.22*q,.085,a*.76,6);
+        quad(0,.04,.54,.4,a*.66,4,.4,2);
+        debris(16,-1.25,2.8,1.64,.66,5,180);break;
+      case "magicbullet":{
+        const th=Math.atan2(-sy,-sx);
+        quad(sx,sy,.36*(1-p*.5),.24,a*.89,4,th,5);
+        beam(sx,sy,1.35,-.1,.14,a*.7,8,12);
+        beam(sx,sy,1.35,-.1,.047,a*.95,8,2);
+        for(let i=0;i<3;i++){
+          const u=.28+i*.20+q*.09,xx=mix(sx,1.1,u),yy=mix(sy,-.08,u);
+          ring(xx,yy,.11+.065*q,.22+.09*q,.034,a*.64,10+i,th);
+        }
+        quad(.30+q*.78,-.04,.23,.085,a*.92,8,th,1);
+        quad(0,0,.35,.30,a*.82,4,0,4);
+        debris(15,th,1.35,1.75,.24,6,210);break;}
+    }
+    return {R,face,shapes};
+  }
+  function vertices(shapes){
+    const data=[];
+    for(const s of shapes){
+      const vertex=(r,v)=>data.push(r.x+r.nx*v,r.y+r.ny*v,r.u,v,s.alpha,s.mode,s.seed);
+      for(let i=1;i<s.rows.length;i++){const a=s.rows[i-1],b=s.rows[i];vertex(a,-1);vertex(a,1);vertex(b,-1);vertex(b,-1);vertex(a,1);vertex(b,1);}
+    }
+    return new Float32Array(data);
+  }
+  function drawGPU(c,g,e,ms,mesh){
+    const gl=g.gl,data=vertices(mesh.shapes);
+    if(!data.length)return;
+    gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(g.program);gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+    const [col,hot]=palette[e.id];gl.uniform3fv(g.color,rgb(col));gl.uniform3fv(g.hot,rgb(hot));gl.uniform1f(g.time,ms/1000);
+    gl.drawArrays(gl.TRIANGLES,0,data.length/7);
+    if(gl.isContextLost())throw Error("Relic VFX context lost");
+    c.drawImage(g.canvas,...TILE);
+  }
+  // Software mesh path: tapered, layered surfaces and gradient volumes, not just line art.
+  // Kept independent of WebGL so the same silhouettes work with disabled acceleration.
+  function drawSoftware(c,e,mesh,ms){
+    const [col,hot]=palette[e.id];
+    const outline=(rows,f)=>{c.beginPath();rows.forEach((r,i)=>{const x=r.x+r.nx*f,y=r.y+r.ny*f;i?c.lineTo(x,y):c.moveTo(x,y);});
+      for(let i=rows.length-1;i>=0;i--){const r=rows[i];c.lineTo(r.x-r.nx*f,r.y-r.ny*f);}c.closePath();};
+    for(const s of mesh.shapes){
+      c.globalAlpha=s.alpha;
+      if(s.quad && (s.mode===4||s.mode===5)){
+        c.save();c.translate(s.x,s.y);c.rotate(s.angle);c.scale(s.rx,s.ry);
+        const grad=c.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,s.mode===4?hot:col);grad.addColorStop(.35,col);grad.addColorStop(1,col+"00");
+        c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();continue;
+      }
+      const r=s.rows[Math.floor(s.rows.length/2)],l=Math.hypot(r.nx,r.ny)||.001;
+      const grad=c.createLinearGradient(r.x-r.nx,r.y-r.ny,r.x+r.nx,r.y+r.ny);
+      const dark=s.mode===1||s.mode===9;
+      grad.addColorStop(0,col+"00");grad.addColorStop(.19,col);grad.addColorStop(.34,dark?"#080810":col);
+      grad.addColorStop(.5,dark?"#080810":hot);grad.addColorStop(.66,dark?"#080810":col);grad.addColorStop(.81,hot);grad.addColorStop(1,col+"00");
+      c.fillStyle=grad;outline(s.rows,1);c.fill();
+      if(dark){c.fillStyle="#080810";outline(s.rows,.43);c.fill();}
+      else if(!s.quad&&l>.016){
+        c.globalAlpha=s.alpha*(s.mode===2?.38:.54);c.fillStyle=hot;outline(s.rows,.14);c.fill();
+      }
+    }
+    if(e.id==="gyeongui"&&ms>=0){
+      const a=Math.pow(1-clamp(ms/650),1.5);c.globalAlpha=a*.7;c.fillStyle=hot;c.font=".22px serif";c.textAlign="center";
+      c.fillText("敬",-.5,-.54);c.fillText("義",.5,.5);
+    }
+  }
+
+  function draw(c,e,ms){
+    if(!has(e.id)||!Number.isFinite(ms)||ms< -160||ms>880)return false;
+    const mesh=geometry(e,ms);
+    let emergency=false;
+    c.save();
+    try{
+      c.translate(e.x,e.y);c.scale(mesh.face*mesh.R,mesh.R);
+      const g=getGPU();
+      if(g){
+        try{
+          drawGPU(c,g,e,ms,mesh);
+          if(e.id==="gyeongui"&&ms>=0){c.globalAlpha=Math.pow(1-clamp(ms/650),1.5)*.7;c.fillStyle=palette[e.id][1];c.font=".22px serif";c.textAlign="center";c.fillText("敬",-.5,-.54);c.fillText("義",.5,.5);}
+          return true;
+        }catch(err){gpu=null;attempted=true;if(typeof console!=="undefined")console.warn("Relic VFX GPU draw failed; using mesh fallback.",err);}
+      }
+      drawSoftware(c,e,mesh,ms);
+      return true;
+    }catch(err){emergency=true;}
+    finally{c.restore();}
+    return emergency ? drawLegacy(c,e,ms) : false;
   }
   return Object.freeze({has,draw});
 })();
