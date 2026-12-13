@@ -43,7 +43,7 @@ test('외곽 마을 의뢰 실적과 사무소 급수에 따라 탐사를 한 �
   assert.equal(outskirts.post(S),true);
 });
 
-test('탐사 정답 수가 발견 확률 0~5%를 정하고 오답은 해결사에게 피해를 주지 않는다',async()=>{
+test('탐사 정답 수가 발견 확률 0~4%, 만점 8%를 정하고 오답은 해결사에게 피해를 주지 않는다',async()=>{
   const {outskirts,sandbox,visits}=setup();
   const {S}=sandbox;
   const f={hp:80,mp:90};
@@ -66,7 +66,7 @@ test('탐사 정답 수가 발견 확률 0~5%를 정하고 오답은 해결사�
   assert.equal(visits[0].options.outskirts,true);
   assert.match(result[0],/0\/5.*0%/);
   assert.match(result[1],/3\/5.*3%/);
-  assert.equal(outskirts.discoveryChance(6),.05);
+  assert.equal(outskirts.discoveryChance(6),.08);
 });
 
 test('묠니르 연속 적중에서 이전 턴 전류와 다음 턴 전류가 겹쳐도 정전기가 쌓인다',()=>{
@@ -84,7 +84,7 @@ test('묠니르 연속 적중에서 이전 턴 전류와 다음 턴 전류가 �
   assert.equal(foe.currentTurn,null);
 });
 
-test('다인슬레이프 3회 적중과 한 겹 봉인, 마탄 7발 순환, 생옥 능력치 비용을 적용한다',()=>{
+test('다인슬레이프 3회 적중과 한 겹 봉인, 마탄 7발 제한, 생옥 능력치 비용을 적용한다',()=>{
   const {outskirts}=setup();
   for(const [seal,heal,damage,bleed] of [[0,20,10,2],[1,10,5,1]]){
     const me={hp:50,max:100,bleed:40}, foe={}, logs=[];
@@ -94,7 +94,7 @@ test('다인슬레이프 3회 적중과 한 겹 봉인, 마탄 7발 순환, 생�
     assert.equal(me.bleed,40+bleed);
   }
   const shooter={};
-  assert.deepEqual(Array.from({length:8},()=>outskirts.shot(shooter)),[1,2,3,4,5,6,7,1]);
+  assert.deepEqual(Array.from({length:8},()=>outskirts.shot(shooter)),[1,2,3,4,5,6,7,0]);
   const f={name:'시험',hp:0,mp:20,gear:{acc:{id:'relic-ikutama'}},stats:{str:100,agi:80,tec:60,wil:40}};
   const member={f,hp:0,death:'erl'};
   assert.equal(outskirts.preserve(member,[]),true);
@@ -106,25 +106,55 @@ test('다인슬레이프 3회 적중과 한 겹 봉인, 마탄 7발 순환, 생�
 
 test('일반 의뢰와 외곽 탐사의 유물 풀이 섞이지 않고 발견 후 적합도와 봉인이 적용된다',async()=>{
   const {outskirts,sandbox,context}=setup();
-  const f={id:1,name:'시험',gear:{}}, events=[];
+  const f={id:1,name:'시험',gear:{}}, g={id:2,name:'동료',gear:{}}, events=[];
   const ordinary={id:'old',slot:'weapon',name:'기존 유물'};
   const mjolnir=outskirts.relics.find(r=>r.id==='mjolnir');
   const dainsleif=outskirts.relics.find(r=>r.id==='dainsleif');
-  sandbox.S.fixers=[f];sandbox.S.records=[];
+  sandbox.S.fixers=[f,g];sandbox.S.records=[];sandbox.S.inventory=[];
   Object.assign(sandbox,{
     RELIC_FIT_MIN:20,RELIC_FIND:['chance'],RELIC_FIND_NOTE:{},SEAL_NAME:['원본','한 겹'],
     relicTier:v=>v<=40?2:v<=60?1:0,
     relicFit:()=>({v:44}),egoOccupies:()=>false,relicLocked:()=>false,jo:x=>x,ac(){},
     relicScene:(r,_f,fit,ok)=>events.push([r.id,fit.tier,ok]),
-    relicItem:(r,_f,seal)=>({id:r.id,seal}),storeEquipment(){},TECHS:{},RELICS:[mjolnir,ordinary],
+    relicItem:(r,owner,seal)=>({id:r.id,slot:r.slot,relic:true,bound:owner.id,seal}),storeEquipment(){},TECHS:{},RELICS:[mjolnir,ordinary],
   });
+  const eligibility=html.indexOf('function ownedRelicSlots(state,f)');
+  vm.runInContext(html.slice(eligibility,html.indexOf('function relicFit(f)',eligibility)),context);
   const begin=html.indexOf('async function relicTry(');
   vm.runInContext(html.slice(begin,html.indexOf('/* 유물 연출',begin)),context);
   await sandbox.relicTry([f]);
-  await sandbox.relicTry([f],{outskirts:true});
+  await sandbox.relicTry([f],{outskirts:true}); // 동일 해결사의 보유 슬롯은 제외
+  await sandbox.relicTry([g],{outskirts:true});
   sandbox.RELICS=[dainsleif];
   sandbox.relicFit=()=>({v:28});
-  await sandbox.relicTry([f],{outskirts:true});
+  await sandbox.relicTry([g],{outskirts:true});
   assert.deepEqual(events,[['old',1,true],['mjolnir',-1,false],['dainsleif',1,true]]);
-  assert.equal(f.gear.weapon.id,'dainsleif');
+  assert.equal(g.gear.weapon.id,'dainsleif');
+  assert.equal(f.gear.weapon.id,'old');
+  sandbox.S.inventory.push(g.gear.weapon);g.gear.weapon=null;
+  await sandbox.relicTry([g],{outskirts:true});
+  assert.equal(events.length,3);
+});
+
+test('다섯 단계에서 다섯 분야가 중복 없이 출제되고 세 보기와 정답이 유효하다',()=>{
+  const {sandbox,context}=setup();
+  const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
+  const inspect=vm.runInContext(quiz+'\n({quizBank,quizTopics,surveyQuestions})',context);
+  assert.equal(inspect.quizBank.flat().length,50);
+  const prompts=new Set();
+  for(const tier of inspect.quizBank){
+    for(const topic of inspect.quizTopics)assert.equal(tier.filter(row=>row[0]===topic).length,2);
+    for(const row of tier){
+      assert.equal(new Set(row.slice(3)).size,3);
+      assert.ok(!prompts.has(row[2]));prompts.add(row[2]);
+    }
+  }
+  for(let trial=0;trial<100;trial++){
+    sandbox.searchShuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
+    sandbox.pick=arr=>arr[Math.floor(Math.random()*arr.length)];
+    const questions=inspect.surveyQuestions();
+    assert.equal(questions.length,5);
+    assert.equal(new Set(questions.map(row=>row[0])).size,5);
+    for(const row of questions)assert.equal(new Set(row.slice(2)).size,3);
+  }
 });
