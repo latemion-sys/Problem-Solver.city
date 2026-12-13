@@ -1694,6 +1694,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=2"></script>
+<script src="/relic-attack-fx.js?rev=1"></script>
 <script src="/laevateinn-mesh.js?rev=2"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
@@ -8508,7 +8509,10 @@ function mgCombat(ctx){
       const tgt = by==="me" ? "foe" : "me", wt0 = by==="me" ? myKind : foe.wt, wt = wt0==="fist" ? "blunt" : wt0, col = FX_COL[wt0] || FX_COL.none;
       const [x, y] = chestOf(tgt), sc = tgt==="foe" ? 0.75 : 1.15, dir = by==="me" ? 1 : -1;
       if(q.bloodfiend&&by==="foe"){st.bloodfiendStrike={start:clock,source:chestOf("foe"),target:[x,y],impact:imp,heavy:!!card?.heavy};} // bloodfiend-preview
-      if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
+      const relicId = by==="me" && !party[act].bloodStrike ? myWeapon?.relic : null;
+      const relicVisual = typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(relicId);
+      if(relicVisual){ st.ev[st.ev.length-1].relicVisual={id:relicId,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:!!st.techAnimating,impact:imp}; }
+      else if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
       else if(SFX){ const spec = by==="me" ? myWeapon : foe.spec, from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
         slashAt(SFX, wt0, x, y, (tgt==="foe" ? 76 : 108)*(st.crit?1.15:1), {face:dir, spec, style: st.ev[st.ev.length-1].style, multi: st.ev[st.ev.length-1].multi, groundY: POS[tgt].gy, fromX:from[0], fromY:from[1],
           sparkCol: tgt==="foe" ? [1,0.74,0.42] : [1,0.42,0.36], delay: imp/1000}); }
@@ -8519,8 +8523,8 @@ function mgCombat(ctx){
       else if(wt!=="blunt"){ const R = (wt==="great"?96:78)*sc, cx = x - dir*R*0.32, cy = y + R*0.62, a0 = dir>0 ? -2.45 : -0.7, a1 = dir>0 ? -0.15 : -3.0+0.01;
         addFx({kind:"arc", x:cx, y:cy, R, a0, a1, w:(wt==="great"?13:9)*sc, col}, 360, imp-90);
         if(card && card.cleave) addFx({kind:"arc", x:cx+dir*8, y:cy-10, R:R*0.86, a0:a0+0.15*dir, a1:a1+0.15*dir, w:4*sc, col}, 320, imp-50); }
-      if(!SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"hit", x, y, R:(wt==="blunt"?80:50)*sc*big, col: tgt==="foe" ? [1,0.86,0.62] : [1,0.45,0.4]}, wt==="blunt"?460:340, imp);
-      if(!SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"pt", x, y, n:Math.min(150, 26+dmg*3), spd:(90+dmg*3)*sc, dx:dir, dy:-0.4, col: tgt==="foe" ? [1,0.75,0.4] : [1,0.4,0.35], seed:Math.random()*99}, 900, imp);
+      if(!relicVisual && !SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"hit", x, y, R:(wt==="blunt"?80:50)*sc*big, col: tgt==="foe" ? [1,0.86,0.62] : [1,0.45,0.4]}, wt==="blunt"?460:340, imp);
+      if(!relicVisual && !SFX && !(AB && !AB.possessed && by==="foe")) addFx({kind:"pt", x, y, n:Math.min(150, 26+dmg*3), spd:(90+dmg*3)*sc, dx:dir, dy:-0.4, col: tgt==="foe" ? [1,0.75,0.4] : [1,0.4,0.35], seed:Math.random()*99}, 900, imp);
       setTimeout(()=>{ st.waves.push({x, y, t0:clock, k: (wt==="blunt"?1:0.6)*big}); st.shake = (wt==="blunt"?10:6)*big + dmg/5; st.aberr = 1*big; st.stopUntil = clock + (st.crit?140:70);
         foe.shownHp = foe.hp; party.forEach(p=>p.shownHp = p.hp); if(st.crit) st.flash = 0.4; st.pop.push({x:x+(tgt==="foe"?30:40), y:y-30, t0:clock, txt: tgt==="foe" ? `-${dmg}` : (party[act].hp<=0 ? "쓰러짐" : WOUND[woundOf(party[act].hp,party[act].max)]), col: tgt==="foe" ? "#ffe2a8" : "#ff8a7a"}); }, imp);
     }
@@ -8576,6 +8580,7 @@ function mgCombat(ctx){
     function overlay(now, keep){
       const c = m.c, me = party[act]; if(!keep) c.clearRect(0,0,W,H);
       if(SFX && SFX.active()){ SFX.render(); c.drawImage(SFX.canvas, 0, 0, W, H); }
+      for(const e of st.ev)if(e.relicVisual)RelicAttackFX.draw(c,e.relicVisual,clock-e.t0-e.relicVisual.impact);
       if(q.bloodfiend)BloodfiendEffects.draw(m.c,clock,{...POS.foe,hp:foe.hp},poseFor("foe",now),foe.hp<=foe.max*.5,st.bloodfiendStrike); // bloodfiend-preview
       const box = (x, y, w, h, edge)=>{ c.fillStyle = "rgba(10,9,14,0.82)"; c.strokeStyle = edge; c.lineWidth = 1.2; c.beginPath(); c.roundRect(x,y,w,h,8); c.fill(); c.stroke(); };
       // 적 정보(왼쪽 위): 이름, 개조, 몸 상태는 글로만
@@ -23562,7 +23567,11 @@ function slashAt(V, wt, x, y, R, o={}){
 // 타격 순간 무기 종류에 따른 추가 효과(t0부터 약 0.6초)
 function weaponFx(c, st, o, t, t0, fromX, fromY, x, y){
   const g0 = o.lead; if(!g0 || !g0.wtype || t<t0-0.35 || t>t0+1.4) return;
-  const tf = c.getTransform(), SW = c.canvas.width/(tf.a||1), SH = c.canvas.height/(tf.d||1), V = sceneVFX(Math.round(SW), Math.round(SH));
+  const tf = c.getTransform(), SW = c.canvas.width/(tf.a||1), SH = c.canvas.height/(tf.d||1);
+  if(typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(g0.spec?.relic)){
+    RelicAttackFX.draw(c,{id:g0.spec.relic,seal:g0.spec.seal||0,x,y,fromX,fromY,face:x>=fromX?1:-1,groundY:y+SH*.2,R:SH*.17},(t-t0)*1000); return;
+  }
+  const V = sceneVFX(Math.round(SW), Math.round(SH));
   if(V){ const key = "sfx"+t0;
     if(t>=t0-0.12 && !st[key]){ st[key] = 1; const R = SH*0.17, sp = g0.spec || {};
       if(g0.wtype==="blunt" || g0.wtype==="fist") st.shake = (st.shake||0)+6;
@@ -24244,6 +24253,17 @@ function fxTestPanel(){
      <button data-ab="calm">관측 시작</button><button data-ab="purple-can">보라색 캔 받아 마시기</button><button data-ab="rage">날뜀으로 시작</button><button data-ab="sign">기믹 징후 바로 띄우기</button><button data-ab="signrage">날뜀 + 징후 바로 띄우기</button><button data-ab="know">도감 정보 모두 열기</button><button data-ab="cityall">도시 일람 모두 열기</button><button data-ab="knowall">모든 환상체 모든 도감 열기</button><button data-ab="gift">모든 기프트를 도감에 추가</button><button data-ab="codex">도감 보기</button><button data-ab="night">밤 넘기기(기믹 정산)</button><button data-ab="sin">표식 찍힌 이가 사살한 것으로</button></div>
    <b>원작 환상체 기믹 시험</b><div class="g"><button data-ab="bless">대표에게 기사의 축복</button><button data-ab="despair">축복받은 이 쓰러뜨리기</button><button data-ab="flame">대표에게 용기의 불꽃 +1</button><button data-ab="feast">대표에게 요정의 축제</button><button data-ab="prick">대표가 가시에 찔림</button><button data-ab="solitude">대표에게 고독</button><button data-ab="bullet">마탄 2발(6·7번째 탄환)</button><button data-ab="skin">가죽 쓴 동료의 방문</button><button data-ab="gun">대표에게 총 쥐여 주기</button><button data-ab="sup5">환상체 제압 수 +5</button><button data-ab="clear">기믹 상태 모두 지우기</button></div>`;
   document.body.appendChild(el);
+  el.insertAdjacentHTML("afterbegin",`<b>유물 전용 공격 이펙트</b><div class="g"><select data-relic-fx-choice>${RELICS.filter(r=>r.slot==="weapon").map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
+  el.querySelector("[data-relic-fx-play]").onclick=()=>{
+    const id=el.querySelector("[data-relic-fx-choice]").value, R=RELICS.find(r=>r.id===id);
+    if(!R||typeof RelicAttackFX==="undefined")return;
+    modal(R.name+" · 공격 이펙트",`<canvas data-relic-fx-canvas width="720" height="380" style="width:100%;height:auto;display:block;background:#14121c;border-radius:6px"></canvas><p class="muted">원본 무기 공격 연출 · 자동 반복</p>`,[{t:"닫기"}],null,root=>{
+      const canvas=root.querySelector("[data-relic-fx-canvas]"),c=canvas.getContext("2d"),start=performance.now();
+      const loop=now=>{if(!canvas.isConnected)return;c.clearRect(0,0,720,380); c.fillStyle="#181521";c.fillRect(0,0,720,380);
+        const t=(now-start)%1800-300;drawFixer(c,180,352,150,{face:1,state:"combat",weapon:weaponSpecOf(relicItem(R,{id:0,name:"시험"},0)),col:"#c5d6e2"});drawFixer(c,528,182,110,{face:-1,state:"combat",col:"#ad7777"});
+        RelicAttackFX.draw(c,{id,x:528,y:122,fromX:248,fromY:242,groundY:182,R:76,face:1,seal:0},t);requestAnimationFrame(loop);};requestAnimationFrame(loop);
+    });
+  };
   el.insertAdjacentHTML("afterbegin",`<div class="g">
     <button data-fxproposal="pipe">위험 공격 예고 전투</button>
     <button data-fxproposal="search">목격자 문답 수색</button>
