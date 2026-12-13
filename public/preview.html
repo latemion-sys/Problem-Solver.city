@@ -1693,13 +1693,14 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
-<script src="/outskirts-preview.js?rev=relic-skills-1"></script>
+<script src="/outskirts-preview.js?rev=gungnir-1"></script>
 <script src="/relic-attack-fx.js?rev=3"></script>
 <script src="/laevateinn-mesh.js?rev=2"></script>
 <script src="/mjolnir-mesh.js?rev=1"></script>
 <script src="/dainsleif-mesh.js?rev=1"></script>
 <script src="/magicbullet-mesh.js?rev=3"></script>
 <script src="/workshop-meshes.js?rev=2"></script>
+<script src="/gungnir-mesh.js?rev=1"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -2732,7 +2733,30 @@ function keywordAdd(target,id,n){
   target[id]=Math.min(keywordCap(id,target),Math.max(0,(Number(target[id])||0)+Math.max(0,Number(n)||0)));
   if(id==="bleed"&&target.bloodFeast&&previous<keywordCap(id,target)&&target[id]>=keywordCap(id,target))target.bloodFeastReady=true;
   if(n>0 && (id==="sink"||id==="tremor")) (target.freshKeywords ||= {})[id]=true;
+  if(n>0 && id==="tremor" && target.gungnirWound)target.gungnirPulse=(target.gungnirPulse||0)+1;
   return target[id];
+}
+const GUNGNIR_WOUND = "박힌 상처-금호봉(金胡蜂)";
+const GUNGNIR_TREMOR_COST = 10;
+function plantGungnir(target,notes){
+  const marked=target.gungnirWound;
+  keywordAdd(target,"tremor",10);
+  if(marked){
+    notes.push("궁니르 · 진동 +10");
+    return false;
+  }
+  target.gungnirWound=true;
+  notes.push(`궁니르 · 진동 +10 · ${GUNGNIR_WOUND} 부여`);
+  return !target.tremorFrenzy;
+}
+function activateGungnirFrenzy(target,pulseBefore,notes){
+  if(!target.gungnirWound || (target.gungnirPulse||0)===pulseBefore)return;
+  const spent=Math.min(GUNGNIR_TREMOR_COST,target.tremor||0);
+  target.tremor-=spent;
+  delete target.gungnirWound;
+  delete target.gungnirPulse;
+  target.tremorFrenzy=true;
+  notes.push(`금호봉 · 진동 ${spent} 소모 → 진동-광란 전환`);
 }
 function keywordDecay(target,held){
   for(const k of ["bleed","burn","sink","tremor"]){
@@ -2760,7 +2784,11 @@ function keywordImpact(target,before,defFactor,notes){
     extra+=damage+shieldBonus;
     notes.push(`침잠 추가 피해 +${damage}${shieldBonus?` · 보호막 대상 추가 피해 +${shieldBonus}`:""}`);
   }
-  if(before.tremor>=10){
+  if(target.tremorFrenzy){
+    const bonus=Math.min(30,before.tremor||0);
+    extra+=bonus;
+    if(bonus)notes.push(`진동-광란 · 받는 피해 +${bonus}`);
+  }else if(before.tremor>=10){
     target.tremor-=10;
     stagger(target).clash=true;
     notes.push("진동 10 소모 — 다음 합 기본 위력 −2");
@@ -6689,6 +6717,7 @@ const TECHS = {
   r_laevateinn:{n:"수르트의 검",relic:"laevateinn",kinds:["long"],d:"유효 적중 시 적과 자신에게 무스펠의 불 부여. 화상 상한 +30, 턴 종료 화상 추가 피해는 화상 수치의 2배, 턴 종료 화상 감소량 1. 사망 또는 교대 전까지 지속."},
   r_magicbullet:{n:"마탄 격발",relic:"magicbullet",kinds:["gun"],interval:0,d:"전투마다 마탄 7발 장전. 이 기술만 탄환 1발 소모. 1~3발 기본 피해 및 정신력 소모 없음, 4~6발 최종 피해 +15/+22/+30 및 기본 정신력 소모. 7발째는 합 없이 적과 자신에게 각각 최대 체력만큼 피해. 재장전 불가."},
   r_mjolnir:{n:"박살내는 것",relic:"mjolnir",kinds:["blunt"],d:"기존 전류·정전기 기믹 유지. 적중 시 다음 턴 전류, 정전기 3에서 방어 무시 고정 피해 45."},
+  r_gungnir:{n:"꿰뚫어라, 궁그닐",relic:"gungnir",kinds:["spear"],role:2,d:"명중 시 진동 10과 박힌 상처-금호봉(金胡蜂) 부여. 그다음 진동을 부여하는 공격에 맞으면 진동을 최대 10 소모하고 남은 진동을 진동-광란으로 전환한다. 진동-광란 수치 1당 받는 공격 피해 +1 (최대 +30)."},
   r_dainsleif:{n:"피를 머금어라, 다인슬레이프",relic:"dainsleif",kinds:["blade"],d:"기존 광혈 기믹 유지. 적중 시 광혈 1, 광혈 3에서 출혈 기반 회복과 피해."},
   r_astrape:{n:"벼락 던지기", relic:"astrape", kinds:["spear"], d:"던진 벼락은 빗나가지 않고 손으로 돌아온다. 기본 위력 +4, 이 합에서 앞면 확률 +10%. 맞히면 진탕(다음 합 기본 위력 -2) 및 코인 위력 -3."},
   r_claiomh:{n:"빛의 일섬", relic:"claiomh", kinds:["long"], d:"뽑힌 빛의 칼은 아무도 피하지 못한다. 상대의 방어를 무시하고 기본 위력 +3, 눈부신 빛에 상대가 진탕 2(다음 공격 피해 -2)."},
@@ -7181,7 +7210,7 @@ const RELIC_BASIC_ATTACKS = {
   "relic-dainsleif":[["죽인다",7,1,5],["피를 내며 죽인다",7,2,5],["피를 내며 갈기갈기 죽인다",8,2,6]],
   "relic-magicbullet":[["장전",7,1,5],["격폭",7,2,5],["사격",9,1,11]],
   "relic-laevateinn":[["휘둘러치기",7,1,5],["이글거리는 칼날",7,2,5],["레바테인-봉인 해제",8,2,6]],
-  "relic-gungnir":[["창끝 견제",7,1,5],["쇠띠 찌르기",7,2,5],["곧장 꿰뚫기",9,1,11]],
+  "relic-gungnir":[["작살 던지기",7,1,5],["작살 심기",7,2,5],["금봉 관통",9,1,11]],
   "relic-astrape":[["섬광 찌르기",6,1,6],["갈래벼락",7,3,3],["벼락 꿰기",7,2,7]],
   "relic-claiomh":[["여명",7,1,4],["빛살 가르기",7,2,5],["한낮 베기",8,1,12]],
   "relic-gyeongui":[["칼등으로 흘리기",8,1,2],["바른 날",8,2,4],["결단",10,1,10]],
@@ -7766,7 +7795,7 @@ function mgCombat(ctx){
       if(me.tremor)b.push(`진동 ${me.tremor}`);if(staggerLabel(me))b.push(staggerLabel(me));if(foe.shieldMax)a.push(`보호막 ${foe.shield}/${foe.shieldMax}`);if(foe.sink)a.push(`침잠 ${foe.sink}`);if(me.bleed) b.push(`<span style="color:#ff8a7a">출혈 ${me.bleed}</span>`); if(me.rupture) b.push(`<span style="color:#ff8a7a">파열 ${me.rupture}</span>`); if(me.sink) b.push(`<span style="color:#8ab0ff">침잠 ${me.sink}</span>`); if(me.burn) b.push(`<span style="color:#ffb35a">화상 ${me.burn}</span>`); if(me.cpDown) b.push(`<span style="color:#ffb35a">손이 무뎌짐(다음 합 코인 위력 -${me.cpDown})</span>`);
       if(me.ember) b.push(`불씨 ${me.ember}`); if(me.gaze) b.push(`시선 ${me.gaze}${me.contempt ? " · 경멸" : ""}`); { const gp = party.find(p=>p.grasp); if(gp) a.push(`${esc(gp.name)}를 움켜쥐고 있다(${gp.grasp})`); }
       if(AB && AB.fuse && foe.fuseMark) a.push(`성냥불 ${Math.max(0, AB.fuse - turn + 1)}턴 남음 → ${esc(foe.fuseMark.name)}`); if(foe.lampMark) a.push(`등불에 홀림: ${esc(foe.lampMark.name)} (${Math.max(0, 3 - turn + 1)}턴 남음)`);
-      if(foe.burn) a.push(`${foe.brand ? "낙인 " : ""}화상 ${foe.burn}`); if(foe.bleed) a.push(`출혈 ${foe.bleed}`); if(foe.rupture) a.push(`파열 ${foe.rupture}`); if(foe.tremor) a.push(`진동 ${foe.tremor}`); if(foe.frost) a.push(`냉기 ${foe.frost}/3`); if(foe.crack) a.push(`금 ${foe.crack}`); if(staggerLabel(foe)) a.push(staggerLabel(foe)); if(foe.coinDown) a.push(`코인 위력 감소 ${foe.coinDown}(다음 합)`);
+      if(foe.burn) a.push(`${foe.brand ? "낙인 " : ""}화상 ${foe.burn}`); if(foe.bleed) a.push(`출혈 ${foe.bleed}`); if(foe.rupture) a.push(`파열 ${foe.rupture}`); if(foe.gungnirWound)a.push(GUNGNIR_WOUND); if(foe.tremorFrenzy)a.push(`진동-광란 ${foe.tremor||0} (받는 공격 피해 +${Math.min(30,foe.tremor||0)})`); else if(foe.tremor)a.push(`진동 ${foe.tremor}`); if(foe.frost) a.push(`냉기 ${foe.frost}/3`); if(foe.crack) a.push(`금 ${foe.crack}`); if(staggerLabel(foe)) a.push(staggerLabel(foe)); if(foe.coinDown) a.push(`코인 위력 감소 ${foe.coinDown}(다음 합)`);
       { const p=intimidation(me);if(p)b.push(`위압 ${gName(me.f.grade)} → ${gName(foeBalanceGrade(q,AB,DF,g0))} 상당 적 뒷면 확률 +${p}%p`); }
       { const ad = antiDist(me); if(ad && (ad.base || ad.cp)) b.push(`뒤틀림 대응 ${ad.why}(기본 위력 +${ad.base}${ad.cp ? ` · 코인 위력 +${ad.cp}` : ""})`); }
       if(me.wsp){ const w = Object.values(WORKSHOP_SP).find(x=>x.id===me.wsp); b.push(`고유 [${w.n}]${me.wsp==="ye" ? ` 예리함 ${me.ye}` : me.wsp==="screw" ? " · 적중 충전 +3" : ""}`); }
@@ -8044,7 +8073,8 @@ function mgCombat(ctx){
         me.poise-=lost;
         tNote.push(`합 패배 — 호흡 −${lost}`);
       }
-      if(won){ const link=T?.signature&&!(flash&&T.keyword==="poise")?signatureLink(T,me,foe,fk,charged):0;
+      if(won){ const gungnirPulseBefore=foe.gungnirPulse||0;
+        const link=T?.signature&&!(flash&&T.keyword==="poise")?signatureLink(T,me,foe,fk,charged):0;
         const damageMul=T?techDamage(T):(c.normalMul||1);
         let dmg = Math.round(P*damageMul*(wSk.def ? (T?.counterFactor??0.6) : 1)*longK()); if(fk.def && !wSk.def && !(T && (T.id==="mordhau" || T.id==="crush" || T.id==="r_claiomh"))) dmg = Math.round(dmg*0.5); dmg = Math.max(1, dmg);
         if(foe.crack) dmg += foe.crack;
@@ -8140,7 +8170,13 @@ function mgCombat(ctx){
           }
           const rareDest=T&&T.hana?hanaApply(T,me,foe,tNote):null;
           onWeaponKeyword(me,si,tNote);
-          dmg+=hanaTriggerMarks(me,foe,factor,tNote);if(rareDest)hanaMark(T,rareDest,tNote);if(me.sp2!=="rupture"&&foe.rupture>0){dmg+=foe.rupture;tNote.push("파열 추가 피해 "+foe.rupture);foe.rupture--;}const ks=keywordSnapshot(foe), extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!wGear(me.f)?.ego){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
+          dmg+=hanaTriggerMarks(me,foe,factor,tNote);if(rareDest)hanaMark(T,rareDest,tNote);
+          if(me.sp2!=="rupture"&&foe.rupture>0){dmg+=foe.rupture;tNote.push("파열 추가 피해 "+foe.rupture);foe.rupture--;}
+          const planted = relicHit && T?.id==="r_gungnir" && plantGungnir(foe,tNote);
+          if(relicHit)activateGungnirFrenzy(foe,gungnirPulseBefore,tNote);
+          const ks=keywordSnapshot(foe);
+          if(planted)ks.tremor=0; // Save the initial ten stacks for a later hit.
+          const extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!wGear(me.f)?.ego){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
           if(!wSk.def && feastReady)dmg=bloodFeastDamage(foe,dmg,tNote);
           if(relicHit&&dmg>0){
             const frenzyBonus=Math.floor((me.bleed||0)/10)*2*(me.frenzyScale||0);
@@ -14270,7 +14306,7 @@ function renameGear(g){
   }
 }
 function relicRefresh(f){ if(!f || !f.gear) return; ['weapon','armor','acc'].forEach(sl=>{ const g = f.gear[sl]; if(!g || !g.relic) return; if(g.id==="relic-horus") g.id = "relic-tyr"; const R = RELICS.find(r=>"relic-"+r.id===g.id); if(!R) return;
-  const it = relicItem(R, {id:g.bound, name:g.boundName}, g.seal||0); if(R.id==="laevateinn"&&it.seal===0)it.sealFree=true; else if(g.sealFree!=null)it.sealFree=g.sealFree; f.gear[sl]=it; }); }
+  const it = relicItem(R, {id:g.bound, name:g.boundName}, g.seal||0); if(["laevateinn","gungnir"].includes(R.id)&&it.seal===0)it.sealFree=true; else if(g.sealFree!=null)it.sealFree=g.sealFree; f.gear[sl]=it; }); }
 function prepareSavedGame(d){
   if(!d || !Array.isArray(d.fixers) || !Array.isArray(d.requests) ||
     !d.fixers.every(f=>f && typeof f==="object") || (!d.over && !d.fixers.some(f=>f.isLeader)) ||
@@ -22621,7 +22657,8 @@ const RTW = (()=>{
           typeof MJOLNIR_MESH==="undefined"?null:MJOLNIR_MESH,
           typeof DAINSLEIF_MESH==="undefined"?null:DAINSLEIF_MESH,
           typeof MAGICBULLET_MESH==="undefined"?null:MAGICBULLET_MESH,
-          typeof WORKSHOP_MESHES==="undefined"?null:WORKSHOP_MESHES]){
+          typeof WORKSHOP_MESHES==="undefined"?null:WORKSHOP_MESHES,
+          typeof GUNGNIR_MESH==="undefined"?null:GUNGNIR_MESH]){
           if(!supplemental)continue;
           for(const group of ["relics","mesh","packs"])Object.assign(j[group],supplemental[group]);
         }

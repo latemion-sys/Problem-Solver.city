@@ -426,6 +426,32 @@ test('화상은 턴 종료에 한 번 피해를 주고 진동은 부여한 턴�
   assert.deepEqual(JSON.parse(JSON.stringify(result)),{immediate:0,first:[40,0,9,3],later:1});
 });
 
+test('궁니르 금호봉은 다음 진동 공격에서 광란으로 바뀌고 기존 진동 발동을 대체한다',()=>{
+  const cx=vm.createContext({esc:x=>x,document:{addEventListener(){}}});
+  const start=preview.indexOf('const KEYWORD_NAMES=');
+  vm.runInContext(preview.slice(start,preview.indexOf('// 네 능력치의',start)),cx);
+  const result=vm.runInContext(`(()=>{
+    const foe={}, notes=[];
+    const planted=plantGungnir(foe,notes);
+    activateGungnirFrenzy(foe,0,notes);
+    const first=[planted,foe.tremor,foe.gungnirWound,!!foe.tremorFrenzy];
+    keywordAdd(foe,"burn",1);
+    activateGungnirFrenzy(foe,0,notes);
+    const unrelated=foe.gungnirWound;
+    keywordAdd(foe,"tremor",6);
+    activateGungnirFrenzy(foe,0,notes);
+    const converted=[foe.tremor,!!foe.gungnirWound,foe.tremorFrenzy];
+    keywordAdd(foe,"tremor",50);
+    const firstHit=keywordImpact(foe,keywordSnapshot(foe),1,notes);
+    const secondHit=keywordImpact(foe,keywordSnapshot(foe),1,notes);
+    return {first,unrelated,converted,firstHit,secondHit,clashCut:!!foe.stagger?.clash,remaining:foe.tremor};
+  })()`,cx);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)),{
+    first:[true,10,true,false],unrelated:true,converted:[6,false,true],
+    firstHit:30,secondHit:30,clashCut:false,remaining:30
+  });
+});
+
 test('침잠은 일반 대상에 추가 피해를 주고 보호막 대상에 더 강하다',()=>{
   const cx=vm.createContext({esc:x=>x,document:{addEventListener(){}}});
   vm.runInContext(section('const KEYWORD_NAMES=','// 네 능력치의'),cx);
