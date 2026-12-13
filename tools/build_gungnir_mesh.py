@@ -7,63 +7,87 @@ from PIL import Image
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
 
-PACK = "gungnir-v2"
+PACK = "gungnir-v3"
 
 
-def shaft(m, sealed):
-    m.loft([(-.662,0,0,.008,.006),(-.621,0,0,.027,.026),
-            (-.580,0,0,.032,.027),(-.517,0,0,.031,.025),
-            (.209,0,0,.029,.026),(.334,0,0,.039,.033)],49,8)
-    m.loft([(-.590,0,0,.035,.030),(-.557,0,0,.039,.034),
-            (-.432,0,0,.035,.030),(-.396,0,0,.043,.035)],36,8)
-    for z in (-.557,-.505,-.453,-.402):
-        m.band(z,z+.013,.040,.034,33,sides=8)
-    for z in (-.255,.071):
-        m.band(z,z+.130,.033,.030,31,sides=8)
-        for j in range(4):
-            offset=z+.018+.028*j
-            m.loft([(offset,0,0,.034,.030),(offset+.010,.006,0,.038,.033),
-                    (offset+.018,0,0,.034,.030)],36 if sealed else 37,8)
-    m.loft([(.193,0,0,.036,.031),(.248,0,0,.045,.038),
-            (.323,0,0,.075,.052),(.378,0,0,.057,.037)],31 if sealed else 37,8)
+def gold_wrap(m, start, length, turns):
+    # A raised metal ribbon winds around the dark shaft, with a visible dark gap.
+    steps = turns * 12
+    for i in range(steps):
+        def point(step, edge):
+            angle = step * math.tau / 12
+            z = start + length * step / steps + edge
+            return (.033 * math.cos(angle), .030 * math.sin(angle), z)
+
+        a, b = point(i, -.005), point(i+1, -.005)
+        c, d = point(i+1, .005), point(i, .005)
+        m.quad(a, b, c, d, 50 if i % 12 < 6 else 44)
+
+
+def shaft(m):
+    m.loft([(-.662,0,0,.001,.001),(-.618,0,0,.024,.022),
+            (-.573,0,0,.025,.023),(.240,0,0,.026,.024),
+            (.308,0,0,.031,.027)],49,8)
+    m.loft([(-.585,0,0,.026,.024),(-.555,0,0,.034,.030),
+            (-.372,0,0,.034,.030),(-.343,0,0,.043,.035),
+            (-.328,0,0,.029,.026)],43,8)
+    for z in (-.558,-.505,-.452,-.399):
+        m.band(z,z+.008,.035,.031,41,sides=8)
+
+    gold_wrap(m,-.305,.183,7)
+    gold_wrap(m,.036,.133,5)
+    for z in (-.315,-.112,.026,.177):
+        m.band(z,z+.011,.035,.031,44,sides=8)
+
+    m.loft([(.171,0,0,.033,.028),(.209,0,0,.039,.034),
+            (.274,0,0,.066,.044),(.313,0,0,.054,.037)],44,8)
+
+
+def blade(m):
+    # Two recessed fullers flank a raised spine. The blade narrows gently until
+    # the final straight bevel, rather than swelling into a broad leaf.
+    sections = [
+        (.251,.043,.023),(.306,.061,.031),(.330,.054,.029),
+        (.369,.043,.023),(.401,.041,.022),(.645,.034,.018),
+        (.686,.033,.017),(.822,.027,.014),(.857,.025,.013),
+        (1.065,.001,.001),
+    ]
+    profile = ((1,0),(.70,.76),(.52,.46),(.23,.46),(.08,1),
+               (-.08,1),(-.23,.46),(-.52,.46),(-.70,.76),(-1,0))
+    profile += tuple((x,-y) for x,y in reversed(profile[1:-1]))
+    rings = [[(x*w,y*d,z) for x,y in profile] for z,w,d in sections]
+    for step,(lower,upper) in enumerate(zip(rings,rings[1:])):
+        for i in range(len(lower)):
+            j = (i+1) % len(lower)
+            is_fuller = i in (2,6,11,15)
+            metal = 43 if is_fuller and step in (3,4,6) else 44
+            if i in (1,7,10,16) or (step == 8 and i in (0,8,9,17)):
+                metal = 50
+            m.quad(lower[i],lower[j],upper[j],upper[i],metal)
+    for i in range(1,len(rings[0])-1):
+        m.face(rings[0][0],rings[0][i+1],rings[0][i],44)
+        m.face(rings[-1][0],rings[-1][i],rings[-1][i+1],44)
 
 
 def head(m, sealed):
-    # The long blade has alternating bevels and shadowed facets along the gold spine.
-    sections = [
-        (.264,.052,.027),(.339,.100,.046),(.394,.079,.043),
-        (.657,.057,.028),(.858,.034,.020),(1.065,.001,.001),
-    ]
-    rings = [[(x*w,y*d,z) for x,y in ((1,0),(.42,1),(-.42,1),(-1,0),(-.42,-1),(.42,-1))]
-             for z,w,d in sections]
-    for lower,upper in zip(rings,rings[1:]):
-        for i,metal in enumerate((37,31,10,37,31,10)):
-            j=(i+1)%len(lower)
-            m.quad(lower[i],lower[j],upper[j],upper[i],metal)
-    for i in range(1,len(rings[0])-1):
-        m.face(rings[0][0],rings[0][i+1],rings[0][i],37)
-        m.face(rings[-1][0],rings[-1][i],rings[-1][i+1],10)
+    if not sealed:
+        blade(m)
+        return
+    # Hammered casing with broad shoulders and a blunt, bevelled end.
+    m.loft([(.195,0,0,.041,.036),(.280,0,0,.077,.062),
+            (.382,0,0,.131,.099),(.795,0,0,.133,.100),
+            (.965,0,0,.114,.086),(1.034,0,0,.084,.066),
+            (1.072,0,0,.065,.054)],43,8)
+    for z,r,d in ((.366,.134,.101),(.849,.130,.099)):
+        m.band(z,z+.041,r,d,41,sides=8)
     for side in (-1,1):
-        # Long dark panels interrupt the recessed gold centre and fade toward the tip.
-        for z0,z1,x0,x1,y in ((.396,.489,.030,.027,.043),(.495,.668,.024,.017,.036),
-                              (.675,.827,.015,.008,.027),(.843,.946,.012,.004,.020)):
-            m.plate([(-x0,z0),(x0,z0),(x1,z1),(-x1,z1)],.007,43,side*y)
-    if sealed:
-        # Hammered casing with broad shoulders and a blunt, bevelled end.
-        m.loft([(.195,0,0,.041,.036),(.280,0,0,.077,.062),
-                (.382,0,0,.131,.099),(.795,0,0,.133,.100),
-                (.965,0,0,.114,.086),(1.034,0,0,.084,.066),
-                (1.072,0,0,.065,.054)],43,8)
-        for z,r,d in ((.366,.134,.101),(.849,.130,.099)):
-            m.band(z,z+.041,r,d,41,sides=8)
-        for side in (-1,1):
-            for x in (-.056,.058):
-                m.plate([(x-.014,.401),(x+.015,.421),(x+.009,.830),
-                         (x-.010,.839)],.009,48,side*.096)
-            m.plate([(-.020,.495),(.017,.506),(.017,.771),(-.015,.791)],
-                    .007,50,side*.100)
-            for z in (.404,.813):
-                m.plate([(-.017,z),(0,z-.011),(.017,z),(0,z+.011)],.010,42,side*.104)
+        for x in (-.056,.058):
+            m.plate([(x-.014,.401),(x+.015,.421),(x+.009,.830),
+                     (x-.010,.839)],.009,48,side*.096)
+        m.plate([(-.020,.495),(.017,.506),(.017,.771),(-.015,.791)],
+                .007,50,side*.100)
+        for z in (.404,.813):
+            m.plate([(-.017,z),(0,z-.011),(.017,z),(0,z+.011)],.010,42,side*.104)
 
 
 def main():
@@ -71,10 +95,8 @@ def main():
     blob = bytearray()
     for seal,glow in ((0,"#f1bd51"),(1,"#bd9751")):
         model = Mesh()
-        shaft(model,seal)
+        shaft(model)
         head(model,seal)
-        materials = {19:43,33:41,36:42,37:44,10:44,31:50}
-        model.materials = [materials.get(i,i) for i in model.materials]
         key = f"relic_gungnir_s{seal}"
         data = model.data(key,glow)
         descriptor["mesh"][key] = [PACK,len(blob),len(data)]
