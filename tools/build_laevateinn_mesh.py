@@ -60,18 +60,21 @@ class Mesh:
     def band(self, lo, hi, rx, ry, material, x=0, y=0, sides=SIDES):
         self.loft([(lo, x, y, rx, ry), (hi, x, y, rx, ry)], material, sides)
 
-    def data(self, key, glow):
+    def data(self, key, glow, *, morph=None):
         points = list(zip(*self.vertices))
         mn, mx = [min(a) for a in points], [max(a) for a in points]
         nv = len(self.vertices)
         assert nv < 65536
-        head = json.dumps({"relic": key, "ecol": glow, "nv": nv, "nt": nv//3, "bb": [mn,mx], "sl": 0, "sw": 0},
+        deltas = [d for v in self.vertices for d in morph(v)] if morph else []
+        scale = max(map(abs,deltas),default=0)
+        head = json.dumps({"relic": key, "ecol": glow, "nv": nv, "nt": nv//3, "bb": [mn,mx], "sl": scale, "sw": 0},
                           separators=(",",":")).encode()
         pad = lambda b: b + b"\0"*((-len(b))%4)
         xyz = [round((p-mn[i])/(mx[i]-mn[i])*65534-32767) for v in self.vertices for i,p in enumerate(v)]
         norms = [round(c*127) for n in self.normals for c in n]
+        delta_data = struct.pack(f"<{nv*3}h",*(round(d/scale*32767) for d in deltas)) if scale else bytes(nv*6)
         return b"".join((pad(struct.pack("<I",len(head))+head),
-                         pad(struct.pack(f"<{nv*3}h",*xyz)), pad(bytes(nv*6))*2,
+                         pad(struct.pack(f"<{nv*3}h",*xyz)), pad(delta_data), pad(bytes(nv*6)),
                          pad(struct.pack(f"<{nv*3}b",*norms))*2, pad(bytes(self.materials)),
                          struct.pack(f"<{nv}H",*range(nv))))
 

@@ -1,11 +1,14 @@
-/* Relic-only attack rendering: procedural meshes, WebGL shaders, software mesh fallback. */
+/* Relic and workshop attack rendering: procedural meshes, WebGL shaders, software mesh fallback. */
 const RelicAttackFX = (() => {
   const palette = Object.freeze({
     mjolnir:["#83c6ff","#edfaff"], dainsleif:["#c3224f","#ffb7ce"],
     magicbullet:["#e9a846","#fff1b0"], laevateinn:["#ff5a17","#fff0a0"],
     gungnir:["#e9c578","#fff5d5"], astrape:["#61b9ff","#e9fbff"],
     claiomh:["#ffe4a0","#ffffff"], gyeongui:["#a5cbd3","#f2ffff"],
-    ruyi:["#dfac49","#fff0ad"], drepanon:["#9cda55","#f6ffbc"]
+    ruyi:["#dfac49","#fff0ad"], drepanon:["#9cda55","#f6ffbc"],
+    m23:["#ac8768","#e9c9a5"], m24:["#81a3c4","#e5f4ff"], m25:["#b88a60","#f7dbad"],
+    s15:["#b9b1a3","#fff1cb"], s16:["#84b4bc","#e5fcff"], s17:["#a0aabf","#ebefff"],
+    s18:["#c58c70","#ffdbb5"]
   });
   const has=id=>Object.prototype.hasOwnProperty.call(palette,id);
   const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -326,6 +329,34 @@ const RelicAttackFX = (() => {
         ring(0,gy,.31+1.58*q,.08+.22*q,.085,a*.76,6);
         quad(0,.04,.54,.4,a*.66,4,.4,2);
         debris(16,-1.25,2.8,1.64,.66,5,180);break;
+      case "m23": case "s16":{
+        const wire=e.id==="s16", start=Math.max(-3.1,sx);
+        const coil=u=>[mix(start,.45,u),mix(sy,.06,u)+Math.sin(u*6.4-q*2)*.48*Math.sin(u*Math.PI)];
+        strip(coil,u=>.07*taper(u),a*.82,8,34,42);
+        if(wire)strip(u=>{const [x,y]=coil(u);return [x,y-.087*Math.sin(u*Math.PI)];},
+          u=>.037*taper(u),a*.54,8,35,36);
+        quad(0,.01,.19,.18,a*.53,4,-.15,14);
+        debris(wire?12:7,-.13,1.4,1.3,.48,6,40);break;}
+      case "m24": case "s17":{
+        const short=e.id==="s17", reach=short?1.12:1.72;
+        tear(short?-.24:-.08,reach,short?.055:.082,a*.87,8,37);
+        beam(-reach*.74,.15,.42,-.10,.026,a*.72,8,41);
+        quad(.10,0,short?.18:.27,.13,a*.67,4,-.12,24);
+        debris(short?6:10,-.15,.72,1.45,.35,6,83);break;}
+      case "m25":
+        arc(ang+.35,1.02+.16*q,.84,.185,a*.75,0,42,-2.35,.46);
+        quad(0,.03,.34,.24,a*.58,4,ang,37);
+        debris(13,-.72,2.1,1.9,.80,6,68);break;
+      case "s15":
+        arc(ang,1.34+.20*q,.97,.13,a*.86,0,47,-2.60,.68);
+        arc(ang+.12,1.48,1.02,.049,a*.52,8,49,-2.40,.38);
+        quad(0,0,.25,.20,a*.61,4,ang,36);
+        debris(9,-.34,1.65,1.5,.47,6,60);break;
+      case "s18":
+        arc(ang-.20,1.82+.18*q,.92+.11*q,.17,a*.83,0,43,-2.86,.98);
+        arc(ang-.06,1.54,.72,.061,a*.62,8,48,-2.60,.72);
+        quad(.02,.10,.27,.25,a*.63,4,ang,25);
+        debris(15,-.31,1.8,1.55,.61,6,90);break;
       case "magicbullet":{
         const th=Math.atan2(-sy,-sx);
         quad(sx,sy,.36*(1-p*.5),.24,a*.89,4,th,5);

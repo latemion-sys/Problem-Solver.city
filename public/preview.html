@@ -1694,11 +1694,12 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=quiz-hard-2270da5"></script>
-<script src="/relic-attack-fx.js?rev=1"></script>
+<script src="/relic-attack-fx.js?rev=2"></script>
 <script src="/laevateinn-mesh.js?rev=2"></script>
 <script src="/mjolnir-mesh.js?rev=1"></script>
 <script src="/dainsleif-mesh.js?rev=1"></script>
 <script src="/magicbullet-mesh.js?rev=3"></script>
+<script src="/workshop-meshes.js?rev=1"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -2248,6 +2249,7 @@ const MAKERS = {
   "나미르 공방":"떠올랐다가 내리꽂는 건틀릿.",
   "구름 공방":"흑운회에 대는 칼날.",
   "리플렛 공방":"실험적인 증기 동력 무기.",
+  "실매듭 공방":"가죽을 엮은 채찍과 교체할 수 있는 손잡이.",
   "유니온 공방":"기성품 생체 무기·장비와 의체 시술.",
   "파나르 공방":"압박 붕대.",
   "스티그마 공방":"[상급 공방] 달군 칼날로 오래 가는 낙인을 새긴다. 값이 비싸다.",
@@ -2322,6 +2324,9 @@ const SHOP = [
   W_("m18",1,"바람계곡 공방","바람계곡 공방 송풍 창","spear",{v:0,metal:"#7f97a8"},12,200000),
   W_("m21",1,"알라스 공방","알라스 공방 가속 건틀릿","fist",{v:0,metal:"#c8ccd2"},12,200000),
   W_("m22",1,"묵 공방","묵 공방 장도","long",{v:1,metal:"#d8dce0"},13,260000),
+  W_("m23",1,"실매듭 공방","실매듭 공방 가죽 채찍","staff",{workshopModel:"m23",form:"whip",formName:"채찍",metal:"#87614b"},10,120000),
+  W_("m24",1,"알라스 공방","알라스 공방 레이피어","rapier",{workshopModel:"m24",metal:"#b9c7d0"},11,160000),
+  W_("m25",1,"느티나무 공방","느티나무 공방 손도끼","blunt",{v:3,workshopModel:"m25",metal:"#a5abb1"},9,90000),
   A_("ma2",1,"유니온 공방","유니온 공방 경량 방호 코트",{type:1,pad:1,collar:1},108000,{hpRed:0.2,extraRed:0.03}),
   A_("ma1",1,"유니온 공방","유니온 공방 생체 보호구",{type:3,pad:1},192000,{hpRed:0.25,extraRed:0.06}),
   C_("mc1",1,"파나르 공방","파나르 공방 압박 붕대",80000,{hpRed:0.08,mpRed:0.1}),
@@ -2341,6 +2346,10 @@ const SHOP = [
   W_("s10",2,"유리아 공방","유리아 공방 진주 세검","rapier",{v:1,metal:"#e4e7ea"},20,1300000),
   W_("s9",2,"유리아 공방","유리아 공방 의장 장검","long",{v:0,metal:"#e4e7ea"},22,1900000),
   W_("s11",2,"휠스 인더스트리","휠스 인더스트리 처형 망치","blunt",{v:5,metal:"#4a4f56"},23,2150000),
+  W_("s15",2,"유리아 공방","유리아 공방 한손검","blade",{workshopModel:"s15",metal:"#c8ccd2"},21,1700000),
+  W_("s16",2,"유리아 공방","유리아 공방 은사 채찍","staff",{workshopModel:"s16",form:"whip",formName:"채찍",metal:"#7eaaa9"},20,1300000),
+  W_("s17",2,"메즈틸 공방","메즈틸 공방 스틸레토","rapier",{workshopModel:"s17",form:"stiletto",formName:"스틸레토",metal:"#86909a"},19,1100000),
+  W_("s18",2,"스티그마 공방","스티그마 공방 대낫","long",{v:1,workshopModel:"s18",form:"scythe",formName:"대낫",metal:"#797d84"},23,2150000),
   A_("sa2",2,"재단사","재단사 옷감제 특수 방호 코트",{type:2,pad:2,collar:1},800000,{hpRed:0.32,extraRed:0.09}),
   A_("sa1",2,"슈바르츠 인더스트리","슈바르츠 인더스트리 의체 장갑",{type:3,pad:2,collar:1},1350000,{hpRed:0.38,extraRed:0.12}),
   C_("sc1",2,"슈바르츠 인더스트리","슈바르츠 인더스트리 신경 의체",1200000,{mpRed:0.35,bonus:{wil:4}})
@@ -7145,10 +7154,10 @@ function clashCardSkill(c){
   return {n:c.n,base:c.a,coins,cp:c.normalCp||Math.max(1,Math.round((c.b-c.a)/coins)),def:!!c.def,cleave:!!c.cleave};
 }
 // [기본 위력, 코인 개수, 코인 위력] — 양산 무기 기준 기대 위력 10. 맨손 8.
-const WEAPON_CLASH_PROFILES=Object.freeze({"none":[[4,2,3],[6,2,3],[6,2,5]],"blade":[[6,2,3],[7,3,3],[8,2,6]],"long":[[6,2,3],[8,2,4],[8,2,6]],"twin":[[5,4,2],[6,4,3],[4,4,4]],"great":[[6,1,6],[8,1,8],[9,1,11]],"blunt":[[7,1,4],[8,2,4],[10,2,5]],"staff":[[5,4,2],[6,4,3],[8,3,4]],"fist":[[4,5,2],[7,5,2],[8,4,3]],"tool":[[6,3,2],[8,2,4],[6,2,7]],"spear":[[6,2,3],[7,2,5],[8,3,4]],"lance":[[7,1,4],[8,1,8],[8,1,12]],"rapier":[[5,4,2],[6,3,4],[4,4,4]],"gun":[[7,1,4],[6,4,3],[8,2,6]],"dagger":[[5,4,2],[6,4,3],[5,3,5]],"axe":[[7,1,4],[8,2,4],[8,1,12]],"saw":[[5,4,2],[7,5,2],[4,4,4]]});
-const COMBAT_NAMES=Object.freeze({"none":["잽","원투","돌려차기"],"blade":["빗겨 베기","올려 베기","내려 베기"],"long":["짧게 베기","사선 베기","허리 베기"],"twin":["번갈아 베기","교차 베기","삼연격"],"great":["밀어치기","크게 휘두르기","내려찍기"],"blunt":["손목 치기","후려치기","분쇄"],"staff":["봉 끝 치기","회전 타격","머리 내려치기"],"fist":["견제타","연속 정권","파고들어 치기"],"tool":["걸어 당기기","찍어 누르기","관절 부수기"],"spear":["짧게 찌르기","연속 찌르기","꿰뚫기"],"lance":["찌르기","궤적 돌파","일점 돌파"],"rapier":["견제 찌르기","이중 찌르기","깊게 찌르기"],"gun":["견제 사격","속사","집중 사격"],"dagger":["손등 베기","역수 베기","급소 찌르기"],"axe":["자루 치기","비스듬히 찍기","쪼개기"],"saw":["긁어내기","절삭","절단"]});
+const WEAPON_CLASH_PROFILES=Object.freeze({"none":[[4,2,3],[6,2,3],[6,2,5]],"blade":[[6,2,3],[7,3,3],[8,2,6]],"long":[[6,2,3],[8,2,4],[8,2,6]],"twin":[[5,4,2],[6,4,3],[4,4,4]],"great":[[6,1,6],[8,1,8],[9,1,11]],"blunt":[[7,1,4],[8,2,4],[10,2,5]],"staff":[[5,4,2],[6,4,3],[8,3,4]],"fist":[[4,5,2],[7,5,2],[8,4,3]],"tool":[[6,3,2],[8,2,4],[6,2,7]],"spear":[[6,2,3],[7,2,5],[8,3,4]],"lance":[[7,1,4],[8,1,8],[8,1,12]],"rapier":[[5,4,2],[6,3,4],[4,4,4]],"gun":[[7,1,4],[6,4,3],[8,2,6]],"dagger":[[5,4,2],[6,4,3],[5,3,5]],"axe":[[7,1,4],[8,2,4],[8,1,12]],"saw":[[5,4,2],[7,5,2],[4,4,4]],"whip":[[6,2,3],[7,3,3],[8,3,4]],"stiletto":[[6,2,3],[7,2,5],[9,1,10]],"scythe":[[7,1,4],[7,2,5],[8,2,6]]});
+const COMBAT_NAMES=Object.freeze({"none":["잽","원투","돌려차기"],"blade":["빗겨 베기","올려 베기","내려 베기"],"long":["짧게 베기","사선 베기","허리 베기"],"twin":["번갈아 베기","교차 베기","삼연격"],"great":["밀어치기","크게 휘두르기","내려찍기"],"blunt":["손목 치기","후려치기","분쇄"],"staff":["봉 끝 치기","회전 타격","머리 내려치기"],"fist":["견제타","연속 정권","파고들어 치기"],"tool":["걸어 당기기","찍어 누르기","관절 부수기"],"spear":["짧게 찌르기","연속 찌르기","꿰뚫기"],"lance":["찌르기","궤적 돌파","일점 돌파"],"rapier":["견제 찌르기","이중 찌르기","깊게 찌르기"],"gun":["견제 사격","속사","집중 사격"],"dagger":["손등 베기","역수 베기","급소 찌르기"],"axe":["자루 치기","비스듬히 찍기","쪼개기"],"saw":["긁어내기","절삭","절단"],"whip":["손목 감기","가로 후리기","채찍 내리치기"],"stiletto":["빈틈 찌르기","이어 찌르기","관절 찌르기"],"scythe":["낫끝 걸기","사선 베기","크게 가로 베기"]});
 const COMBAT_VARIANTS=Object.freeze({"m1":["빗겨 베기","올려 베기","묵식 내려 베기"],"m8":["손목 치기","진동 타격","진동 분쇄"],"m9":["걸어 당기기","회전 압착","전동 압착"],"m3":["갈퀴 치기","연속 할퀴기","파고들어 찢기"],"m11":["견제타","도약 타격","낙하 강타"],"s5":["스크류 찌르기","스크류 궤적 돌파","스크류 일점 돌파"],"m2":["갈퀴 베기","역수 할퀴기","급소 찢기"],"m4":["손목 치기","가시 타격","가시 분쇄"],"m5":["자루 치기","사선 찍기","도끼 쪼개기"],"m6":["짧게 후려치기","회전 망치질","중량 분쇄"],"m7":["가속 찌르기","가속 돌파","직선 관통"],"m10":["톱날 긁기","회전 절삭","전동 절단"],"m12":["구름 베기","흑운 올려 베기","흑운 내려 베기"],"m13":["증기 밀어치기","증기 휘두르기","압력 내려찍기"],"m14":["봉 끝 치기","증기 회전 타격","압력 강타"],"m15":["흑운 짧게 베기","흑운 사선 베기","흑운 허리 베기"],"m16":["가시 견제","가시 후려치기","가시 강타"],"m17":["풍압 견제","회전 송풍","돌풍 내려치기"],"m18":["풍압 찌르기","송풍 연속 찌르기","돌풍 관통"],"m19":["서리 견제타","결빙 정권","동결 강타"],"m20":["서리 손등 베기","서리 역수 베기","동결 찌르기"],"m21":["가속 견제타","가속 연타","가속 직격"],"m22":["묵식 짧게 베기","묵식 사선 베기","묵식 허리 베기"],"s1":["처형검 밀어치기","처형검 휘두르기","처형 내려찍기"],"s2":["결정 번갈아 베기","결정 교차 베기","결정 삼연격"],"s3":["조준 사격","연속 사격","정밀 사격"],"s4":["견제 산탄","연속 산탄","집중 산탄"],"s6":["열상 베기","가열 사선 베기","낙인 허리 베기"],"s7":["속검 견제","속검 이중 찌르기","속검 관통"],"s8":["가열 찌르기","연속 열상","낙인 관통"],"s9":["의장 짧게 베기","의장 사선 베기","의장 허리 베기"],"s10":["진주 견제 찌르기","진주 이중 찌르기","진주 깊게 찌르기"],"s11":["처형 손목 치기","처형 후려치기","처형 분쇄"],"s12":["결정 손등 베기","결정 역수 베기","결정 급소 찌르기"],"s13":["드릴 견제타","회전 정권","드릴 관통"],"s14":["가속 번갈아 베기","가속 교차 베기","가속 삼연격"]});
-function combatSubtype(kind,g){if(!g)return kind;const n=g.name||"";if(/전기톱/.test(n)||(kind==="tool"&&g.look?.v===1))return "saw";if(/단검/.test(n)||(kind==="blade"&&g.look?.v===3))return "dagger";if(/도끼/.test(n)||(kind==="blunt"&&g.look?.v===3))return "axe";return kind;}
+function combatSubtype(kind,g){if(!g)return kind;if(g.look?.form)return g.look.form;const n=g.name||"";if(/전기톱/.test(n)||(kind==="tool"&&g.look?.v===1))return "saw";if(/단검/.test(n)||(kind==="blade"&&g.look?.v===3))return "dagger";if(/도끼/.test(n)||(kind==="blunt"&&g.look?.v===3))return "axe";return kind;}
 const WEAPON_COIN_RANGE=Object.freeze({blade:[2,3],long:[1,3],great:[1,2],blunt:[1,2],staff:[2,4],fist:[3,5],tool:[2,4],spear:[1,3],lance:[1,2],rapier:[2,4],gun:[1,5],twin:[3,5],none:[2,3]});
 const clashMean=sk=>sk.base+sk.coins*sk.cp/2;
 function weaponTierBonus(tier){return [0,2,4,6][Math.max(0,Math.min(3,Math.floor(Number(tier)||0)))];}
@@ -8514,9 +8523,9 @@ function mgCombat(ctx){
       const tgt = by==="me" ? "foe" : "me", wt0 = by==="me" ? myKind : foe.wt, wt = wt0==="fist" ? "blunt" : wt0, col = FX_COL[wt0] || FX_COL.none;
       const [x, y] = chestOf(tgt), sc = tgt==="foe" ? 0.75 : 1.15, dir = by==="me" ? 1 : -1;
       if(q.bloodfiend&&by==="foe"){st.bloodfiendStrike={start:clock,source:chestOf("foe"),target:[x,y],impact:imp,heavy:!!card?.heavy};} // bloodfiend-preview
-      const relicId = by==="me" && !party[act].bloodStrike ? myWeapon?.relic : null;
-      const relicVisual = typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(relicId);
-      if(relicVisual){ event.relicVisual={id:relicId,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:!!st.techAnimating,impact:imp}; }
+      const meshEffect = by==="me" && !party[act].bloodStrike ? (myWeapon?.relic || myWeapon?.workshopModel) : null;
+      const relicVisual = typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(meshEffect);
+      if(relicVisual){ event.relicVisual={id:meshEffect,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:!!st.techAnimating,impact:imp}; }
       else if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
       else if(SFX){ const spec = by==="me" ? myWeapon : foe.spec, from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
         slashAt(SFX, wt0, x, y, (tgt==="foe" ? 76 : 108)*(st.crit?1.15:1), {face:dir, spec, style: st.ev[st.ev.length-1].style, multi: st.ev[st.ev.length-1].multi, groundY: POS[tgt].gy, fromX:from[0], fromY:from[1],
@@ -13532,17 +13541,34 @@ async function openShop(startTab){
     const items = SHOP.filter(i=>i.tier===tab && i.slot!=="acc"), locked = !!lockMsg(tab), makers = [...new Set(items.map(i=>i.maker))];
     return `<div class="field"><label>장착할 사람</label><select id="who">${S.fixers.map(x=>`<option value="${x.id}" ${x.id===who?"selected":""}>${esc(x.name)} (${gName(x.grade)})</option>`).join("")}</select></div>
     ${tabs}
-    <p class="muted" style="font-size:12px">${["보통 7급 의뢰까지 쓸 만한 양산품. 무기 내구도 3~6.","원작 세계관의 공방 제품. 보통 4급 의뢰까지 쓸 만하다. 무기 내구도 7~12. 오래 손에 익히면 공방이 고유 무기로 다시 벼려 줄 때가 있다.","원작 세계관의 상급 공방·인더스트리·아틀리에 제품. 1급 의뢰까지 쓸 만하다. 무기 내구도 13~20. 오래 손에 익히면 공방이 고유 무기로 다시 벼려 줄 때가 있다."][tab]}<br>무기는 출동할 때마다 내구도가 1씩 닳고, 절반 이하가 되면 고쳐야 쓸 수 있다. 고칠 때마다 최대 내구도가 1 줄고, 다 닳으면 부서진다.</p>
+    <p class="muted" style="font-size:12px">${["보통 7급 의뢰까지 쓸 만한 양산품. 무기 내구도 3~6.","도시의 정식 공방 제품. 보통 4급 의뢰까지 쓸 만하다. 무기 내구도 7~12. 오래 손에 익히면 공방이 고유 무기로 다시 벼려 줄 때가 있다.","원작 세계관의 상급 공방·인더스트리·아틀리에 제품. 1급 의뢰까지 쓸 만하다. 무기 내구도 13~20. 오래 손에 익히면 공방이 고유 무기로 다시 벼려 줄 때가 있다."][tab]}<br>무기는 출동할 때마다 내구도가 1씩 닳고, 절반 이하가 되면 고쳐야 쓸 수 있다. 고칠 때마다 최대 내구도가 1 줄고, 다 닳으면 부서진다.</p>
     ${locked?`<p class="muted">${lockMsg(tab)}</p>`:""}
     ${makers.map(mk=>`<h4 class="sh-mk">${esc(mk)} <span class="muted">${esc(MAKERS[mk]||"")}</span></h4>
       <div class="list">${items.filter(i=>i.maker===mk).map(i=>{ const cur=f&&f.gear[i.slot], occupied=egoOccupies(f,i.slot);
         return `<div class="item sh-item">${i.slot==="weapon"?`<canvas class="wicon" data-icon="${i.id}"></canvas>`:`<div class="wicon sh-slot">${{armor:"방어구",acc:"장신구"}[i.slot]}</div>`}
-        <div style="flex:1"><b>${esc(i.name)}</b> <span class="badge">${i.slot==="weapon" ? WEAPON_KINDS[i.wtype].n+" · "+WEAPON_KINDS[i.wtype].vars[i.look.v||0] : {armor:"방어구",acc:"장신구"}[i.slot]}</span>
+        <div style="flex:1"><b>${esc(i.name)}</b> <span class="badge">${i.slot==="weapon" ? (i.look.formName || WEAPON_KINDS[i.wtype].n+" · "+WEAPON_KINDS[i.wtype].vars[i.look.v||0]) : {armor:"방어구",acc:"장신구"}[i.slot]}</span>
           <div class="d">${gearDesc(i)}${i.slot==="weapon" ? ` · 내구도 ${DUR_RANGE[i.tier].join("~")}` : ""}</div><div class="d">${won(i.price)}${cur?` · 현재: ${esc(cur.name)}`:""}</div></div>
         <button class="primary" data-buy="${i.id}" ${locked||!f||occupied||S.money<i.price||(cur&&cur.unique)?"disabled":""}>${occupied?"E.G.O. 장착 중":cur&&cur.unique?"고유 장비 착용 중":"구매·장착"}</button></div>`;}).join("")}</div>`).join("")}
-    <p class="muted" style="font-size:12px">원래 끼고 있던 장비는 보관함으로 옮겨진다. 공방 이름과 특징만 원작에서 따왔고, 물건과 수치는 이 게임을 위해 만든 것이다.</p>`;
+    <p class="muted" style="font-size:12px">원래 끼고 있던 장비는 보관함으로 옮겨진다. 원작에 나온 공방과 이 게임에서 만든 공방의 장비를 함께 판매합니다.</p>`;
   };
-  const paint = box => { box.innerHTML = draw(); box.querySelectorAll("canvas[data-icon]").forEach(cv=>{ const it = SHOP.find(i=>i.id===cv.dataset.icon); drawWeaponIcon(cv, weaponSpecOf(it)); }); };
+  const paint = box => {
+    box.innerHTML = draw();
+    const models = [];
+    box.querySelectorAll("canvas[data-icon]").forEach(cv=>{
+      const spec = weaponSpecOf(SHOP.find(i=>i.id===cv.dataset.icon));
+      if(!drawWeaponIcon(cv,spec) && spec?.workshopModel)models.push([cv,spec]);
+    });
+    if(!models.length)return;
+    const limit = performance.now()+8000;
+    const finishIcons = ()=>{
+      for(let i=models.length-1;i>=0;i--){
+        const [cv,spec]=models[i];
+        if(!cv.isConnected || drawWeaponIcon(cv,spec,true))models.splice(i,1);
+      }
+      if(models.length && performance.now()<limit)setTimeout(finishIcons,100);
+    };
+    setTimeout(finishIcons,100);
+  };
   await modal("공방", `<div id="sh"></div>`, [{t:"닫기"}], false, root=>{
     const box = root.querySelector("#sh"); paint(box);
     root.addEventListener("change", e=>{ if(e.target.id==="who"){ who=+e.target.value; paint(box); } });
@@ -21432,10 +21458,21 @@ function drawWeaponSpec(c, s, u, dark, opt){
   };
   const k = s.kind, v = s.v||0;
   let bb3 = null;
-  if(s.relic && !opt.noSDF && (typeof RTW !== "undefined") && (bb3 = RTW.bbox(s))){   // 유물 무기: 실시간 3D 모형(봉인 단계마다 모습이 다르다)
+  if((s.relic || s.workshopModel) && !opt.noSDF && (typeof RTW !== "undefined") && (bb3 = RTW.bbox(s))){   // 유물 무기: 실시간 3D 모형(봉인 단계마다 모습이 다르다)
     const q = ((WEAPON_REACH[s.kind]||0.6) + 0.3)/(bb3[1] - bb3[0]), z0 = bb3[0]*q, z1 = bb3[1]*q, rd = bb3[2]*q;   // 그림 길이를 같은 종류의 무기와 맞춘다
     RTW.item(c, s, (z0 + z1)/2*u, 0, (z1 - z0)*u/0.92, Math.max(rd*2*u/0.92*1.6, 8), {t: opt && opt.t});
     edges.length = 0; edges.push([[z0*0.5, 0],[z1, 0]]); G = {x:t=>z0 + (z1-z0)*t, top:()=>-rd, bot:()=>rd}; gEnd = z0; }
+  else if(s.form==="whip"){
+    grip(.23,.065,"ito");
+    const curve=Array.from({length:15},(_,i)=>{const t=i/14; return [.04+.85*t,.22*Math.sin(Math.PI*t)];});
+    ln(curve,.020,dk);
+    ln(curve,.009,col);
+  }
+  else if(s.form==="scythe"){
+    grip(.44,.075,"ito");
+    ln([[-.49,0],[.82,0]],.048,dk);
+    poly([[.73,0],[.96,-.20],[.91,-.47],[.69,-.63],[.80,-.44],[.82,-.22]],col);
+  }
   else if(s.relic==="mjolnir"){
     grip(.23,.074,"ito");
     fs(dk);R(.01,-.038,.30,.076);
@@ -22562,7 +22599,8 @@ const RTW = (()=>{
         for(const supplemental of [typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
           typeof MJOLNIR_MESH==="undefined"?null:MJOLNIR_MESH,
           typeof DAINSLEIF_MESH==="undefined"?null:DAINSLEIF_MESH,
-          typeof MAGICBULLET_MESH==="undefined"?null:MAGICBULLET_MESH]){
+          typeof MAGICBULLET_MESH==="undefined"?null:MAGICBULLET_MESH,
+          typeof WORKSHOP_MESHES==="undefined"?null:WORKSHOP_MESHES]){
           if(!supplemental)continue;
           for(const group of ["relics","mesh","packs"])Object.assign(j[group],supplemental[group]);
         }
@@ -22748,6 +22786,7 @@ const RTW = (()=>{
   function modelKey(s){
     if(!s || !IDX) return null;
     if(s.relic && IDX.relics?.[s.relic]) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
+    if(s.workshopModel && Object.hasOwn(IDX.mesh,s.workshopModel))return s.workshopModel;
     if(s.id && IDX.basic.includes(s.id)) return s.id;
     const k = `${s.kind}_v${s.v||0}`, M = IDX.models[k];
     if(!M) return IDX.models[`${s.kind}_v0`] ? `${s.kind}_v0` : null;
@@ -22789,6 +22828,7 @@ const RTW = (()=>{
     const L = (s && s.len) || 1, Wd = (s && s.wid) || 1, basic = mk && (!mk.includes("_v") || mk.startsWith("relic_"));
     const lw = basic || (mk && IDX.models[mk.split("@")[0]] && IDX.models[mk.split("@")[0]].Ls) ? [0, Wd-1] : [L-1, Wd-1];
     const parts = [];
+    const whipPhase = s?.form==="whip" && o.atk ? clamp(1-Math.abs((o.atk.ph-1.9)/.95),0,1) : 0;
     const sty = s && s.style ? `sty_${s.style}_${s.kind}_v${s.v||0}` : null;
     // Relic meshes are displayed along Z. The rifle rig points along X.
     // During a clash the blunt swing rig instead carries the stock forward.
@@ -22807,7 +22847,7 @@ const RTW = (()=>{
         weaponMount = [-b,0,a,-.06*recoil, 0,-1,0,0, a,0,b,0];
       }
     }
-    if(mk) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [0,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
+    if(mk) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
       if(sty && IDX.adds[sty]) parts.push([sty, m, "sty", s.metal]); });
     acc.forEach(([k, m])=>parts.push([k, m || [1,0,0,0, 0,1,0,0, 0,0,1,0], m ? lw : [0,0], "#8e959e"]));
     const A = o.armor && !o.armor.relic && !o.armor.none ? o.armor : null;
@@ -23284,10 +23324,13 @@ function atkPose(G, A, ph){
 const hexMix = (a, b, t)=>{ const A = parseInt(a.slice(1),16), B = parseInt(b.slice(1),16);
   return "#"+[16,8,0].map(s=>Math.round(((A>>s)&255)*(1-t)+((B>>s)&255)*t).toString(16).padStart(2,"0")).join(""); };
 // 작은 아이콘: 무기 하나만 비스듬히
-function drawWeaponIcon(cv, spec){
+function drawWeaponIcon(cv, spec, meshOnly=false){
+  if(meshOnly && !RTW.bbox(spec))return false;
   const c = cv.getContext("2d"), d = devicePixelRatio||1, W = cv.clientWidth||cv.width, H = cv.clientHeight||cv.height;
   cv.width = W*d; cv.height = H*d; c.setTransform(d,0,0,d,0,0); c.clearRect(0,0,W,H);
   if(!spec) return;
+  if(spec.workshopModel && RTW.item(c,spec,W*.5,H*.5,W,H,{spin:.32,tilt:-.54,tight:true}))return true;
+  if(meshOnly)return false;
   const u = spec.kind==="spear" ? W*0.62 : spec.kind==="great" ? W*0.68 : spec.kind==="fist" ? W*1.6 : W*0.95;
   if(spec.kind==="fist"){ drawGauntlet(c, spec, [W*0.45, H*0.55], -0.5, W*1.2, "#2a2d33"); return; }
   c.save(); c.translate(spec.kind==="spear" ? W*0.5 : W*0.16, H*0.82); c.rotate(-0.62); drawWeaponSpec(c, spec, u, "#3a3f46"); c.restore();
@@ -23624,8 +23667,9 @@ function slashAt(V, wt, x, y, R, o={}){
 function weaponFx(c, st, o, t, t0, fromX, fromY, x, y){
   const g0 = o.lead; if(!g0 || !g0.wtype || t<t0-0.35 || t>t0+1.4) return;
   const tf = c.getTransform(), SW = c.canvas.width/(tf.a||1), SH = c.canvas.height/(tf.d||1);
-  if(typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(g0.spec?.relic)){
-    RelicAttackFX.draw(c,{id:g0.spec.relic,seal:g0.spec.seal||0,x,y,fromX,fromY,face:x>=fromX?1:-1,groundY:y+SH*.2,R:SH*.17},(t-t0)*1000); return;
+  const meshEffect = g0.spec?.relic || g0.spec?.workshopModel;
+  if(typeof RelicAttackFX!=="undefined" && RelicAttackFX.has(meshEffect)){
+    RelicAttackFX.draw(c,{id:meshEffect,seal:g0.spec.seal||0,x,y,fromX,fromY,face:x>=fromX?1:-1,groundY:y+SH*.2,R:SH*.17},(t-t0)*1000); return;
   }
   const V = sceneVFX(Math.round(SW), Math.round(SH));
   if(V){ const key = "sfx"+t0;
@@ -24309,13 +24353,18 @@ function fxTestPanel(){
      <button data-ab="calm">관측 시작</button><button data-ab="purple-can">보라색 캔 받아 마시기</button><button data-ab="rage">날뜀으로 시작</button><button data-ab="sign">기믹 징후 바로 띄우기</button><button data-ab="signrage">날뜀 + 징후 바로 띄우기</button><button data-ab="know">도감 정보 모두 열기</button><button data-ab="cityall">도시 일람 모두 열기</button><button data-ab="knowall">모든 환상체 모든 도감 열기</button><button data-ab="gift">모든 기프트를 도감에 추가</button><button data-ab="codex">도감 보기</button><button data-ab="night">밤 넘기기(기믹 정산)</button><button data-ab="sin">표식 찍힌 이가 사살한 것으로</button></div>
    <b>원작 환상체 기믹 시험</b><div class="g"><button data-ab="bless">대표에게 기사의 축복</button><button data-ab="despair">축복받은 이 쓰러뜨리기</button><button data-ab="flame">대표에게 용기의 불꽃 +1</button><button data-ab="feast">대표에게 요정의 축제</button><button data-ab="prick">대표가 가시에 찔림</button><button data-ab="solitude">대표에게 고독</button><button data-ab="bullet">마탄 2발(6·7번째 탄환)</button><button data-ab="skin">가죽 쓴 동료의 방문</button><button data-ab="gun">대표에게 총 쥐여 주기</button><button data-ab="sup5">환상체 제압 수 +5</button><button data-ab="clear">기믹 상태 모두 지우기</button></div>`;
   document.body.appendChild(el);
-  el.insertAdjacentHTML("afterbegin",`<b>유물 전용 공격 이펙트</b><div class="g"><select data-relic-fx-choice>${RELICS.filter(r=>r.slot==="weapon").map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
+  const weaponOptions = list=>list.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join("");
+  const workshopWeapons = SHOP.filter(w=>w.look?.workshopModel);
+  el.insertAdjacentHTML("afterbegin",`<b>유물·공방 무기 공격 이펙트</b><div class="g"><select data-relic-fx-choice><optgroup label="유물">${weaponOptions(RELICS.filter(r=>r.slot==="weapon"))}</optgroup><optgroup label="정식 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===1))}</optgroup><optgroup label="상급 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===2))}</optgroup></select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
   el.querySelector("[data-relic-fx-play]").onclick=()=>{
-    const id=el.querySelector("[data-relic-fx-choice]").value, R=RELICS.find(r=>r.id===id);
+    const id=el.querySelector("[data-relic-fx-choice]").value, shopWeapon=workshopWeapons.find(w=>w.id===id);
+    const R=shopWeapon || RELICS.find(r=>r.id===id);
     if(!R||typeof RelicAttackFX==="undefined")return;
     modal(R.name+" · 공격 이펙트",`<canvas data-relic-fx-canvas width="720" height="380" style="width:100%;height:auto;display:block;background:#14121c;border-radius:6px"></canvas><p class="muted">원본 무기 공격 연출 · 자동 반복</p>`,[{t:"닫기"}],null,root=>{
       const canvas=root.querySelector("[data-relic-fx-canvas]"),c=canvas.getContext("2d"),start=performance.now();
-      const weapon=weaponSpecOf(relicItem(R,{id:0,name:"시험"},0)), magic=id==="magicbullet";
+      const weapon=weaponSpecOf(shopWeapon || relicItem(R,{id:0,name:"시험"},0)), magic=id==="magicbullet";
+      const workshopTiming=shopWeapon ? timingOf(weapon.kind) : null;
+      const workshopStyle=shopWeapon ? atkStyle(weapon.kind,normalAttackCards(weapon.kind,shopWeapon)[1]) : null;
       const fx={id,x:528,y:122,fromX:248,fromY:242,groundY:182,R:76,face:1,seal:0};
       const loop=now=>{
         if(!canvas.isConnected)return;
@@ -24335,7 +24384,12 @@ function fxTestPanel(){
             if(impact<=35)atk.onMuzzle=(x,y)=>{fx.fromX=x;fx.fromY=y;};
           }
         }
-        drawFixer(c,180+advance,352-advance*.25,150,{face:1,state:"combat",spr:magic,weapon,atk,col:"#c5d6e2"});
+        if(shopWeapon){
+          const elapsed=t-180;
+          impact=elapsed-workshopTiming[0]-workshopTiming[1];
+          if(elapsed>=0)atk={style:workshopStyle,ph:atkPhase(elapsed/1000,1,workshopTiming)};
+        }
+        drawFixer(c,180+advance,352-advance*.25,150,{face:1,state:"combat",spr:magic||!!shopWeapon,weapon,atk,col:"#c5d6e2"});
         drawFixer(c,528-advance*.7,182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
         if(!magic || impact>=-160)RelicAttackFX.draw(c,fx,impact);
         requestAnimationFrame(loop);
