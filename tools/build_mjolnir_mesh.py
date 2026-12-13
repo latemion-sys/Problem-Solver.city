@@ -6,7 +6,7 @@ from PIL import Image
 
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
-PACK = "mjolnir-v2"
+PACK = "mjolnir-v3"
 
 
 def head_ring(x, half_depth, half_height):
@@ -47,8 +47,8 @@ def build_head(m):
         track = [(-.16,.676),(-.075,.676),(-.035,.641),(.043,.641),(.088,.594),(.16,.594)]
         for (xa,za),(xb,zb) in zip(track,track[1:]):
             m.plate([(xa,za-.013),(xb,zb-.013),(xb,zb+.013),(xa,za+.013)],.009,19,side*.117)
-            m.plate([(xa,za-.003),(xb,zb-.003),(xb,zb+.003),(xa,za+.003)],.008,12,side*.123)
-        for x,z in ((-.143,.531),(.141,.725)):
+            m.plate([(xa,za-.003),(xb,zb-.003),(xb,zb+.003),(xa,za+.003)],.008,53,side*.123)
+        for x,z in ((-.143,.531),(.141,.725),(-.148,.710),(.149,.528)):
             m.plate([(x-.010,z),(x,z-.010),(x+.010,z),(x,z+.010)],.009,20,side*.118)
     # Scale the complete head, including inlays, about its joint with the haft.
     joint = .445
@@ -95,7 +95,7 @@ def main():
     build_head(m)
     build_grip(m)
     build_loop(m)
-    materials = {33:41,36:42,20:42,19:43,2:45,4:46,10:50}
+    materials = {33:41,36:42,20:56,19:43,2:45,4:46,10:50}
     m.materials = [materials.get(i,i) for i in m.materials]
     key = "relic_mjolnir_s0"
     data = m.data(key,"#83caff")

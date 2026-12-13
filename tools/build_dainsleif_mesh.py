@@ -6,7 +6,7 @@ from PIL import Image
 
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
-PACK = "dainsleif-v2"
+PACK = "dainsleif-v3"
 
 
 def build_hilt(m):
@@ -29,6 +29,10 @@ def build_hilt(m):
     m.loft([(-.050,0,0,.044,.032),(-.012,0,0,.067,.046),
             (.030,0,0,.061,.040),(.073,0,0,.045,.031)],36,8)
     for side in (-1,1):
+        for i in range(3):
+            z = -.070 + i*.019
+            m.plate([(.068,z),(.092+i*.009,z+.012),(.077,z+.019),
+                     (.066,z+.007)],.009,55,side*.025)
         m.plate([(-.022,-.017),(.012,-.030),(.027,.012),(.003,.036)],.009,9,side*.044)
 
 
@@ -61,7 +65,7 @@ def build_blade(m):
     ]
     for side in (-1,1):
         for i, (mark, height) in enumerate(zip(marks,(.019,.019,.0175,.014))):
-            m.plate(mark,.006,9 if i%2 else 3,side*height)
+            m.plate(mark,.006,57,side*height)
         for z in (.256,.312,.362):
             m.plate([(-.029,z),(-.011,z+.016),(-.010,z+.021),(-.029,z+.006)],.003,33,side*.020)
 

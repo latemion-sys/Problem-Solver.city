@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 PUBLIC = Path(__file__).resolve().parents[1] / "public"
-PACK = "laevateinn-v3"
+PACK = "laevateinn-v4"
 WIDTH = 512
 SIDES = 16
 
@@ -60,15 +60,18 @@ class Mesh:
     def band(self, lo, hi, rx, ry, material, x=0, y=0, sides=SIDES):
         self.loft([(lo, x, y, rx, ry), (hi, x, y, rx, ry)], material, sides)
 
-    def data(self, key, glow, *, morph=None):
+    def data(self, key, glow, *, morph=None, extension=None):
         points = list(zip(*self.vertices))
         mn, mx = [min(a) for a in points], [max(a) for a in points]
         nv = len(self.vertices)
         assert nv < 65536
         deltas = [d for v in self.vertices for d in morph(v)] if morph else []
         scale = max(map(abs,deltas),default=0)
-        head = json.dumps({"relic": key, "ecol": glow, "nv": nv, "nt": nv//3, "bb": [mn,mx], "sl": scale, "sw": 0},
-                          separators=(",",":")).encode()
+        header = {"relic": key, "ecol": glow, "nv": nv, "nt": nv//3,
+                  "bb": [mn,mx], "sl": scale, "sw": 0}
+        if extension:
+            header["st"] = extension
+        head = json.dumps(header, separators=(",",":")).encode()
         pad = lambda b: b + b"\0"*((-len(b))%4)
         xyz = [round((p-mn[i])/(mx[i]-mn[i])*65534-32767) for v in self.vertices for i,p in enumerate(v)]
         norms = [round(c*127) for n in self.normals for c in n]
@@ -110,19 +113,20 @@ def build_blade(m, partial):
         rings.append([(right,0,z),(right*.85+left*.15,-thick*.65,z),
                       (ridge,-thick,z),(left,-thick*.38,z),(left,thick*.38,z),
                       (ridge,thick,z),(right*.85+left*.15,thick*.65,z)])
-    materials = (9,11,11,11,11,11,9) if partial else (9,11,11,9,11,11,9)
+    materials = (54,52,52,54,52,52,54)
     for a, b in zip(rings, rings[1:]):
         for i, material in enumerate(materials):
             j = (i+1) % len(a)
             m.quad(a[j],a[i],b[i],b[j],material)
     for i in range(1,len(rings[0])-1):
         m.face(rings[0][0],rings[0][i],rings[0][i+1],9)
-        m.face(rings[-1][0],rings[-1][i+1],rings[-1][i],11)
+        m.face(rings[-1][0],rings[-1][i+1],rings[-1][i],54)
 
     # Heat seams and a dark, tapered heel remain legible as the blade turns.
     for side in (-1,1):
         y = side*.034
         if not partial:
+            # The raised black heel still frames the heated edge.
             m.plate([(-.050,.087),(.029,.065),(.054,.12),(-.012,.425)],.010,19,y)
             m.plate([(-.052,.090),(-.045,.091),(-.012,.425),(-.024,.386)],.011,10,y)
         else:

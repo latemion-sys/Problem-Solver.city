@@ -7,18 +7,18 @@ from PIL import Image
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
 
-PACK = "gungnir-v4"
+PACK = "gungnir-v5"
 
 # The combat rig uses meters and grips the weapon at z=0.
-LENGTH_SCALE = .42
-WIDTH_SCALE = .70
+LENGTH_SCALE = .76
+GRIP_Z = -.444
 
 
-class ShortSpearMesh(Mesh):
+class GungnirMesh(Mesh):
     def face(self, a, b, c, material):
         def fit(point):
             x, y, z = point
-            return (x * WIDTH_SCALE, y * WIDTH_SCALE, z * LENGTH_SCALE)
+            return (x, y, (z - GRIP_Z) * LENGTH_SCALE)
 
         super().face(fit(a), fit(b), fit(c), material)
 
@@ -44,8 +44,14 @@ def shaft(m):
     m.loft([(-.585,0,0,.026,.024),(-.555,0,0,.034,.030),
             (-.372,0,0,.034,.030),(-.343,0,0,.043,.035),
             (-.328,0,0,.029,.026)],43,8)
-    for z in (-.558,-.505,-.452,-.399):
+    for z in (-.558,-.507,-.382):
         m.band(z,z+.008,.035,.031,41,sides=8)
+
+    # Flush steel scales on the graphite handgrip leave the center clear.
+    for side in (-1,1):
+        for z in (-.490,-.446,-.402):
+            m.plate([(-.011,z-.014),(.011,z-.014),(.011,z+.014),
+                     (-.011,z+.014)],.002,41,side*.031)
 
     gold_wrap(m,-.305,.183,7)
     gold_wrap(m,.036,.133,5)
@@ -60,10 +66,10 @@ def blade(m):
     # Two recessed fullers flank a raised spine. The blade narrows gently until
     # the final straight bevel, rather than swelling into a broad leaf.
     sections = [
-        (.251,.043,.023),(.306,.061,.031),(.330,.054,.029),
-        (.369,.043,.023),(.401,.041,.022),(.645,.034,.018),
-        (.686,.033,.017),(.822,.027,.014),(.857,.025,.013),
-        (1.065,.001,.001),
+        (.251,.042,.018),(.319,.073,.023),(.342,.063,.020),
+        (.373,.055,.017),(.425,.049,.016),(.625,.040,.014),
+        (.647,.044,.013),(.822,.033,.009),(.849,.027,.008),
+        (.981,.009,.005),(1.065,.0009,.0008),
     ]
     profile = ((1,0),(.70,.76),(.52,.46),(.23,.46),(.08,1),
                (-.08,1),(-.23,.46),(-.52,.46),(-.70,.76),(-1,0))
@@ -73,8 +79,8 @@ def blade(m):
         for i in range(len(lower)):
             j = (i+1) % len(lower)
             is_fuller = i in (2,6,11,15)
-            metal = 43 if is_fuller and step in (3,4,6) else 44
-            if i in (1,7,10,16) or (step == 8 and i in (0,8,9,17)):
+            metal = 43 if is_fuller and step in (3,4,6,8) else 44
+            if i in (1,7,10,16) or (step >= 8 and i in (0,8,9,17)):
                 metal = 50
             m.quad(lower[i],lower[j],upper[j],upper[i],metal)
     for i in range(1,len(rings[0])-1):
@@ -85,6 +91,10 @@ def blade(m):
 def head(m, sealed):
     if not sealed:
         blade(m)
+        for side in (-1,1):
+            for x in (-.020,.020):
+                m.plate([(x-.007,.274),(x+.006,.312),(x+.005,.330),
+                         (x-.005,.302)],.002,56,side*.032)
         return
     # Hammered casing with broad shoulders and a blunt, bevelled end.
     m.loft([(.195,0,0,.041,.036),(.280,0,0,.077,.062),
@@ -107,7 +117,7 @@ def main():
     descriptor = {"relics":{"gungnir":1},"mesh":{},"packs":{}}
     blob = bytearray()
     for seal,glow in ((0,"#f1bd51"),(1,"#bd9751")):
-        model = ShortSpearMesh()
+        model = GungnirMesh()
         shaft(model)
         head(model,seal)
         key = f"relic_gungnir_s{seal}"

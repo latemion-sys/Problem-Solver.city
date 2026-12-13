@@ -6,7 +6,7 @@ from PIL import Image
 
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH
 
-PACK = "magicbullet-v4"
+PACK = "magicbullet-v5"
 
 
 def build_stock(m):
@@ -45,7 +45,7 @@ def build_relic_body(m):
             z = -.027+i*.022
             x = .005 if i<5 else .015
             numeral = [(x-.008,z),(x,z-.008),(x+.008,z),(x,z+.008)]
-            m.plate(numeral,.007,3 if i==6 else 10,side*.054)
+            m.plate(numeral,.007,57 if i==6 else 56,side*.054)
         for z in (-.036,.127):
             m.plate([(-.018,z),(-.011,z-.006),(-.004,z),(-.011,z+.006)],
                     .005,42,side*.055)
@@ -64,6 +64,8 @@ def build_long_profile(m):
                         (.962,.978,.052,.023,.019),(1.147,1.164,.052,.022,.019)):
         m.band(lo,hi,w,d,37,x,sides=8)
     m.band(1.160,1.172,.014,.013,19,.052,sides=8)
+    for z in (.423,.555,.687,.819):
+        m.band(z,z+.007,.020,.017,56,.047,sides=8)
     m.loft([(1.061,.071,0,.008,.007),(1.074,.080,0,.007,.008),
             (1.098,.070,0,.007,.006)],37,6)
 
@@ -73,7 +75,7 @@ def main():
     build_stock(m)
     build_relic_body(m)
     build_long_profile(m)
-    materials = {37:44,10:50,19:43,17:48,30:49,9:47}
+    materials = {37:44,10:50,19:43,17:48,30:51,9:47}
     m.materials = [materials.get(i,i) for i in m.materials]
     key = "relic_magicbullet_s0"
     data = m.data(key,"#f2b751")
