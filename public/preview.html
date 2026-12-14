@@ -1701,7 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
 <script src="/weapon-arts-preview.js?rev=7"></script>
-<script src="/surt-preview.js"></script>
+<script src="/surt-preview.js?rev=2"></script>
 <script src="/laevateinn-mesh.js?rev=5"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
 <script src="/dainsleif-mesh.js?rev=3"></script>
@@ -8339,7 +8339,10 @@ function mgCombat(ctx){
         if(si===1&&me.hp>0){const rec=recoverCombatSpirit(me,mode==="evade"&&evadeOK?12:mode==="parry"&&parryOK?9:7);gainResolve(me,evadeOK||parryOK?10:7);tNote.push(`방어 행동 — 정신력 +${rec} · 투지 ${me.resolve}/100`);if(mode==="counter"&&dmg>0&&!AB&&!DF&&!BOSS){let ret=Math.max(1,Math.round(equipDamage(me.f)*0.3));const ks=keywordSnapshot(foe),ex=keywordImpact(foe,ks,1,tNote);ret=foeDefenseDamage(foe,ret+ex,tNote);ret=keywordShield(foe,limitCounterDamage(me,ret,tNote),tNote);foe.hp=Math.max(0,foe.hp-ret);tNote.push(`반격 — ${ret} 피해`);}}
         if(AB && AB.fx==="kin" && dmg > 0 && foe.hp > 0){ const h = Math.max(0, Math.round(dmg*0.4)); foe.hp = Math.min(foe.max, foe.hp + h); abNote.push(`흘린 피를 마셨다(+${h})`); } }
       if(BOSS) bNote.push(...BOSS.after({won, guarding, foeGuarding, reloading, T, fk, me}));
-      await wait(900);
+       await wait(900);
+       // 수르트의 검은 연출 완료까지 턴을 넘기지 않는다.
+       const surtEvent=st.ev.findLast(e=>e.actor===act && e.by==="me" && e.special && e.relicVisual?.id==="laevateinn" && !e.relicVisual.seal);
+       if(surtEvent)while(!done && m.bg.isConnected && clock-surtEvent.t0<SurtPreview.lifetime(surtEvent))await wait(40);
       if(done)return;
       clash = null;
       lines.push(reloading && fk.def ? "재장전 완료 — 피해 0, 체력 변화 없음." : won ? `코인 보정 후 피해 ${P} (기준에 ${firedRound?"탄환":"무기"} 공격력 ${appliedAttack} 포함) — ${foe.name}에게 ${total}의 피해.` : total<=0 ? `${jo(esc(me.name),"은")} 상처 없이 버텼다.` : guarding ? `${jo(esc(me.name),"이")} ${guardModes[mode]}로 대응했다(피해 ${total}) — ${me.hp<=0 ? "쓰러졌다" : WOUND[woundOf(me.hp,me.max)]}` : `${jo(esc(me.name),"이")} 맞았다${sk.def?"(막아서 절반)":""} — ${me.hp<=0 ? "쓰러졌다" : WOUND[woundOf(me.hp,me.max)]}`);
@@ -8678,17 +8681,16 @@ function mgCombat(ctx){
       // These two relics animate the torso above a fixed ground contact. Use only the current coin.
       const groundAttack=groundedRelic ? st.ev.findLast(e=>e.actor===act && (e.by==="me" || e.by==="tie") && clock>=e.t0 && clock-e.t0<e.timing.reduce((sum,n)=>sum+n,0)) : null;
       const magicEvent = who==="me" ? st.ev.findLast(e=>e.magicMotion && e.actor===act) : null;
-      st.ev.forEach(e=>{ const k = clock - e.t0; if(k<0 || k>1200 || (groundedRelic && e.actor!==act)) return;
+      st.ev.forEach(e=>{ const k = clock - e.t0; if(k<0 || k>Math.max(1200,e.timing.reduce((sum,n)=>sum+n,0)) || (groundedRelic && e.actor!==act)) return;
         // A slow frame can overlap two coin animations. Do not add their lunges together for grounded relics.
         const isAtk = (e.by===who || e.by==="tie") && (!groundedRelic || e===groundAttack) && (who!=="me" || !e.magicMotion || e===magicEvent), isHit = (e.by==="me" && who==="foe") || (e.by==="foe" && who==="me");
         const tm = e.timing, impK = tm[0]+tm[1], holdK = impK+tm[2];
         if(isAtk){ const tgt = who==="me" ? POS.foe : POS.me, tx = (e.by==="tie" ? 360 : tgt.x) - P.x, ty = (e.by==="tie" ? 230+P.h*0.5 : tgt.gy) - P.gy;
           const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (who==="me" && e.magicMotion==="stock" ? 0.62 : wt==="gun" ? 0.12 : 0.4);
           const throwOnly=who==="me" && e.by==="me" && myActiveRelic==="gungnir" && ["throw","signature"].includes(e.gungnirMove);
-          const lunge=who==="me" && e.special && e.by==="me" && myActiveRelic==="laevateinn";
-          const press=lunge ? (k<tm[0] ? -.065*ease(k/tm[0]) : k<impK ? -.065+.85*ease((k-tm[0])/tm[1]) : .785*go) : f*go;
-          // Ordinary combat-space trajectory; relic wrist motion is local.
-          if(!throwOnly && !(lunge && myActiveRelic==="laevateinn" && !party[act].spec?.seal)){dx += tx*press; dy += ty*press; rot+=.1*P.face*go;}else{dy=0;rot=0;}
+          // 별도 요청 없는 캐릭터 좌표 변경 금지. 일반 전투 좌표 및 이동 계수 유지.
+          // 투사체 및 명중 효과는 캐릭터 루트와 독립적으로 움직인다.
+          if(!throwOnly){dx += tx*f*go; dy += ty*f*go; rot+=.1*P.face*go;}else{dy=0;rot=0;}
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
@@ -8827,7 +8829,7 @@ function mgCombat(ctx){
       if(now+1<nextDrawAt){ raf = requestAnimationFrame(draw); return; }
       const renderStart = performance.now();
       // 포즈에서 더 이상 참조하지 않는 동작은 두 인물을 그리기 전에 한 번만 버린다.
-      while(st.ev.length && clock-st.ev[0].t0>1200) st.ev.shift();
+      while(st.ev.length && clock-st.ev[0].t0>SurtPreview.lifetime(st.ev[0])) st.ev.shift();
       if(useCombat3D&&!G&&now>=nextContextAttempt)startCombatRenderer(now,true);
       if(G){
         const gd = fcv.width/W; fctx.setTransform(1,0,0,1,0,0); fctx.clearRect(0,0,fcv.width,fcv.height); fctx.setTransform(gd,0,0,gd,0,0);
@@ -23414,15 +23416,15 @@ const RTW = (()=>{
       const tip=local(length),base=local(length*.14),deep=signature.mode==="special"?.66:.88;
       const bite=local(length*deep),[tx,ty]=o.atk.target;
       const dx=tx-x-bite[0],dy=ty-gy-bite[1];
-      const pin=s?.relic==="laevateinn" && !o.atk.clash && (s.seal || o.atk.special)?signature.pin:0;
-      const weaponX=x+dx*(airborne?signature.flight:pin),weaponY=gy+dy*(airborne?signature.flight:pin);
+      // 별도 요청 없는 캐릭터 좌표 변경 금지. 대상 추적은 분리된 투사체에만 적용.
+      const weaponX=x+dx*(airborne?signature.flight:0),weaponY=gy+dy*(airborne?signature.flight:0);
       if(airborne){
         const heel=local(mainM.H.bb[0][2]);
         flyingBlade={x:weaponX+(heel[0]+tip[0])/2,y:weaponY+(heel[1]+tip[1])/2,
           length:Math.hypot(tip[0]-heel[0],tip[1]-heel[1]),angle:Math.atan2(tip[1]-heel[1],tip[0]-heel[0]),
           heat:[weaponX+base[0],weaponY+base[1],weaponX+tip[0],weaponY+tip[1]]};
       }
-      x+=dx*pin;gy+=dy*pin;
+      // 캐릭터 루트 x, gy는 전투 제어부에서 받은 값을 유지한다.
       const visual=o.atk.visual;
       if(visual){
         const shaft={bx:weaponX+base[0],by:weaponY+base[1],tx:weaponX+tip[0],ty:weaponY+tip[1]};
@@ -24925,7 +24927,10 @@ function fxTestPanel(){
       const loop=now=>{
         if(!canvas.isConnected)return;
         c.clearRect(0,0,720,380); c.fillStyle="#181521";c.fillRect(0,0,720,380);
-        const duration=(magic||signature)?2400:1800, t=(now-start)%duration;
+        const elapsedCycle=now-start, surt=id==="laevateinn";
+        const pairTime=6500, pairT=elapsedCycle%pairTime, longSurt=surt&&pairT>=2400;
+        const duration=surt?(longSurt?4100:2400):(magic||signature)?2400:1800;
+        const t=surt?(longSurt?pairT-2400:pairT):elapsedCycle%duration;
         if(t<lastCycleTime){defaultFxState={};delete fx.shaft;delete fx.trail;delete fx.contactAngle;delete fx.contactLocked;delete fx.launchX;delete fx.launchY;delete fx.launchLocked;}
         lastCycleTime=t;
         let atk=null, advance=0, signatureRise=0, impact=t-300;
@@ -24945,17 +24950,21 @@ function fxTestPanel(){
              }
            }
          }
-         const cycle=Math.floor((now-start)/duration);
+         const cycle=surt?Math.floor(elapsedCycle/pairTime)*2+(longSurt?1:0):Math.floor(elapsedCycle/duration);
         fx.gungnirMove=id==="gungnir"?["pierce","plant","throw","signature"][cycle%4]:null;
         if(!magic)fx.special=id==="gungnir"?fx.gungnirMove==="signature":(signature||remaster) && cycle%2===1;
          if(remaster && !magic)fx.style=workshopStyle;
          if(remaster){const label=root.querySelector("[data-gungnir-fx-label]");if(label)label.textContent=fx.special?(TECHS["r_"+id]?.n||"고유 기술"):"기본 공격";}
-        if(id==="laevateinn")fx.style=cycle%4===2?"down":"horiz";
+        if(id==="laevateinn"){
+           fx.style=cycle%4===2?"down":"horiz";
+           const label=root.querySelector("[data-gungnir-fx-label]");
+           if(label)label.textContent=fx.special?"수르트의 검":"기본 공격";
+         }
         if(id==="gungnir"){fx.style="thrust";const label=root.querySelector("[data-gungnir-fx-label]");if(label)label.textContent=({pierce:"작살 찌르기",plant:"작살 심기",throw:"금봉 관통",signature:"꿰뚫어라, 궁그닐"})[fx.gungnirMove];}
         if(signature && t>=120 && t<860){
           atk={clash:true,ph:atkPhase((t-120)/1000)};
           const k=t-120,go=k<290?ease(k/290):1-ease(clamp((k-380)/360,0,1));
-          advance=(355-180)*.62*go; signatureRise=(232+150*.5-352)*.62*go;
+          advance=surt?(360-178)*.62*go:(355-180)*.62*go; signatureRise=surt?(230+176*.5-352)*.62*go:(232+150*.5-352)*.62*go;
         }
         if(!magic){
           const elapsed=t-(signature?1040:180), swingTiming=(fx.gungnirMove && RelicMotion.timing(id,fx.gungnirMove)) || (fx.special && SurtPreview.timing(id)) || workshopTiming;
@@ -24965,19 +24974,24 @@ function fxTestPanel(){
             const contact=swingTiming[0]+swingTiming[1];
             if(signature){
               const go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1));
-              const press=fx.special?(elapsed<swingTiming[0]?-.065*ease(elapsed/swingTiming[0]):elapsed<contact?-.065+.85*ease((elapsed-swingTiming[0])/swingTiming[1]):.785*go):.4*go;
-              if(!(id==="gungnir"&&RelicMotion.isThrow(fx))){advance=(528-180)*press;signatureRise=(182-352)*press;}
+              const press=surt ? .4*go : fx.special?(elapsed<swingTiming[0]?-.065*ease(elapsed/swingTiming[0]):elapsed<contact?-.065+.85*ease((elapsed-swingTiming[0])/swingTiming[1]):.785*go):.4*go;
+              if(!(id==="gungnir"&&RelicMotion.isThrow(fx))){advance=(528-(surt?178:180))*press;signatureRise=(182-352)*press;}
             }else if(remaster){const go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1));advance=145*go;signatureRise=-74*go;}else advance=130*Math.sin(Math.PI*elapsed/swingTiming.reduce((a,b)=>a+b,0));
           }
         }
-        if(id==="laevateinn" && fx.special && !fx.seal && atk && !atk.clash){advance=0;signatureRise=0;};
+        // 레바테인 미리보기도 일반 전투와 같은 좌표를 사용한다.
         if(signature && atk){
-          atk.target=atk.clash?[355,232]:[fx.x,fx.y];atk.age=impact;
+          atk.target=atk.clash?(surt?[360,230]:[355,232]):[fx.x,fx.y];atk.age=impact;
           if(!atk.clash)atk.visual=fx;
         }
         // Match the battle root trajectory without renderer pinning.
-        drawFixer(c,180+advance,(signature||remaster)?352+signatureRise:352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
-        drawFixer(c,(signature||remaster)?528:528-advance*.7,(signature||remaster)?182:182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
+        drawFixer(c,(surt?178:180)+advance,(signature||remaster)?352+signatureRise:352-advance*.25,surt?176*.96:150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
+        let foeAdvance=0,foeRise=0,foeAtk=null;
+        if(surt&&atk?.clash){
+          const k=t-120,go=k<290?ease(k/290):1-ease(clamp((k-380)/360,0,1));
+          foeAdvance=(360-528)*.62*go;foeRise=(230+116*.5-182)*.62*go;foeAtk={ph:atk.ph,style:"horiz",clash:true};
+        }
+        drawFixer(c,(signature||remaster)?528+foeAdvance:528-advance*.7,(signature||remaster)?182+foeRise:182+advance*.2,surt?116*.96:110,{face:-1,state:"combat",atk:foeAtk,col:"#ad7777"});
         if(shopWeapon)weaponFx(c,defaultFxState,defaultFxOptions,t/1000,(180+workshopTiming[0]+workshopTiming[1])/1000,fx.fromX,fx.fromY,fx.x,fx.y);
         else {
           if(fireBase && !fx.seal && (!fx.special||id==="gungnir") && impact>=-120 && impact<140 && !defaultFxState.fireBase){
