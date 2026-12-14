@@ -179,7 +179,7 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .fx .n .abno-fixer-conditions{order:2;flex:1 0 100%;display:grid;gap:4px;margin:4px 0;color:#d8c6eb;font-size:12px}
 .fx .n .abno-fixer-condition{border-left:2px solid #9b82b5;padding-left:7px;color:inherit}
 .fx .n .abno-fixer-condition.fatal{border-color:#ff6b6b;color:#ff9a9a}
-.modal-bg.abno-danger-modal{z-index:99}
+.modal-bg.abno-danger-modal,.modal-bg.mg-choice-modal{z-index:99}
 .fx-companion[open]>summary.n{margin-bottom:6px}
 .fx .n .fx-stat-summary{order:1;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 10px;font-variant-numeric:tabular-nums}
 .fx-stat-summary>span{white-space:nowrap}
@@ -1720,8 +1720,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a7.1.4";
+const VERSION = "v.a7.1.4.1";
 const CHANGELOG = [
+  ["v.a7.1.4.1",["마왕과의 결전에서 부름에 대응하거나 끌려간 동료를 구출하는 선택창이 전투 화면에 가려져 진행할 수 없던 문제를 수정했습니다.","전투 및 미니게임 도중 열리는 선택창의 표시 순서를 정리했습니다."]],
   ["v.a7.1.4",["외곽 마을의 미발견 유적 탐사 의뢰를 추가했습니다. 유적 수호자의 시험은 고난도 퀴즈와 직접 질문하는 스무고개로 진행되며, 시험 결과에 따라 유물 발견 여부가 결정됩니다.","스무고개 출제 대상을 도시의 인물, 물건, 사건, 지역, 환상체와 E.G.O. 등으로 넓히고 질문에 대한 응답과 단답형 정답 판정을 보강했습니다.","외곽 탐사에서 발견할 수 있는 유물과 무기의 고유 기술, 봉인 해제 및 전투 효과를 개편했습니다.","레바테인과 궁니르를 비롯한 유물 무기의 외형, 공격 동작과 명중 연출을 개편했습니다. 합을 겨룰 때 전투원이 옆으로 지나치게 이동하는 문제를 수정했습니다.","마탄의 일반 공격은 총몸을 이용한 타격으로, 고유 기술은 사격으로 구분하고 궁니르의 기본 공격과 고유 기술에 서로 다른 효과를 적용했습니다.","공방 무기 모델과 개화 E.G.O. 무기의 외형을 보강하고 일반 공방 무기의 기본 공격 연출을 정리했습니다.","엄지, 검지, 중지, 약지의 의뢰와 후속 사건을 개편했습니다. 의뢰서에서 거절하거나 수락한 계약을 포기할 때도 해당 조직의 반응과 보복이 발생하도록 수정했습니다.","혈귀 영입 조건과 신·망 사용 판정을 정리했습니다."]],
   ["v.a6.10.4", ["망 사용 및 획득 조건을 일정 수준까지에 한해 완화했습니다.", "유물 획득 제한을 해결사별로 변경하고 장착 해제 중에도 귀속을 유지합니다.", "영입 후보의 외형 설명 대신 자기소개를 표시하고 혈귀 영입 확률을 기존 1%로 되돌렸습니다.", "전투 중 신을 강제로 발동할 수 있습니다."]],
   ["v.a6.10.1", ["혈귀 출신의 혈액팩 비용, 전투 능력과 혈류 모방 무기를 조정했습니다. 혈귀로 개업하면 의뢰 도중 사냥꾼이 나타날 수 있습니다.", "하나 협회 방문 심사를 추가하고, 일부 환상체 디버프에 사흘 제한을 적용했습니다.", "전투 중 무기 모델을 불러오는 동안 3D 캐릭터가 사라지는 문제를 수정했습니다."]],
@@ -8442,6 +8443,7 @@ function mgCombat(ctx){
       try{
         const response=await modal("마왕의 부름",
           `<p>기수가 ${esc(jo(child.name,"을"))} 부른다.</p><p>의지로 부름을 끊을 수 있다. 다른 행동을 고르면 50% 확률로 납치당한다.</p>`,actions);
+        if(!actions.some(a=>a.v===response))return;
         if(response==="wil"){lines.push(`${esc(child.name)}: 마왕의 부름을 거부했다.`);return;}
         if(Math.random()>=.5){lines.push(`${esc(child.name)}: 기수가 뻗은 팔을 피했다.`);return;}
         foe.erlChild=null;
@@ -8452,6 +8454,7 @@ function mgCombat(ctx){
           const action=await modal("안개 속으로 끌려간 동료",
             `<p>마왕이 ${esc(jo(child.name,"을"))} 품에 안았다. ${esc(jo(rescuer.name,"이"))} 손을 뻗는다.</p><p>의지 구출 성공률 ${chance}%. 성공하면 둘 다 돌아온다.</p>`,
             actions.map(a=>a.v==="wil"?{...a,t:"의지 · 이름을 불러 되찾는다"}:a));
+          if(!actions.some(a=>a.v===action)){foe.erlChild=child;return;}
           if(action==="wil"&&Math.random()*100<chance){
             lines.push(`${esc(rescuer.name)}: ${esc(jo(child.name,"을"))} 안개 밖으로 데려왔다.`);
             return;
@@ -14599,6 +14602,8 @@ let modalStack = [];
 function modal(title, body, buttons, returnValue, onMount){
   return new Promise(res=>{
     const bg = document.createElement("div"); bg.className="modal-bg";
+    // 전투/미니게임 진행 중 새로 열린 선택창만 해당 화면 위에 표시한다.
+    if(document.querySelector(".mg-bg")) bg.classList.add("mg-choice-modal");
     bg.innerHTML = `<div class="modal"><div class="mh">${title}</div><div class="mb">${body}</div><div class="mf"></div></div>`;
     const mf = bg.querySelector(".mf");
     buttons.forEach(b=>{ const el=document.createElement("button"); el.textContent=b.x ? "×" : b.t; if(b.primary) el.className="primary"; if(b.danger) el.className="danger";

@@ -179,7 +179,7 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .fx .n .abno-fixer-conditions{order:2;flex:1 0 100%;display:grid;gap:4px;margin:4px 0;color:#d8c6eb;font-size:12px}
 .fx .n .abno-fixer-condition{border-left:2px solid #9b82b5;padding-left:7px;color:inherit}
 .fx .n .abno-fixer-condition.fatal{border-color:#ff6b6b;color:#ff9a9a}
-.modal-bg.abno-danger-modal{z-index:99}
+.modal-bg.abno-danger-modal,.modal-bg.mg-choice-modal{z-index:99}
 .fx-companion[open]>summary.n{margin-bottom:6px}
 .fx .n .fx-stat-summary{order:1;flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 10px;font-variant-numeric:tabular-nums}
 .fx-stat-summary>span{white-space:nowrap}
@@ -8407,6 +8407,7 @@ function mgCombat(ctx){
       try{
         const response=await modal("마왕의 부름",
           `<p>기수가 ${esc(jo(child.name,"을"))} 부른다.</p><p>의지로 부름을 끊을 수 있다. 다른 행동을 고르면 50% 확률로 납치당한다.</p>`,actions);
+        if(!actions.some(a=>a.v===response))return;
         if(response==="wil"){lines.push(`${esc(child.name)}: 마왕의 부름을 거부했다.`);return;}
         if(Math.random()>=.5){lines.push(`${esc(child.name)}: 기수가 뻗은 팔을 피했다.`);return;}
         foe.erlChild=null;
@@ -8417,6 +8418,7 @@ function mgCombat(ctx){
           const action=await modal("안개 속으로 끌려간 동료",
             `<p>마왕이 ${esc(jo(child.name,"을"))} 품에 안았다. ${esc(jo(rescuer.name,"이"))} 손을 뻗는다.</p><p>의지 구출 성공률 ${chance}%. 성공하면 둘 다 돌아온다.</p>`,
             actions.map(a=>a.v==="wil"?{...a,t:"의지 · 이름을 불러 되찾는다"}:a));
+          if(!actions.some(a=>a.v===action)){foe.erlChild=child;return;}
           if(action==="wil"&&Math.random()*100<chance){
             lines.push(`${esc(rescuer.name)}: ${esc(jo(child.name,"을"))} 안개 밖으로 데려왔다.`);
             return;
@@ -14563,6 +14565,8 @@ let modalStack = [];
 function modal(title, body, buttons, returnValue, onMount){
   return new Promise(res=>{
     const bg = document.createElement("div"); bg.className="modal-bg";
+    // 전투/미니게임 진행 중 새로 열린 선택창만 해당 화면 위에 표시한다.
+    if(document.querySelector(".mg-bg")) bg.classList.add("mg-choice-modal");
     bg.innerHTML = `<div class="modal"><div class="mh">${title}</div><div class="mb">${body}</div><div class="mf"></div></div>`;
     const mf = bg.querySelector(".mf");
     buttons.forEach(b=>{ const el=document.createElement("button"); el.textContent=b.x ? "×" : b.t; if(b.primary) el.className="primary"; if(b.danger) el.className="danger";
