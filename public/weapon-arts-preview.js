@@ -65,12 +65,27 @@ const WeaponArts = (() => {
     if(e.id==="laevateinn" && ms>=(e.special?0:-90) && typeof RelicAttackFX!=="undefined" &&
        RelicAttackFX.draw(c,e,ms))return;
     if(e.id==="laevateinn" && ms<0)return;
+    if(e.id==="gungnir" && typeof RelicAttackFX!=="undefined" && RelicAttackFX.draw(c,e,ms))return;
+    if(e.id==="gungnir" && ms<0)return;
     RelicImpact.draw(c,e,ms);
   }
 
   // Keep the same impact engine as ordinary weapons underneath the relic's own fire mesh.
   function baseSlash(V,e,delay){
-    if(!V||e.id!=="laevateinn"||e.special)return;
+    if(!V)return;
+    if(e.id==="gungnir"){
+      const R=(e.R||76)*(e.seal===2?.88:e.seal===1?.94:1), face=e.face||1;
+      const gold=[1,.78,.29], spark=[1,.91,.54];
+      if(!e.special){
+        const style=["down","smash","diag","up"].includes(e.style)?"diag":"horiz";
+        V.slash(style,e.x,e.y,R*1.05,{face,col:gold,w:R*.19,alpha:.82,sharp:12,echo:1,dur:.25,delay:delay-.07});
+        V.hit(e.x,e.y,{dir:SlashFX.dirOf(style,face),pow:1.15,R:R*.9,col:spark,nSpark:32,dust:5,delay});
+      }else{
+        V.hit(e.x,e.y,{dir:face===1?0:Math.PI,pow:1.45,R:R*1.10,col:spark,nSpark:42,spread:1.2,dust:6,cut:false,delay});
+      }
+      return;
+    }
+    if(e.id!=="laevateinn"||e.special)return;
     const style=["down","smash","diag","up"].includes(e.style)?"down":"horiz";
     const R=(e.R||76)*(e.seal===2?.88:e.seal===1?.94:1);
     slashAt(V,"great",e.x,e.y,R,{face:e.face||1,style,glow:"#ffad42",
