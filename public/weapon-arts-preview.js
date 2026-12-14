@@ -62,6 +62,8 @@ const WeaponArts = (() => {
   }
 
   function drawHit(c,e,ms){
+    if(e.id==="laevateinn" && ms>=0 && typeof RelicAttackFX!=="undefined" &&
+       RelicAttackFX.draw(c,{...e,previewLaevateinn:true},ms))return;
     RelicImpact.draw(c,e,ms);
   }
 

@@ -160,7 +160,10 @@ const RelicAttackFX = (() => {
     // 8: tapered projectile; 9: restrained ink-cut; 10: metallic compression bands.
     "else if(m<8.5){float k=abs(v)*(.65+u*.65);a=(exp(-k*k*14.0)+.24*body)*tip;color=mix(uColor,uHot,exp(-k*k*32.0));}",
     "else if(m<9.5){float lip=exp(-pow(abs(edge-.48)*12.0,2.0));a=max((1.0-smoothstep(.25,.65,edge))*.93,lip*.86)*tip;color=mix(vec3(.018,.025,.032),uHot,lip*.9);}",
-    "else{float bands=pow(.5+.5*sin(u*64.0-t*15.0),12.0);a=body*tip*(.45+.4*core+.15*n);color=mix(uColor,uHot,max(core*.82,bands*.8));}",
+    "else if(m<10.5){float bands=pow(.5+.5*sin(u*64.0-t*15.0),12.0);a=body*tip*(.45+.4*core+.15*n);color=mix(uColor,uHot,max(core*.82,bands*.8));}",
+    "else if(m<11.5){float f=fb(vec2(u*9.0-t*3.5+s,v*4.5+t*2.3));float rim=exp(-pow((v-.58-(f-.5)*.11)*7.0,2.0));float streak=pow(max(0.0,.5+.5*sin(u*49.0+f*8.0-t*16.0)),4.0);float fill=(1.0-smoothstep(.45,.99,abs(v+.1*(f-.5))))*smoothstep(.14,.48,f);a=(fill*.7+rim*.7)*tip;color=mix(vec3(.34,.036,.008),uColor,clamp(f*1.5,0.0,1.0));color=mix(color,uHot,clamp(rim*.93+streak*.19,0.0,1.0));}",
+    "else if(m<12.5){float f=fb(vec2(u*8.0-t*4.5+s,v*4.0+t*2.0));float b=fb(vec2(u*17.0+s,v*7.0-t*1.7));float er=abs(v+(f-.5)*.52);float mask=(1.0-smoothstep(.27,.98,er))*smoothstep(.23,.59,f*.75+b*.25);a=mask*tip;color=mix(vec3(.55,.065,.009),uColor,smoothstep(.25,.66,f));color=mix(color,uHot,smoothstep(.38,.84,f)*(1.0-er)*.85);}",
+    "else{float rr=length(vec2((u-.5)*2.0,v));float f=fb(vec2(u*7.0+s-t*.8,v*6.0+t*.8));float mask=(1.0-smoothstep(.27,1.0,rr))*smoothstep(.22,.75,f);a=mask;color=mix(vec3(.12,.075,.065),uColor,smoothstep(.58,.92,f)*.48);}",
     "a=clamp(a*vData.x,0.0,1.0);gl_FragColor=vec4(color*a,a);}"
   ].join("\n");
   let gpu=null, attempted=false, lost=false;
@@ -279,6 +282,70 @@ const RelicAttackFX = (() => {
         }
         debris(24,ang,3.6,1.8,.75,6,65);break;
       case "laevateinn":
+        if(e.previewLaevateinn){
+          // Procedural 3D surfaces projected into the battle overlay.
+          const t=clamp(ms/760),burst=1-(1-t)**3,sealed=e.seal===2,partial=e.seal===1;
+          const power=sealed?.42:partial?.72:1,cutFade=(1-clamp(ms/420))**1.65,fireFade=(1-clamp(ms/730))**1.45;
+          const raw=Number.isFinite(e.contactAngle)?Math.atan2(Math.sin(e.contactAngle),Math.cos(e.contactAngle)*face):ang;
+          const thrustAngle=Math.cos(raw)<0?raw+Math.PI:raw;
+          const cutAngle=({down:.72,smash:.85,up:-.8,diag:-.58,horiz:-.10,swing:-.24,drawcut:-.18})[e.style]??-.48;
+          const project=(px,py,pz,angle)=>{const d=1/(1+Math.max(-.85,pz)*.29);return rot(px*d,(py+pz*.20)*d,angle);};
+          function surface3(sample,angle,alpha,mode,seed,n=36){
+            if(alpha<.003)return;
+            const rows=[];
+            for(let i=0;i<=n;i++){
+              const u=i/n,[p0,p1]=sample(u),l=project(...p0,angle),r=project(...p1,angle);
+              rows.push({x:(l[0]+r[0])*.5,y:(l[1]+r[1])*.5,nx:(r[0]-l[0])*.5,ny:(r[1]-l[1])*.5,u});
+            }
+            shapes.push({rows,alpha:clamp(alpha),mode,seed});
+          }
+          const flash=(1-clamp(ms/125))**2;
+          quad(0,0,.52+.23*burst,.40+.16*burst,flash*.88,4,cutAngle,91);
+          if(e.special){
+            // Surtr: five curved plasma surfaces around the penetration axis.
+            for(let j=0;j<5;j++){
+              const phase=j*Math.PI*2/5,reach=.9+1.28*burst;
+              surface3(u=>{
+                const v=phase+u*3.7+t*3.4,rad=(.075+.22*u)*taper(u),px=-.95+u*(.95+reach);
+                const py=Math.sin(v)*rad,pz=Math.cos(v)*rad,w=(.035+.13*power)*taper(u)*(1-.35*u);
+                return [[px,py-w*Math.cos(v),pz-w*Math.sin(v)],[px,py+w*Math.cos(v),pz+w*Math.sin(v)]];
+              },thrustAngle,cutFade*(j===0?1:.72),11,110+j,40);
+            }
+            const d=1.6+burst*.43;
+            beam(-Math.cos(thrustAngle)*1.05,-Math.sin(thrustAngle)*1.05,Math.cos(thrustAngle)*d,Math.sin(thrustAngle)*d,.095+.045*power,cutFade*.88,8,92);
+          }else if(sealed){
+            for(let j=0;j<3;j++)surface3(u=>{
+              const th=-2.45+u*2.85,rx=.45+.78*burst+j*.12,ry=.42+.29*burst;
+              const px=Math.cos(th)*rx,py=Math.sin(th)*ry,pz=Math.sin(th+j*.8)*.28,w=.14*taper(u);
+              return [[px-w*Math.cos(th),py-w*Math.sin(th),pz-.1],[px+w*Math.cos(th),py+w*Math.sin(th),pz+.1]];
+            },cutAngle,cutFade*(.75-j*.15),11,130+j,32);
+          }else{
+            // Molten swept blade, separated into front/back depth and fire sheets.
+            for(let j=0;j<4;j++){
+              const front=j%2===0?-1:1,rad=1.06+j*.13+.24*burst;
+              surface3(u=>{
+                const th=-2.75+u*3.25,px=.20+Math.cos(th)*rad,py=.13+Math.sin(th)*(.75+j*.045),pz=front*.26+Math.cos(th)*.29;
+                const w=(j===0?.25:.16)*taper(u)*power;
+                return [[px-w*Math.cos(th),py-w*Math.sin(th),pz-.19*w],[px+w*Math.cos(th),py+w*Math.sin(th),pz+.28]];
+              },cutAngle,cutFade*(j===0?1:.62),j<2?11:12,140+j,48);
+            }
+          }
+          const count=sealed?4:partial?7:10;
+          for(let j=0;j<count;j++){
+            const seed=190+j,off=(rand(seed)-.5)*(e.special?.65:1.62),z=(rand(seed+3)-.5)*.86;
+            const height=(.48+rand(seed+6)*.76)*power*(.7+.45*burst),lag=(j%3)*45;
+            if(ms<lag)continue;
+            const life=(1-clamp((ms-lag)/680))**1.5;
+            surface3(u=>{
+              const px=off+Math.sin(u*5+j+t*3)*(.12+.15*u),py=.11-u*height-.30*burst,pz=z+.22*Math.sin(u*5+j);
+              const w=(.11+.09*rand(seed+2))*taper(u)*(1-.55*u);
+              return [[px-w,py,pz-w*.4],[px+w,py,pz+w*.4]];
+            },-.12,life*power*.86,12,seed,30);
+          }
+          for(let j=0;j<5;j++)quad((j-2)*.31+.09*burst,-.32-.65*burst+rand(j+202)*.22,.25+.13*burst,.32+.16*burst,fireFade*power*.28*burst,13,-.3,j+211);
+          debris(sealed?18:28,e.special?thrustAngle:-1.05,e.special?1.35:3.15,1.5+.45*power,.33,6,250);
+          break;
+        }
         quad(0,0,.85,.65,a*.7,4,ang,1);
         arc(ang,1.65+.21*q,1.15,.42,a*.92,2,8);
         tear(ang,1.82,.17,a*.77,0,11);
@@ -398,9 +465,9 @@ const RelicAttackFX = (() => {
       for(let i=rows.length-1;i>=0;i--){const r=rows[i];c.lineTo(r.x-r.nx*f,r.y-r.ny*f);}c.closePath();};
     for(const s of mesh.shapes){
       c.globalAlpha=s.alpha;
-      if(s.quad && (s.mode===4||s.mode===5)){
+      if(s.quad && (s.mode===4||s.mode===5||s.mode===13)){
         c.save();c.translate(s.x,s.y);c.rotate(s.angle);c.scale(s.rx,s.ry);
-        const grad=c.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,s.mode===4?hot:col);grad.addColorStop(.35,col);grad.addColorStop(1,col+"00");
+        const grad=c.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,s.mode===4?hot:s.mode===13?"#59423a":col);grad.addColorStop(.35,s.mode===13?"#382922":col);grad.addColorStop(1,col+"00");
         c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();continue;
       }
       const r=s.rows[Math.floor(s.rows.length/2)],l=Math.hypot(r.nx,r.ny)||.001;

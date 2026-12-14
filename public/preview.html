@@ -1696,11 +1696,11 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=relic-surfaces"></script>
-<script src="/relic-attack-fx.js?rev=3"></script>
+<script src="/relic-attack-fx.js?rev=4"></script>
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=1"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
-<script src="/weapon-arts-preview.js?rev=3"></script>
+<script src="/weapon-arts-preview.js?rev=4"></script>
 <script src="/laevateinn-mesh.js?rev=5"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
 <script src="/dainsleif-mesh.js?rev=3"></script>
@@ -8669,7 +8669,6 @@ function mgCombat(ctx){
       const groundedRelic=who==="me" && [myActiveRelic,party[act].spec?.relic].some(id=>id==="laevateinn" || id==="gungnir");
       // These two relics animate the torso above a fixed ground contact. Use only the current coin.
       const groundAttack=groundedRelic ? st.ev.findLast(e=>e.actor===act && (e.by==="me" || e.by==="tie") && clock>=e.t0 && clock-e.t0<e.timing.reduce((sum,n)=>sum+n,0)) : null;
-      if(groundedRelic)dy=0;
       const magicEvent = who==="me" ? st.ev.findLast(e=>e.magicMotion && e.actor===act) : null;
       st.ev.forEach(e=>{ const k = clock - e.t0; if(k<0 || k>1200 || (groundedRelic && e.actor!==act)) return;
         // A slow frame can overlap two coin animations. Do not add their lunges together for grounded relics.
@@ -8679,10 +8678,8 @@ function mgCombat(ctx){
           const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (wt==="gun" ? 0.12 : 0.4);
           const lunge=who==="me" && e.special && e.by==="me" && ["laevateinn","gungnir"].includes(myActiveRelic);
           const press=lunge ? (k<tm[0] ? -.065*ease(k/tm[0]) : k<impK ? -.065+.85*ease((k-tm[0])/tm[1]) : .785*go) : f*go;
-          if(groundedRelic){
-            // Short grounded step along the player platform; do not interpolate the opponent\'s screen height.
-            dx += Math.sign(tx)*P.h*.36*press;
-          }else{ dx += tx*press; dy += ty*press; rot+=.1*P.face*go; }
+          // Ordinary combat-space trajectory; relic wrist motion is local.
+          dx += tx*press; dy += ty*press; rot+=.1*P.face*go;
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
@@ -8709,8 +8706,6 @@ function mgCombat(ctx){
         }
         if(isHit && k>=impK){ const s = clamp((k-impK)/320,0,1), fs = clamp((k-impK)/200,0,1);
           flash = Math.max(flash, (1-fs)*(1-fs)*0.32); dx -= P.face*14*Math.sin(s*Math.PI)*(1-s*0.5); rot -= 0.1*P.face*Math.sin(s*Math.PI); sw -= 0.35*Math.sin(s*Math.PI); } });
-      // Keep the living fighter planted through both attack and hit reactions; KO tilt is applied separately.
-      if(groundedRelic){dy=0;rot=0;}
       return {dx, dy, rot, sw, flash, atk};
     }
     // 두 사람을 그린다. GL이면 이 그림을 텍스처로 넘겨 명암을 더한다
@@ -23350,11 +23345,8 @@ const RTW = (()=>{
         const px=(mount[2]*z+mount[3]+ox)*R.ppm*k,py=-(mount[6]*z+mount[7]+oy)*R.ppm*k;
         return [px*cs-py*sn,px*sn+py*cs];
       };
-      const tip=local(length),base=local(length*.14),deep=signature.mode==="special"?.66:.88;
-      const bite=local(length*deep),[tx]=o.atk.target;
-      // Contact alignment may move the fighter horizontally, never off its ground plane.
-      // The target height is a weapon/VFX coordinate, not a fighter root coordinate.
-      x+=(tx-x-bite[0])*signature.pin;
+      const tip=local(length),base=local(length*.14);
+      // Sample weapon contact without ever translating the fighter root.
       const visual=o.atk.visual;
       if(visual){
         const shaft={bx:x+base[0],by:gy+base[1],tx:x+tip[0],ty:gy+tip[1]};
@@ -24845,7 +24837,7 @@ function fxTestPanel(){
         const t=(now-start)%((magic||signature)?2400:1800);
         if(t<lastCycleTime){defaultFxState={};delete fx.shaft;delete fx.trail;delete fx.contactAngle;delete fx.contactLocked;}
         lastCycleTime=t;
-        let atk=null, advance=0, impact=t-300;
+        let atk=null, advance=0, signatureRise=0, impact=t-300;
         if(magic){
           const clash=t-160, shot=t-1030, tm=timingOf("gun");
           impact=shot-tm[0]-tm[1];
@@ -24862,7 +24854,8 @@ function fxTestPanel(){
         fx.special=signature && Math.floor((now-start)/2400)%2===1;
         if(signature && t>=120 && t<860){
           atk={clash:true,ph:atkPhase((t-120)/1000)};
-          advance=76*Math.sin(Math.PI*(t-120)/740);
+          const k=t-120,go=k<290?ease(k/290):1-ease(clamp((k-380)/360,0,1));
+          advance=(355-180)*.62*go; signatureRise=(232+150*.5-352)*.62*go;
         }
         if(!magic){
           const elapsed=t-(signature?1040:180), swingTiming=(fx.special && RelicMotion.timing(id)) || workshopTiming;
@@ -24870,16 +24863,19 @@ function fxTestPanel(){
           if(elapsed>=0 && elapsed<swingTiming.reduce((a,b)=>a+b,0)){
             atk={style:workshopStyle,special:fx.special,ph:atkPhase(elapsed/1000,1,swingTiming)};
             const contact=swingTiming[0]+swingTiming[1];
-            advance=fx.special ? 230*(elapsed<contact?ease(clamp((elapsed-swingTiming[0])/swingTiming[1],0,1)):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1))) : 130*Math.sin(Math.PI*elapsed/swingTiming.reduce((a,b)=>a+b,0));
+            if(signature){
+              const go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1));
+              const press=fx.special?(elapsed<swingTiming[0]?-.065*ease(elapsed/swingTiming[0]):elapsed<contact?-.065+.85*ease((elapsed-swingTiming[0])/swingTiming[1]):.785*go):.4*go;
+              advance=(528-180)*press;signatureRise=(182-352)*press;
+            }else advance=130*Math.sin(Math.PI*elapsed/swingTiming.reduce((a,b)=>a+b,0));
           }
         }
         if(signature && atk){
           atk.target=atk.clash?[355,232]:[fx.x,fx.y];atk.age=impact;
           if(!atk.clash)atk.visual=fx;
         }
-        // Match battle grounding in the repeatable preview, including clash and special strikes.
-        const groundStep=signature ? advance*.22 : advance;
-        drawFixer(c,180+groundStep,signature?352:352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
+        // Match the battle root trajectory without renderer pinning.
+        drawFixer(c,180+advance,signature?352+signatureRise:352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
         drawFixer(c,signature?528:528-advance*.7,signature?182:182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
         if(shopWeapon)weaponFx(c,defaultFxState,defaultFxOptions,t/1000,(180+workshopTiming[0]+workshopTiming[1])/1000,fx.fromX,fx.fromY,fx.x,fx.y);
         else WeaponArts.drawHit(c,fx,impact);
