@@ -163,6 +163,10 @@ const RelicAttackFX = (() => {
     "else if(m<10.5){float bands=pow(.5+.5*sin(u*64.0-t*15.0),12.0);a=body*tip*(.45+.4*core+.15*n);color=mix(uColor,uHot,max(core*.82,bands*.8));}",
     "else if(m<11.5){float f=fb(vec2(u*9.0-t*3.5+s,v*4.5+t*2.3));float rimD=(v-.58-(f-.5)*.11)*7.0;float rim=exp(-rimD*rimD);float streak=pow(max(0.0,.5+.5*sin(u*49.0+f*8.0-t*16.0)),4.0);float fill=(1.0-smoothstep(.45,.99,abs(v+.1*(f-.5))))*smoothstep(.14,.48,f);a=(fill*.7+rim*.7)*tip;color=mix(vec3(.34,.036,.008),uColor,clamp(f*1.5,0.0,1.0));color=mix(color,uHot,clamp(rim*.93+streak*.19,0.0,1.0));}",
     "else if(m<12.5){float f=fb(vec2(u*8.0-t*4.5+s,v*4.0+t*2.0));float b=fb(vec2(u*17.0+s,v*7.0-t*1.7));float er=abs(v+(f-.5)*.52);float mask=(1.0-smoothstep(.27,.98,er))*smoothstep(.23,.59,f*.75+b*.25);a=mask*tip;color=mix(vec3(.55,.065,.009),uColor,smoothstep(.25,.66,f));color=mix(color,uHot,smoothstep(.38,.84,f)*(1.0-er)*.85);}",
+    // 14: turbulent fire sheet; 15: tapered flame tongue; 16: white-hot swept edge.
+    "else if(m>13.5 && m<14.5){float f=fb(vec2(u*22.0+s-t*8.0,v*4.0+t*6.0));float f2=fb(vec2(u*47.0+s,v*9.0+t*8.0));float h=clamp((v+1.0)*.5,0.0,1.0);float top=.34+.54*f+.17*f2;float mask=smoothstep(0.0,.10,h)*(1.0-smoothstep(top-.13,top,h));float holes=smoothstep(.20,.55,f*.72+f2*.28);float heat=clamp((1.0-h)*.72+f*.55,0.0,1.0);color=mix(vec3(.65,.045,.006),vec3(1.0,.37,.025),smoothstep(.12,.52,heat));color=mix(color,vec3(1.0,.98,.66),smoothstep(.53,.92,heat));a=mask*holes*tip;}",
+    "else if(m>14.5 && m<15.5){float f=fb(vec2(u*8.0-t*5.0+s,v*4.0+t*4.0));float f2=fb(vec2(u*19.0-t*6.0,v*8.0+s));float bend=(f-.5)*(.38+.32*u);float d=abs(v+bend);float w=.94-.63*u;float mask=(1.0-smoothstep(w*.38,w,d))*smoothstep(.13,.53,f*.72+f2*.28);float heat=clamp((1.0-u)*.64+(1.0-d)*.33+f*.35,0.0,1.0);color=mix(vec3(.72,.065,.006),vec3(1.0,.43,.028),smoothstep(.14,.56,heat));color=mix(color,vec3(1.0,.98,.63),smoothstep(.55,.91,heat));a=mask*tip;}",
+    "else if(m>15.5){float d=abs(v+.07*(n-.5));float k=exp(-d*d*22.0);float halo=exp(-d*d*2.9);a=(k*.95+halo*.48)*tip;color=mix(vec3(1.0,.22,.015),vec3(1.0,.99,.83),clamp(k+.27*halo,0.0,1.0));}",
     "else{float rr=length(vec2((u-.5)*2.0,v));float f=fb(vec2(u*7.0+s-t*.8,v*6.0+t*.8));float mask=(1.0-smoothstep(.27,1.0,rr))*smoothstep(.22,.75,f);a=mask;color=mix(vec3(.12,.075,.065),uColor,smoothstep(.58,.92,f)*.48);}",
     "a=clamp(a*vData.x,0.0,1.0);gl_FragColor=vec4(color*a,a);}"
   ].join("\n");
@@ -245,7 +249,7 @@ const RelicAttackFX = (() => {
         quad(xx,yy,len,len*(mode===5?1:.32),a*(.35+.55*rand(k*7)),mode,th+.9*p,k);
       }
     }
-    if(ms<0){
+    if(ms<0 && !(e.id==="laevateinn" && !e.special && ms>=-90)){
       if(["magicbullet","gungnir","astrape"].includes(e.id)){
         quad(sx,sy,.31*pre,.22*pre,pre*.65,4,0,1);
         if(e.id==="astrape")for(let i=0;i<3;i++)bolt(sx-.3,sy+(i-1)*.2,sx,sy,.052,pre*.58,i+2,.06);
@@ -281,8 +285,7 @@ const RelicAttackFX = (() => {
           tear(angle,.65+rand(i+5)*.85,.04,a*.47,0,i+31,off*q);
         }
         debris(24,ang,3.6,1.8,.75,6,65);break;
-      case "laevateinn":
-        if(e.previewLaevateinn){
+      case "laevateinn":{
           // Procedural 3D surfaces projected into the battle overlay.
           const t=clamp(ms/760),burst=1-(1-t)**3,sealed=e.seal===2,partial=e.seal===1;
           const power=sealed?.42:partial?.72:1,cutFade=(1-clamp(ms/420))**1.65,fireFade=(1-clamp(ms/730))**1.45;
@@ -299,8 +302,73 @@ const RelicAttackFX = (() => {
             }
             shapes.push({rows,alpha:clamp(alpha),mode,seed});
           }
+          // Normal strike: hot leading blade, then a ragged fire curtain rising from the same swept surface.
+          // The path is target-local and never moves the fighter root.
+          if(!e.special){
+            const vertical=["down","smash","diag","up"].includes(e.style), angle=vertical?1.13:-.14;
+            const wind=clamp((ms+90)/90), reveal=clamp((ms+90)/90,.025,1);
+            const cutLife=(1-clamp(Math.max(0,ms)/255))**1.3;
+            const burnLife=(1-clamp(Math.max(0,ms-55)/640))**1.1;
+            const heat=sealed?.64:partial?.83:1;
+            const arcPoint=(u,depth=0)=>{
+              const th=mix(-2.86,-.23,u),rx=1.94+.12*burst,ry=1.10+.08*burst;
+              return project(.02+Math.cos(th)*rx,.54+Math.sin(th)*ry,depth+Math.cos(th)*.20,angle);
+            };
+            const sweep=u=>arcPoint(u*reveal);
+            if(ms>=0){
+              const flash=(1-clamp(ms/150))**2;
+              quad(0,0,.82+.18*burst,.64+.18*burst,flash*.88,4,angle,91);
+              quad(0,0,.38+.15*burst,.35+.13*burst,flash,4,angle,92);
+              // Impact pressure/dust matches the existing weapon pipeline, behind the fire.
+              if(vertical)ring(0,gy,.24+1.38*burst,.09+.18*burst,.06,cutLife*.46,93);
+            }
+            strip(sweep,u=>(.30+.16*heat)*taper(u),cutLife*wind*.7,0,141,52);
+            strip(sweep,u=>(.20+.09*heat)*taper(u),cutLife*wind,16,142,56);
+            // A projected pair of curved sheets, with outward edges widened to carry flame.
+            for(let j=0;j<2;j++){
+              surface3(u=>{
+                const v=u*reveal,th=mix(-2.86,-.23,v),rx=1.94+.12*burst,ry=1.10+.08*burst;
+                const px=.02+Math.cos(th)*rx,py=.54+Math.sin(th)*ry,pz=Math.cos(th)*.20+(j?-.15:.15);
+                const h=(.40+.24*heat)*taper(u)*(.85+.15*Math.sin(u*27+j));
+                return [[px-.05*Math.cos(th),py-.05*Math.sin(th),pz],[px+h*Math.cos(th),py+h*Math.sin(th),pz+.18]];
+              },angle,burnLife*wind*(j?.58:.92),14,151+j,64);
+            }
+            // Each tongue is an independently timed, twisted surface rooted ON the blade arc.
+            const count=sealed?18:partial?25:34;
+            for(let j=0;j<count;j++){
+              const seed=310+j*17, u=(j+.5)/count, ignition=-90+u*90+(rand(seed)-.5)*20;
+              const age=ms-ignition;
+              if(age<0||u>reveal)continue;
+              const duration=365+rand(seed+2)*300, life=clamp(age/duration);
+              if(life>=1)continue;
+              const rise=clamp(age/95), fade=(1-life)**1.05;
+              const root=arcPoint(u,(rand(seed+5)-.5)*.24);
+              const h=(.39+rand(seed+1)*.78)*heat*(.36+.64*rise);
+              const w=(.065+rand(seed+3)*.085)*(.8+.2*heat);
+              const lean=(rand(seed+4)-.5)*.42;
+              strip(k=>[root[0]+lean*k+Math.sin(k*6+seed+age*.018)*(.035+.09*k),
+                        root[1]-h*k-.17*life],k=>w*Math.sin(Math.PI*k)**.46*(1-.63*k),
+                    fade*(.72+.28*rand(seed+6)),15,seed,19);
+            }
+            // Sparks travel from the curved cut, not only the target centre.
+            if(ms>=0){
+              const dt=ms/650;
+              for(let j=0;j<(sealed?24:42);j++){
+                const seed=740+j*13, u=rand(seed), root=arcPoint(u), age=clamp(dt-(j%5)*.017);
+                const life=(1-age)**1.6;
+                const vx=(rand(seed+2)-.5)*1.8,vy=-.36-rand(seed+3)*1.50;
+                const len=(.035+.105*rand(seed+4))*(1-.72*age);
+                quad(root[0]+vx*age,root[1]+vy*age+.52*age*age,len,len*.32,life*.83,6,Math.atan2(vy,vx),seed);
+              }
+              for(let j=0;j<6;j++){
+                const root=arcPoint((j+.5)/6);
+                quad(root[0]+(rand(j+82)-.5)*.24,root[1]-.26-.72*burst,.31+.19*burst,.40+.24*burst,burnLife*burst*.16,13,-.12,820+j);
+              }
+            }
+            break;
+          }
           const flash=(1-clamp(ms/125))**2;
-          quad(0,0,.52+.23*burst,.40+.16*burst,flash*.88,4,cutAngle,91);
+          quad(0,0,.68+.23*burst,.51+.16*burst,flash*.94,4,cutAngle,91);
           if(e.special){
             // Surtr: five curved plasma surfaces around the penetration axis.
             for(let j=0;j<5;j++){
@@ -346,14 +414,6 @@ const RelicAttackFX = (() => {
           debris(sealed?18:28,e.special?thrustAngle:-1.05,e.special?1.35:3.15,1.5+.45*power,.33,6,250);
           break;
         }
-        quad(0,0,.85,.65,a*.7,4,ang,1);
-        arc(ang,1.65+.21*q,1.15,.42,a*.92,2,8);
-        tear(ang,1.82,.17,a*.77,0,11);
-        for(let i=0;i<12;i++){
-          const u=(i/11-.5)*3.0,[xx,yy]=rot(u,0,ang),h=(.42+rand(i+40)*.93)*(.65+.35*q);
-          strip(k=>[xx+.13*Math.sin(k*6+i+p*4)*k,yy-k*h-.26*q],k=>.16*taper(k)*(1-.6*k),a*(.55+.35*rand(i)),2,i+10,22);
-        }
-        debris(22,-1.3,2.7,1.8,-.5,6,80);break;
       case "drepanon":
         arc(.32,1.58+.16*q,1.13,.37,a,0,3,-2.9,.95);
         arc(-.52,1.1,.75,.16,a*.63,0,5,-2.15,.8);
@@ -469,6 +529,21 @@ const RelicAttackFX = (() => {
         c.save();c.translate(s.x,s.y);c.rotate(s.angle);c.scale(s.rx,s.ry);
         const grad=c.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,s.mode===4?hot:s.mode===13?"#59423a":col);grad.addColorStop(.35,s.mode===13?"#382922":col);grad.addColorStop(1,col+"00");
         c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();continue;
+      }
+      if(s.mode>=14 && s.mode<=16){
+        for(let i=1;i<s.rows.length;i++){
+          const a=s.rows[i-1],b=s.rows[i],u=(a.u+b.u)*.5;
+          const dx=(a.nx+b.nx)*.5,dy=(a.ny+b.ny)*.5,x=(a.x+b.x)*.5,y=(a.y+b.y)*.5;
+          if(Math.hypot(dx,dy)<.001)continue;
+          const g=c.createLinearGradient(x-dx,y-dy,x+dx,y+dy);
+          g.addColorStop(0,"#ff4b0800");g.addColorStop(.18,"#df390c");
+          g.addColorStop(.40,s.mode===16?"#fff7c5":"#ff9b18");
+          g.addColorStop(.56,"#fff6ad");g.addColorStop(.78,"#ff8910");g.addColorStop(1,"#fb380000");
+          c.globalAlpha=s.alpha*(s.mode===16?1:.68+.32*rand(i+s.seed))*Math.min(1,u*15,(1-u)*15);
+          c.fillStyle=g;c.beginPath();c.moveTo(a.x-a.nx,a.y-a.ny);c.lineTo(a.x+a.nx,a.y+a.ny);
+          c.lineTo(b.x+b.nx,b.y+b.ny);c.lineTo(b.x-b.nx,b.y-b.ny);c.closePath();c.fill();
+        }
+        continue;
       }
       const r=s.rows[Math.floor(s.rows.length/2)],l=Math.hypot(r.nx,r.ny)||.001;
       const grad=c.createLinearGradient(r.x-r.nx,r.y-r.ny,r.x+r.nx,r.y+r.ny);
