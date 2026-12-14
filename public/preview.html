@@ -22866,7 +22866,7 @@ const RTW = (()=>{
   // 몸: 자른 사각형 위의 네모 하나. 깊이 그림: R = 깊이 위 8비트, G = 깊이 아래 4비트 · 앞섶 표시, B = 코트 높이(시트 px)
   const VSB = `#version 300 es
     in vec2 q;uniform vec4 rc;
-    uniform vec4 cut;uniform vec4 acting;out vec2 uv;
+    uniform vec4 cut;uniform vec4 acting;uniform highp int bodyPart;out vec2 uv;
     void main(){
       uv=q;vec2 sheet=q;
       if(acting.w!=0.){
@@ -22875,7 +22875,7 @@ const RTW = (()=>{
         float v=p.y-.81;
         vec2 torso=vec2(hip+cos(tilt)*p.x+sin(tilt)*v,.81-drop-sin(tilt)*p.x+cos(tilt)*v);
         // Below the waist the source sheet is sampled at its original position.
-        vec2 dst=mix(p,torso,smoothstep(.81,1.11,p.y));
+        vec2 dst=bodyPart==2?torso:mix(p,torso,smoothstep(.81,1.07,p.y));
         sheet=vec2((cut.x+dst.x*side)/cut.z,(cut.y-dst.y)/cut.w);
       }
       gl_Position=vec4(rc.x+sheet.x*rc.z,rc.y-sheet.y*rc.w,0.,1.);
@@ -22884,15 +22884,21 @@ const RTW = (()=>{
     precision highp float;
     in vec2 uv; out vec4 o;
     uniform sampler2D bt; uniform sampler2D dt; uniform vec2 dr; uniform float fr; uniform float nf; uniform vec3 col; uniform float vb; uniform vec3 trim; uniform int hasTrim; uniform int region;
-    uniform vec4 acting;uniform vec4 cut;uniform sampler2D stance;uniform sampler2D stanceDepth;uniform vec2 stanceRange;
+    uniform highp int bodyPart;uniform vec4 cut;uniform sampler2D stance;uniform sampler2D stanceDepth;uniform vec2 stanceRange;
     void main(){
       vec2 t = vec2((fr + uv.x)/nf, uv.y);
       vec4 b = texture(bt,t), d=texture(dt,t);vec2 range=dr;
-      if(acting.w!=0. && cut.y-uv.y*cut.w<=.81){
+      float height=cut.y-uv.y*cut.w;
+      if(bodyPart==1 && height<=.81){
         vec2 still=vec2(uv.x/nf,uv.y);
         b=texture(stance,still);d=texture(stanceDepth,still);range=stanceRange;
       }
       if(b.a<.004)discard;
+      // The depth sheet tags the coat. Hands below the belt still follow the wrist.
+      bool upper=height>=1.07 || (height>.51 && d.b<.5/255.);
+      if(bodyPart==2 && !upper)discard;
+      if(bodyPart==1 && height>.51 && height<1.07 && d.b<.5/255.
+         && abs(uv.x*cut.z-cut.x)>.14)discard;
       float qd = floor(d.r*255.0+0.5); float dist = range.x + (range.y-range.x)*qd/254.0; float flag = d.g > 0.5 ? 1.0 : 0.0;
       float code = floor(d.b*255.0+0.5);
       vec3 c = b.rgb * min(col*1.275, vec3(1.0));
@@ -22936,7 +22942,7 @@ const RTW = (()=>{
       if(!gl) return ok = false;
       PM = prog(VS, FS); PB = prog(VSB, FSB);
       ["egoFinish","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
-      ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region","acting","cut","stance","stanceDepth","stanceRange"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
+      ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region","acting","cut","stance","stanceDepth","stanceRange","bodyPart"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
       quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 1,1]), gl.STATIC_DRAW);
       const ql = gl.getAttribLocation(PB, "q"); gl.enableVertexAttribArray(ql); gl.vertexAttribPointer(ql, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
@@ -23266,8 +23272,14 @@ const RTW = (()=>{
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const paintBody=()=>{
+      gl.uniform1i(ULb.bodyPart,signature?1:0);
       gl.bindVertexArray(signature?torsoGrid:quad);
       gl.drawArrays(signature?gl.TRIANGLES:gl.TRIANGLE_STRIP,0,signature?48*6*6:4);
+      if(signature){
+        gl.uniform1i(ULb.bodyPart,2);
+        gl.bindVertexArray(quad);
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      }
     };
     // 1) 몸
     gl.useProgram(PB); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
