@@ -1696,11 +1696,11 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=relic-surfaces"></script>
-<script src="/relic-attack-fx.js?rev=4"></script>
+<script src="/relic-attack-fx.js?rev=5"></script>
 <script src="/impact-material-preview.js?rev=2"></script>
-<script src="/relic-motion-preview.js?rev=1"></script>
+<script src="/relic-motion-preview.js?rev=2"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
-<script src="/weapon-arts-preview.js?rev=4"></script>
+<script src="/weapon-arts-preview.js?rev=5"></script>
 <script src="/laevateinn-mesh.js?rev=5"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
 <script src="/dainsleif-mesh.js?rev=3"></script>
@@ -8625,7 +8625,8 @@ function mgCombat(ctx){
       const tmA=by==="tie" ? [200,90,90,360] : (special && RelicMotion.timing(myWeapon.relic)) || timingOf(by==="me"?party[act].wt:foe.wt);
       const t0=clock, big=st.crit?1.6:1, imp=tmA[0]+tmA[1];
       const magicMotion = myWeapon?.relic==="magicbullet" && by!=="foe" ? (by==="tie" ? "stock" : "shot") : null;
-      const myS = magicMotion==="stock" ? "swing" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
+      const attackStyle = magicMotion==="stock" ? "swing" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
+      const myS = myWeapon?.relic==="laevateinn" && by==="me" && !special ? (["down","smash","diag","up"].includes(attackStyle)?"down":"horiz") : attackStyle;
       const event = {by, t0, timing:tmA, special, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, actor:act, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
       st.ev.push(event);
       if(by==="tie" && SFX){ const x = 360, y = 230; SFX.slash(VFX_TYPE[myS]||"diag", x, y, 70, {face:1, delay:0.18}); SFX.slash(VFX_TYPE[foS]||"diag", x, y, 70, {face:-1, col:[1,0.6,0.5], delay:0.18});
@@ -8641,7 +8642,9 @@ function mgCombat(ctx){
       const art=by==="me" && !party[act].bloodStrike && myWeapon?.egoArt;
       const customMain=art && art.main!=="none";
       if(art && (customMain || art.sub!=="none"))event.egoImpact={x,y,dir,art,imp};
-      if(relicVisual && !customMain){ event.relicVisual={id:meshEffect,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:event.special,impact:imp}; }
+      if(relicVisual && !customMain){ event.relicVisual={id:meshEffect,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:event.special,impact:imp};
+        if(SFX && meshEffect==="laevateinn")WeaponArts.baseSlash(SFX,event.relicVisual,imp/1000);
+      }
       else if(customMain){ /* Drawn on the target by overlay at contact. */ }
       else if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
       else if(SFX){ const spec = by==="me" ? myWeapon : foe.spec, from = by==="me" ? [POS.me.x+70, POS.me.gy-POS.me.h*0.62] : [POS.foe.x-48, POS.foe.gy-POS.foe.h*0.62];
@@ -24829,6 +24832,7 @@ function fxTestPanel(){
       const workshopTiming=timingOf(weapon.kind);
       const workshopStyle=shopWeapon ? atkStyle(weapon.kind,normalAttackCards(weapon.kind,shopWeapon)[1]) : null;
       const defaultFxOptions=shopWeapon ? {lead:{wtype:weapon.kind,spec:weapon},previewVFX:SlashFX.make(720,380)} : null;
+      let fireBase=null; if(id==="laevateinn")try{fireBase=SlashFX.make(720,380);}catch(e){console.warn(e);}
       let defaultFxState={}, lastCycleTime=-1;
       const fx={id,x:528,y:122,fromX:248,fromY:242,groundY:182,R:76,face:1,seal:0};
       const loop=now=>{
@@ -24851,7 +24855,9 @@ function fxTestPanel(){
             if(impact<=35)atk.onMuzzle=(x,y)=>{fx.fromX=x;fx.fromY=y;};
           }
         }
-        fx.special=signature && Math.floor((now-start)/2400)%2===1;
+        const cycle=Math.floor((now-start)/2400);
+        fx.special=signature && cycle%2===1;
+        if(id==="laevateinn")fx.style=cycle%4===2?"down":"horiz";
         if(signature && t>=120 && t<860){
           atk={clash:true,ph:atkPhase((t-120)/1000)};
           const k=t-120,go=k<290?ease(k/290):1-ease(clamp((k-380)/360,0,1));
@@ -24861,7 +24867,7 @@ function fxTestPanel(){
           const elapsed=t-(signature?1040:180), swingTiming=(fx.special && RelicMotion.timing(id)) || workshopTiming;
           impact=elapsed-swingTiming[0]-swingTiming[1];
           if(elapsed>=0 && elapsed<swingTiming.reduce((a,b)=>a+b,0)){
-            atk={style:workshopStyle,special:fx.special,ph:atkPhase(elapsed/1000,1,swingTiming)};
+            atk={style:id==="laevateinn"&&!fx.special?fx.style:workshopStyle,special:fx.special,ph:atkPhase(elapsed/1000,1,swingTiming)};
             const contact=swingTiming[0]+swingTiming[1];
             if(signature){
               const go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1));
@@ -24878,7 +24884,13 @@ function fxTestPanel(){
         drawFixer(c,180+advance,signature?352+signatureRise:352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
         drawFixer(c,signature?528:528-advance*.7,signature?182:182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
         if(shopWeapon)weaponFx(c,defaultFxState,defaultFxOptions,t/1000,(180+workshopTiming[0]+workshopTiming[1])/1000,fx.fromX,fx.fromY,fx.x,fx.y);
-        else WeaponArts.drawHit(c,fx,impact);
+        else {
+          if(fireBase && !fx.special && impact>=-120 && impact<140 && !defaultFxState.fireBase){
+            defaultFxState.fireBase=true;WeaponArts.baseSlash(fireBase,fx,Math.max(0,-impact/1000));
+          }
+          if(fireBase?.active()){fireBase.render();c.drawImage(fireBase.canvas,0,0,720,380);}
+          WeaponArts.drawHit(c,fx,impact);
+        }
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
