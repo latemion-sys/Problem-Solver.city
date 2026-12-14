@@ -62,9 +62,19 @@ const WeaponArts = (() => {
   }
 
   function drawHit(c,e,ms){
-    if(e.id==="laevateinn" && ms>=0 && typeof RelicAttackFX!=="undefined" &&
-       RelicAttackFX.draw(c,{...e,previewLaevateinn:true},ms))return;
+    if(e.id==="laevateinn" && ms>=(e.special?0:-90) && typeof RelicAttackFX!=="undefined" &&
+       RelicAttackFX.draw(c,e,ms))return;
+    if(e.id==="laevateinn" && ms<0)return;
     RelicImpact.draw(c,e,ms);
+  }
+
+  // Keep the same impact engine as ordinary weapons underneath the relic's own fire mesh.
+  function baseSlash(V,e,delay){
+    if(!V||e.id!=="laevateinn"||e.special)return;
+    const style=["down","smash","diag","up"].includes(e.style)?"down":"horiz";
+    const R=(e.R||76)*(e.seal===2?.88:e.seal===1?.94:1);
+    slashAt(V,"great",e.x,e.y,R,{face:e.face||1,style,glow:"#ffad42",
+      groundY:e.groundY,fromX:e.fromX,fromY:e.fromY,sparkCol:[1,.79,.37],delay});
   }
 
   function wisps(c,base,tip,t,h){
@@ -113,5 +123,5 @@ const WeaponArts = (() => {
     });
     if(ok && egoHasWeapon(f.ego)){f.ego.art=draft;save();render();}
   }
-  return {settings,profileMatrix,colors,choices,impact,pose,drawHit,wisps,edit};
+  return {settings,profileMatrix,colors,choices,impact,pose,drawHit,baseSlash,wisps,edit};
 })();
