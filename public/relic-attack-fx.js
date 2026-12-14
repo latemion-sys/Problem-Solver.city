@@ -3,7 +3,7 @@ const RelicAttackFX = (() => {
   const palette = Object.freeze({
     mjolnir:["#83c6ff","#edfaff"], dainsleif:["#c3224f","#ffb7ce"],
     magicbullet:["#e9a846","#fff1b0"], laevateinn:["#ff5a17","#fff0a0"],
-    gungnir:["#e9c578","#fff5d5"], astrape:["#61b9ff","#e9fbff"],
+    gungnir:["#ffca38","#fffde4"], astrape:["#61b9ff","#e9fbff"],
     claiomh:["#ffe4a0","#ffffff"], gyeongui:["#a5cbd3","#f2ffff"],
     ruyi:["#dfac49","#fff0ad"], drepanon:["#9cda55","#f6ffbc"],
     m23:["#927050","#dac5ae"], m24:["#a3b3c3","#f0f6ff"], m25:["#a39582","#e8dfcb"],
@@ -166,7 +166,9 @@ const RelicAttackFX = (() => {
     // 14: turbulent fire sheet; 15: tapered flame tongue; 16: white-hot swept edge.
     "else if(m>13.5 && m<14.5){float f=fb(vec2(u*22.0+s-t*8.0,v*4.0+t*6.0));float f2=fb(vec2(u*47.0+s,v*9.0+t*8.0));float h=clamp((v+1.0)*.5,0.0,1.0);float top=.34+.54*f+.17*f2;float mask=smoothstep(0.0,.10,h)*(1.0-smoothstep(top-.13,top,h));float holes=smoothstep(.20,.55,f*.72+f2*.28);float heat=clamp((1.0-h)*.72+f*.55,0.0,1.0);color=mix(vec3(.65,.045,.006),vec3(1.0,.37,.025),smoothstep(.12,.52,heat));color=mix(color,vec3(1.0,.98,.66),smoothstep(.53,.92,heat));a=mask*holes*tip;}",
     "else if(m>14.5 && m<15.5){float f=fb(vec2(u*8.0-t*5.0+s,v*4.0+t*4.0));float f2=fb(vec2(u*19.0-t*6.0,v*8.0+s));float bend=(f-.5)*(.38+.32*u);float d=abs(v+bend);float w=.94-.63*u;float mask=(1.0-smoothstep(w*.38,w,d))*smoothstep(.13,.53,f*.72+f2*.28);float heat=clamp((1.0-u)*.64+(1.0-d)*.33+f*.35,0.0,1.0);color=mix(vec3(.72,.065,.006),vec3(1.0,.43,.028),smoothstep(.14,.56,heat));color=mix(color,vec3(1.0,.98,.63),smoothstep(.55,.91,heat));a=mask*tip;}",
-    "else if(m>15.5){float d=abs(v+.07*(n-.5));float k=exp(-d*d*22.0);float halo=exp(-d*d*2.9);a=(k*.95+halo*.48)*tip;color=mix(vec3(1.0,.22,.015),vec3(1.0,.99,.83),clamp(k+.27*halo,0.0,1.0));}",
+    "else if(m>15.5 && m<16.5){float d=abs(v+.07*(n-.5));float k=exp(-d*d*22.0);float halo=exp(-d*d*2.9);a=(k*.95+halo*.48)*tip;color=mix(vec3(1.0,.22,.015),vec3(1.0,.99,.83),clamp(k+.27*halo,0.0,1.0));}",
+    "else if(m>16.5 && m<17.5){float d=abs(v+(n-.5)*.10);float core=exp(-d*d*32.0);float sheath=exp(-d*d*4.0);float grains=smoothstep(.38,.8,n2);a=(core+.37*sheath*(.45+.55*grains))*tip;color=mix(vec3(.98,.52,.025),uHot,clamp(core+.22*sheath,0.0,1.0));}",
+    "else if(m>17.5 && m<18.5){float r=length(vec2((u-.5)*2.0,v));float k=exp(-r*r*11.0);float flecks=smoothstep(.35,.83,n2);a=(k*.94+exp(-r*r*3.8)*flecks*.63)*(1.0-smoothstep(.76,1.0,r));color=mix(uColor,uHot,clamp(k+.25*flecks,0.0,1.0));}",
     "else{float rr=length(vec2((u-.5)*2.0,v));float f=fb(vec2(u*7.0+s-t*.8,v*6.0+t*.8));float mask=(1.0-smoothstep(.27,1.0,rr))*smoothstep(.22,.75,f);a=mask;color=mix(vec3(.12,.075,.065),uColor,smoothstep(.58,.92,f)*.48);}",
     "a=clamp(a*vData.x,0.0,1.0);gl_FragColor=vec4(color*a,a);}"
   ].join("\n");
@@ -248,6 +250,48 @@ const RelicAttackFX = (() => {
         const len=(.04+.16*rand(k*5))*(1-.66*p);
         quad(xx,yy,len,len*(mode===5?1:.32),a*(.35+.55*rand(k*7)),mode,th+.9*p,k);
       }
+    }
+    if(e.id==="gungnir"){
+      // Screen-space shaft samples are supplied by both character renderers.
+      const local=(px,py)=>[(px-x)*face/R,(py-y)/R];
+      const source=local(e.launchX??e.shaft?.tx??e.fromX??x-200,e.launchY??e.shaft?.ty??e.fromY??y);
+      const [gx,gy0]=source, theta=Math.atan2(-gy0,-gx), ux=Math.cos(theta),uy=Math.sin(theta);
+      const pnt=(d,j=0)=>[ux*d-uy*j,uy*d+ux*j];
+      const charge=clamp((ms+325)/249), flash=Math.exp(-Math.max(0,ms)/90);
+      if(e.special && ms< -76){
+        const pulse=.70+.30*Math.sin(ms*.055)**2;
+        quad(gx,gy0,.16+.40*charge,.15+.38*charge,charge*.93,18,0,11);
+        quad(gx,gy0,.08+.14*charge,.08+.14*charge,charge*pulse,4,0,9);
+        for(let i=0;i<14;i++){const k=i+130,th=i*2.399+ms*.004,rr=(.25+.70*rand(k))*(1-.58*charge);const xx=gx+Math.cos(th)*rr,yy=gy0+Math.sin(th)*rr;quad(xx,yy,.035+.065*rand(k+1),.023,charge*.8,6,th,k);}
+        ring(gx,gy0,.16+.30*charge,.16+.30*charge,.022,charge*.65,7);
+      }else if(e.special && ms<0){
+        const u=clamp((ms+76)/76),hx=mix(gx,0,u),hy=mix(gy0,0,u);
+        beam(gx,gy0,hx,hy,.19,.78,17,6);
+        beam(gx,gy0,hx,hy,.046,1,3,7);
+        quad(hx,hy,.42,.16,1,18,theta,8);
+        quad(gx,gy0,.38,.34,1-u*.65,18,0,9);
+        for(let i=0;i<3;i++){const f=(i+1)*.23;if(f>u)continue;ring(mix(gx,0,f),mix(gy0,0,f),.11+.09*(u-f),.29+.25*(u-f),.033,(1-u*.55)*.8,20+i,theta);}
+      }else if(e.special){
+        const tail=clamp(1-ms/245),[ex,ey]=pnt(1.45+.22*q);
+        if(tail>0){
+          beam(gx,gy0,ex,ey,.25,tail*.68,17,4);
+          beam(gx,gy0,ex,ey,.047,tail,3,5);
+          quad(ex*.65,ey*.65,.62,.21,tail,18,theta,13);
+        }
+        quad(0,0,.78+.30*q,.62+.22*q,flash,18,theta,12);
+        quad(0,0,.32,.28,flash,4,0,15);
+        for(let i=0;i<3;i++){const age=(ms-i*66)/340;if(age<0||age>1)continue;const [xx,yy]=pnt(i*.33+.21*age);ring(xx,yy,.14+.18*age,.35+.62*age,.055*(1-age)+.012,(1-age)*.9,31+i,theta);}
+        for(let i=0;i<24;i++){const k=220+i,th=theta+(rand(k)-.5)*2.4,rr=q*(.38+rand(k+1)*2.2);quad(Math.cos(th)*rr,Math.sin(th)*rr+p*p*.25,.04+.14*rand(k+2)*(1-p),.025,a*.87,6,th,k);}
+        if(ms>=95 && ms<285){const f=clamp((ms-95)/190),hx=mix(0,gx,f),hy=mix(0,gy0,f);beam(hx,hy,0,0,.08,(1-f)*.62,17,41);quad(hx,hy,.30,.10,(1-f)*.8,18,theta,42);}
+      }else if(ms>=-90){
+        const f=ms<0?clamp((ms+90)/90):a, s=ms<0?0:q;
+        quad(.04,0,.62,.42,ms<0?f*.25:flash*.82,18,ang,8);
+        arc(ang,1.15+.34*s,.77+.16*s,.24,f*.91,0,12,-2.3,.86,-.11,.10);
+        arc(ang+.045,1.36+.25*s,.93+.13*s,.095,f*.82,17,15,-2.24,.78,-.11,.10);
+        tear(ang,1.07+.25*s,.10,f*.78,17,19);
+        if(ms>=0){debris(22,ang,2.8,1.55,.19,6,160);ring(0,0,.24+.83*q,.16+.40*q,.035,a*.52,25,ang);}
+      }
+      return {R,face,shapes};
     }
     if(ms<0 && !(e.id==="laevateinn" && !e.special && ms>=-90)){
       if(["magicbullet","gungnir","astrape"].includes(e.id)){
@@ -525,9 +569,9 @@ const RelicAttackFX = (() => {
       for(let i=rows.length-1;i>=0;i--){const r=rows[i];c.lineTo(r.x-r.nx*f,r.y-r.ny*f);}c.closePath();};
     for(const s of mesh.shapes){
       c.globalAlpha=s.alpha;
-      if(s.quad && (s.mode===4||s.mode===5||s.mode===13)){
+      if(s.quad && (s.mode===4||s.mode===5||s.mode===13||s.mode===18)){
         c.save();c.translate(s.x,s.y);c.rotate(s.angle);c.scale(s.rx,s.ry);
-        const grad=c.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,s.mode===4?hot:s.mode===13?"#59423a":col);grad.addColorStop(.35,s.mode===13?"#382922":col);grad.addColorStop(1,col+"00");
+        const grad=c.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,(s.mode===4||s.mode===18)?hot:s.mode===13?"#59423a":col);grad.addColorStop(.35,s.mode===13?"#382922":col);grad.addColorStop(1,col+"00");
         c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();continue;
       }
       if(s.mode>=14 && s.mode<=16){
@@ -563,7 +607,7 @@ const RelicAttackFX = (() => {
   }
 
   function draw(c,e,ms){
-    if(!has(e.id)||!Number.isFinite(ms)||ms< -160||ms>880)return false;
+    if(!has(e.id)||!Number.isFinite(ms)||ms<(e.id==="gungnir"?-325:-160)||ms>880)return false;
     const mesh=geometry(e,ms);
     let emergency=false;
     c.save();
