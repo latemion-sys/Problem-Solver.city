@@ -12,6 +12,12 @@ const RelicImpact=(()=>{
   }
   function draw(c,e,ms){
     if(ms< -620||ms>870)return;
+    // Keep the original material path as a fallback; the eight remastered relics use
+    // the same procedural GPU engine in live battles and the inspector.
+    if(["mjolnir","dainsleif","magicbullet","astrape","gyeongui","ruyi","claiomh","drepanon"].includes(e.id)){
+      if(typeof RelicAttackFX!=="undefined" && RelicAttackFX.draw(c,e,ms))return;
+      if(ms<0)return;
+    }
     const t=cap(ms/760),rise=1-(1-t)**3,fade=(1-t)**1.6;
     const r=(e.R||76)*(e.special?1.17:1),x=e.x,y=e.y,face=e.face||1,layers=[];
     const stamp=(tile,dx,dy,w,h,angle,alpha)=>{if(alpha>.004)layers.push([tile,dx,dy,w,h,angle,cap(alpha),0]);};

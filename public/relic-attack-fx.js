@@ -169,7 +169,17 @@ const RelicAttackFX = (() => {
     "else if(m>15.5 && m<16.5){float d=abs(v+.07*(n-.5));float k=exp(-d*d*22.0);float halo=exp(-d*d*2.9);a=(k*.95+halo*.48)*tip;color=mix(vec3(1.0,.22,.015),vec3(1.0,.99,.83),clamp(k+.27*halo,0.0,1.0));}",
     "else if(m>16.5 && m<17.5){float d=abs(v+(n-.5)*.10);float core=exp(-d*d*32.0);float sheath=exp(-d*d*4.0);float grains=smoothstep(.38,.8,n2);a=(core+.37*sheath*(.45+.55*grains))*tip;color=mix(vec3(.98,.52,.025),uHot,clamp(core+.22*sheath,0.0,1.0));}",
     "else if(m>17.5 && m<18.5){float r=length(vec2((u-.5)*2.0,v));float k=exp(-r*r*11.0);float flecks=smoothstep(.35,.83,n2);a=(k*.94+exp(-r*r*3.8)*flecks*.63)*(1.0-smoothstep(.76,1.0,r));color=mix(uColor,uHot,clamp(k+.25*flecks,0.0,1.0));}",
-    "else{float rr=length(vec2((u-.5)*2.0,v));float f=fb(vec2(u*7.0+s-t*.8,v*6.0+t*.8));float mask=(1.0-smoothstep(.27,1.0,rr))*smoothstep(.22,.75,f);a=mask;color=mix(vec3(.12,.075,.065),uColor,smoothstep(.58,.92,f)*.48);}",
+    // 20: corona / branched lightning, 21: viscous blood film, 22: burning projectile wake,
+    // 23: ionized spear, 24: spectral blade, 25: ink wash, 26: compressed gold/earth, 27: seed-and-leaf cloth.
+    "else if(m<19.5){float rr=length(vec2((u-.5)*2.0,v));float f=fb(vec2(u*7.0+s-t*.8,v*6.0+t*.8));float mask=(1.0-smoothstep(.27,1.0,rr))*smoothstep(.22,.75,f);a=mask;color=mix(vec3(.12,.075,.065),uColor,smoothstep(.58,.92,f)*.48);}",
+    "else if(m<20.5){float f=fb(vec2(u*23.0+s,v*9.0-t*12.0));float d=abs(v+(f-.5)*.45);float core2=exp(-d*d*48.0);float forks=exp(-pow((abs(v)-.45-.22*n2)*11.0,2.0))*smoothstep(.43,.79,f);a=(core2+.58*forks+.28*exp(-d*d*3.0))*tip;color=mix(uColor,uHot,clamp(core2+.65*forks,0.0,1.0));}",
+    "else if(m<21.5){float f=fb(vec2(u*12.0+s-t*2.0,v*6.0+t*3.0));float cells=fb(vec2(u*41.0+s,v*15.0));float d=abs(v+.32*(f-.5));float rim=exp(-pow((d-.55)*9.0,2.0));a=(1.0-smoothstep(.52,1.0,d))*smoothstep(.19,.53,f)*tip;color=mix(vec3(.12,.004,.026),uColor,smoothstep(.15,.8,f));color=mix(color,uHot,clamp(rim*.62+smoothstep(.64,.91,cells)*.42,0.0,1.0));}",
+    "else if(m<22.5){float f=fb(vec2(u*17.0+s-t*14.0,v*6.0+t*4.0));float d=abs(v+.32*(f-.5));float c=exp(-d*d*30.0);float wake=(1.0-smoothstep(.25,1.0,d))*smoothstep(.21,.69,f);a=(c*.95+wake*.58)*tip;color=mix(vec3(.48,.08,.015),uColor,wake);color=mix(color,uHot,c);}",
+    "else if(m<23.5){float f=fb(vec2(u*32.0+s,v*10.0-t*19.0));float d=abs(v+(f-.5)*.22);float c=exp(-d*d*55.0);float filament=pow(.5+.5*sin(u*75.0+v*13.0+f*9.0-t*30.0),10.0);a=(c+.36*exp(-d*d*5.0)*(.25+filament))*tip;color=mix(vec3(.19,.32,.97),uHot,clamp(c+.45*filament,0.0,1.0));}",
+    "else if(m<24.5){float f=fb(vec2(u*20.0+s,v*9.0-t*4.0));float edge2=exp(-pow((v-.50-.12*f)*12.0,2.0));float ribbons=pow(.5+.5*sin(u*48.0+v*8.0+f*9.0),5.0);a=(body*(.28+.44*f+.22*ribbons)+edge2*.75)*tip;color=mix(uColor,uHot,clamp(edge2+.48*core+.25*ribbons,0.0,1.0));}",
+    "else if(m<25.5){float f=fb(vec2(u*27.0+s,v*12.0+t*1.4));float fibers=fb(vec2(u*80.0+s,v*32.0));float d=abs(v+(f-.5)*.35);float lip=exp(-pow((d-.57)*15.0,2.0));a=(1.0-smoothstep(.48,.99,d))*smoothstep(.17,.51,f)*tip;color=mix(vec3(.018,.035,.046),uColor,smoothstep(.48,.9,f)*.66);color=mix(color,uHot,lip*.8+smoothstep(.72,.97,fibers)*.19);}",
+    "else if(m<26.5){float f=fb(vec2(u*15.0+s,v*11.0-t*3.0));float bands=pow(.5+.5*sin(u*57.0+v*5.0+f*3.0),7.0);float d=abs(v+.25*(f-.5));float mask=1.0-smoothstep(.58,1.0,d);a=mask*(.35+.46*f+.25*bands)*tip;color=mix(vec3(.32,.12,.022),uColor,smoothstep(.18,.65,f));color=mix(color,uHot,clamp(core*.65+bands*.75,0.0,1.0));}",
+    "else if(m<27.5){float f=fb(vec2(u*16.0+s,v*7.0+t*3.0));float vein=exp(-pow((v+.35*sin(u*14.0+s))*9.0,2.0));float ribs=pow(.5+.5*sin(u*48.0+abs(v)*12.0+f*5.0),8.0);a=body*smoothstep(.15,.51,f)*tip;color=mix(vec3(.08,.20,.045),uColor,smoothstep(.17,.69,f));color=mix(color,uHot,clamp(vein*.78+ribs*.31,0.0,1.0));}",
     "a=clamp(a*vData.x,0.0,1.0);gl_FragColor=vec4(color*a,a);}"
   ].join("\n");
   let gpu=null, attempted=false, lost=false;
@@ -303,6 +313,182 @@ const RelicAttackFX = (() => {
           const [ex,ey]=pnt(.46+.24*q);quad(ex,ey,.40+.25*q,.18,flash*.86,18,theta,11);
           debris(plant?30:18,theta,plant?1.95:1.05,plant?2.0:1.6,.26,6,160);
           if(plant){for(let i=0;i<3;i++){const [xx,yy]=pnt(.08+i*.15);quad(xx,yy,.28+.13*q,.17+.15*q,a*.5,5,theta,50+i);}}
+        }
+      }
+      return {R,face,shapes};
+    }
+    // Dedicated impact meshes for the eight preview relics.  Texture coordinates follow
+    // the swept surface; the depth projection changes the silhouette, not actor position.
+    if(["mjolnir","dainsleif","magicbullet","astrape","claiomh","gyeongui","ruyi","drepanon"].includes(e.id)){
+      const m=e.special?1.16:1, age=Math.max(0,ms), flash=Math.exp(-age/65);
+      const life=d=>Math.pow(1-clamp(age/d),1.45);
+      const project=(px,py,z,angle)=>{const k=1/(1+z*.27);return rot(px*k,(py+z*.19)*k,angle);};
+      const sweep=(angle,rx,ry,width,alpha,mode,seed,start=-2.8,end=.72,depth=.28)=>{
+        strip(u=>{const th=mix(start,end,u);return project(.12+Math.cos(th)*rx,.18+Math.sin(th)*ry,depth*Math.sin(th),angle);},
+          u=>width*taper(u)*(.77+.23*Math.sin(u*19+seed)**2),alpha,mode,seed,52);
+      };
+      const chips=(n,mode,seed,angle,spread,speed,gravity,scale=1)=>{
+        for(let i=0;i<n;i++){const k=seed+i*17,th=angle+(rand(k)-.5)*spread;
+          const lag=rand(k+2)*55,dt=clamp((age-lag)/570);if(age<lag||dt>=1)continue;
+          const d=(.28+rand(k+1)*.72)*speed*(1-(1-dt)**2),vx=Math.cos(th),vy=Math.sin(th);
+          const w=(.055+rand(k+3)*.14)*scale*(1-dt*.65);
+          quad(vx*d,vy*d+gravity*dt*dt,w,w*(.23+.46*rand(k+4)),(1-dt)**1.7,mode,th+dt*2,k);
+        }
+      };
+      const burst=(r,seed)=>{quad(0,0,r*m,r*.72*m,flash*.8,18,ang,seed);quad(0,0,r*.42,r*.33,flash,4,0,seed+1);};
+      const shock=(cx,cy,r,ry,opacity,seed,mode=7)=>{
+        for(let i=0;i<2;i++)strip(u=>{const th=(i+u)*Math.PI,w=1+.05*Math.sin(th*13+seed);
+          return [cx+Math.cos(th)*r*w,cy+Math.sin(th)*ry*w];},u=>.095*(.7+.3*Math.sin(u*Math.PI)),opacity,mode,seed+i,40);
+      };
+      const sourceX=Number.isFinite(e.fromX)?clamp((e.fromX-x)*face/R,-4.35,4.35):sx;
+      const sourceY=Number.isFinite(e.fromY)?clamp((e.fromY-y)/R,-2.1,2.1):sy;
+      const th=Math.atan2(-sourceY,-sourceX), ux=Math.cos(th),uy=Math.sin(th);
+      if(ms<0){
+        if(e.id==="magicbullet"||e.id==="astrape"){
+          const f=clamp((ms+100)/100);
+          if(f>0){
+            const hx=mix(sourceX,0,f),hy=mix(sourceY,0,f),mode=e.id==="magicbullet"?22:23;
+            beam(sourceX,sourceY,hx,hy,e.id==="magicbullet"?.095:.15,f*.94,mode,61);
+            quad(hx,hy,.24,.095,f,18,th,62);
+            if(e.id==="magicbullet")quad(sourceX,sourceY,.28,.22,Math.exp(-(ms+100)/70)*f,18,th,63);
+            else bolt(sourceX,sourceY,hx,hy,.13,f*.75,70,.12);
+          }
+        }else{
+          const f=clamp((ms+85)/85);
+          if(f>0 && ["dainsleif","claiomh","gyeongui","drepanon"].includes(e.id)){
+            const mode={dainsleif:21,claiomh:24,gyeongui:25,drepanon:27}[e.id];
+            sweep(ang,1.45,1.02,.23,f*.57,mode,41,-2.8,mix(-2.65,.58,f));
+          }
+          if(f>0&&e.id==="mjolnir")bolt(-.65,-1.2,0,0,.13,f*.55,48,.19);
+          if(f>0&&e.id==="ruyi")beam(-1.9,-.55,.3,0,.2,f*.54,26,49);
+        }
+        return {R,face,shapes};
+      }
+      switch(e.id){
+        case "mjolnir":{
+          // Hammer mass: compression precedes the descending electrical discharge.
+          sweep(.83,1.29,.84,.32,life(210)*.83,7,110,-2.65,.38);
+          burst(.79,111);
+          for(let i=0;i<(e.special?4:2);i++){
+            const lag=i*32;if(age<lag)continue;const f=1-clamp((age-lag)/280);
+            const xx=(rand(114+i)-.5)*1.2;
+            bolt(xx,-2.45,0,0,.24*m,f,114+i*7,.28);
+            strip(u=>[mix(xx,0,u)+Math.sin(u*26+i)*.12*Math.sin(u*Math.PI),mix(-2.4,0,u)],u=>.17*taper(u),f*.82,20,120+i,42);
+          }
+          for(let i=0;i<8;i++){const k=150+i,xx=(i-3.5)*.48*q*m;
+            bolt(0,gy,xx,gy-.16-rand(k)*.29,.105,life(390)*.84,k,.16);
+            quad(xx,gy-.12-q*.28,.25+.11*q,.18+.12*q,life(620)*.36,5,0,k);
+          }
+          shock(0,gy,.25+1.63*q*m,.09+.31*q,life(480),160,20);
+          shock(0,gy,.18+1.3*q,.08+.18*q,life(520)*.57,162);
+          chips(26,6,170,-Math.PI/2,2.9,1.87,.88);
+          break;
+        }
+        case "dainsleif":{
+          burst(.52,201);
+          sweep(ang,1.49+.23*q,1.05,.39*m,life(420),21,202);
+          sweep(ang-.05,1.61,1.12,.105,life(250),0,203);
+          tear(ang,1.76,.17+.10*q,life(490),21,204);
+          for(let i=0;i<8;i++){const k=210+i,off=(i-3.5)*.10,lag=i*13;if(age<lag)continue;
+            tear(ang+(i-3.5)*.045,.70+rand(k)*.73,.048+rand(k+1)*.036,Math.pow(1-clamp((age-lag)/385),1.5)*.72,21,k,off*q);
+          }
+          for(let i=0;i<11;i++){const k=240+i,dt=clamp((age-i*8)/660);if(age<i*8)continue;
+            const x0=(rand(k)-.5)*1.6*q,y0=(rand(k+1)-.6)*.7*q+1.2*dt*dt;
+            strip(u=>[x0+.12*Math.sin(u*5+k)*dt,y0+u*(.18+.25*rand(k+2))],u=>.074*taper(u),Math.pow(1-dt,1.3),21,k,16);
+          }
+          chips(29,21,260,ang,3.8,1.9,1.05,.88);
+          if(e.special)for(let i=0;i<3;i++)sweep(ang+i*.18,1.3+i*.19,1.02,.12,life(660)*.64,21,290+i,-2.4,.54);
+          break;
+        }
+        case "magicbullet":{
+          // One ballistic path: short muzzle flash, burning wake and through-target plume.
+          const tail=life(180);beam(sourceX,sourceY,ux*1.45,uy*1.45,.12,tail,22,310);
+          beam(sourceX,sourceY,ux*1.45,uy*1.45,.035,tail*.94,8,311);
+          quad(sourceX,sourceY,.39,.25,Math.exp(-age/85)*.94,18,th,312);
+          burst(.59,313);
+          for(let i=0;i<6;i++){
+            const k=320+i,off=(i-2.5)*.10;
+            strip(u=>[ux*(u*1.55)+(-uy)*(off*u+Math.sin(u*11+k)*.045),uy*(u*1.55)+ux*(off*u+Math.sin(u*11+k)*.045)],u=>.075*taper(u),life(230)*.83,22,k,29);
+          }
+          for(let i=0;i<4;i++){const k=340+i,d=.19+i*.25+.35*q;
+            quad(ux*d-uy*(i-1.5)*.08,uy*d+ux*(i-1.5)*.08,.28+.28*q,.13+.12*q,life(540)*.32,13,th,k);
+          }
+          chips(21,6,350,th,1.58,2.1,.18);
+          if(e.special){shock(0,0,.17+.96*q,.13+.64*q,life(350)*.70,380,22);chips(12,22,390,th,2.1,1.48,.21);}
+          break;
+        }
+        case "astrape":{
+          // Spear of lightning, narrow axial current and branching return arcs.
+          burst(.64,401);
+          beam(sourceX,sourceY,ux*1.25,uy*1.25,.15,life(165),23,402);
+          for(let i=0;i<6;i++){const k=410+i,sg=i%2?1:-1,len=.65+rand(k)*.83;
+            const xx=ux*len*.6-uy*sg*len*.6,yy=uy*len*.6+ux*sg*len*.6;
+            bolt(0,0,xx,yy,.13,life(330)*.85,k,.20);
+            bolt(xx*.48,yy*.48,xx+sg*.22,yy-.28,.055,life(310)*.66,k+40,.13);
+          }
+          for(let i=0;i<3;i++){const k=460+i;strip(u=>[ux*(u*1.45-.35)-uy*Math.sin(u*15+i*2)*.17,uy*(u*1.45-.35)+ux*Math.sin(u*15+i*2)*.17],u=>.11*taper(u),life(380)*.83,23,k,36);}
+          if(e.special&&age>=105)beam(0,0,sourceX,sourceY,.095,Math.pow(1-clamp((age-105)/260),1.5),23,469);
+          chips(24,23,480,th,2.3,1.75,.05,.8);
+          break;
+        }
+        case "claiomh":{
+          burst(.88,501);
+          for(let i=0;i<3;i++)sweep(ang-.06*i,1.56+i*.21+.14*q,1.03+i*.15,.30-i*.06,life(375+i*55)*(.98-i*.22),24,510+i,-2.88,.80,i*.22-.21);
+          tear(ang,2.04,.105,life(315),24,520);
+          tear(ang-.02,1.94,.035,life(190),8,521);
+          for(let i=0;i<7;i++){const k=530+i,off=(i-3)*.12;
+            tear(ang+(i-3)*.025,1.05+rand(k)*.72,.035,life(465)*.64,24,k,off*q);}
+          chips(29,24,550,ang,3.05,2.0,-.14,.9);
+          if(e.special)shock(0,0,.22+1.4*q,.16+.84*q,life(420)*.58,580,24);
+          break;
+        }
+        case "gyeongui":{
+          // Brush grain within the ink body, with a fine metallic edge instead of a neon ring.
+          sweep(ang,1.48,1.03,.27,life(360)*.88,25,601,-2.65,.62);
+          tear(ang,1.98,.17,life(485),25,602);
+          tear(ang,1.94,.027,life(215),8,603);
+          for(let i=0;i<6;i++){const k=610+i,off=(i-2.5)*.11;
+            tear(ang+(i-2.5)*.025,.8+rand(k)*.64,.04,life(430)*.53,25,k,off*q);}
+          for(let i=0;i<13;i++){const k=630+i,[xx,yy]=rot((rand(k)-.5)*2.9*q,(rand(k+1)-.5)*1.1*q,ang);
+            quad(xx,yy,.09+rand(k+2)*.14,.045,life(570)*.64,25,ang+rand(k+3),k);}
+          if(e.special)sweep(ang+.22,1.73,1.05,.12,life(430)*.7,24,650);
+          break;
+        }
+        case "ruyi":{
+          // Expanding staff sweep, impact mass and gold dust rather than a sword-shaped slash.
+          const aa=["down","smash"].includes(e.style)?.85:.39;
+          const [ax,ay]=rot(-2.25,-.08,aa),[bx,by]=rot(1.53,.08,aa);
+          beam(ax,ay,bx,by,.28*m,life(195),26,701);
+          sweep(aa,1.77+.22*q,.86,.25,life(340)*.83,26,702,-2.8,.82);
+          burst(.70,703);
+          shock(0,gy,.18+1.8*q,.07+.28*q,life(530),710,26);
+          shock(0,gy,.25+1.4*q,.08+.17*q,life(430)*.63,712);
+          for(let i=0;i<9;i++){const k=720+i,xx=(i-4)*.35*q;
+            quad(xx,gy-.13-q*rand(k)*.43,.27+.14*q,.19+.1*q,life(690)*.43,5,0,k);
+          }
+          chips(27,26,740,-1.32,2.9,1.9,.92);
+          if(e.special)sweep(aa-.2,1.88,1.02,.16,life(480)*.73,26,780,-2.5,.91);
+          break;
+        }
+        case "drepanon":{
+          // Reaping hook and a delayed growth layer. Each leaf is a curved textured mesh.
+          burst(.52,801);
+          sweep(.36,1.64+.20*q,1.15,.37*m,life(420),27,802,-2.95,.98);
+          sweep(.30,1.74,1.17,.079,life(225),24,803,-2.93,.88);
+          sweep(-.54,1.10,.78,.17,life(440)*.73,27,804,-2.20,.82);
+          for(let i=0;i<14;i++){
+            const k=820+i,lag=55+i*12;if(age<lag)continue;
+            const dt=clamp((age-lag)/520),th2=-2.65+i*.24,rr=1.18+q*.35;
+            const px=Math.cos(th2)*rr,py=Math.sin(th2)*rr*.72+.21*dt;
+            const len=(.19+rand(k)*.29)*(1-dt*.36),angle=th2+.8+dt*.65;
+            strip(u=>{const [lx,ly]=rot(len*u,.13*Math.sin(u*Math.PI),angle);return [px+lx,py+ly];},u=>.10*Math.sin(u*Math.PI)**.65,Math.pow(1-dt,1.4),27,k,18);
+          }
+          for(let i=0;i<5;i++){const lag=110+i*27;if(age<lag)continue;
+            const dt=clamp((age-lag)/540),xx=(i-2)*.26;
+            strip(u=>[xx+Math.sin(u*5+i)*.09*u,gy-u*(.36+.37*dt)],u=>.043*taper(u),Math.pow(1-dt,1.5)*.82,27,850+i,22);
+          }
+          chips(16,27,870,-.7,3.3,1.66,.49,.86);
+          break;
         }
       }
       return {R,face,shapes};
@@ -587,6 +773,22 @@ const RelicAttackFX = (() => {
         c.save();c.translate(s.x,s.y);c.rotate(s.angle);c.scale(s.rx,s.ry);
         const grad=c.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,(s.mode===4||s.mode===18)?hot:s.mode===13?"#59423a":col);grad.addColorStop(.35,s.mode===13?"#382922":col);grad.addColorStop(1,col+"00");
         c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();continue;
+      }
+      if(s.mode>=20 && s.mode<=27){
+        for(let i=1;i<s.rows.length;i++){
+          const p=s.rows[i-1],q=s.rows[i],u=(p.u+q.u)*.5;
+          const dx=(p.nx+q.nx)*.5,dy=(p.ny+q.ny)*.5,x=(p.x+q.x)*.5,y=(p.y+q.y)*.5;
+          if(Math.hypot(dx,dy)<.001)continue;
+          const g=c.createLinearGradient(x-dx,y-dy,x+dx,y+dy);
+          const dark={21:"#42071d",25:"#091219",26:"#6b3710",27:"#214711"}[s.mode]||col;
+          const shift=.45+.11*(rand(s.seed+i)-.5);
+          g.addColorStop(0,col+"00");g.addColorStop(.19,dark);g.addColorStop(.34,col);
+          g.addColorStop(shift,s.mode===25?dark:hot);g.addColorStop(.73,col);g.addColorStop(1,col+"00");
+          c.globalAlpha=s.alpha*(.60+.40*rand(s.seed+i*3))*Math.min(1,u*14,(1-u)*14);
+          c.fillStyle=g;c.beginPath();c.moveTo(p.x-p.nx,p.y-p.ny);c.lineTo(p.x+p.nx,p.y+p.ny);
+          c.lineTo(q.x+q.nx,q.y+q.ny);c.lineTo(q.x-q.nx,q.y-q.ny);c.closePath();c.fill();
+        }
+        continue;
       }
       if(s.mode>=14 && s.mode<=16){
         for(let i=1;i<s.rows.length;i++){
