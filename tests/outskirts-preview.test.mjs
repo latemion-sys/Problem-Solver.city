@@ -74,32 +74,54 @@ test('네 문답 점수별 확률과 만점 4%, 오답 무피해 및 유물 판�
   assert.equal(outskirts.riddleChance(false),0);
 });
 
-test('스무고개는 질문을 중복 없이 20개까지 묻고 정답 직접 입력 1회로 끝난다',async()=>{
-  const {outskirts,sandbox,visits}=setup(), {S}=sandbox;
+test('스무고개 자유 입력은 유효한 질문 20개, 중복 및 미판정 무소모, 단답 1회로 끝난다',async()=>{
+  const {outskirts,sandbox,visits,context}=setup(), {S}=sandbox;
+  const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
+  const questions=vm.runInContext(quiz+'\nriddleQuestions',context).slice(0,20).map(row=>row[1]);
+  const inputs=['키가 170cm 이상입니까?',questions[0],questions[0],...questions.slice(1)];
   outskirts.post(S,true);
   let count=0, draws=0, submissions=0;
-  const used=new Set();
   sandbox.Math.random=()=>draws++===0?.75:.039;
   sandbox.modal=(title,body,choices,_cancel,onMount)=>{
     if(title==='외곽 미발견 유적')return true;
+    const button={disabled:false};
     if(title==='유적 수호자 · 마지막 대답'){
       submissions++;
-      const field={value:'에일린',addEventListener(){},focus(){}}, button={disabled:false};
+      assert.match(body,/문답 \(20\)/);
+      const field={value:'카르멘',addEventListener(){},focus(){}};
       onMount({classList:new Set(),querySelector:s=>s==='#outskirts-riddle-answer'?field:button});
       return 'submit';
     }
     assert.equal(title,'유적 수호자 · 스무고개');
-    const key=choices[0].v;
-    assert.ok(!used.has(key));
-    used.add(key);
-    count++;
-    return key;
+    assert.match(body,/outskirts-riddle-question/);
+    assert.deepEqual(Array.from(choices,x=>x.v),['__ask','__guess']);
+    if(count===1||count===3)assert.match(body,/질문 횟수 유지/);
+    assert.ok(count<inputs.length);
+    const field={value:inputs[count++],addEventListener(){},focus(){}};
+    onMount({classList:new Set(),querySelector:s=>s==='#outskirts-riddle-question'?field:button});
+    return '__ask';
   };
   await outskirts.survey(S,S.requests[0],[{hp:80,mp:90}]);
-  assert.equal(count,20);
+  assert.equal(count,22);
   assert.equal(submissions,1);
   assert.equal(visits.length,1);
   assert.equal(S.requests.length,0);
+});
+
+test('카르멘과 검지의 L사 관련 자유 질문, 분류, 부정 질문, 단답 판정을 확인한다',()=>{
+  const {context}=setup();
+  const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
+  const {riddleTargets,answerRiddleQuestion,matchesRiddle}=vm.runInContext(quiz+'\n({riddleTargets,answerRiddleQuestion,matchesRiddle})',context);
+  const carmen=riddleTargets.find(t=>t[0]==='카르멘'), index=riddleTargets.find(t=>t[0]==='검지');
+  const q='로보토미 코퍼레이션, L사와 직접적으로 연관이 있습니까?';
+  assert.equal(answerRiddleQuestion(carmen,q).yes,true);
+  assert.equal(answerRiddleQuestion(index,q).yes,false);
+  assert.equal(answerRiddleQuestion(index,'조직인가요?').yes,true);
+  assert.equal(answerRiddleQuestion(carmen,'인물이 아닙니까?').yes,false);
+  assert.equal(answerRiddleQuestion(carmen,'키가 170cm 이상입니까?'),null);
+  assert.equal(answerRiddleQuestion(carmen,'정답을 알려주세요'),null);
+  assert.equal(matchesRiddle(carmen,' 카르멘 '),true);
+  assert.equal(matchesRiddle(carmen,'카르멘입니다'),false);
 });
 
 test('묠니르 연속 적중에서 이전 턴 전류와 다음 턴 전류가 겹쳐도 정전기가 쌓인다',()=>{
