@@ -51,13 +51,12 @@ const RelicMotion=(()=>{
     },
     gungnir:{
       normal:[
-        [0,...lanceRest],
-        [.56,-.20,.09,-.10,1.73,.86,0],
-        [1,-.09,.17,-.08,2.87,.96,0],
-        [1.43,.32,.19,.08,1.04,.68,.23],
-        [2,.55,.20,.20,-.49,-.21,1],
-        [2.45,.21,.12,.09,-.88,.21,.42],
-        [3,...lanceRest]
+        [0,...lanceRest],[.58,-.12,.06,-.07,.16,.31,0],[1,-.20,.11,-.11,.10,.27,0],
+        [1.60,.18,.12,.08,.02,.11,.58],[2,.35,.16,.15,-.03,.06,1],[2.28,.23,.11,.08,-.03,.12,.75],[3,...lanceRest]
+      ],
+      plant:[
+        [0,...lanceRest],[.55,-.14,.08,-.07,-.62,.42,0],[1,-.22,.12,-.12,-.46,.35,0],
+        [1.7,.29,.19,.12,.06,.09,.70],[2,.52,.23,.20,.13,.05,1],[2.43,.42,.19,.15,.12,.08,.95],[3,...lanceRest]
       ],
       clash:[
         [0,...lanceRest],
@@ -82,7 +81,7 @@ const RelicMotion=(()=>{
     }
   };
   function sample(id,atk){
-    const mode=atk?.clash?"clash":atk?.special?"special":"normal";
+    const mode=atk?.clash?"clash":(atk?.special || id==="gungnir"&&atk?.gungnirMove==="throw")?"special":id==="gungnir"&&atk?.gungnirMove==="plant"?"plant":"normal";
     const vertical=id==="laevateinn" && mode==="normal" && ["down","smash","diag","up"].includes(atk?.style);
     const rows=tracks[id]?.[vertical?"vertical":mode];if(!rows)return null;
     const p=Math.max(0,Math.min(3,atk?.ph||0));
@@ -96,6 +95,7 @@ const RelicMotion=(()=>{
     else if(sword && mode==="normal"){style=vertical?"down":"horiz";phase=p<=2?p:2*(3-p);}
     else if(sword){style=mode==="clash"?"up":"diag";phase=p<1?2*(1-p):p<=2?2*(p-1):2;}
     else if(mode==="clash")style="up";
+    else {rig="rapier";style="thrust";phase=p<=2?p:2*(3-p);}
     return {mode,p,rig,style,phase,lean:lean*.76,drop:drop*.26,shift:shift*.48,angle,roll,pin};
   }
   // Wind-up, drive, hold and recovery in milliseconds, shared by battle and the preview panel.
@@ -105,5 +105,7 @@ const RelicMotion=(()=>{
     if(age<0)return (age+76)/76;if(age<95)return 1;
     return 1-(age-95)/190;
   }
-  return {sample,flight,timing:id=>signatures[id]};
+  const isThrow=atk=>!!atk&&(atk.special||["throw","signature"].includes(atk.gungnirMove));
+  const timing=(id,move)=>id==="gungnir"&&move==="pierce"?[160,85,70,275]:id==="gungnir"&&move==="plant"?[220,95,155,300]:id==="gungnir"&&move==="throw"?[145,76,95,295]:signatures[id];
+  return {sample,flight,timing,isThrow};
 })();

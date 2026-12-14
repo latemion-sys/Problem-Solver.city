@@ -252,44 +252,58 @@ const RelicAttackFX = (() => {
       }
     }
     if(e.id==="gungnir"){
-      // Screen-space shaft samples are supplied by both character renderers.
+      const move=e.gungnirMove||(e.special?"signature":"pierce"), thrown=move==="throw"||move==="signature", signature=move==="signature", plant=move==="plant";
       const local=(px,py)=>[(px-x)*face/R,(py-y)/R];
-      const source=local(e.launchX??e.shaft?.tx??e.fromX??x-200,e.launchY??e.shaft?.ty??e.fromY??y);
-      const [gx,gy0]=source, theta=Math.atan2(-gy0,-gx), ux=Math.cos(theta),uy=Math.sin(theta);
+      const [gx,gy0]=local(thrown?(e.launchX??e.fromX??x-200):(e.fromX??x-200),thrown?(e.launchY??e.fromY??y):(e.fromY??y+35));
+      const theta=Math.atan2(-gy0,-gx),ux=Math.cos(theta),uy=Math.sin(theta);
       const pnt=(d,j=0)=>[ux*d-uy*j,uy*d+ux*j];
-      const charge=clamp((ms+325)/249), flash=Math.exp(-Math.max(0,ms)/90);
-      if(e.special && ms< -76){
-        const pulse=.70+.30*Math.sin(ms*.055)**2;
+      const flash=Math.exp(-Math.max(0,ms)/(plant?125:75));
+      const shaft=(lo,hi,width,alpha,seed)=>{
+        const [ax,ay]=pnt(lo),[bx,by]=pnt(hi);
+        beam(ax,ay,bx,by,width,alpha*.75,17,seed);
+        beam(ax,ay,bx,by,width*.24,alpha,3,seed+1);
+      };
+      if(thrown && ms<-76){
+        if(!signature)return {R,face,shapes};
+        const charge=clamp((ms+325)/249),pulse=.70+.30*Math.sin(ms*.055)**2;
         quad(gx,gy0,.16+.40*charge,.15+.38*charge,charge*.93,18,0,11);
         quad(gx,gy0,.08+.14*charge,.08+.14*charge,charge*pulse,4,0,9);
-        for(let i=0;i<14;i++){const k=i+130,th=i*2.399+ms*.004,rr=(.25+.70*rand(k))*(1-.58*charge);const xx=gx+Math.cos(th)*rr,yy=gy0+Math.sin(th)*rr;quad(xx,yy,.035+.065*rand(k+1),.023,charge*.8,6,th,k);}
-        ring(gx,gy0,.16+.30*charge,.16+.30*charge,.022,charge*.65,7);
-      }else if(e.special && ms<0){
+        for(let i=0;i<14;i++){const k=i+130,th=i*2.399+ms*.004,rr=(.25+.70*rand(k))*(1-.58*charge);quad(gx+Math.cos(th)*rr,gy0+Math.sin(th)*rr,.035+.065*rand(k+1),.023,charge*.8,6,th,k);}
+      }else if(thrown && ms<0){
         const u=clamp((ms+76)/76),hx=mix(gx,0,u),hy=mix(gy0,0,u);
-        beam(gx,gy0,hx,hy,.19,.78,17,6);
-        beam(gx,gy0,hx,hy,.046,1,3,7);
-        quad(hx,hy,.42,.16,1,18,theta,8);
-        quad(gx,gy0,.38,.34,1-u*.65,18,0,9);
-        for(let i=0;i<3;i++){const f=(i+1)*.23;if(f>u)continue;ring(mix(gx,0,f),mix(gy0,0,f),.11+.09*(u-f),.29+.25*(u-f),.033,(1-u*.55)*.8,20+i,theta);}
-      }else if(e.special){
-        const tail=clamp(1-ms/245),[ex,ey]=pnt(1.45+.22*q);
-        if(tail>0){
-          beam(gx,gy0,ex,ey,.25,tail*.68,17,4);
-          beam(gx,gy0,ex,ey,.047,tail,3,5);
-          quad(ex*.65,ey*.65,.62,.21,tail,18,theta,13);
+        beam(gx,gy0,hx,hy,.19,.82,17,6);beam(gx,gy0,hx,hy,.046,1,3,7);quad(hx,hy,.42,.16,1,18,theta,8);
+      }else if(thrown){
+        const tail=clamp(1-ms/175),[ex,ey]=pnt(1.25+.25*q);
+        if(tail>0){beam(gx,gy0,ex,ey,.23,tail*.72,17,4);beam(gx,gy0,ex,ey,.047,tail,3,5);}
+        quad(0,0,.71+.25*q,.48+.16*q,flash,18,theta,12);quad(0,0,.32,.28,flash,4,0,15);
+        debris(26,theta,1.7,2.2,.23,6,220);
+        if(ms>=95 && ms<285){const f=clamp((ms-95)/190),hx=mix(0,gx,f),hy=mix(0,gy0,f);beam(hx,hy,0,0,.11,(1-f)*.8,17,41);quad(hx,hy,.30,.10,(1-f)*.8,18,theta,42);}
+        if(signature){
+          // Oscillating pressure surfaces using the existing noise shader.
+          for(let i=0;i<4;i++){
+            const age=(ms-i*85)/430;if(age<0||age>1)continue;
+            const r=.25+1.68*ease(age),fade=(1-age)**1.6;
+            for(let j=0;j<2;j++)strip(u=>{
+              const th=(j+u)*Math.PI,wiggle=1+.07*Math.sin(th*12-ms*.046+i);
+              return [Math.cos(th)*r*wiggle,Math.sin(th)*r*.68*wiggle];
+            },u=>(.13-.07*age)*(.74+.26*Math.sin(u*Math.PI)),fade*.88,7,71+i*2+j,42);
+            quad(0,0,r*.85,r*.53,fade*.14,18,0,91+i);
+          }
         }
-        quad(0,0,.78+.30*q,.62+.22*q,flash,18,theta,12);
-        quad(0,0,.32,.28,flash,4,0,15);
-        for(let i=0;i<3;i++){const age=(ms-i*66)/340;if(age<0||age>1)continue;const [xx,yy]=pnt(i*.33+.21*age);ring(xx,yy,.14+.18*age,.35+.62*age,.055*(1-age)+.012,(1-age)*.9,31+i,theta);}
-        for(let i=0;i<24;i++){const k=220+i,th=theta+(rand(k)-.5)*2.4,rr=q*(.38+rand(k+1)*2.2);quad(Math.cos(th)*rr,Math.sin(th)*rr+p*p*.25,.04+.14*rand(k+2)*(1-p),.025,a*.87,6,th,k);}
-        if(ms>=95 && ms<285){const f=clamp((ms-95)/190),hx=mix(0,gx,f),hy=mix(0,gy0,f);beam(hx,hy,0,0,.08,(1-f)*.62,17,41);quad(hx,hy,.30,.10,(1-f)*.8,18,theta,42);}
-      }else if(ms>=-90){
-        const f=ms<0?clamp((ms+90)/90):a, s=ms<0?0:q;
-        quad(.04,0,.62,.42,ms<0?f*.25:flash*.82,18,ang,8);
-        arc(ang,1.15+.34*s,.77+.16*s,.24,f*.91,0,12,-2.3,.86,-.11,.10);
-        arc(ang+.045,1.36+.25*s,.93+.13*s,.095,f*.82,17,15,-2.24,.78,-.11,.10);
-        tear(ang,1.07+.25*s,.10,f*.78,17,19);
-        if(ms>=0){debris(22,ang,2.8,1.55,.19,6,160);ring(0,0,.24+.83*q,.16+.40*q,.035,a*.52,25,ang);}
+      }else if(ms>=-100){
+        const wind=ms<0?clamp((ms+100)/100):1,life=ms<0?wind:Math.exp(-ms/(plant?190:105));
+        const width=plant?.25:.14,reach=plant?1.65:1.18;
+        shaft(-1.65*wind,reach*wind,width,life,21);
+        for(let i=0;i<(plant?5:3);i++){
+          const off=(i-(plant?2:1))*.08;
+          strip(u=>pnt(-1.45+u*(reach+1.45),off*Math.sin(Math.PI*u)+Math.sin(u*22+i)*.027),u=>width*.5*taper(u),life*.62,17,35+i,36);
+        }
+        if(ms>=0){
+          quad(0,0,plant?.76:.50,plant?.45:.30,flash,18,theta,8);
+          const [ex,ey]=pnt(.46+.24*q);quad(ex,ey,.40+.25*q,.18,flash*.86,18,theta,11);
+          debris(plant?30:18,theta,plant?1.95:1.05,plant?2.0:1.6,.26,6,160);
+          if(plant){for(let i=0;i<3;i++){const [xx,yy]=pnt(.08+i*.15);quad(xx,yy,.28+.13*q,.17+.15*q,a*.5,5,theta,50+i);}}
+        }
       }
       return {R,face,shapes};
     }

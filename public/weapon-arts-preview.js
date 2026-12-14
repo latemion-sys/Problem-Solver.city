@@ -76,12 +76,12 @@ const WeaponArts = (() => {
     if(e.id==="gungnir"){
       const R=(e.R||76)*(e.seal===2?.88:e.seal===1?.94:1), face=e.face||1;
       const gold=[1,.78,.29], spark=[1,.91,.54];
-      if(!e.special){
-        const style=["down","smash","diag","up"].includes(e.style)?"diag":"horiz";
-        V.slash(style,e.x,e.y,R*1.05,{face,col:gold,w:R*.19,alpha:.82,sharp:12,echo:1,dur:.25,delay:delay-.07});
-        V.hit(e.x,e.y,{dir:SlashFX.dirOf(style,face),pow:1.15,R:R*.9,col:spark,nSpark:32,dust:5,delay});
+      const move=e.gungnirMove||(e.special?"signature":"pierce"), thrown=["throw","signature"].includes(move);
+      if(!thrown){
+        slashAt(V,"spear",e.x,e.y,R*(move==="plant"?1.22:1.02),{face,style:"thrust",glow:"#ffcb45",sparkCol:spark,delay});
+        if(move==="plant")V.hit(e.x,e.y,{dir:face===1?0:Math.PI,pow:1.3,R:R*.95,col:spark,nSpark:34,spread:1.4,dust:7,cut:false,delay});
       }else{
-        V.hit(e.x,e.y,{dir:face===1?0:Math.PI,pow:1.45,R:R*1.10,col:spark,nSpark:42,spread:1.2,dust:6,cut:false,delay});
+        V.hit(e.x,e.y,{dir:face===1?0:Math.PI,pow:move==="signature"?1.45:1.30,R:R*1.10,col:spark,nSpark:42,spread:1.2,dust:6,cut:false,delay});
       }
       return;
     }
