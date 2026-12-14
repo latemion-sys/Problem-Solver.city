@@ -822,7 +822,281 @@ const RelicAttackFX = (() => {
     }
   }
 
+
+  // Painted field atlas. These seven relics deliberately bypass the projected strip
+  // renderer: each material is rasterized from an independent density/color field,
+  // then animated as a layered, premultiplied-looking particle/sprite composition.
+  // The atlas is cached; no pixel processing or canvas allocation on subsequent hits.
+  const PaintedRelicFX=(()=>{
+    const ids=new Set(["dainsleif","magicbullet","astrape","gyeongui","ruyi","claiomh","drepanon"]);
+    const cache=new Map(), N=192, PI=Math.PI;
+    const sat=x=>Math.max(0,Math.min(1,x)), smooth=(a,b,x)=>{let t=sat((x-a)/(b-a));return t*t*(3-2*t);};
+    const fract=x=>x-Math.floor(x);
+    const hash=(x,y)=>fract(Math.sin(x*127.1+y*311.7+17.73)*43758.5453);
+    function noise(x,y){let i=Math.floor(x),j=Math.floor(y),u=fract(x),v=fract(y);u=u*u*(3-2*u);v=v*v*(3-2*v);const a=hash(i,j),b=hash(i+1,j),d=hash(i,j+1),e=hash(i+1,j+1);return (a+(b-a)*u)*(1-v)+(d+(e-d)*u)*v;}
+    const f=(x,y)=>.56*noise(x,y)+.28*noise(x*2.07+8,y*2.07-3)+.16*noise(x*4.11-2,y*4.11+11);
+    const exp=x=>Math.exp(-x*x);
+    const colors={
+      blood:[[24,1,15],[133,7,37],[255,117,155]],
+      droplet:[[23,0,11],[157,6,39],[255,161,181]],
+      bullet:[[22,12,48],[70,100,230],[234,249,255]],
+      smoke:[[9,12,30],[36,48,92],[119,136,194]],
+      electric:[[16,42,142],[60,170,255],[251,255,255]],
+      ion:[[14,28,85],[61,151,252],[213,250,255]],
+      ink:[[6,9,11],[36,51,53],[143,160,153]],
+      steel:[[24,37,44],[110,151,158],[250,255,247]],
+      pressure:[[32,19,11],[178,117,43],[255,239,167]],
+      stone:[[22,19,16],[112,78,48],[218,182,117]],
+      sun:[[117,42,3],[255,184,36],[255,255,237]],
+      flare:[[123,48,7],[255,207,76],[255,255,255]],
+      harvest:[[13,49,15],[128,161,47],[255,241,151]],
+      leaf:[[15,48,12],[113,164,46],[247,237,136]],
+      stalk:[[37,49,12],[155,180,62],[255,232,138]]
+    };
+    function atlas(kind){
+      if(cache.has(kind))return cache.get(kind);
+      const cv=document.createElement("canvas");cv.width=cv.height=N;
+      const ctx=cv.getContext("2d");if(!ctx)throw Error("Cannot allocate relic texture atlas");
+      const im=ctx.createImageData(N,N), out=im.data, ramp=colors[kind];
+      for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+        const x=(i+.5)/N*2-1,y=(j+.5)/N*2-1, r=Math.hypot(x,y), th=Math.atan2(y,x);
+        const n=f(x*7+11,y*7-3), fine=noise(x*48+20,y*49-12), grain=noise(x*83,y*79);
+        const edge=1-smooth(.86,1,Math.max(Math.abs(x),Math.abs(y)));
+        let a=0,l=0;
+        switch(kind){
+          case "blood":{
+            // Torn liquid sheet; stretched cells and a glossy, irregular rim.
+            const h=.47*Math.sin((x+.86)*2.2)-.28+.13*(n-.5), w=.46*Math.pow(Math.max(0,1-x*x),.7);
+            const d=Math.abs(y-h)/Math.max(.02,w), holes=smooth(.19,.47,f(x*15,y*5));
+            a=(1-smooth(.67,1.12,d))*holes*edge;
+            l=.26+.32*n+.28*exp((d-.83)*7)+.14*fine;break;
+          }
+          case "droplet":{
+            const w=.48*Math.pow(sat((1-x)/1.7),.65)+.06;
+            const d=Math.hypot((x+.18)*1.08,y/Math.max(.08,w));
+            a=(1-smooth(.67,1.03,d))*edge;
+            l=.28+.45*exp(Math.hypot((x+.34)*3,(y+.16)*6))+.22*exp((d-.85)*7);break;
+          }
+          case "bullet":{
+            // Comet-shaped gas cavity, blue-hot tip with turbulent black-blue wake.
+            const w=.09+.65*Math.pow(sat((x+1)/2),1.5), d=Math.abs(y+.11*(n-.5))/w;
+            const tip=exp(Math.hypot((x-.58)*4,y*8));
+            a=Math.max((1-smooth(.32,1.02,d))*smooth(.16,.63,n)*edge,tip);
+            l=.23+.38*exp(d*1.9)+.35*tip+.12*fine;break;
+          }
+          case "smoke":{
+            const d=r+.36*(n-.5)+.11*Math.sin(th*7);
+            a=(1-smooth(.18,.91,d))*smooth(.24,.72,n)*edge;
+            l=.17+.48*n+.12*fine;break;
+          }
+          case "electric":{
+            // Branched lightning field with diffuse ionized air, bright narrow core,
+            // secondary leaders and noisy branching corona, all baked into pixels.
+            const main=.14*Math.sin(x*18)+.085*Math.sin(x*41+1)+.07*(n-.5);
+            let d=Math.abs(y-main);
+            for(let b=0;b<5;b++){
+              const sx=-.75+b*.32, z=x-sx, sign=b%2?-1:1;
+              if(z>0&&z<.58){const yy=.14*Math.sin(sx*18)+.085*Math.sin(sx*41+1)+sign*(z*(.85+.15*b)+.065*Math.sin(z*39));d=Math.min(d,Math.abs(y-yy)+.009);}
+            }
+            const core=exp(d*78), halo=exp(d*13), diffuse=exp(d*4.8)*smooth(.18,.8,n);
+            a=sat(core+halo*.62+diffuse*.25)*edge;
+            l=sat(.25+.64*core+.29*halo+.11*fine);break;
+          }
+          case "ion":{
+            const rr=r+.15*Math.sin(th*9)+.16*(n-.5);
+            const stream=exp((rr-.54)*6)*smooth(.25,.72,n);
+            a=(stream*.8+exp(r*2.3)*.32)*edge;l=.25+.63*stream+.12*fine;break;
+          }
+          case "ink":{
+            // Dry ink brush: horizontal paper fibres, bristle gaps and pooled ink.
+            const h=.12*Math.sin(x*4)-.14*x, w=.34*Math.pow(Math.max(0,1-x*x),.48);
+            const fibre=f(x*3+7,y*56+4), d=Math.abs(y-h+.12*(n-.5))/Math.max(.015,w);
+            a=(1-smooth(.52,1.22,d))*smooth(.18,.53,fibre)*edge;
+            l=.12+.39*fibre+.19*exp((d-.92)*9)+.12*grain;break;
+          }
+          case "steel":{
+            const h=.06*Math.sin(x*3)-.12*x, w=.055+.15*Math.pow(Math.max(0,1-x*x),1.1);
+            const d=Math.abs(y-h)/w;
+            a=(1-smooth(.54,1.0,d))*edge;
+            l=.36+.54*exp((y-h)*29)+.10*noise(x*60,y*7);break;
+          }
+          case "pressure":{
+            // Elliptic compression wave with turbulent air ridges, not a drawn outline.
+            const d=Math.hypot(x,y*1.17), front=d+.07*Math.sin(th*11)+.14*(n-.5);
+            const ridge=exp((front-.61)*10), back=exp((front-.39)*6)*smooth(.26,.7,n);
+            a=(ridge*.86+back*.5)*edge;l=.22+.62*ridge+.16*fine;break;
+          }
+          case "stone":{
+            const angular=.11*Math.sin(th*5+.5)+.09*Math.sin(th*8),d=r+angular+.17*(n-.5);
+            a=(1-smooth(.65,.91,d))*edge;
+            l=.19+.47*n+.19*exp((d-.69)*9)+.13*grain;break;
+          }
+          case "sun":{
+            // Brilliant broad blade of light, turbulent corona and prismatic streaks.
+            const h=.19*x*x-.14, w=.44*Math.pow(Math.max(0,1-x*x),.6);
+            const d=Math.abs(y-h+.12*(n-.5))/Math.max(.02,w), streak=noise(x*28,y*4);
+            const core=exp(d*2.5), rim=exp((d-.76)*5);
+            a=(1-smooth(.66,1.28,d))*(.58+.42*n)*edge;
+            l=sat(.40+.48*core+.22*rim+.13*streak);break;
+          }
+          case "flare":{
+            const spokes=Math.pow(Math.abs(Math.cos(th*5+.28+(.12*n))),13)*exp(r*1.4);
+            const rays=Math.pow(Math.abs(Math.cos(th*9+.6)),30)*exp(r*2);
+            a=sat(exp(r*4.6)+.67*spokes+.24*rays+.18*exp(r*1.8))*edge;
+            l=sat(.54+.43*exp(r*3)+.32*spokes);break;
+          }
+          case "harvest":{
+            // Sickle-shaped curved cutting field, with ragged, golden vegetal fibres.
+            const h=-.57+.92*Math.pow(x+.18,2),w=.34*Math.pow(Math.max(0,1-x*x),.55);
+            const d=Math.abs(y-h+.09*(n-.5))/Math.max(.018,w);
+            const fibres=noise(x*32,y*5);
+            a=(1-smooth(.63,1.15,d))*smooth(.14,.49,n)*edge;
+            l=.29+.38*exp((d-.76)*7)+.23*fibres+.1*fine;break;
+          }
+          case "leaf":{
+            const centre=.19*Math.sin(x*2.7),w=.68*Math.pow(Math.max(0,1-x*x),1.25);
+            const d=Math.abs(y-centre)/Math.max(.01,w);
+            const vein=exp((y-centre)*34),ribs=exp(Math.sin(x*24+Math.abs(y-centre)*13)*5);
+            a=(1-smooth(.78,1.03,d))*edge;l=.25+.34*n+.28*vein+.13*ribs;break;
+          }
+          case "stalk":{
+            const bend=.19*Math.sin(y*2.4),stem=exp((x-bend)*29);
+            let seed=0;
+            for(let k=0;k<8;k++){const yy=-.79+k*.16,xx=.17*Math.sin(k*PI/2)+.16*Math.sin(yy*2.4);
+              seed=Math.max(seed,exp(Math.hypot((x-xx)*6,(y-yy)*11)));}
+            a=sat(stem*.8+seed)*edge;l=.34+.40*seed+.17*stem+.10*n;break;
+          }
+        }
+        const k=(j*N+i)*4, v=sat(l)*2, b=Math.min(1,Math.floor(v)),t=v-b;
+        for(let z=0;z<3;z++)out[k+z]=Math.round(ramp[b][z]+(ramp[b+1][z]-ramp[b][z])*t);
+        out[k+3]=Math.round(sat(a)*255);
+      }
+      ctx.putImageData(im,0,0);cache.set(kind,cv);return cv;
+    }
+    function draw(c,e,ms){
+      if(!Number.isFinite(ms)||ms< -165||ms>880)return false;
+      const face=e.face===-1?-1:1, R=(e.R||76)*(e.seal===2?.82:e.seal===1?.91:1)*(e.special?1.10:1);
+      const sx=Number.isFinite(e.fromX)?Math.max(-4.5,Math.min(4.5,(e.fromX-e.x)*face/R)):-2.4;
+      const sy=Number.isFinite(e.fromY)?Math.max(-2,Math.min(2,(e.fromY-e.y)/R)):0;
+      const direction=Math.atan2(-sy,-sx), ux=Math.cos(direction),uy=Math.sin(direction);
+      const ground=Number.isFinite(e.groundY)?(e.groundY-e.y)/R:.75;
+      const style=({down:.78,smash:.87,up:-.85,diag:-.55,horiz:-.08,swing:-.19,drawcut:-.12})[e.style]??-.46;
+      const a=Math.max(0,ms), age=(lag,dur)=>sat((a-lag)/dur), fade=(lag,dur)=>a<lag?0:Math.pow(1-age(lag,dur),1.35);
+      const grow=(lag,dur)=>1-Math.pow(1-age(lag,dur),3);
+      const seeded=(i,j)=>hash(i+51,j+37);
+      c.save();
+      try{
+        c.translate(e.x,e.y);c.scale(face*R,R);c.imageSmoothingEnabled=true;
+        const paint=(kind,x,y,w,h,angle,alpha,blend="source-over")=>{
+          if(alpha<=.005||w<=0||h<=0)return;
+          c.save();c.translate(x,y);c.rotate(angle);c.globalCompositeOperation=blend;c.globalAlpha=sat(alpha);
+          c.drawImage(atlas(kind),-w*.5,-h*.5,w,h);c.restore();
+        };
+        const axial=(kind,d,w,h,alpha,blend,offset=0,angle=direction)=>paint(kind,ux*d-uy*offset,uy*d+ux*offset,w,h,angle,alpha,blend);
+        const spray=(kind,num,lag,dur,angle,spread,speed,gravity,size,blend="source-over",ox=0,oy=0,inward=false)=>{
+          for(let i=0;i<num;i++){
+            const delay=lag+seeded(i,2)*65;if(a<delay)continue;
+            const t=age(delay,dur), op=fade(delay,dur);if(op<=.005)continue;
+            const th=angle+(seeded(i,4)-.5)*spread, dist=(.35+.65*seeded(i,6))*speed*(inward?(1-t):1-(1-t)**2);
+            const s=size*(.48+.78*seeded(i,8))*(1-.37*t);
+            paint(kind,ox+Math.cos(th)*dist,oy+Math.sin(th)*dist+gravity*t*t,s*1.65,s,th+t*(seeded(i,9)-.5)*2,op*.93,blend);
+          }
+        };
+        const slash=(kind,ang,w,h,op,blend,dx=0,dy=0)=>paint(kind,dx,dy,w,h,ang,op,blend);
+        if(ms<0){
+          const p=sat((ms+110)/110);
+          if(e.id==="magicbullet"||e.id==="astrape"){
+            const x=sx*(1-p),y=sy*(1-p),k=e.id==="magicbullet"?"bullet":"electric";
+            paint(k,x,y,e.id==="magicbullet"?1.18:1.72,e.id==="magicbullet"?.31:.52,direction,p,"lighter");
+          }else if(p>0){
+            const k={dainsleif:"blood",gyeongui:"steel",ruyi:"pressure",claiomh:"sun",drepanon:"harvest"}[e.id];
+            slash(k,style,1.1+p*1.4,.48+p*.55,p*.48, e.id==="gyeongui"||e.id==="dainsleif"?"source-over":"lighter",-.27*(1-p),-.12);
+          }
+          return true;
+        }
+        switch(e.id){
+          case "dainsleif":{
+            const q=grow(0,260);
+            slash("blood",style,2.95+.65*q,1.68+.33*q,fade(0,335),"source-over",.13*q,-.10);
+            slash("blood",style+.20,2.30,1.02,fade(28,370)*.77,"source-over",-.18,.18*q);
+            slash("steel",style,3.25,.58,fade(0,115)*.82,"lighter");
+            spray("droplet",25,10,600,style+.27,4.4,1.8,.90,.17);
+            if(e.special){
+              slash("blood",style-.23,3.75,2.15,fade(110,640)*.84,"source-over",.17,.08);
+              spray("droplet",17,180,480,0,6.28,1.75,-.05,.13,"source-over",sx*.26,sy*.26,true);
+            }break;
+          }
+          case "magicbullet":{
+            const q=grow(0,220), lineLen=Math.min(5.5,Math.hypot(sx,sy)+1.1);
+            paint("bullet",sx*.43,sy*.43,lineLen,.49,direction,fade(0,125),"lighter");
+            paint("flare",sx,sy,.59,.50,direction,fade(0,90)*.55,"lighter");
+            axial("bullet",.40+.85*q,2.2+.40*q,.83,fade(0,260),"lighter");
+            axial("ion",.08,1.3+.48*q,1.05+.3*q,fade(0,240)*.76,"lighter");
+            for(let i=0;i<6;i++){const lag=i*24,t=grow(lag,560);axial("smoke",.2+i*.26+t*.66,.68+t*.76,.52+t*.7,fade(lag,670)*.78,"source-over",(i%2?1:-1)*.10*t,direction+i*.51);}
+            spray("ion",12,18,370,direction,1.45,2.0,.13,.12,"lighter");
+            if(e.special){axial("bullet",.55,3.15,1.08,fade(35,260)*.83,"lighter");spray("smoke",9,95,530,direction,1.6,2.1,.1,.34);}
+            break;
+          }
+          case "astrape":{
+            const q=grow(0,240);
+            axial("electric",-.55,Math.min(5,Math.hypot(sx,sy)+1.1),1.08,fade(0,170),"lighter");
+            paint("electric",0,-.55,2.95,1.35,-1.14,fade(0,265),"lighter");
+            paint("ion",0,0,1.65+q,1.6+q,0,fade(0,340)*.83,"lighter");
+            for(let i=0;i<5;i++){const lag=35+i*24,th=direction+(i-2)*.61;paint("electric",Math.cos(th)*.37,Math.sin(th)*.37,1.65, .65,th,fade(lag,250)*.68,"lighter");}
+            spray("electric",12,35,480,-1.1,4.1,1.6,-.2,.14,"lighter");
+            if(e.special){const t=age(180,250);if(a>=180&&t<1)paint("electric",sx*t,sy*t,1.5,.52,direction+PI,fade(180,250),"lighter");}
+            break;
+          }
+          case "gyeongui":{
+            const q=grow(0,260);
+            slash("ink",style,3.1+.55*q,1.33+.48*q,fade(0,455),"source-over",.09,-.05);
+            slash("steel",style,3.52,.52,fade(0,145),"lighter");
+            spray("ink",15,24,520,style,2.9,1.65,.27,.21);
+            if(e.special){
+              const t=grow(90,270),op=fade(90,640);
+              c.save();c.globalAlpha=op*.88;c.globalCompositeOperation="source-over";c.fillStyle="#e4e8d9";c.font="bold .58px serif";c.textAlign="center";c.textBaseline="middle";
+              c.fillText("敬",-.72-.12*t,-.62-.15*t);c.fillText("義",.72+.12*t,.55+.12*t);c.restore();
+              slash("ink",style-.20,3.55,1.17,fade(85,460)*.78,"source-over",.09,.12);
+            }break;
+          }
+          case "ruyi":{
+            const q=grow(0,270),ang=["down","smash"].includes(e.style)?.75:.32;
+            // Heavy gold/iron impact: compressed air, flying masonry and a low dust front.
+            paint("pressure",.04,.12,1.25+2.75*q,.94+1.1*q,ang,fade(0,360),"lighter");
+            paint("pressure",.05,ground,1.05+3.1*q,.4+.76*q,0,fade(25,550)*.84,"lighter");
+            paint("flare",0,0,1.15,.79,ang,fade(0,92)*.73,"lighter");
+            spray("stone",22,18,640,-1.5,2.8,1.9,1.24,.24,"source-over",0,ground*.54);
+            for(let i=0;i<7;i++){const t=grow(55+i*12,640);paint("smoke",(i-3)*.49*t,ground-.18*t,.80+t*.54,.47+.35*t,i*.57,fade(55+i*12,710)*.52);}
+            if(e.special){paint("pressure",.11,ground,1.5+3.6*grow(120,300),.7,0,fade(120,520)*.94,"lighter");spray("stone",10,130,560,-1.5,2.7,2.25,1.1,.23,"source-over",0,ground);}
+            break;
+          }
+          case "claiomh":{
+            const q=grow(0,220);
+            slash("sun",style,3.55+.58*q,1.98+.32*q,fade(0,310),"lighter",.07,-.12);
+            slash("steel",style-.025,3.85,.74,fade(0,160),"lighter");
+            paint("flare",0,0,2.52+q,2.32+q,style,fade(0,205)*.85,"lighter");
+            spray("sun",18,10,490,style,3.1,2.1,-.12,.22,"lighter");
+            if(e.special){slash("sun",style,4.35,2.4,fade(75,420)*.85,"lighter",.2,0);paint("flare",.1,-.1,3.15,2.85,-.24,fade(90,365)*.70,"lighter");}
+            break;
+          }
+          case "drepanon":{
+            const q=grow(0,300);
+            slash("harvest",style+.55,3.25+.4*q,2.6,fade(0,365),"lighter",.05,-.16);
+            slash("steel",style+.50,2.95,.55,fade(0,130)*.82,"lighter");
+            spray("leaf",19,42,640,style+.45,4.4,1.82,.41,.27);
+            for(let i=0;i<8;i++){const lag=95+i*19,t=grow(lag,330);paint("stalk",(i-3.5)*.32,ground-.30*t,.32+.10*t,.10+1.32*t,(i-3.5)*.10,fade(lag,740)*.90);}
+            if(e.special){spray("leaf",15,180,530,0,6.28,1.65,-.18,.23,"source-over",sx*.28,sy*.28,true);paint("flare",sx*.24,sy*.24,.83,.72,0,fade(190,320)*.56,"lighter");}
+            break;
+          }
+        }
+        return true;
+      }finally{c.restore();}
+    }
+    return Object.freeze({has:id=>ids.has(id),draw});
+  })();
+
   function draw(c,e,ms){
+    if(PaintedRelicFX.has(e.id))return PaintedRelicFX.draw(c,e,ms);
     if(!has(e.id)||!Number.isFinite(ms)||ms<(e.id==="gungnir"?-325:-160)||ms>880)return false;
     const mesh=geometry(e,ms);
     let emergency=false;
