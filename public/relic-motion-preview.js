@@ -4,14 +4,28 @@ const RelicMotion=(()=>{
   const lanceRest=[-.04,.025,-.02,.28,.32,0];
   const tracks={
     laevateinn:{
+      // Wind up behind the shoulder, cross the target quickly, then return by the shortest route.
       normal:[
         [0,...swordRest],
-        [.65,-.18,.08,-.09,-3.68,.67,0],
-        [1,.02,.18,-.07,-4.30,.57,0],
-        [1.5,.51,.23,.14,-5.60,-.22,.37],
-        [2,.69,.24,.22,-6.62,-.38,1],
-        [2.4,.34,.14,.12,-6.91,.20,.52],
-        [3,...swordRest.slice(0,3),-8.61,.24,0]
+        [.42,-.15,.06,-.08,-2.94,.46,0],
+        [1,-.29,.11,-.15,-3.65,.65,0],
+        [1.38,.13,.12,.04,-2.28,.15,.30],
+        [1.78,.53,.19,.16,-.72,-.32,.82],
+        [2,.60,.20,.19,-.22,-.24,1],
+        [2.22,.43,.16,.12,-.05,.10,.56],
+        [2.65,.13,.06,.03,-1.44,.28,.10],
+        [3,...swordRest]
+      ],
+      vertical:[
+        [0,...swordRest],
+        [.55,-.19,.06,-.10,-2.14,.42,0],
+        [1,-.26,.09,-.13,-1.92,.54,0],
+        [1.35,.11,.12,.05,-1.10,.19,.32],
+        [1.80,.55,.22,.16,.30,-.21,.88],
+        [2,.63,.24,.19,.81,-.25,1],
+        [2.23,.39,.18,.10,.95,-.05,.54],
+        [2.65,.12,.06,.02,-.77,.25,.08],
+        [3,...swordRest]
       ],
       clash:[
         [0,...swordRest],
@@ -69,7 +83,9 @@ const RelicMotion=(()=>{
     }
   };
   function sample(id,atk){
-    const mode=atk?.clash?"clash":atk?.special?"special":"normal",rows=tracks[id]?.[mode];if(!rows)return null;
+    const mode=atk?.clash?"clash":atk?.special?"special":"normal";
+    const vertical=id==="laevateinn" && mode==="normal" && ["down","smash","diag","up"].includes(atk?.style);
+    const rows=tracks[id]?.[vertical?"vertical":mode];if(!rows)return null;
     const p=Math.max(0,Math.min(3,atk?.ph||0));
     let j=1;while(j<rows.length-1 && rows[j][0]<p)j++;
     const a=rows[j-1],b=rows[j],u=(p-a[0])/(b[0]-a[0]),s=u*u*(3-2*u);
@@ -78,6 +94,7 @@ const RelicMotion=(()=>{
     let rig="blade",style="horiz",phase=p<=2?p:2*(3-p);
     if(sword && resting){style="up";phase=2;}
     else if(mode==="special" && (!sword||p>.82 && p<2.8)){rig="rapier";style="thrust";phase=p<1?1:p<=2?1+(p-1):2*(3-p);}
+    else if(sword && mode==="normal"){style=vertical?"down":"horiz";phase=p<=2?p:2*(3-p);}
     else if(sword){style=mode==="clash"?"up":"diag";phase=p<1?2*(1-p):p<=2?2*(p-1):2;}
     else if(mode==="clash")style="up";
     return {mode,p,rig,style,phase,lean:lean*.76,drop:drop*.26,shift:shift*.48,angle,roll,pin};
