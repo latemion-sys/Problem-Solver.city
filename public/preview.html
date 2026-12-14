@@ -8666,7 +8666,7 @@ function mgCombat(ctx){
       const P = POS[who], wt = who==="me" ? party[act].wt : foe.wt, th = THRUST[wt];
       let dx = 0, dy = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*P.h*0.006, rot = 0, sw = Math.sin(now/1000*2.1 + (who==="foe"?1:0))*0.04, flash = 0, atk = null;
       const myActiveRelic=(party[act].bloodStrike||party[act].spec)?.relic;
-      const groundedRelic=who==="me" && ["laevateinn","gungnir"].includes(myActiveRelic);
+      const groundedRelic=who==="me" && [myActiveRelic,party[act].spec?.relic].some(id=>id==="laevateinn" || id==="gungnir");
       // These two relics animate the torso above a fixed ground contact. Use only the current coin.
       const groundAttack=groundedRelic ? st.ev.findLast(e=>e.actor===act && (e.by==="me" || e.by==="tie") && clock>=e.t0 && clock-e.t0<e.timing.reduce((sum,n)=>sum+n,0)) : null;
       if(groundedRelic)dy=0;
@@ -8709,6 +8709,8 @@ function mgCombat(ctx){
         }
         if(isHit && k>=impK){ const s = clamp((k-impK)/320,0,1), fs = clamp((k-impK)/200,0,1);
           flash = Math.max(flash, (1-fs)*(1-fs)*0.32); dx -= P.face*14*Math.sin(s*Math.PI)*(1-s*0.5); rot -= 0.1*P.face*Math.sin(s*Math.PI); sw -= 0.35*Math.sin(s*Math.PI); } });
+      // Keep the living fighter planted through both attack and hit reactions; KO tilt is applied separately.
+      if(groundedRelic){dy=0;rot=0;}
       return {dx, dy, rot, sw, flash, atk};
     }
     // 두 사람을 그린다. GL이면 이 그림을 텍스처로 넘겨 명암을 더한다
@@ -23349,8 +23351,10 @@ const RTW = (()=>{
         return [px*cs-py*sn,px*sn+py*cs];
       };
       const tip=local(length),base=local(length*.14),deep=signature.mode==="special"?.66:.88;
-      const bite=local(length*deep),[tx,ty]=o.atk.target;
-      x+=(tx-x-bite[0])*signature.pin;gy+=(ty-gy-bite[1])*signature.pin;
+      const bite=local(length*deep),[tx]=o.atk.target;
+      // Contact alignment may move the fighter horizontally, never off its ground plane.
+      // The target height is a weapon/VFX coordinate, not a fighter root coordinate.
+      x+=(tx-x-bite[0])*signature.pin;
       const visual=o.atk.visual;
       if(visual){
         const shaft={bx:x+base[0],by:gy+base[1],tx:x+tip[0],ty:gy+tip[1]};
