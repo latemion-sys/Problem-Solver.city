@@ -510,6 +510,18 @@ const Outskirts = (() => {
     });
   }
   const riddleQuestions=[
+  ["organization","조직입니까?"],
+  ["finger","다섯 손가락 중 하나입니까?"],
+  ["prescript","지령과 직접 관계합니까?"],
+  ["researchFounder","영혼 치료 연구소를 설립한 인물입니까?"],
+  ["female","여성 인물입니까?"],
+  ["male","남성 인물입니까?"],
+  ["fixer","해결사였거나 해결사입니까?"],
+  ["arbiter","조율자 출신입니까?"],
+  ["indexMember","검지 소속이었던 인물입니까?"],
+  ["indexRelation","검지와 직접 관계합니까?"],
+  ["researcher","연구원으로 활동했습니까?"],
+  ["district","도시의 구역입니까?"],
   [
     "person",
     "인물입니까?"
@@ -740,9 +752,11 @@ const Outskirts = (() => {
   ]
 ];
   const riddleTargets=[
+  ["카르멘",["person","lob","ruina","limbus","lcorp","light","researchFounder","female","researcher","distort"]],
+  ["검지",["organization","ruina","finger","prescript","indexRelation"]],
   [
     "에일린",
-    [
+    ["female",
       "person",
       "ruina",
       "ensemble",
@@ -752,7 +766,7 @@ const Outskirts = (() => {
   ],
   [
     "엘레나",
-    [
+    ["female",
       "person",
       "ruina",
       "ensemble",
@@ -761,7 +775,7 @@ const Outskirts = (() => {
   ],
   [
     "필립",
-    [
+    ["male","fixer",
       "person",
       "ruina",
       "ensemble",
@@ -772,7 +786,7 @@ const Outskirts = (() => {
   ],
   [
     "얀",
-    [
+    ["male","indexMember","indexRelation","prescript",
       "person",
       "ruina",
       "index",
@@ -781,7 +795,7 @@ const Outskirts = (() => {
   ],
   [
     "샤오",
-    [
+    ["female","fixer",
       "person",
       "ruina",
       "ego",
@@ -790,7 +804,7 @@ const Outskirts = (() => {
   ],
   [
     "동백",
-    [
+    ["female","researcher",
       "person",
       "limbus",
       "kcorp",
@@ -800,7 +814,7 @@ const Outskirts = (() => {
   ],
   [
     "동랑",
-    [
+    ["male","researcher",
       "person",
       "limbus",
       "kcorp",
@@ -811,7 +825,7 @@ const Outskirts = (() => {
   ],
   [
     "비나",
-    [
+    ["female","arbiter",
       "person",
       "lob",
       "ruina",
@@ -1087,7 +1101,7 @@ const Outskirts = (() => {
   ],
   [
     "플루토",
-    [
+    ["male",
       "person",
       "ruina",
       "ensemble",
@@ -1100,7 +1114,7 @@ const Outskirts = (() => {
   ],
   [
     "타냐",
-    [
+    ["female",
       "person",
       "ruina",
       "ensemble",
@@ -1110,7 +1124,7 @@ const Outskirts = (() => {
   ],
   [
     "살바도르",
-    [
+    ["male","fixer",
       "person",
       "ruina",
       "needle",
@@ -1119,7 +1133,7 @@ const Outskirts = (() => {
   ],
   [
     "오스카",
-    [
+    ["male","fixer",
       "person",
       "ruina",
       "wedgeLeader"
@@ -1127,7 +1141,7 @@ const Outskirts = (() => {
   ],
   [
     "로웰",
-    [
+    ["male","fixer",
       "person",
       "ruina",
       "liu",
@@ -1136,7 +1150,7 @@ const Outskirts = (() => {
   ],
   [
     "그레고르",
-    [
+    ["male",
       "person",
       "limbus",
       "sinner",
@@ -1145,7 +1159,7 @@ const Outskirts = (() => {
   ],
   [
     "홍원",
-    [
+    ["district",
       "place",
       "limbus",
       "hcorp",
@@ -1210,6 +1224,86 @@ const Outskirts = (() => {
     return !!normalized&&[target[0],...(target[2]||[])].some(answer=>normalizeAnswer(answer)===normalized);
   }
   function riddleAnswer(target,key){return target[1].includes(key);}
+
+  // 자유 입력은 작품 설정을 정리한 속성으로 판정한다. 해석하지 못한 질문을 거짓으로 처리하지 않는다.
+  const riddlePatterns=[
+    ["lcorp",/(?:로보토미코퍼레이션|신l사|l사|엘사)(?:와|과|에|의|랑|하고|관련|연관|직접|소속|출신|이|가|는|를)/],
+    ["lob",/로보토미(?:에|에서|의|작품|본편|등장|관련|연관)/],
+    ["ruina",/라이브러리오브루이나|라오루|도서관/],
+    ["limbus",/림버스컴퍼니|림버스|회수임무/],
+    ["organization",/조직|단체|세력|집단/],
+    ["finger",/다섯손가락|5개손가락|손가락(?:중|에|의|인가|입니까|이냐)/],
+    ["researchFounder",/영혼치료연구소.*(?:설립|창립|세운|만든)|(?:설립|창립).*영혼치료연구소/],
+    ["researcher",/연구원|연구자|과학자/],
+    ["female",/여성|여자/],["male",/남성|남자/],
+    ["fixer",/해결사/],["arbiter",/조율자/],
+    ["indexMember",/검지.*(?:소속|조직원|전령|전달자|수행자|출신)/],
+    ["indexRelation",/검지/],["prescript",/지령/],
+    ["ensemble",/잔향악단/],["wing",/특이점|날개/],
+    ["blood",/혈귀|흡혈귀/],["ego",/ego|에고/],
+    ["threebirds",/세새|3마리새|종말새|검은숲.*새/],
+    ["ncorp",/n사|엔사|이단심문/],["kcorp",/k사|케이사/],["ucorp",/u사|유사(?:와|의|에|가|는)|대호수/],
+    ["head",/머리(?:의|와|에|가|는|랑)|응시자|처형자/],
+    ["twelve",/12구|십이구/],["nine",/9구|구구/],
+    ["c3",/(?:지옥편)?(?:제)?3장|칼프마을/],["c4",/(?:지옥편)?(?:제)?4장/],
+    ["c5",/(?:지옥편)?(?:제)?5장/],["c6",/(?:지옥편)?(?:제)?6장/],["c7",/(?:지옥편)?(?:제)?7장/],["c8",/(?:지옥편)?(?:제)?8장/],
+    ["book",/책(?:의|을|에|과|과정)|책획득/],["gear",/착용|입는장비|장착/],
+    ["smoke",/연기전쟁|구l사/],["light",/백야흑주|빛의씨앗|도시를비춘빛/],
+    ["distort",/뒤틀림|뒤틀렸|뒤틀린/],["church",/생각톱니/],
+    ["liuTwo",/리우.*(?:2과|이과).*부장/],["liu",/리우협회|리우소속/],
+    ["dawnLeader",/새벽사무소.*(?:대표|소장)/],["needle",/새벽사무소/],
+    ["wedgeLeader",/쐐기사무소.*(?:대표|소장)/],
+    ["mansion",/저택|영지/],["park",/놀이공원|유원지/],["forest",/숲/],["village",/마을/],
+    ["healing",/회복시키|치료하는|회복용|회복기술|치유/],
+    ["resonance",/공명굽쇠|분리된.*이어|합치는특이점/],
+    ["mirror",/거울기술|거울세계|다른가능성/],["silence",/소리.*(?:차단|막)|검은침묵/],
+    ["sinner",/수감자/],["contract",/계약서|계약.*구속/],["wolf",/늑대/],
+    ["hcorp",/h사|홍원/],["twilight",/종말새.*(?:장비|추출)|합체개체.*장비/],
+    ["egolob",/환상체.*(?:장비|에고|ego)/],["palegear",/천칭|심판새.*장비/],
+    ["invitation",/초대장|초대를받아/],["gcorp",/g사|지사.*연기전쟁/],
+    ["music",/연주|음악|피아니스트/],["whale",/고래.*(?:추적|사냥)/],["ocean",/선박|배입니까|항해/],
+    ["district",/도시의구역|행정구역|둥지입니까/],
+    ["person",/인물|사람|인간|캐릭터/],["item",/물건|장비|아이템|도구|사물|무기/],
+    ["event",/사건|사고|전쟁/],["place",/장소|지역|시설|위치/]
+  ];
+  function interpretRiddleQuestion(value){
+    const q=normalizeAnswer(value);
+    if(!q||q.length>180||/[?？].+[?？]/.test(value))return null;
+    // 정답을 직접 묻는 우회 질문과 열린 질문은 판정하지 않는다.
+    if(/(?:정답|답|이름)(?:을|이|은|는|좀)?(?:알려|말해|뭐|무엇|가르쳐)|누구(?:인가|입니까|냐)|어디(?:인가|입니까|냐)|(?:무슨|어떤|몇명|몇개|몇살|왜|어떻게)/.test(q))return null;
+    const exact=riddleQuestions.find(([,prompt])=>normalizeAnswer(prompt)===q);
+    if(exact)return {key:exact[0],negative:false};
+    if(!/(?:습니까|입니까|니까|나요|가요|인가|이냐|하냐|했냐|맞아|맞나|있어|이야|인가요|일까|맞지|아닌가|아니야|아니지|했어)$/.test(q)&&!/[?？]\s*$/.test(value))return null;
+    // 'A 또는 B'처럼 여러 조건을 한꺼번에 묻는 문장은 재질문을 요청한다.
+    if(/또는|혹은|그리고|동시에|둘다|아니면/.test(q))return null;
+    if(/(?:소속|출신|직원|근무|입사)/.test(q)&&/(?:로보토미코퍼레이션|l사|엘사)/.test(q))return null;
+    if(/(?:카르멘|검지)(?:인가|입니까|이냐|맞나|맞아|이야|맞습니까)$/.test(q))return null;
+    const negative=/(?:아닙니까|아닌가요|아닌가|아니냐|아니야|아니지|아니었습니까|없습니까|없나요|없는가|없어|않습니까|않나요|않았습니까|않았나요|않는가|않았나|안했습니까|안했나요)$/.test(q);
+    // 우선순위가 높은 복합 속성이 일반 분류어보다 앞선다.
+    const special=[
+      ["researchFounder",/영혼치료연구소.*(?:설립|창립|세운|만든)/],
+      ["twilight",/종말새.*(?:장비|추출)|합체개체.*장비/],
+      ["egolob",/환상체.*(?:장비|에고|ego)/],
+      ["palegear",/심판새.*장비|천칭.*장비/],
+      ["indexMember",/검지.*(?:소속|조직원|전령|전달자|수행자|출신)/],
+      ["liuTwo",/리우.*(?:2과|이과).*부장/],
+      ["dawnLeader",/새벽사무소.*(?:대표|소장)/],
+      ["wedgeLeader",/쐐기사무소.*(?:대표|소장)/],
+      ["smoke",/구l사|연기전쟁/],
+      ["invitation",/도서관.*초대장/],
+      ["silence",/검은침묵.*장갑|소리.*차단/],
+      ["whale",/고래.*(?:추적|사냥)/]
+    ];
+    const match=special.find(([,pattern])=>pattern.test(q))||riddlePatterns.find(([,pattern])=>pattern.test(q));
+    return match?{key:match[0],negative}:null;
+  }
+  function answerRiddleQuestion(target,value){
+    const parsed=interpretRiddleQuestion(value);
+    if(!parsed)return null;
+    const yes=riddleAnswer(target,parsed.key);
+    return {key:parsed.key,negative:parsed.negative,yes:parsed.negative?!yes:yes};
+  }
+
   const riddleChance=solved=>solved ? .04 : 0;
   async function guardianQuiz(game){
     let correct=0;
@@ -1227,27 +1321,31 @@ const Outskirts = (() => {
   }
   async function guardianRiddle(game){
     const target=pick(riddleTargets), history=[], used=new Set();
-    // 질문 순서를 고정하여 목록을 자유롭게 넘길 수 있게 한다. 질문은 중복 소모되지 않는다.
-    const deck=searchShuffle(riddleQuestions.slice());
-    let page=0;
-    const log=()=>history.length?`<details open><summary>지금까지의 문답 (${history.length})</summary><div style="max-height:145px;overflow:auto">${history.map(([q,a])=>`<div>${esc(q)} <b>${a?"그렇다.":"아니다."}</b></div>`).join("")}</div></details>`:"";
+    let notice="";
+    const log=()=>history.length?`<details open><summary>지금까지의 문답 (${history.length})</summary><div style="max-height:220px;overflow:auto">${history.map(([q,a])=>`<div style="margin:.35em 0">${esc(q)} <b>${a?"그렇다.":"아니다."}</b></div>`).join("")}</div></details>`:"";
     while(history.length<20){
-      const available=deck.filter(([key])=>!used.has(key));
-      const pages=Math.max(1,Math.ceil(available.length/5));
-      page=Math.min(page,pages-1);
-      const choices=available.slice(page*5,page*5+5).map(([key,t])=>({t,v:key}));
-      if(pages>1)choices.push({t:`다른 질문 보기 (${page+1}/${pages})`,v:"__page"});
-      choices.push({t:"정답을 말한다",v:"__guess",primary:true});
-      const selected=await modal("유적 수호자 · 스무고개",`<small>질문 ${history.length}/20 · 정답 기회 1회</small><p>“내가 떠올린 것의 이름을 맞혀라. 물으면 답하마. 작품에서 확인된 주요 행적과 용도를 기준으로 답하마. 다만 스무 번을 넘기지는 못한다.”</p>${log()}`,choices,false,root=>{foreground(root);root.classList.add("outskirts-many-choices");});
+      let questionField;
+      const selected=await modal("유적 수호자 · 스무고개",`<small>질문 ${history.length}/20 · 남은 질문 ${20-history.length}회 · 정답 기회 1회</small><p>“내가 떠올린 것의 이름을 맞혀라. 네가 묻고 내가 답하겠다. 한 번에 하나씩 물어라.”</p>${log()}${notice?`<p role="status"><b>${esc(notice)}</b></p>`:""}<label for="outskirts-riddle-question">수호자에게 물을 질문</label><input id="outskirts-riddle-question" maxlength="180" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="질문을 직접 입력하세요.">`,[{t:"질문한다",v:"__ask",primary:true},{t:"정답을 말한다",v:"__guess"}],false,root=>{
+        foreground(root);
+        questionField=root.querySelector("#outskirts-riddle-question");
+        const button=root.querySelector(".mf .primary");
+        button.disabled=!questionField.value.trim();
+        questionField.addEventListener("input",()=>{button.disabled=!questionField.value.trim();});
+        questionField.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.isComposing&&!button.disabled){event.preventDefault();button.click();}});
+        questionField.focus();
+      });
       if(!selected||S!==game)return null;
       if(selected==="__guess")break;
-      if(selected==="__page"){page=(page+1)%pages;continue;}
-      const question=available.find(([key])=>key===selected);
-      if(!question)continue;
-      used.add(selected);history.push([question[1],riddleAnswer(target,selected)]);page=0;
+      const question=questionField?.value.trim()||"";
+      const answer=answerRiddleQuestion(target,question);
+      if(!answer){notice="“그 물음에는 확실히 답할 수 없구나. 다른 말로 하나만 물어라.” (질문 횟수 유지)";continue;}
+      if(used.has(answer.key)){notice="“이미 답한 물음이다.” (질문 횟수 유지)";continue;}
+      used.add(answer.key);
+      history.push([question,answer.yes]);
+      notice=answer.yes?"그렇다.":"아니다.";
     }
     let field;
-    const decision=await modal("유적 수호자 · 마지막 대답",`<p>“그 이름을 말해라. 기회는 한 번뿐이다.”</p>${log()}<label for="outskirts-riddle-answer">정답</label><input id="outskirts-riddle-answer" maxlength="100" autocomplete="off" style="width:100%" placeholder="인물, 물건, 사건 또는 장소의 이름">`,[{t:"정답 제출",v:"submit",primary:true},{t:"포기한다",v:"giveup"}],false,root=>{
+    const decision=await modal("유적 수호자 · 마지막 대답",`<p>“그 이름을 말해라. 기회는 한 번뿐이다.”</p>${log()}<label for="outskirts-riddle-answer">정답 (단답형)</label><input id="outskirts-riddle-answer" maxlength="100" autocomplete="off" style="width:100%" placeholder="인물, 물건, 사건, 지역 또는 조직의 이름">`,[{t:"정답 제출",v:"submit",primary:true},{t:"포기한다",v:"giveup"}],false,root=>{
       foreground(root);field=root.querySelector("#outskirts-riddle-answer");
       const button=root.querySelector(".mf .primary");
       button.disabled=true;
