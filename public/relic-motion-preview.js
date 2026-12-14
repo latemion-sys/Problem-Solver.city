@@ -67,17 +67,16 @@ const RelicMotion=(()=>{
         [2.4,-.10,.17,-.07,1.37,.45,.25],
         [3,...lanceRest]
       ],
+      // Only the throwing arm animates; the root and torso remain at their guard.
       special:[
         [0,...lanceRest],
-        [.4,-.14,.05,-.065,.04,.14,0],
-        [.78,-.12,.07,-.07,.015,.12,0],
-        [1,-.15,.23,-.15,.01,.13,0],
-        [1.38,.12,.23,-.03,.015,.13,.08],
-        [1.75,.67,.18,.21,.03,.12,.77],
-        [2,.74,.15,.34,.03,.12,1],
-        [2.22,.67,.13,.43,.02,.12,1],
-        [2.48,.29,.15,.28,.04,.18,.62],
-        [2.73,-.08,.10,.10,.14,.31,.19],
+        [.42,...lanceRest.slice(0,3),-1.12,.23,0],
+        [.82,...lanceRest.slice(0,3),-.62,.12,0],
+        [1,...lanceRest.slice(0,3),-.18,.10,0],
+        [1.42,...lanceRest.slice(0,3),-.06,.08,.35],
+        [2,...lanceRest.slice(0,3),.02,.08,1],
+        [2.36,...lanceRest.slice(0,3),.02,.08,1],
+        [2.76,...lanceRest.slice(0,3),.16,.20,.25],
         [3,...lanceRest]
       ]
     }
@@ -93,7 +92,7 @@ const RelicMotion=(()=>{
     const sword=id==="laevateinn", resting=p<=.001||p>=2.999;
     let rig="blade",style="horiz",phase=p<=2?p:2*(3-p);
     if(sword && resting){style="up";phase=2;}
-    else if(mode==="special" && (!sword||p>.82 && p<2.8)){rig="rapier";style="thrust";phase=p<1?1:p<=2?1+(p-1):2*(3-p);}
+    else if(mode==="special" && (!sword||p>.82 && p<2.8)){rig="rapier";style="thrust";phase=!sword?(p<1?p:p<=2?p:2*(3-p)):(p<1?1:p<=2?1+(p-1):2*(3-p));}
     else if(sword && mode==="normal"){style=vertical?"down":"horiz";phase=p<=2?p:2*(3-p);}
     else if(sword){style=mode==="clash"?"up":"diag";phase=p<1?2*(1-p):p<=2?2*(p-1):2;}
     else if(mode==="clash")style="up";
@@ -101,5 +100,10 @@ const RelicMotion=(()=>{
   }
   // Wind-up, drive, hold and recovery in milliseconds, shared by battle and the preview panel.
   const signatures={laevateinn:[410,105,140,235],gungnir:[325,76,95,295]};
-  return {sample,timing:id=>signatures[id]};
+  // Launch during the drive, embed at contact, then return to the moving grip.
+  function flight(age){if(!Number.isFinite(age)||age<=-76||age>=285)return 0;
+    if(age<0)return (age+76)/76;if(age<95)return 1;
+    return 1-(age-95)/190;
+  }
+  return {sample,flight,timing:id=>signatures[id]};
 })();
