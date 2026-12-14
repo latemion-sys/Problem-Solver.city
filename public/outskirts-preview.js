@@ -32,19 +32,26 @@ const Outskirts = (() => {
   });
   guardianData.events.forEach((row,i)=>add(row[0],"event",row[0]==="백야·흑주"?["백야, 흑주","백야 흑주"]:[],[specific(row,"e",i)]));
   guardianData.tech.forEach(([n,c,p,w],i)=>add(n,"tech",[c+"사 "+n,...(n==="회복 앰플"?["K사 회복 앰플"]:n==="중력 조작 기술"?["구 G사 특이점"]:[])],[fact("company"+c,c+"사의 기술 또는 도구입니까?",[c+"사",c+"사기술",c+"사특이점",c+"사도구"]),fact("tech"+i,p+"?",w.split(","))]));
+  const verifiedAbno={"종말새":{"id":"O-02-63","d":"black","e":"yes"},"큰 새":{"id":"O-02-40","d":"black","e":"yes"},"징벌 새":{"id":"O-02-56","d":"red","e":"yes"},"심판 새":{"id":"O-02-62","d":"pale","e":"yes"},"백야":{"id":"T-03-46","d":"pale","e":"yes"},"역병의사":{"id":"O-01-45","d":"white","e":"no"},"아무 것도 없는":{"id":"O-06-20","d":"red","e":"yes"},"푸른 별":{"id":"O-03-93","d":"white","e":"yes"},"검열삭제":{"id":"O-03-89","d":"black","e":"yes"},"웃는 시체들의 산":{"id":"T-01-75","d":"black","e":"yes"},"단 한 번의 악과 수백 가지의 선행":{"id":"O-03-03","d":"white","e":"no"},"뽀대":{"id":"D-02-107","d":"red","e":"yes"},"버려진 살인마":{"id":"T-01-54","d":"red","e":"yes"},"거미봉오리":{"id":"T-02-43","d":"red","e":"no"},"요정의 축제":{"id":"F-04-83","d":"red","e":"no"},"불타버린 소녀":{"id":"F-01-02","d":"red","e":"yes"},"행복한 테디":{"id":"T-04-06","d":"white","e":"no"},"죽은 나비들의 장례":{"id":"T-01-68","d":"white","e":"yes"},"미녀와 야수":{"id":"F-02-44","d":"white","e":"no"},"커다랗고 나쁠 늑대":{"id":"F-02-58","d":"red","e":"yes"},"붉은 두건의 용병":{"id":"F-01-57","d":"red","e":"yes"},"증오의 여왕":{"id":"O-01-04","d":"black","e":"yes"},"절망의 기사":{"id":"O-01-73","d":"white","e":"yes"},"탐욕의 왕":{"id":"O-01-64","d":"red","e":"yes"},"마탄의 사수":{"id":"F-01-69","d":"black","e":"no"},"노래하는 기계":{"id":"O-05-30","d":"white","e":"no"},"눈의 여왕":{"id":"F-01-37","d":"white","e":"no"},"지혜를 구하는 허수아비":{"id":"F-01-87","d":"white","e":"yes"},"따뜻한 마음의 나무꾼":{"id":"F-05-32","d":"white","e":"yes"},"백설공주의 사과":{"id":"F-04-42","d":"black","e":"yes"},"열망하는 심장":{"id":"T-09-77","d":"","e":"no"},"조정의 거울":{"id":"O-09-81","d":"","e":"no"},"거꾸로 가는 시계":{"id":"D-09-104","d":"","e":"no"},"이계의 초상":{"id":"O-09-91","d":"","e":"no"},"지옥행 급행열차":{"id":"T-09-86","d":"","e":"no"},"만지지마":{"id":"O-05-47","d":"","e":"no"},"샤덴프로이데":{"id":"O-05-76","d":"red","e":"yes"},"녹아내리는 사랑":{"id":"D-03-109","d":"black","e":"yes"},"검은 군단":{"id":"D-01-106","d":"white","e":"yes"},"달의 울음":{"id":"D-04-105","d":"white","e":"yes"},"기생수":{"id":"D-04-108","d":"white","e":"indirect"},"어린 왕자":{"id":"O-04-66","d":"black","e":"indirect"},"여왕벌":{"id":"T-04-50","d":"red","e":"indirect"},"꿈꾸는 해류":{"id":"T-02-71","d":"white","e":"yes"},"파고드는 천국":{"id":"O-04-72","d":"black","e":"yes"},"래티씨아":{"id":"O-01-67","d":"black","e":"indirect"},"은하수의 아이":{"id":"O-01-55","d":"black","e":"no"},"부서져 가는 갑옷":{"id":"O-05-61","d":"red","e":"no"},"무엇이든 도와드립니다":{"id":"T-05-41","d":"red","e":"yes"},"고기 초롱":{"id":"O-04-84","d":"white","e":"yes"},"우주 속의 조각":{"id":"O-03-60","d":"black","e":"yes"},"미쳐버린 연구원의 수첩":{"id":"T-09-78","d":"","e":"no"},"살점 우상":{"id":"T-09-79","d":"","e":"no"},"거목수액":{"id":"T-09-80","d":"","e":"no"},"3월 27일의 방공호":{"id":"T-09-82","d":"","e":"no"},"무엇이든 바꿔드립니다":{"id":"T-09-85","d":"","e":"no"},"고요한 오케스트라":{"id":"T-01-31","d":"white","e":"yes"}};
   const abnoNames={"이계의 초상":"다른 세계의 초상","아무 것도 없는":"아무것도 없는","징벌 새":"징벌새","역병의사":"역병 의사","단 한 번의 악과 수백 가지의 선행":"단 한번의 악과 수백 가지의 선행"};
   guardianData.abno.forEach((row,i)=>{const [n,g,p,w]=row;const old=previousFacts[abnoNames[n]||n]||[[],[]];let tags=old[0].filter(k=>k in common);if(n==="분노의 시종")tags=tags.filter(k=>k!=="lob");if(n==="고요한 오케스트라")tags.push("lob","ruina");if(n==="장미 표지판")tags.push("limbus");
-    const f=fact("abno"+i,p+"?",w.split(","));add(n,"abnormal",[...(old[1]||[]),...(abnoNames[n]?[abnoNames[n]]:[])],[...tags,f],{grade:g,originFact:f});});
-  guardianData.ego.forEach(([n,origin,w,a,d])=>{const base=riddleTargets.find(t=>t.cat==="abnormal"&&t.name===origin);const old=previousFacts[n]||[[],[]];add(n,"ego",[...old[1],n+" E.G.O.",n+" 에고",...(n==="검열삭제 장비"?["검열삭제"]:[])],["lob",...(base?[base.originFact]:[])],{weaponGrade:w,armorGrade:a,damage:d.split(" "),origin,originGrade:base?.grade});});
+    const f=fact("abno"+i,p+"?",w.split(","));add(n,"abnormal",[...(old[1]||[]),...(abnoNames[n]?[abnoNames[n]]:[])],[...tags,f],{grade:g,originFact:f,workDamage:verifiedAbno[n]?.d,escape:verifiedAbno[n]?.e,code:verifiedAbno[n]?.id});});
+  guardianData.ego.forEach(([n,origin,w,a,d])=>{const base=riddleTargets.find(t=>t.cat==="abnormal"&&t.name===origin);const old=previousFacts[n]||[[],[]];add(n,"ego",[...old[1],n+" E.G.O.",n+" 에고",...(n==="검열삭제 장비"?["검열삭제"]:[])],["lob",...(base?[base.originFact]:[])],{weaponGrade:w,armorGrade:a,damage:d.split(" "),origin,originGrade:base?.grade,originCode:base?.code,originTags:base?.tags});});
   // Separate grade questions prevent a mixed-grade set from being treated as one rank.
   for(const g of grades){
     for(const [prefix,label] of [["grade","위험 등급 또는 무기 등급"],["weaponGrade","무기 등급"],["armorGrade","방어구 등급"],["originGrade","원본 환상체의 위험 등급"],["bothGrade","무기와 방어구 등급 모두"]])fact(prefix+":"+g,label+"이 "+g.toUpperCase()+"급입니까?");
   }
   for(const d of ["red","white","black","pale"])fact("damage:"+d,d.toUpperCase()+" 피해를 입히는 E.G.O. 무기입니까?");
   fact("weapon","무기가 존재하는 E.G.O.입니까?",["무기","무기가있"]);fact("armor","방어구가 존재하는 E.G.O.입니까?",["방어구","방어구가있"]);
+  for(const d of ["red","white","black","pale"])fact("workDamage:"+d,"작업 중 "+d.toUpperCase()+" 피해를 입힙니까?");
+  fact("escape","격리실에서 직접 탈출하는 개체입니까?",["탈출","탈출하는","격리실을벗어"]);
+  fact("indirectEscape","하위 개체나 직원이 간접적으로 탈출합니까?",["간접탈출","하위개체탈출"]);
+  fact("nonEscape","격리실에서 탈출하지 않는 개체입니까?",["비탈출","탈출하지않","탈출불가"]);
+  for(const [k,[p]] of Object.entries(common).filter(([k])=>["birdShape","humanShape","animalShape","machineShape","plantShape"].includes(k)))fact("originShape:"+k,"원본 환상체가 "+p);
   function truth(t,key){
     if(key in categories)return t.cat===key;
-    if(key.includes(":")){const [k,v]=key.split(":");if(k==="grade")return (t.cat==="abnormal"?t.grade:t.weaponGrade)===v;if(k==="bothGrade")return t.weaponGrade===v&&t.armorGrade===v;if(k==="damage")return !!t.damage?.includes(v);return t[k]===v;}
+    if(key==="escape")return t.escape==="yes";if(key==="nonEscape")return t.escape==="no";if(key==="indirectEscape")return t.escape==="indirect";
+    if(key.includes(":")){const [k,v]=key.split(":");if(k==="grade")return (t.cat==="abnormal"?t.grade:t.weaponGrade)===v;if(k==="bothGrade")return t.weaponGrade===v&&t.armorGrade===v;if(k==="damage")return !!t.damage?.includes(v);if(k==="originShape")return !!t.originTags?.has(v);return t[k]===v;}
     if(key==="weapon")return !!t.weaponGrade&&t.weaponGrade!=="-";if(key==="armor")return !!t.armorGrade&&t.armorGrade!=="-";
     return t.tags.has(key);
   }
@@ -60,14 +67,27 @@ const Outskirts = (() => {
     const grade=grades.filter(g=>gradeWords[g].some(w=>w==="he"?/(?:he)(?:급|등급|입니까|인가|이냐|인가요|아닙니까|입니다)/.test(q)||q==="he":q.includes(w)));
     if(grade.length===1){const prefix=/원본|추출원/.test(q)?"originGrade":/무기.*방어구|방어구.*무기/.test(q)&&/모두|둘다|둘다|동일/.test(q)?"bothGrade":/방어구|갑옷/.test(q)?"armorGrade":/무기/.test(q)?"weaponGrade":"grade";return {key:prefix+":"+grade[0],negative};}
     if(grade.length>1||/또는|혹은|그리고|동시에|둘다|아니면/.test(q))return null;
-    const d=[["red","적색|물리"],["white","백색|정신"],["black","흑색|복합"],["pale","창백|영혼"]].find(([k,w])=>new RegExp("(?:"+k+"|"+w+").*?(?:피해|대미지|데미지)|(?:피해|대미지|데미지).*?(?:"+k+"|"+w+")").test(q));if(d&&/무기|에고|ego/.test(q))return {key:"damage:"+d[0],negative};
+    const d=[["red","적색|물리"],["white","백색|정신"],["black","흑색|복합"],["pale","창백|영혼"]].find(([k,w])=>new RegExp("(?:"+k+"|"+w+").*?(?:피해|대미지|데미지)|(?:피해|대미지|데미지).*?(?:"+k+"|"+w+")").test(q));if(d&&/작업|관리/.test(q))return {key:"workDamage:"+d[0],negative};
+    if(d&&/무기|에고|ego/.test(q))return {key:"damage:"+d[0],negative};
+    if(/원본환상체|추출원/.test(q)){
+      const sh=[["birdShape",/새의|새모양|새형태|조류/],["humanShape",/인간형|사람형/],["animalShape",/동물형/],["machineShape",/기계형/],["plantShape",/식물형/]].find(x=>x[1].test(q));
+      if(sh)return {key:"originShape:"+sh[0],negative};
+    }
+    const id=raw.toUpperCase().match(/[OFDT]\s*-?\s*\d{2}\s*-?\s*\d{2,3}/);
+    if(id&&/식별|코드|번호/.test(q)){
+      const normalized=id[0].replace(/\s|-/g,"");
+      const actual=Object.values(verifiedAbno).find(x=>x.id.replace(/-/g,"")===normalized);
+      if(actual)return {key:(/원본|추출원/.test(q)?"originCode:":"code:")+actual.id,negative};
+    }
+    if(/탈출하지않|비탈출|탈출불가/.test(q))return {key:"nonEscape",negative:false};
+    if(/간접탈출|하위개체.*탈출/.test(q))return {key:"indirectEscape",negative};
     if(/원본환상체|추출한환상체|추출된환상체/.test(q)){const names=riddleTargets.filter(t=>t.cat==="abnormal"&&[t.name,...t.aliases].some(n=>q.includes(normalizeAnswer(n))));if(names.length===1)return {key:names[0].originFact,negative};}
     // Exact aliases take precedence over broad words. Ambiguous same-length matches are rejected.
-    const found=[...questions.values()].flatMap(f=>f.words.filter(w=>w.length>=2&&q.includes(w)).map(w=>({key:f.key,len:w.length}))).sort((a,b)=>b.len-a.len);
+    const found=[...questions.values()].flatMap(f=>f.words.filter(w=>w.length>=2&&(f.key in categories?q===w||bare===w:q.includes(w))).map(w=>({key:f.key,len:w.length}))).sort((a,b)=>b.len-a.len);
     if(!found.length||found.some(x=>x.len===found[0].len&&x.key!==found[0].key))return null;
     return {key:found[0].key,negative};
   }
-  function answerRiddleQuestion(t,v){const p=interpretRiddleQuestion(v);if(!p)return null;const yes=truth(t,p.key);return {...p,yes:p.negative?!yes:yes};}
+  function answerRiddleQuestion(t,v){const p=interpretRiddleQuestion(v);if(!p)return null;if(t.cat==="abnormal"&&((p.key.startsWith("workDamage:")&&!t.workDamage)||(["escape","nonEscape","indirectEscape"].includes(p.key)&&!t.escape)))return null;const yes=truth(t,p.key);return {...p,yes:p.negative?!yes:yes};}
   function surveyQuestions(){
     const topics=searchShuffle([...new Set(guardianQuizRows.map(r=>r[0]))]).slice(0,4);
     return topics.map(topic=>{const [_,prompt,answer,...wrong]=pick(guardianQuizRows.filter(r=>r[0]===topic));return ["“이 물음에 답해 보아라.”",prompt,answer,...wrong];});
@@ -97,7 +117,7 @@ const Outskirts = (() => {
     const log=()=>history.length?`<details open><summary>지금까지의 문답 (${history.length})</summary><div style="max-height:220px;overflow:auto">${history.map(([q,a])=>`<div style="margin:.35em 0">${esc(q)} <b>${a?"그렇다.":"아니다."}</b></div>`).join("")}</div></details>`:"";
     while(history.length<20){
       let questionField;
-      const selected=await modal("유적 수호자 · 스무고개",`<small>질문 ${history.length}/20 · 남은 질문 ${20-history.length}회 · 정답 기회 1회</small><p>“인물, 주요 사건, 도구 및 특이점, E.G.O., 환상체 중 하나다. 네가 묻고 내가 답하겠다. 한 번에 하나씩 물어라.”</p>${log()}${notice?`<p role="status"><b>${esc(notice)}</b></p>`:""}<label for="outskirts-riddle-question">수호자에게 물을 질문</label><input id="outskirts-riddle-question" maxlength="180" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="질문을 직접 입력하세요."><details><summary>질문 작성 도움말</summary><p>분류, 작품, 소속과 직책, 위험 등급, E.G.O. 무기·방어구 등급, 외형 및 관리 특성을 하나씩 물을 수 있습니다. 해석되지 않는 질문은 횟수에 포함되지 않습니다.</p></details>`,[{t:"질문한다",v:"__ask",primary:true},{t:"정답을 말한다",v:"__guess"}],false,root=>{
+      const selected=await modal("유적 수호자 · 스무고개",`<small>질문 ${history.length}/20 · 남은 질문 ${20-history.length}회 · 정답 기회 1회</small><p>“인물, 주요 사건, 도구 및 특이점, E.G.O., 환상체 중 하나다. 네가 묻고 내가 답하겠다. 한 번에 하나씩 물어라.”</p>${log()}${notice?`<p role="status"><b>${esc(notice)}</b></p>`:""}<label for="outskirts-riddle-question">수호자에게 물을 질문</label><input id="outskirts-riddle-question" maxlength="180" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="질문을 직접 입력하세요."><details><summary>질문 작성 도움말</summary><p>분류, 작품, 소속과 직책, 위험 등급, E.G.O. 무기·방어구 등급, 원본 환상체, 식별 코드, 작업 피해, 탈출 여부, 외형 및 관리 특성을 하나씩 물을 수 있습니다. 해석되지 않는 질문은 횟수에 포함되지 않습니다.</p></details>`,[{t:"질문한다",v:"__ask",primary:true},{t:"정답을 말한다",v:"__guess"}],false,root=>{
         foreground(root);
         questionField=root.querySelector("#outskirts-riddle-question");
         const button=root.querySelector(".mf .primary");
