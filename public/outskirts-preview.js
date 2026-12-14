@@ -6,110 +6,63 @@ const Outskirts = (() => {
     [5, "경계의 짐수레", "일반", ["str"], "마을에서 보낸 짐수레를 가로막는 약탈꾼을 제압한다.", "“고철은 줄 테니 바퀴만 달라고 했는데, 그것도 싫답니다. 수레가 없으면 이번 겨울에 땔감도 못 실어요.”"],
     [3, "돌무더기 아래의 연락책", "수색", ["agi","tec"], "무너진 외벽 아래에서 마을과 도시를 오가던 연락책을 찾아낸다.", "의뢰인은 연락책이 마지막으로 남긴 종이를 꺼냈다. 주소 대신 돌에 난 자국을 그려 둔 쪽지였다. “길을 잃을 사람이 아닙니다. 길이 없어진 거예요.”"],
   ];
-  // 작품·인물·세계관을 함께 출제한다. 한 탐사에서 다섯 분야를 한 번씩 선택.
+  // 유적 수호자의 네 문답과 스무고개. 공식 작품에 등장한 대상만 사용한다.
   const quizTopics=["도시","인물","로보토미","라오루","림버스"];
   const quizStories={
-    "도시":"벽에 붙은 도시의 조사 자료에서 일부 글자가 지워져 있다.",
-    "인물":"낡은 인물 조사표를 발견했다. 빈칸을 채워야 한다.",
-    "로보토미":"L사에서 작성한 것으로 보이는 교육 자료가 남아 있다.",
-    "라오루":"도서관에 관한 조사 메모가 책 사이에 끼어 있다.",
-    "림버스":"버스를 타고 다니는 회수팀에 관한 보고서가 있다."
+    "도시":"“도시의 법을 안다고 했느냐. 그렇다면 답해 보아라.”",
+    "인물":"“이름만 외워 온 것인지, 그들이 무엇을 했는지 아는 것인지 보겠다.”",
+    "로보토미":"“사라진 날개 아래에서 무슨 일이 있었는지 알고 있느냐?”",
+    "라오루":"“책 속에 남은 이름과 그 행적을 구분해 보아라.”",
+    "림버스":"“그 버스가 어디를 지나 무엇을 마주했는지 말해 보아라.”"
   };
-  // 난이도 목표(기존 문항 대비): 2.5 / 3 / 3.5 / 4 / 5. 문항별 복합 조건과 오답 근접도를 높인다.
   const quizBank=[
   [
     [
       "도시",
-      "상황",
-      "경호·암살·정보 조사 중 정보 조사와 암살을 각각 전문으로 하는 협회는?",
-      "세븐 / 시",
-      "시 / 세븐",
-      "츠바이 / 시",
-      "세븐 / 츠바이"
-    ],
-    [
-      "도시",
-      "연결",
-      "공명 굽쇠와 워프 열차의 관련 날개를 순서대로 고르면?",
-      "U사 / W사",
-      "W사 / U사",
-      "T사 / W사",
-      "U사 / T사"
+      "법칙",
+      "도시의 3개 계열 기관을 가리키는 머리·눈·발톱에 대응하는 날개는 순서대로?",
+      "A사 / B사 / C사",
+      "A사 / C사 / B사",
+      "B사 / A사 / C사",
+      "C사 / B사 / A사"
     ],
     [
       "인물",
       "관계",
-      "푸른잔향의 여동생과 그 여동생의 남편을 차례로 고르면?",
-      "안젤리카 / 롤랑",
-      "앤젤라 / 롤랑",
-      "안젤리카 / 베르길리우스",
-      "카르멘 / 아르갈리아"
-    ],
-    [
-      "인물",
-      "단서",
-      "머리의 조율자 출신 지정사서와 붉은안개 출신 지정사서를 순서대로 고르면?",
-      "비나 / 게부라",
-      "게부라 / 비나",
-      "호크마 / 게부라",
-      "비나 / 헤세드"
+      "도서관에서 책이 된 지령의 전달자와 리우 협회 남부 1과 부장을 순서대로 일컬으면?",
+      "얀 / 샤오",
+      "샤오 / 얀",
+      "얀 / 로웰",
+      "로웰 / 샤오"
     ],
     [
       "로보토미",
-      "연결",
-      "작업 성공률과 이동·공격 속도를 담당하는 가치관을 차례로 고르면?",
-      "절제 / 정의",
-      "정의 / 절제",
-      "지혜 / 정의",
-      "절제 / 용기"
-    ],
-    [
-      "로보토미",
-      "분류",
-      "L사 교육팀과 안전팀의 세피라는 각각 누구인가?",
-      "호드 / 네짜흐",
-      "네짜흐 / 호드",
-      "예소드 / 네짜흐",
-      "호드 / 말쿠트"
+      "식별",
+      "환상체 O-02-62와 O-06-20의 이름을 순서대로 고르면?",
+      "심판 새 / 아무 것도 없는",
+      "큰 새 / 아무 것도 없는",
+      "심판 새 / 종말새",
+      "종말새 / 아무 것도 없는",
+      "징벌 새 / 심판 새"
     ],
     [
       "라오루",
-      "연결",
-      "문학의 층과 예술의 층 지정사서를 순서대로 고르면?",
-      "호드 / 네짜흐",
-      "네짜흐 / 호드",
-      "말쿠트 / 네짜흐",
-      "호드 / 예소드"
-    ],
-    [
-      "라오루",
-      "상황",
-      "손님의 책을 얻은 뒤 다른 손님을 부르는 절차와 사서의 기본 피해 내성을 정하는 책장은?",
-      "초대장 발송 / 핵심 책장",
-      "책 연소 / 전투 책장",
-      "초대장 발송 / 환상체 책장",
-      "핵심 책장 귀속 / 전투 책장"
+      "접대",
+      "도서관의 종교·철학·언어의 층에서 각각 전작의 어느 부서를 담당한 세피라가 지정사서로 있는가?",
+      "기록 / 추출 / 징계",
+      "추출 / 기록 / 징계",
+      "기록 / 징계 / 추출",
+      "징계 / 추출 / 기록"
     ],
     [
       "림버스",
-      "순서",
-      "지옥편 4장과 6장의 중심 수감자를 순서대로 고르면?",
-      "이상 / 히스클리프",
-      "이스마엘 / 히스클리프",
-      "이상 / 이스마엘",
-      "싱클레어 / 히스클리프"
+      "사건",
+      "칼프 마을에서 이단심문관과 충돌한 장의 중심 수감자와 사건에 얽힌 날개는?",
+      "싱클레어 / N사",
+      "싱클레어 / K사",
+      "로쟈 / N사",
+      "그레고르 / G사"
     ],
-    [
-      "림버스",
-      "상황",
-      "파열 위력 9, 횟수 4인 적에게 6회 적중했다. 도중에 파열을 새로 부여하지 않았다면 파열 피해는?",
-      "36",
-      "54",
-      "45",
-      "27"
-    ]
-  ],
-  [
     [
       "도시",
       "연결",
@@ -156,15 +109,6 @@ const Outskirts = (() => {
       "본능 / 통찰 / 억압 / 애착"
     ],
     [
-      "로보토미",
-      "계산",
-      "최대 체력 120, 현재 체력 100인 직원이 RED 19와 PALE 25를 받는다. 두 내성 배율은 1.0이고 PALE은 최대 체력의 백분율이라면 남는 체력은?",
-      "51",
-      "56",
-      "61",
-      "46"
-    ],
-    [
       "라오루",
       "연결",
       "L사 정보팀·교육팀·징계팀·추출팀의 세피라가 도서관에서 맡는 층을 순서대로 고르면?",
@@ -190,27 +134,54 @@ const Outskirts = (() => {
       "로쟈 / 이스마엘 / 히스클리프 / 홍루",
       "싱클레어 / 이상 / 히스클리프 / 홍루",
       "로쟈 / 이상 / 돈키호테 / 홍루"
-    ],
-    [
-      "림버스",
-      "계산",
-      "파열 위력 8, 횟수 2에서 첫 타격 후 위력 5·횟수 2를 추가한다. 이후 세 번 더 적중하고 다른 변화가 없다면 총 파열 피해는?",
-      "47",
-      "52",
-      "39",
-      "34"
     ]
   ],
   [
     [
       "도시",
-      "복합",
-      "도서관 축출 당시 파견된 조율자·응시자·처형자와 워프 열차 관련 날개를 순서대로 고르면?",
-      "제나 / 루다 / 바랄 / W사",
-      "루다 / 제나 / 바랄 / W사",
-      "제나 / 바랄 / 루다 / W사",
-      "제나 / 루다 / 바랄 / T사",
-      "바랄 / 루다 / 제나 / W사"
+      "사건",
+      "구 L사가 날개의 자리를 잃은 전쟁과 신 L사가 몰락한 사건의 이름을 시간 순으로 고르면?",
+      "연기 전쟁 / 백야, 흑주",
+      "백야, 흑주 / 연기 전쟁",
+      "연기 전쟁 / 피아니스트 사건",
+      "피아니스트 사건 / 백야, 흑주"
+    ],
+    [
+      "인물",
+      "소속",
+      "잔향악단 소속 혈귀와 생각톱니의 교주를 순서대로 고르면?",
+      "엘레나 / 에일린",
+      "에일린 / 엘레나",
+      "타냐 / 에일린",
+      "엘레나 / 플루토"
+    ],
+    [
+      "로보토미",
+      "환상체",
+      "종말새 제압에 필요한 세 알을 원래 새와 연결한 것 중 모두 맞는 것은?",
+      "긴 팔—심판 새 / 큰 눈—큰 새 / 작은 부리—징벌 새",
+      "긴 팔—큰 새 / 큰 눈—심판 새 / 작은 부리—징벌 새",
+      "긴 팔—심판 새 / 큰 눈—징벌 새 / 작은 부리—큰 새",
+      "긴 팔—징벌 새 / 큰 눈—큰 새 / 작은 부리—심판 새"
+    ],
+    [
+      "라오루",
+      "접대",
+      "쐐기 사무소 대표와 새벽 사무소 대표의 이름을 각각 고르면?",
+      "오스카 / 살바도르",
+      "살바도르 / 오스카",
+      "필립 / 살바도르",
+      "오스카 / 필립",
+      "로웰 / 살바도르"
+    ],
+    [
+      "림버스",
+      "사건",
+      "지옥편 4장과 6장의 주요 배경을 순서대로 고르면?",
+      "K사 연구소 / 워더링하이츠",
+      "칼프 마을 / 워더링하이츠",
+      "K사 연구소 / 라만차랜드",
+      "대호수 / 워더링하이츠"
     ],
     [
       "도시",
@@ -231,26 +202,6 @@ const Outskirts = (() => {
       "이오리—노란작살 / 베스파—보라눈물 / 칼리—붉은안개 / 아르갈리아—푸른잔향 / 안젤리카—검은침묵",
       "이오리—보라눈물 / 베스파—붉은안개 / 칼리—노란작살 / 아르갈리아—푸른잔향 / 안젤리카—검은침묵",
       "이오리—보라눈물 / 베스파—노란작살 / 칼리—푸른잔향 / 아르갈리아—붉은안개 / 안젤리카—검은침묵"
-    ],
-    [
-      "인물",
-      "단서",
-      "검은침묵의 오빠와 남편, 붉은안개의 L사 담당 부서, 조율자 출신 지정사서의 도서관 층을 순서대로 고르면?",
-      "아르갈리아 / 롤랑 / 징계팀 / 철학",
-      "아르갈리아 / 롤랑 / 추출팀 / 철학",
-      "롤랑 / 아르갈리아 / 징계팀 / 철학",
-      "아르갈리아 / 롤랑 / 징계팀 / 종교",
-      "베르길리우스 / 롤랑 / 징계팀 / 철학"
-    ],
-    [
-      "로보토미",
-      "계산",
-      "최대 체력 160, 현재 체력 145인 직원이 RED 28(내성 0.5), PALE 25(내성 0.8)를 연달아 받는다. PALE은 최대 체력의 백분율이다. 남는 체력은?",
-      "99",
-      "111",
-      "91",
-      "113",
-      "85"
     ],
     [
       "로보토미",
@@ -291,19 +242,59 @@ const Outskirts = (() => {
       "로쟈 / 이상 / 그레고르 / 싱클레어 / 이스마엘",
       "로쟈 / 싱클레어 / 이스마엘 / 이상 / 그레고르",
       "로쟈 / 이상 / 이스마엘 / 그레고르 / 싱클레어"
-    ],
-    [
-      "림버스",
-      "계산",
-      "파열 위력 12·횟수 3인 적에게 두 번 적중한 뒤 위력 4·횟수 2를 추가한다. 이후 네 번 적중했다면 전체 파열 피해와 마지막 횟수는?",
-      "72 / 0",
-      "88 / 0",
-      "72 / 1",
-      "56 / 0",
-      "60 / 1"
     ]
   ],
   [
+    [
+      "도시",
+      "연표",
+      "백야, 흑주 이후 공식적으로 처음 관측된 뒤틀림이 일어난 구역과 이름을 함께 고르면?",
+      "9구 / 피아니스트",
+      "12구 / 피아니스트",
+      "9구 / 고요한 오케스트라",
+      "12구 / 고요한 오케스트라",
+      "23구 / 피아니스트"
+    ],
+    [
+      "인물",
+      "역할",
+      "도서관을 외곽으로 내쫓으러 온 머리의 인물 가운데 응시자와 처형자는 누구인가?",
+      "루다 / 바랄",
+      "바랄 / 루다",
+      "제나 / 바랄",
+      "루다 / 제나",
+      "제나 / 루다"
+    ],
+    [
+      "로보토미",
+      "복합",
+      "세 새 가운데 가장 낮은 위험 등급을 가진 개체와 가장 높은 위험 등급을 가진 합체 개체를 순서대로 고르면?",
+      "징벌 새 / 종말새",
+      "큰 새 / 종말새",
+      "심판 새 / 종말새",
+      "징벌 새 / 백야",
+      "심판 새 / 백야"
+    ],
+    [
+      "라오루",
+      "접대",
+      "종말새와 백야가 각각 등장하는 완전개방의 층은?",
+      "철학 / 종교",
+      "종교 / 철학",
+      "철학 / 사회과학",
+      "언어 / 종교",
+      "자연과학 / 철학"
+    ],
+    [
+      "림버스",
+      "순서",
+      "칼프 마을, K사 연구소, 워더링하이츠, 라만차랜드에 대응하는 중심 수감자를 순서대로 고르면?",
+      "싱클레어 / 이상 / 히스클리프 / 돈키호테",
+      "싱클레어 / 이상 / 홍루 / 돈키호테",
+      "로쟈 / 이상 / 히스클리프 / 돈키호테",
+      "싱클레어 / 이스마엘 / 히스클리프 / 돈키호테",
+      "싱클레어 / 이상 / 히스클리프 / 홍루"
+    ],
     [
       "도시",
       "판별",
@@ -313,16 +304,6 @@ const Outskirts = (() => {
       "③·④·⑥",
       "①·③·⑥",
       "②·③·⑤"
-    ],
-    [
-      "도시",
-      "연결",
-      "서류 A~F가 차례로 시간 거래, 공명 굽쇠, 엔케팔린 생산, 워프 열차, 재해 등급 관리, 암살 전문 의뢰를 다룬다. C→A→F→B→E→D 순으로 읽을 때 관련 기관의 배열은?",
-      "L사 / T사 / 시 / U사 / 하나 / W사",
-      "L사 / T사 / 세븐 / U사 / 하나 / W사",
-      "L사 / W사 / 시 / U사 / 하나 / T사",
-      "L사 / T사 / 시 / W사 / 하나 / U사",
-      "L사 / T사 / 시 / U사 / 츠바이 / W사"
     ],
     [
       "인물",
@@ -343,16 +324,6 @@ const Outskirts = (() => {
       "이오리 / 아르갈리아 / 베스파 / 칼리 / 베르길리우스",
       "베스파 / 아르갈리아 / 베르길리우스 / 칼리 / 이오리",
       "이오리 / 아르갈리아 / 베르길리우스 / 안젤리카 / 베스파"
-    ],
-    [
-      "로보토미",
-      "계산",
-      "최대 체력 200, 현재 체력 170. RED 36(0.5), PALE 20(1.2)을 받은 뒤 체력 15 회복, 다시 RED 25(0.8), PALE 10(0.5)을 받았다. PALE은 최대 체력 기준 백분율이다. 남는 체력은?",
-      "89",
-      "99",
-      "79",
-      "109",
-      "92"
     ],
     [
       "로보토미",
@@ -393,19 +364,59 @@ const Outskirts = (() => {
       "싱클레어 / 홍루 / 이상 / 그레고르 / 돈키호테 / 이스마엘",
       "로쟈 / 홍루 / 이스마엘 / 그레고르 / 돈키호테 / 이상",
       "싱클레어 / 홍루 / 이스마엘 / 로쟈 / 돈키호테 / 이상"
-    ],
-    [
-      "림버스",
-      "계산",
-      "파열 위력 11·횟수 3에서 두 번 적중, 위력 6·횟수 1 추가, 한 번 적중, 횟수 3 추가, 네 번 적중한다. 도중 횟수가 0이 되면 위력도 사라진다. 총 파열 피해는?",
-      "107",
-      "90",
-      "124",
-      "96",
-      "112"
     ]
   ],
   [
+    [
+      "도시",
+      "복합",
+      "연기 전쟁 이후 날개가 된 회사, 백야·흑주 이후 그 회사의 본사 자리에 생긴 시설, 그 시설을 축출한 세력의 순서는?",
+      "로보토미 코퍼레이션 / 도서관 / 머리",
+      "로보토미 코퍼레이션 / 도서관 / 하나 협회",
+      "구 L사 / 도서관 / 머리",
+      "로보토미 코퍼레이션 / 검은 숲 / 머리",
+      "구 L사 / 도서관 / 잔향악단"
+    ],
+    [
+      "인물",
+      "복합",
+      "잔향악단에서 생각톱니를 이끈 사람, 혈귀, 새벽 사무소 출신 인물을 순서대로 고르면?",
+      "에일린 / 엘레나 / 필립",
+      "에일린 / 타냐 / 필립",
+      "엘레나 / 에일린 / 필립",
+      "에일린 / 엘레나 / 얀",
+      "플루토 / 엘레나 / 필립"
+    ],
+    [
+      "로보토미",
+      "계산",
+      "최대 체력 180, 현재 체력 160인 직원이 RED 32(내성 0.5), PALE 30(내성 0.8), RED 24(내성 1.5)를 차례대로 받는다. 이후 17 회복하고 PALE 10(내성 1.0)을 받는다. PALE은 최대 체력의 백분율이며 소수점을 버리지 않을 때 남은 체력은?",
+      "63.8",
+      "81.8",
+      "59",
+      "67.2",
+      "45.8"
+    ],
+    [
+      "라오루",
+      "복합",
+      "사무소 대표 오스카와 살바도르, 리우 남부 2과 부장 로웰, 검지 전달자 얀이 속했던 조직의 순서는?",
+      "쐐기 / 새벽 / 리우 / 검지",
+      "새벽 / 쐐기 / 리우 / 검지",
+      "쐐기 / 새벽 / 검지 / 리우",
+      "쐐기 / 지팡이 / 리우 / 검지",
+      "쐐기 / 새벽 / 리우 / 엄지"
+    ],
+    [
+      "림버스",
+      "복합",
+      "지옥편에서 칼프 마을과 K사 연구소, 대호수, 워더링하이츠를 방문한 장의 순서를 장 번호와 중심 수감자로 올바르게 적은 것은?",
+      "3—싱클레어 / 4—이상 / 5—이스마엘 / 6—히스클리프",
+      "3—싱클레어 / 4—이상 / 5—히스클리프 / 6—이스마엘",
+      "3—로쟈 / 4—이상 / 5—이스마엘 / 6—히스클리프",
+      "3—싱클레어 / 4—이스마엘 / 5—이상 / 6—히스클리프",
+      "3—싱클레어 / 4—이상 / 5—이스마엘 / 6—돈키호테"
+    ],
     [
       "도시",
       "복합",
@@ -448,16 +459,6 @@ const Outskirts = (() => {
     ],
     [
       "로보토미",
-      "계산",
-      "최대 체력 240, 현재 193. RED 35(0.6), PALE 15(0.5), RED 24(1.5)를 받은 후 체력 19 회복. 이어 PALE 25(0.8), RED 18(0.5)를 받았다. PALE은 최대 체력 백분율이다. 최종 체력과 받은 피해 총합은?",
-      "80 / 132",
-      "80 / 113",
-      "99 / 113",
-      "71 / 141",
-      "89 / 123"
-    ],
-    [
-      "로보토미",
       "복합",
       "① 애착—절제 ② 통찰—용기 ③ 본능—지혜 ④ 억압—정의 ⑤ 안전팀—호드 ⑥ 교육팀—네짜흐 ⑦ 징계팀—게부라 ⑧ 추출팀—호크마. 오류를 바로잡은 뒤 ③→⑧→②→⑤→⑥ 순으로 대응하는 가치관 또는 세피라를 적으면?",
       "용기 / 비나 / 지혜 / 네짜흐 / 호드",
@@ -495,16 +496,6 @@ const Outskirts = (() => {
       "홍루 / 이상 / 돈키호테 / 싱클레어 / 료슈 / 로쟈",
       "홍루 / 싱클레어 / 돈키호테 / 이상 / 로쟈 / 료슈",
       "홍루 / 싱클레어 / 료슈 / 이상 / 돈키호테 / 로쟈"
-    ],
-    [
-      "림버스",
-      "계산",
-      "파열 위력 14·횟수 2에서 두 번 적중한다. 위력 9·횟수 3을 새로 부여하고 한 번 적중, 위력 7·횟수 1 추가 후 두 번 적중, 위력 3·횟수 2 추가 후 네 번 적중한다. 횟수가 0이면 위력도 사라질 때 총 파열 피해는?",
-      "126",
-      "145",
-      "110",
-      "119",
-      "154"
     ]
   ]
 ];
@@ -517,6 +508,756 @@ const Outskirts = (() => {
       usedFormats.add(format);
       return [quizStories[topic],prompt,answer,...wrong];
     });
+  }
+  const riddleQuestions=[
+  [
+    "person",
+    "인물입니까?"
+  ],
+  [
+    "item",
+    "물건이나 장비입니까?"
+  ],
+  [
+    "event",
+    "실제로 일어난 사건입니까?"
+  ],
+  [
+    "place",
+    "장소입니까?"
+  ],
+  [
+    "lob",
+    "로보토미 코퍼레이션의 작중 사건과 직접 관계합니까?"
+  ],
+  [
+    "ruina",
+    "도서관의 접대 또는 도서관 자체와 직접 관계합니까?"
+  ],
+  [
+    "limbus",
+    "림버스 컴퍼니의 본편 회수 임무와 직접 관계합니까?"
+  ],
+  [
+    "ensemble",
+    "잔향악단의 구성원입니까?"
+  ],
+  [
+    "wing",
+    "특이점 또는 날개의 지위와 직접 관련됩니까?"
+  ],
+  [
+    "lcorp",
+    "신 L사 또는 그 본사와 직접 관계합니까?"
+  ],
+  [
+    "blood",
+    "혈귀와 직접 관계합니까?"
+  ],
+  [
+    "ego",
+    "작중 인물의 E.G.O 발현 또는 환상체의 E.G.O 장비와 직접 관계합니까?"
+  ],
+  [
+    "threebirds",
+    "검은 숲의 세 새와 직접 관계합니까?"
+  ],
+  [
+    "ncorp",
+    "N사의 이단심문관과 직접 관계합니까?"
+  ],
+  [
+    "kcorp",
+    "K사의 연구 또는 회복 기술과 직접 관계합니까?"
+  ],
+  [
+    "ucorp",
+    "U사의 기술 또는 대호수와 직접 관계합니까?"
+  ],
+  [
+    "head",
+    "머리의 파견 또는 규제와 직접 관계합니까?"
+  ],
+  [
+    "twelve",
+    "12구 또는 그 둥지가 주요 배경입니까?"
+  ],
+  [
+    "nine",
+    "9구에서 발생한 뒤틀림이 직접 관련됩니까?"
+  ],
+  [
+    "c3",
+    "지옥편 3장의 중심 사건과 직접 관계합니까?"
+  ],
+  [
+    "c4",
+    "지옥편 4장의 중심 사건과 직접 관계합니까?"
+  ],
+  [
+    "c5",
+    "지옥편 5장의 중심 사건과 직접 관계합니까?"
+  ],
+  [
+    "c6",
+    "지옥편 6장의 중심 사건과 직접 관계합니까?"
+  ],
+  [
+    "c7",
+    "지옥편 7장의 중심 사건과 직접 관계합니까?"
+  ],
+  [
+    "book",
+    "도서관 입장이나 책의 획득에 쓰이는 물건입니까?"
+  ],
+  [
+    "gear",
+    "사람이 직접 착용하는 장비입니까?"
+  ],
+  [
+    "smoke",
+    "구 L사의 연기와 날개 교체에 직접 관계합니까?"
+  ],
+  [
+    "light",
+    "백야·흑주 때 도시를 비춘 빛과 직접 관계합니까?"
+  ],
+  [
+    "distort",
+    "뒤틀림의 발현이 핵심입니까?"
+  ],
+  [
+    "church",
+    "생각톱니와 직접 관계합니까?"
+  ],
+  [
+    "liu",
+    "리우 협회 소속 인물입니까?"
+  ],
+  [
+    "index",
+    "검지 소속 인물입니까?"
+  ],
+  [
+    "needle",
+    "새벽 사무소 소속이었던 인물입니까?"
+  ],
+  [
+    "mansion",
+    "저택이나 그 영지입니까?"
+  ],
+  [
+    "park",
+    "놀이공원입니까?"
+  ],
+  [
+    "forest",
+    "숲입니까?"
+  ],
+  [
+    "village",
+    "마을입니까?"
+  ],
+  [
+    "healing",
+    "신체를 회복시키는 용도의 물건입니까?"
+  ],
+  [
+    "resonance",
+    "분리된 것을 하나로 이어 주는 특이점의 물건입니까?"
+  ],
+  [
+    "mirror",
+    "다른 가능성의 세계를 관측하는 기술과 직접 관계합니까?"
+  ],
+  [
+    "silence",
+    "소리를 차단하는 장비와 직접 관계합니까?"
+  ],
+  [
+    "sinner",
+    "수감자의 신분이나 정체와 직접 관계합니까?"
+  ],
+  [
+    "contract",
+    "특정 계약서를 통해 타인을 구속하는 뒤틀림과 직접 관계합니까?"
+  ],
+  [
+    "wolf",
+    "늑대와 같은 외형의 뒤틀림입니까?"
+  ],
+  [
+    "dawnLeader",
+    "새벽 사무소의 대표였습니까?"
+  ],
+  [
+    "wedgeLeader",
+    "쐐기 사무소의 대표였습니까?"
+  ],
+  [
+    "liuTwo",
+    "리우 협회 남부 2과의 부장이었습니까?"
+  ],
+  [
+    "hcorp",
+    "홍원 또는 H사의 주요 사건에 직접 관계합니까?"
+  ],
+  [
+    "c8",
+    "지옥편 8장의 중심 사건과 직접 관계합니까?"
+  ],
+  [
+    "twilight",
+    "검은 숲의 세 새의 합체 개체에게서 얻는 장비입니까?"
+  ],
+  [
+    "egolob",
+    "로보토미 코퍼레이션에서 획득 가능한 환상체 장비입니까?"
+  ],
+  [
+    "palegear",
+    "천칭을 든 환상체로부터 추출한 장비입니까?"
+  ],
+  [
+    "invitation",
+    "도서관의 초대를 받아 이동하는 데 쓰입니까?"
+  ],
+  [
+    "gcorp",
+    "구 G사와 연기 전쟁에 직접 관련된 인물입니까?"
+  ],
+  [
+    "music",
+    "연주가 사건의 주요 소재입니까?"
+  ],
+  [
+    "ocean",
+    "물 위를 항해하는 선박입니까?"
+  ],
+  [
+    "whale",
+    "고래를 추적하는 선박입니까?"
+  ]
+];
+  const riddleTargets=[
+  [
+    "에일린",
+    [
+      "person",
+      "ruina",
+      "ensemble",
+      "church",
+      "distort"
+    ]
+  ],
+  [
+    "엘레나",
+    [
+      "person",
+      "ruina",
+      "ensemble",
+      "blood"
+    ]
+  ],
+  [
+    "필립",
+    [
+      "person",
+      "ruina",
+      "ensemble",
+      "ego",
+      "distort",
+      "needle"
+    ]
+  ],
+  [
+    "얀",
+    [
+      "person",
+      "ruina",
+      "index",
+      "distort"
+    ]
+  ],
+  [
+    "샤오",
+    [
+      "person",
+      "ruina",
+      "ego",
+      "liu"
+    ]
+  ],
+  [
+    "동백",
+    [
+      "person",
+      "limbus",
+      "kcorp",
+      "c4",
+      "ego"
+    ]
+  ],
+  [
+    "동랑",
+    [
+      "person",
+      "limbus",
+      "kcorp",
+      "c4",
+      "ego",
+      "distort"
+    ]
+  ],
+  [
+    "비나",
+    [
+      "person",
+      "lob",
+      "ruina",
+      "head",
+      "lcorp"
+    ]
+  ],
+  [
+    "공명 굽쇠",
+    [
+      "item",
+      "limbus",
+      "wing",
+      "ucorp",
+      "c5",
+      "resonance"
+    ],
+    [
+      "공명굽쇠"
+    ]
+  ],
+  [
+    "K사 회복 앰플",
+    [
+      "item",
+      "limbus",
+      "wing",
+      "kcorp",
+      "c4",
+      "healing",
+      "c3"
+    ],
+    [
+      "K사 앰플",
+      "회복 앰플",
+      "K사 혈청",
+      "K사 회복 혈청"
+    ]
+  ],
+  [
+    "로시난테",
+    [
+      "item",
+      "limbus",
+      "blood",
+      "gear",
+      "c7",
+      "sinner"
+    ],
+    [
+      "로시난테 신발"
+    ]
+  ],
+  [
+    "검은침묵의 장갑",
+    [
+      "item",
+      "ruina",
+      "gear",
+      "silence"
+    ],
+    [
+      "검은침묵 장갑",
+      "검은 침묵의 장갑"
+    ]
+  ],
+  [
+    "도서관 초대장",
+    [
+      "item",
+      "ruina",
+      "book",
+      "invitation"
+    ],
+    [
+      "초대장",
+      "도서관의 초대장"
+    ]
+  ],
+  [
+    "거울 기술",
+    [
+      "item",
+      "limbus",
+      "c4",
+      "mirror"
+    ],
+    [
+      "거울",
+      "거울 세계 관측 장치"
+    ]
+  ],
+  [
+    "황금가지",
+    [
+      "item",
+      "limbus",
+      "lcorp",
+      "c3",
+      "c4",
+      "c5",
+      "c6",
+      "c7"
+    ],
+    [
+      "황금 가지"
+    ]
+  ],
+  [
+    "연기 전쟁",
+    [
+      "event",
+      "lob",
+      "wing",
+      "lcorp",
+      "smoke"
+    ],
+    [
+      "연기전쟁"
+    ]
+  ],
+  [
+    "백야, 흑주",
+    [
+      "event",
+      "lob",
+      "ruina",
+      "wing",
+      "lcorp",
+      "twelve",
+      "light"
+    ],
+    [
+      "백야 흑주",
+      "백야흑주"
+    ]
+  ],
+  [
+    "피아니스트 사건",
+    [
+      "event",
+      "ruina",
+      "nine",
+      "distort",
+      "music"
+    ],
+    [
+      "피아니스트의 뒤틀림",
+      "피아니스트"
+    ]
+  ],
+  [
+    "도서관 외곽 축출",
+    [
+      "event",
+      "ruina",
+      "head",
+      "lcorp",
+      "twelve"
+    ],
+    [
+      "도서관 축출",
+      "도서관 추방",
+      "도서관 외곽 추방"
+    ]
+  ],
+  [
+    "종말새 출현",
+    [
+      "event",
+      "lob",
+      "threebirds",
+      "lcorp"
+    ],
+    [
+      "종말새 등장",
+      "종말새 출현 사건",
+      "종말새"
+    ]
+  ],
+  [
+    "칼프 마을 이단심문 사건",
+    [
+      "event",
+      "limbus",
+      "ncorp",
+      "c3"
+    ],
+    [
+      "칼프 마을 사건",
+      "칼프 마을 학살",
+      "칼프 마을 이단심문"
+    ]
+  ],
+  [
+    "검은 숲",
+    [
+      "place",
+      "lob",
+      "threebirds",
+      "forest"
+    ],
+    [
+      "검은숲"
+    ]
+  ],
+  [
+    "칼프 마을",
+    [
+      "place",
+      "limbus",
+      "ncorp",
+      "c3",
+      "village"
+    ],
+    [
+      "칼프마을"
+    ]
+  ],
+  [
+    "워더링하이츠",
+    [
+      "place",
+      "limbus",
+      "c6",
+      "mansion"
+    ],
+    [
+      "워더링 하이츠",
+      "워더링 하이츠 저택",
+      "워더링하이츠 저택"
+    ]
+  ],
+  [
+    "라만차랜드",
+    [
+      "place",
+      "limbus",
+      "blood",
+      "c7",
+      "park"
+    ],
+    [
+      "라 만차 랜드",
+      "라만차 랜드"
+    ]
+  ],
+  [
+    "대호수",
+    [
+      "place",
+      "limbus",
+      "ucorp",
+      "c5"
+    ],
+    [
+      "대 호수"
+    ]
+  ],
+  [
+    "도서관",
+    [
+      "place",
+      "ruina",
+      "lcorp",
+      "head",
+      "twelve",
+      "light"
+    ],
+    [
+      "외곽의 도서관"
+    ]
+  ],
+  [
+    "플루토",
+    [
+      "person",
+      "ruina",
+      "ensemble",
+      "distort",
+      "contract"
+    ],
+    [
+      "어제의 약속"
+    ]
+  ],
+  [
+    "타냐",
+    [
+      "person",
+      "ruina",
+      "ensemble",
+      "distort",
+      "wolf"
+    ]
+  ],
+  [
+    "살바도르",
+    [
+      "person",
+      "ruina",
+      "needle",
+      "dawnLeader"
+    ]
+  ],
+  [
+    "오스카",
+    [
+      "person",
+      "ruina",
+      "wedgeLeader"
+    ]
+  ],
+  [
+    "로웰",
+    [
+      "person",
+      "ruina",
+      "liu",
+      "liuTwo"
+    ]
+  ],
+  [
+    "그레고르",
+    [
+      "person",
+      "limbus",
+      "sinner",
+      "gcorp"
+    ]
+  ],
+  [
+    "홍원",
+    [
+      "place",
+      "limbus",
+      "hcorp",
+      "c8"
+    ],
+    [
+      "홍원생명공학그룹의 둥지",
+      "홍원 둥지"
+    ]
+  ],
+  [
+    "황혼",
+    [
+      "item",
+      "lob",
+      "threebirds",
+      "ego",
+      "gear",
+      "twilight",
+      "egolob"
+    ],
+    [
+      "황혼 에고",
+      "황혼 E.G.O"
+    ]
+  ],
+  [
+    "유스티티아",
+    [
+      "item",
+      "lob",
+      "threebirds",
+      "ego",
+      "gear",
+      "egolob",
+      "palegear"
+    ],
+    [
+      "유스티티아 에고",
+      "유스티티아 E.G.O"
+    ]
+  ],
+  [
+    "피쿼드호",
+    [
+      "item",
+      "limbus",
+      "ucorp",
+      "c5",
+      "ocean",
+      "whale"
+    ],
+    [
+      "피쿼드",
+      "피쿼드 호"
+    ]
+  ]
+];
+  const normalizeAnswer=value=>String(value??"").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu,"");
+  function matchesRiddle(target,value){
+    const normalized=normalizeAnswer(value);
+    return !!normalized&&[target[0],...(target[2]||[])].some(answer=>normalizeAnswer(answer)===normalized);
+  }
+  function riddleAnswer(target,key){return target[1].includes(key);}
+  const riddleChance=solved=>solved ? .04 : 0;
+  async function guardianQuiz(game){
+    let correct=0;
+    for(const [index,question] of surveyQuestions().entries()){
+      const [story,prompt,answer,...wrong]=question;
+      const choices=searchShuffle([answer,...wrong]).map(t=>({t,v:t}));
+      const picked=await modal("유적 수호자",`<small>문답 ${index+1}/4</small><p>${esc(story)}</p><p><b>${esc(prompt)}</b></p>`,choices,false,root=>{
+        foreground(root);
+        if(choices.length>=4)root.classList.add("outskirts-many-choices");
+      });
+      if(!picked||S!==game)return null;
+      if(picked===answer)correct++;
+    }
+    return {chance:discoveryChance(correct),summary:`문답 ${correct}/4`};
+  }
+  async function guardianRiddle(game){
+    const target=pick(riddleTargets), history=[], used=new Set();
+    // 질문 순서를 고정하여 목록을 자유롭게 넘길 수 있게 한다. 질문은 중복 소모되지 않는다.
+    const deck=searchShuffle(riddleQuestions.slice());
+    let page=0;
+    const log=()=>history.length?`<details open><summary>지금까지의 문답 (${history.length})</summary><div style="max-height:145px;overflow:auto">${history.map(([q,a])=>`<div>${esc(q)} <b>${a?"그렇다.":"아니다."}</b></div>`).join("")}</div></details>`:"";
+    while(history.length<20){
+      const available=deck.filter(([key])=>!used.has(key));
+      const pages=Math.max(1,Math.ceil(available.length/5));
+      page=Math.min(page,pages-1);
+      const choices=available.slice(page*5,page*5+5).map(([key,t])=>({t,v:key}));
+      if(pages>1)choices.push({t:`다른 질문 보기 (${page+1}/${pages})`,v:"__page"});
+      choices.push({t:"정답을 말한다",v:"__guess",primary:true});
+      const selected=await modal("유적 수호자 · 스무고개",`<small>질문 ${history.length}/20 · 정답 기회 1회</small><p>“내가 떠올린 것의 이름을 맞혀라. 물으면 답하마. 작품에서 확인된 주요 행적과 용도를 기준으로 답하마. 다만 스무 번을 넘기지는 못한다.”</p>${log()}`,choices,false,root=>{foreground(root);root.classList.add("outskirts-many-choices");});
+      if(!selected||S!==game)return null;
+      if(selected==="__guess")break;
+      if(selected==="__page"){page=(page+1)%pages;continue;}
+      const question=available.find(([key])=>key===selected);
+      if(!question)continue;
+      used.add(selected);history.push([question[1],riddleAnswer(target,selected)]);page=0;
+    }
+    let field;
+    const decision=await modal("유적 수호자 · 마지막 대답",`<p>“그 이름을 말해라. 기회는 한 번뿐이다.”</p>${log()}<label for="outskirts-riddle-answer">정답</label><input id="outskirts-riddle-answer" maxlength="100" autocomplete="off" style="width:100%" placeholder="인물, 물건, 사건 또는 장소의 이름">`,[{t:"정답 제출",v:"submit",primary:true},{t:"포기한다",v:"giveup"}],false,root=>{
+      foreground(root);field=root.querySelector("#outskirts-riddle-answer");
+      const button=root.querySelector(".mf .primary");
+      button.disabled=true;
+      field.addEventListener("input",()=>{button.disabled=!field.value.trim();});
+      field.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.isComposing&&!button.disabled)button.click();});
+      field.focus();
+    });
+    if(!decision||S!==game)return null;
+    const solved=decision==="submit"&&matchesRiddle(target,field?.value);
+    return {chance:riddleChance(solved),summary:`스무고개 ${history.length}/20 · ${solved?"정답":"실패"} · 정답: ${target[0]}`};
   }
 
   const relics = [
@@ -544,7 +1285,7 @@ const Outskirts = (() => {
   ].map(r=>({...r,outskirts:true}));
   const state = game => game.outskirts ||= {visits:0, village:0};
   const unlocked = game => game.officeGrade != null && game.officeGrade<=1;
-  const discoveryChance = correct => correct>=5 ? .08 : Math.min(4,Math.max(0,correct))/100;
+  const discoveryChance = correct => Math.min(4,Math.max(0,correct))/100;
   function villageRequest() {
     const [grade,title,kind,attrs,text,story] = pick(village);
     const q=makeRequest(grade,{kind,attrs,goal:kind==="일반"?"제압":undefined,noRelic:true});
@@ -567,26 +1308,20 @@ const Outskirts = (() => {
     if(surveying)return;
     surveying=true;
     try {
-      let correct=0;
-      for(const [index,question] of surveyQuestions().entries()){
-        const [story,prompt,answer,...wrong] = question;
-        const choices=searchShuffle([answer,...wrong]).map(t=>({t,v:t}));
-        const picked=await modal("외곽 미발견 유적",`<small>조사 ${index+1}/5</small><p>${esc(story)}</p><p><b>${esc(prompt)}</b></p>`,choices,false,root=>{
-          foreground(root);
-          if(choices.length>=4)root.classList.add("outskirts-many-choices");
-        });
-        if(!picked||S!==game)return;
-        if(picked===answer)correct++;
-      }
+      const mode=Math.random()<.5?"quiz":"riddle";
+      const entered=await modal("외곽 미발견 유적",`<p>바닥에 박힌 철판을 밟자 맞은편 벽이 벌어졌다. 그 안에서 몸을 일으킨 수호자가 일행을 내려다보았다.</p><p>“이곳의 물건을 찾으러 왔느냐? 그렇다면 먼저 내 물음에 답해라. ${mode==="quiz"?"네 번 묻겠다.":"오늘은 네가 묻는 차례다."}”</p>`,[{t:"수호자의 시험을 받는다",v:true,primary:true}],false,foreground);
+      if(!entered||S!==game)return;
+      const result=mode==="quiz"?await guardianQuiz(game):await guardianRiddle(game);
+      if(!result||S!==game)return;
       state(game).visits++;
       team.forEach(f=>{f.lastDispatch=game.day;});
       game.requests=game.requests.filter(x=>x!==q);
       delete teamSel[q.id];
       openQ=null;
       save();render();
-      const chance=discoveryChance(correct);
+      const chance=result.chance;
       const found=Math.random()<chance && await relicTry(team,{outskirts:true});
-      if(!found)await modal("외곽 탐사 종료",`유적 입구를 표시해 두고 마을로 돌아왔다. 오늘은 가져갈 만한 물건을 찾지 못했다.<br><small>단서 ${correct}/5 · 발견 확률 ${Math.round(chance*100)}%</small>`,[{t:"확인",primary:true}],false,foreground);
+      if(!found)await modal("외곽 탐사 종료",`<p>수호자는 다시 자리에 앉았다. “오늘 너희가 가져갈 물건은 없다.”</p><p>유적 입구를 표시하고 마을로 돌아왔다.</p><small>${esc(result.summary)} · 발견 확률 ${Math.round(chance*100)}%</small>`,[{t:"확인",primary:true}],false,foreground);
       if(S===game&&!S.over)await maybeEndDay();
     } finally { surveying=false; }
   }
@@ -705,5 +1440,5 @@ const Outskirts = (() => {
     }
     ctx.restore();
   }
-  return {relics,state,villageRequest,post,survey,discoveryChance,equipped,life,preserve,newWeapon,basicKeyword,clearMuspel,shot,magicBonus,hit,endTurn,accessoryArt,foreground};
+  return {relics,state,villageRequest,post,survey,discoveryChance,riddleChance,equipped,life,preserve,newWeapon,basicKeyword,clearMuspel,shot,magicBonus,hit,endTurn,accessoryArt,foreground};
 })();

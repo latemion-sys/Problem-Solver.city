@@ -43,35 +43,63 @@ test('외곽 마을 의뢰 실적과 사무소 급수에 따라 탐사를 한 �
   assert.equal(outskirts.post(S),true);
 });
 
-test('탐사 정답 수가 발견 확률 0~4%, 만점 8%를 정하고 오답은 해결사에게 피해를 주지 않는다',async()=>{
-  const {outskirts,sandbox,visits}=setup();
-  const {S}=sandbox;
-  const f={hp:80,mp:90};
-  const result=[];
-  for(const correct of [0,3,5]){
+test('네 문답 점수별 확률과 만점 4%, 오답 무피해 및 유물 판정 1회를 검증한다',async()=>{
+  const {outskirts,sandbox,visits}=setup(), {S}=sandbox;
+  const f={hp:80,mp:90}, result=[];
+  for(const correct of [0,3,4]){
     outskirts.post(S,true);
-    let n=0, many=0;
+    let n=0, randomCalls=0;
     sandbox.modal=(title,body,choices,_cancel,onMount)=>{
       if(title==='외곽 탐사 종료'){result.push(body);return true;}
+      if(title==='외곽 미발견 유적')return true;
       const classes=new Set();
       onMount({classList:classes});
       assert.equal(classes.has('outskirts-many-choices'),choices.length>=4);
-      if(choices.length>=4)many++;
       return choices[n++<correct?0:choices.length-1].v;
     };
-    sandbox.Math.random=()=>.049;
+    sandbox.Math.random=()=>randomCalls++===0 ? .1 : .039;
     await outskirts.survey(S,S.requests[0],[f]);
-    assert.equal(n,5);
-    assert.ok(many>0);
+    assert.equal(n,4);
     assert.equal(S.requests.length,0);
     assert.equal(f.hp,80);
     assert.equal(f.mp,90);
   }
   assert.equal(visits.length,1);
   assert.equal(visits[0].options.outskirts,true);
-  assert.match(result[0],/0\/5.*0%/);
-  assert.match(result[1],/3\/5.*3%/);
-  assert.equal(outskirts.discoveryChance(6),.08);
+  assert.match(result[0],/0\/4.*0%/);
+  assert.match(result[1],/3\/4.*3%/);
+  assert.equal(outskirts.discoveryChance(4),.04);
+  assert.equal(outskirts.discoveryChance(5),.04);
+  assert.equal(outskirts.riddleChance(true),.04);
+  assert.equal(outskirts.riddleChance(false),0);
+});
+
+test('스무고개는 질문을 중복 없이 20개까지 묻고 정답 직접 입력 1회로 끝난다',async()=>{
+  const {outskirts,sandbox,visits}=setup(), {S}=sandbox;
+  outskirts.post(S,true);
+  let count=0, draws=0, submissions=0;
+  const used=new Set();
+  sandbox.Math.random=()=>draws++===0?.75:.039;
+  sandbox.modal=(title,body,choices,_cancel,onMount)=>{
+    if(title==='외곽 미발견 유적')return true;
+    if(title==='유적 수호자 · 마지막 대답'){
+      submissions++;
+      const field={value:'에일린',addEventListener(){},focus(){}}, button={disabled:false};
+      onMount({classList:new Set(),querySelector:s=>s==='#outskirts-riddle-answer'?field:button});
+      return 'submit';
+    }
+    assert.equal(title,'유적 수호자 · 스무고개');
+    const key=choices[0].v;
+    assert.ok(!used.has(key));
+    used.add(key);
+    count++;
+    return key;
+  };
+  await outskirts.survey(S,S.requests[0],[{hp:80,mp:90}]);
+  assert.equal(count,20);
+  assert.equal(submissions,1);
+  assert.equal(visits.length,1);
+  assert.equal(S.requests.length,0);
 });
 
 test('묠니르 연속 적중에서 이전 턴 전류와 다음 턴 전류가 겹쳐도 정전기가 쌓인다',()=>{
@@ -141,26 +169,34 @@ test('일반 의뢰와 외곽 탐사의 유물 풀이 섞이지 않고 발견 �
   assert.equal(events.length,3);
 });
 
-test('다섯 단계에서 다섯 분야가 중복 없이 출제되고 보기 개수가 달라도 모든 보기와 정답이 유효하다',()=>{
+test('네 단계에 서로 다른 분야가 출제되고 스무고개 정답의 속성이 중복되지 않는다',()=>{
   const {sandbox,context}=setup();
   const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
-  const inspect=vm.runInContext(quiz+'\n({quizBank,quizTopics,surveyQuestions})',context);
-  assert.equal(inspect.quizBank.flat().length,50);
+  const inspect=vm.runInContext(quiz+'\n({quizBank,quizTopics,surveyQuestions,riddleQuestions,riddleTargets,matchesRiddle,riddleAnswer})',context);
+  assert.equal(inspect.quizBank.length,4);
   const prompts=new Set();
   for(const tier of inspect.quizBank){
-    for(const topic of inspect.quizTopics)assert.equal(tier.filter(row=>row[0]===topic).length,2);
+    for(const topic of inspect.quizTopics)assert.ok(tier.some(row=>row[0]===topic));
     for(const row of tier){
       assert.ok(row.length>=6);
       assert.equal(new Set(row.slice(3)).size,row.length-3);
       assert.ok(!prompts.has(row[2]));prompts.add(row[2]);
     }
   }
+  const signatures=new Set();
+  for(const target of inspect.riddleTargets){
+    const signature=inspect.riddleQuestions.map(([key])=>Number(inspect.riddleAnswer(target,key))).join('');
+    assert.ok(!signatures.has(signature));signatures.add(signature);
+    assert.equal(inspect.matchesRiddle(target,target[0]),true);
+    assert.equal(inspect.matchesRiddle(target,'무관한 정답'),false);
+    for(const alias of target[2]||[])assert.equal(inspect.matchesRiddle(target,alias),true);
+  }
   for(let trial=0;trial<100;trial++){
     sandbox.searchShuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
     sandbox.pick=arr=>arr[Math.floor(Math.random()*arr.length)];
     const questions=inspect.surveyQuestions();
-    assert.equal(questions.length,5);
-    assert.equal(new Set(questions.map(row=>row[0])).size,5);
+    assert.equal(questions.length,4);
+    assert.equal(new Set(questions.map(row=>row[0])).size,4);
     for(const row of questions){
       assert.ok(row.length>=5);
       assert.equal(new Set(row.slice(2)).size,row.length-2);
