@@ -1696,7 +1696,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
 <script src="/outskirts-preview.js?rev=gungnir-split-1"></script>
-<script src="/relic-attack-fx.js?rev=7"></script>
+<script src="/relic-attack-fx.js?rev=8"></script>
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
@@ -7246,7 +7246,7 @@ function weaponClashBonus(w){
 const RELIC_BASIC_ATTACKS = {
   "relic-mjolnir":[["찍는다",7,1,5],["두들긴다",7,2,5],["후드려팬다",8,2,6]],
   "relic-dainsleif":[["죽인다",7,1,5],["피를 내며 죽인다",7,2,5],["피를 내며 갈기갈기 죽인다",8,2,6]],
-  "relic-magicbullet":[["장전",7,1,5],["격폭",7,2,5],["사격",9,1,11]],
+  "relic-magicbullet":[["총몸 밀어치기",7,1,5],["개머리판 후려치기",7,2,5],["총몸 내려찍기",9,1,11]],
   "relic-laevateinn":[["휘둘러치기",7,1,5],["이글거리는 칼날",7,2,5],["레바테인-봉인 해제",8,2,6]],
   "relic-gungnir":[["작살 찌르기",7,1,5],["작살 심기",7,2,5],["금봉 관통",9,1,11]],
   "relic-astrape":[["섬광 찌르기",6,1,6],["갈래벼락",7,3,3],["벼락 꿰기",7,2,7]],
@@ -8624,10 +8624,10 @@ function mgCombat(ctx){
       const myWeapon=party[act].bloodStrike||party[act].spec, myKind=myWeapon?.kind||party[act].wt;
       const special=by!=="foe" && !!myWeapon?.relic && !!card && card.n===TECHS["r_"+myWeapon.relic]?.n;
       const gungnirMove=myWeapon?.relic==="gungnir" && by!=="foe" ? (special?"signature":card?.n==="금봉 관통"?"throw":card?.n==="작살 심기"?"plant":"pierce") : null;
-      const tmA=by==="tie" ? [200,90,90,360] : (gungnirMove && RelicMotion.timing("gungnir",gungnirMove)) || (special && RelicMotion.timing(myWeapon.relic)) || timingOf(by==="me"?party[act].wt:foe.wt);
+      const tmA=by==="tie" ? [200,90,90,360] : myWeapon?.relic==="magicbullet" && by==="me" && !special ? timingOf("blunt") : (gungnirMove && RelicMotion.timing("gungnir",gungnirMove)) || (special && RelicMotion.timing(myWeapon.relic)) || timingOf(by==="me"?party[act].wt:foe.wt);
       const t0=clock, big=st.crit?1.6:1, imp=tmA[0]+tmA[1];
-      const magicMotion = myWeapon?.relic==="magicbullet" && by!=="foe" ? (by==="tie" ? "stock" : "shot") : null;
-      const attackStyle = magicMotion==="stock" ? "swing" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
+      const magicMotion = myWeapon?.relic==="magicbullet" && by!=="foe" ? (special && by==="me" ? "shot" : "stock") : null;
+      const attackStyle = magicMotion==="stock" ? "swing" : magicMotion==="shot" ? "aim" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
       const myS = myWeapon?.relic==="gungnir" && by!=="foe" ? "thrust" : myWeapon?.relic==="laevateinn" && by==="me" && !special ? (["down","smash","diag","up"].includes(attackStyle)?"down":"horiz") : attackStyle;
       const event = {by, t0, timing:tmA, special, gungnirMove, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, actor:act, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
       st.ev.push(event);
@@ -8680,7 +8680,7 @@ function mgCombat(ctx){
         const isAtk = (e.by===who || e.by==="tie") && (!groundedRelic || e===groundAttack) && (who!=="me" || !e.magicMotion || e===magicEvent), isHit = (e.by==="me" && who==="foe") || (e.by==="foe" && who==="me");
         const tm = e.timing, impK = tm[0]+tm[1], holdK = impK+tm[2];
         if(isAtk){ const tgt = who==="me" ? POS.foe : POS.me, tx = (e.by==="tie" ? 360 : tgt.x) - P.x, ty = (e.by==="tie" ? 230+P.h*0.5 : tgt.gy) - P.gy;
-          const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (wt==="gun" ? 0.12 : 0.4);
+          const go = k<impK ? ease(k/impK) : 1 - ease(clamp((k-holdK)/tm[3],0,1)), f = e.by==="tie" ? 0.62 : (who==="me" && e.magicMotion==="stock" ? 0.62 : wt==="gun" ? 0.12 : 0.4);
           const throwOnly=who==="me" && e.by==="me" && myActiveRelic==="gungnir" && ["throw","signature"].includes(e.gungnirMove);
           const lunge=who==="me" && e.special && e.by==="me" && myActiveRelic==="laevateinn";
           const press=lunge ? (k<tm[0] ? -.065*ease(k/tm[0]) : k<impK ? -.065+.85*ease((k-tm[0])/tm[1]) : .785*go) : f*go;
@@ -24885,8 +24885,9 @@ function fxTestPanel(){
       const canvas=root.querySelector("[data-relic-fx-canvas]"),c=canvas.getContext("2d"),start=performance.now();
       const weapon=weaponSpecOf(shopWeapon || relicItem(R,{id:0,name:"시험"},0)), magic=id==="magicbullet";
       const signature=id==="gungnir" || id==="laevateinn";
+       const remaster=["dainsleif","magicbullet","astrape","gyeongui","ruyi","claiomh","drepanon"].includes(id);
       const workshopTiming=timingOf(weapon.kind);
-      const workshopStyle=shopWeapon ? atkStyle(weapon.kind,normalAttackCards(weapon.kind,shopWeapon)[1]) : null;
+      const workshopStyle=atkStyle(weapon.kind,normalAttackCards(weapon.kind,shopWeapon || relicItem(R,{id:0,name:"시험"},0))[1]);
       const defaultFxOptions=shopWeapon ? {lead:{wtype:weapon.kind,spec:weapon},previewVFX:SlashFX.make(720,380)} : null;
       let fireBase=null; if(signature)try{fireBase=SlashFX.make(720,380);}catch(e){console.warn(e);}
       let defaultFxState={}, lastCycleTime=-1;
@@ -24894,26 +24895,31 @@ function fxTestPanel(){
       const loop=now=>{
         if(!canvas.isConnected)return;
         c.clearRect(0,0,720,380); c.fillStyle="#181521";c.fillRect(0,0,720,380);
-        const t=(now-start)%((magic||signature)?2400:1800);
+        const duration=(magic||signature)?2400:1800, t=(now-start)%duration;
         if(t<lastCycleTime){defaultFxState={};delete fx.shaft;delete fx.trail;delete fx.contactAngle;delete fx.contactLocked;delete fx.launchX;delete fx.launchY;delete fx.launchLocked;}
         lastCycleTime=t;
         let atk=null, advance=0, signatureRise=0, impact=t-300;
         if(magic){
-          const clash=t-160, shot=t-1030, tm=timingOf("gun");
-          impact=shot-tm[0]-tm[1];
-          if(clash>=0 && clash<740){
-            const ph=atkPhase(clash/1000);
-            atk={style:"swing",ph,magicMotion:"stock"};
-            advance=86*(clash<290?ease(clash/290):1-ease(clamp((clash-380)/360,0,1)));
-          }else if(shot>=0 && shot<tm.reduce((a,b)=>a+b,0)){
-            const recoil=impact<0?0:Math.exp(-impact/72);
-            atk={style:"aim",ph:atkPhase(shot/1000,1,tm),magicMotion:"shot",recoil};
-            if(impact<=35)atk.onMuzzle=(x,y)=>{fx.fromX=x;fx.fromY=y;};
-          }
-        }
-        const cycle=Math.floor((now-start)/2400);
+          const stock=t-130, shot=t-1280, bt=timingOf("blunt"), tm=timingOf("gun");
+           const firing=t>=1280,elapsed=firing?shot:stock,track=firing?tm:bt;
+           impact=elapsed-track[0]-track[1];
+           fx.style=firing?"aim":"swing";fx.special=firing;
+           if(elapsed>=0 && elapsed<track.reduce((a,b)=>a+b,0)){
+             atk={style:fx.style,ph:atkPhase(elapsed/1000,1,track),magicMotion:firing?"shot":"stock",special:firing};
+             if(firing){
+               atk.recoil=impact<0?0:Math.exp(-impact/72);
+               if(impact<=35)atk.onMuzzle=(x,y)=>{fx.fromX=x;fx.fromY=y;};
+             }else{
+               const contact=bt[0]+bt[1],go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-bt[2])/bt[3],0,1));
+               advance=205*go;signatureRise=-108*go;
+             }
+           }
+         }
+         const cycle=Math.floor((now-start)/duration);
         fx.gungnirMove=id==="gungnir"?["pierce","plant","throw","signature"][cycle%4]:null;
-        fx.special=id==="gungnir"?fx.gungnirMove==="signature":signature && cycle%2===1;
+        if(!magic)fx.special=id==="gungnir"?fx.gungnirMove==="signature":(signature||remaster) && cycle%2===1;
+         if(remaster && !magic)fx.style=workshopStyle;
+         if(remaster){const label=root.querySelector("[data-gungnir-fx-label]");if(label)label.textContent=fx.special?(TECHS["r_"+id]?.n||"고유 기술"):"기본 공격";}
         if(id==="laevateinn")fx.style=cycle%4===2?"down":"horiz";
         if(id==="gungnir"){fx.style="thrust";const label=root.querySelector("[data-gungnir-fx-label]");if(label)label.textContent=({pierce:"작살 찌르기",plant:"작살 심기",throw:"금봉 관통",signature:"꿰뚫어라, 궁그닐"})[fx.gungnirMove];}
         if(signature && t>=120 && t<860){
@@ -24925,13 +24931,13 @@ function fxTestPanel(){
           const elapsed=t-(signature?1040:180), swingTiming=(fx.gungnirMove && RelicMotion.timing(id,fx.gungnirMove)) || (fx.special && RelicMotion.timing(id)) || workshopTiming;
           impact=elapsed-swingTiming[0]-swingTiming[1];
           if(elapsed>=0 && elapsed<swingTiming.reduce((a,b)=>a+b,0)){
-            atk={style:signature?fx.style:workshopStyle,special:fx.special,gungnirMove:fx.gungnirMove,ph:atkPhase(elapsed/1000,1,swingTiming)};
+            atk={style:(signature||remaster)?fx.style:workshopStyle,special:fx.special,gungnirMove:fx.gungnirMove,ph:atkPhase(elapsed/1000,1,swingTiming)};
             const contact=swingTiming[0]+swingTiming[1];
             if(signature){
               const go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1));
               const press=fx.special?(elapsed<swingTiming[0]?-.065*ease(elapsed/swingTiming[0]):elapsed<contact?-.065+.85*ease((elapsed-swingTiming[0])/swingTiming[1]):.785*go):.4*go;
               if(!(id==="gungnir"&&RelicMotion.isThrow(fx))){advance=(528-180)*press;signatureRise=(182-352)*press;}
-            }else advance=130*Math.sin(Math.PI*elapsed/swingTiming.reduce((a,b)=>a+b,0));
+            }else if(remaster){const go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1));advance=145*go;signatureRise=-74*go;}else advance=130*Math.sin(Math.PI*elapsed/swingTiming.reduce((a,b)=>a+b,0));
           }
         }
         if(signature && atk){
@@ -24939,8 +24945,8 @@ function fxTestPanel(){
           if(!atk.clash)atk.visual=fx;
         }
         // Match the battle root trajectory without renderer pinning.
-        drawFixer(c,180+advance,signature?352+signatureRise:352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
-        drawFixer(c,signature?528:528-advance*.7,signature?182:182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
+        drawFixer(c,180+advance,(signature||remaster)?352+signatureRise:352-advance*.25,150,{face:1,state:"combat",spr:true,weapon,atk,col:"#c5d6e2"});
+        drawFixer(c,(signature||remaster)?528:528-advance*.7,(signature||remaster)?182:182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
         if(shopWeapon)weaponFx(c,defaultFxState,defaultFxOptions,t/1000,(180+workshopTiming[0]+workshopTiming[1])/1000,fx.fromX,fx.fromY,fx.x,fx.y);
         else {
           if(fireBase && (!fx.special||id==="gungnir") && impact>=-120 && impact<140 && !defaultFxState.fireBase){
