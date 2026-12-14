@@ -185,6 +185,24 @@ input,select{font:inherit;color:var(--text);background:#101014;border:1px solid 
 .fx-stat-summary>span{white-space:nowrap}
 .fx-stat-summary strong{color:var(--text)}
 .fx-companion[open]>summary .fx-stat-summary{display:none}
+/* 성장 현황: 대표와 접힌 동료 카드에서도 항상 표시 */
+.fx .n:has(.fx-growth){flex-wrap:wrap}
+.fx .n .fx-growth,.kv .fx-growth{display:block;order:3;flex:1 0 100%;min-width:0;max-width:100%;font-size:12px;line-height:1.4;color:var(--text);font-weight:400}
+.fx-growth .growth-head{display:block;font-weight:700;margin:4px 0 5px;color:var(--text)}
+.fx-growth .growth-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.fx-growth .growth-cell{display:grid;min-width:0;gap:3px;padding:5px 3px;text-align:center;border:1px solid #785632;border-radius:5px;background:#302419;color:#ffce8d;font-variant-numeric:tabular-nums}
+.fx-growth .growth-cell.done{border-color:#426349;background:#1c2a20;color:#a6e7ac}
+.fx-growth .growth-cell .growth-label,.fx-growth .growth-cell .growth-count,.fx-growth .growth-cell .growth-next{display:block;color:inherit;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.fx-growth .growth-cell .growth-label{font-weight:700}
+.fx-growth .growth-cell .growth-count{font-weight:700}
+.fx-growth .growth-cell .growth-next{font-size:11px}
+.fx-growth .growth-cell .growth-track{height:4px;background:#101014;border-radius:4px;overflow:hidden;display:block}
+.fx-growth .growth-cell .growth-track i{display:block;height:100%;background:currentColor}
+.fx-growth .growth-cell.priority{border-color:#ffbd70;box-shadow:inset 0 0 0 1px #ffbd7055}
+.kv .fx-growth{grid-column:1/-1;margin:5px 0}
+.chip .growth-match{display:block;font-size:11px;color:#ffd08c;white-space:normal}
+.chip .growth-match.done{color:#a6e7ac}
+@media(max-width:400px){.fx-growth .growth-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fx-companion>summary.n:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
 .fx .title{color:var(--accent);font-size:12px}
 .bar{height:7px;background:#0b0b0e;border-radius:4px;overflow:hidden;margin:3px 0}
@@ -2886,6 +2904,33 @@ function growOf(f){ if(!f.gc) f.gc = {str:0,agi:0,tec:0,wil:0}; if(!f.gk) f.gk =
 const growNeed = f => f.grade===0 ? 8 : f.grade===1 ? 6 : GROW_N;
 // 급수마다 능력치 하나당 최대 GROW_PER번까지 오른다(예전 저장의 true는 1번 오른 것으로 본다)
 const growDone = (f,a) => f.gk[a]===true ? 1 : (Number(f.gk[a])||0);
+// 표시 전용: 기존 저장을 읽기만 하며 장비 보정·성장 판정에는 관여하지 않는다.
+function fixerGrowthInfo(f,a){
+  const need=growNeed(f), repeat=f.grade<=1, done=repeat?0:Math.max(0,Math.min(GROW_PER,f.gk?.[a]===true?1:Number(f.gk?.[a])||0));
+  const progress=Math.max(0,Math.min(need-1,Number(f.gc?.[a])||0));
+  const room=Math.max(0,Number(f.cap)-Number(f.stats[a]));
+  const capped=room<=0, complete=!repeat&&done>=GROW_PER;
+  const remaining=capped||complete?0:Math.max(0,(repeat?1:Math.min(GROW_PER-done,room))*need-progress);
+  return {a,need,repeat,done,progress,capped,complete,remaining};
+}
+function fixerGrowthHtml(f){
+  const rows=ATTRS.map(a=>fixerGrowthInfo(f,a)), pending=rows.filter(x=>x.remaining>0), max=Math.max(0,...pending.map(x=>x.remaining));
+  const different=pending.some(x=>x.remaining<max)||pending.length<rows.length;
+  return `<span class="fx-growth"><span class="growth-head">성장 현황 · ${pending.length?`성장 가능 ${pending.length}/4`:"모두 완료"}${f.grade<=1?" · 반복 성장":""}</span><span class="growth-grid">${rows.map(x=>{
+    const finished=x.capped||x.complete, priority=!finished&&different&&x.remaining===max;
+    const title=x.capped?"기본 능력치 상한 도달":x.complete?"현재 급수 성장 완료":`성공 의뢰 ${x.remaining}회 남음${x.repeat?" (다음 +1까지)":" (현재 급수에서)"}`;
+    const count=x.capped?"상한":x.complete?"완료":x.repeat?`${x.progress}/${x.need}회`:`${x.done}/${GROW_PER} 성장`;
+    const next=finished?"✓":x.repeat?`${x.remaining}회 남음`:`${x.remaining}회 남음`;
+    const pct=finished?100:x.repeat?100*x.progress/x.need:100*(x.done*x.need+x.progress)/(GROW_PER*x.need);
+    return `<span class="growth-cell${finished?" done":""}${priority?" priority":""}" title="${title}"><span class="growth-label">${ATTR_NAME[x.a]}</span><span class="growth-count">${count}</span><span class="growth-track" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="growth-next">${next}</span></span>`;
+  }).join("")}</span></span>`;
+}
+function fixerGrowthMatchHtml(f,attrs){
+  const rows=[...new Set(attrs)].filter(a=>ATTRS.includes(a)).map(a=>fixerGrowthInfo(f,a));
+  if(!rows.length)return "";
+  const pending=rows.filter(x=>x.remaining>0);
+  return `<span class="growth-match${pending.length?"":" done"}">${pending.length?pending.map(x=>ATTR_NAME[x.a]+" "+x.remaining+"회 남음").join(" · "):"해당 능력치 성장 완료"}</span>`;
+}
 function growTick(f, attrs, lines){
   growOf(f);
   const limit = growNeed(f), repeat = f.grade<=1;
@@ -13562,7 +13607,7 @@ async function openManage(){
         ${mangTrainingStatus(f)?`<br><small class="muted">${esc(mangTrainingStatus(f))}</small>`:""}
         <br>${(f.mang||0) ? ` <button data-mangtog="1" style="padding:2px 8px">${f.mangOff ? "망 켜기" : "망 끄기"}</button>` : ""}${mangReady(f) ? ` <button class="primary" data-mangwind="1" style="padding:2px 8px">신을 다듬어 망(望)을 감는다</button>` : ""}</b>`:""}
       <span>능력치</span><b>${displayedStatsLine(f,true)}</b>
-      <span>성장</span><b class="muted">${(growOf(f), ATTRS.map(a=>`${ATTR_NAME[a]} ${f.grade>1&&growDone(f,a)>=GROW_PER ? "✓" : `${Math.min(f.gc[a]||0, growNeed(f))}/${growNeed(f)}${f.grade>1 && growDone(f,a) ? ` (${growDone(f,a)}/${GROW_PER})` : ""}`}`).join(" · "))}</b>
+      ${fixerGrowthHtml(f)}
       <span>능력치 효과</span><b>근력: 기본 위력 +${statClashBasePlus(f)} · 최대 체력 +${statHpPlus(f)} · 민첩: 방어 고정 피해 -${statGuardMinus(f)} · 재주: 코인 위력 +${statClashCoinPlus(f)} · 합 코인 앞면 +${statClashHeadPlus(f).toFixed(2)}%p · 의지: 최대 정신력 +${statMpPlus(f)}</b>
       ${bloodCondition(f)?`<span>상태</span><b>${esc(bloodCondition(f))}</b>`:""}
       ${bfManage(f)}
@@ -20278,7 +20323,7 @@ function render(){
     const statSummary = f.isLeader ? "" : `<span class="fx-stat-summary">${stats.map(([label,value])=>`<span>${label} <strong>${value}</strong></span>`).join("")}</span>`;
     const headerTag = f.isLeader ? "div" : "summary";
     const cardStart = f.isLeader ? '<div class="fx">' : `<details class="fx fx-companion" data-fixer="${esc(String(f.id))}"${openedFixers.has(String(f.id)) ? " open" : ""}>`;
-    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${bloodOriginTag(f)}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}${abnoTags(f)}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
+    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${bloodOriginTag(f)}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}${abnoTags(f)}${fixerGrowthHtml(f)}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
       ${f.gear && needsRepair(f.gear.weapon) ? `<div class="title need-fix-tag" title="${esc(f.gear.weapon.name)} — 내구도 ${f.gear.weapon.dur}/${f.gear.weapon.durMax}. [관리]에서 고칠 수 있다">${f.gear.weapon.durMax<=1 ? "무기 부서짐" : "무기 수리 필요"}</div>` : ""}${colorBtn(f)}${omenTag(f)}${f.ego?`<div class="title">${esc(egoLabel(f.ego))}</div>`:""}${f.shin?`<div class="title">${esc(shinLabel(f.shin.name ? f.shin : {name:givenName(f.name)}))}</div>`:""}${f.distEye?`<div class="title" style="color:#c9b0ff" title="${esc(distEyeText)}">뒤틀림을 보는 눈</div>`:""}${distExp(f)?`<div class="title muted">뒤틀림 경험 — ${distExp(f).n}(처치 ${f.dk})</div>`:""}${needsRepair(f.gear.weapon)?`<div class="title" style="color:#e7a07c">무기 수리 필요 — 맨손으로 나선다</div>`:""}${f.addict?`<div class="title" style="color:#ff8a7a">엔케팔린 중독 — 회복량 절반</div>`:""}${accFx(f,"rewind")?`<button class="hana-btn" data-rewind="${f.id}" ${f.rw && f.rw.length ? "" : "disabled"}>시간 되돌림 장치 사용</button>`:""}
       <div style="font-size:12px">체력 ${f.hp}/${f.hpMax}<span class="lv ${lh[1]}">${lh[0]}</span></div>${bar(f.hp,f.hpMax,hc[lh[1]]==="#8a8a8a"?"#7fb069":hc[lh[1]])}
       <div style="font-size:12px">정신력 ${f.mp}/${f.mpMax}<span class="lv ${lm[1]}">${lm[0]}</span></div>${bar(f.mp,f.mpMax,hc[lm[1]]==="#8a8a8a"?"#6aa0c9":hc[lm[1]])}
@@ -20336,7 +20381,7 @@ function reqPanel(q, opts){
   return `<div class="req-open">
       <div class="acc-story mini${q.relic ? " relic" : ""}${q.hanaStar ? " hana" : ""}">${requestNarrativeHtml(q)}</div>
       <div class="party">출동 인원 <b id="pc-${q.id}">0</b> / 최대 ${partyMax(q)}명 <span class="muted">· 권장 ${partyRec(q)}명</span></div>
-      <div class="chips">${opts.length?opts.map(f=>`<button class="chip${canGo(f) ? "" : " march"}" data-chip="${f.id}" data-q="${q.id}" title="${canGo(f) ? "" : "오늘 이미 출동했다 · 강행군"}">${esc(f.name)} <small>${q.personalNom&&f.id===q.personalNom.id?"지명 · ":""}${canGo(f) ? gName(f.grade) : "강행군"}${f.tired ? " · 피로" : ""}</small></button>`).join(""):`<span class="muted" style="font-size:12px">${S.fixers.some(f=>f.body&&f.body.full&&(f.body.upkeepDue||0)>0) ? "전신 의체 정비비 미납 시 출동 불가 · 공방 → 의체에서 정비비를 납부하세요." : "보낼 수 있는 해결사가 없다"}</span>`}</div>
+      <div class="chips">${opts.length?opts.map(f=>`<button class="chip${canGo(f) ? "" : " march"}" data-chip="${f.id}" data-q="${q.id}" title="${canGo(f) ? "" : "오늘 이미 출동했다 · 강행군"}">${esc(f.name)} <small>${q.personalNom&&f.id===q.personalNom.id?"지명 · ":""}${canGo(f) ? gName(f.grade) : "강행군"}${f.tired ? " · 피로" : ""}</small>${fixerGrowthMatchHtml(f,q.attrs)}</button>`).join(""):`<span class="muted" style="font-size:12px">${S.fixers.some(f=>f.body&&f.body.full&&(f.body.upkeepDue||0)>0) ? "전신 의체 정비비 미납 시 출동 불가 · 공방 → 의체에서 정비비를 납부하세요." : "보낼 수 있는 해결사가 없다"}</span>`}</div>
       ${q.outskirts==="survey"?"":directOnly(q) ? `<div class="modes"><div class="muted" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px">직접 수행 전용 · ${games.map(a=>MG_NAME[a]).join(" → ")}</div></div>` : hasGame ? `<div class="modes"><button class="${md==="play"?"on":""}" data-mode="play" data-q="${q.id}"><b>직접 수행</b><small>${games.map(a=>MG_NAME[a]).join(" → ")} · 목표를 달성하면 확정 성공</small></button><button class="${md==="auto"?"on":""}" data-mode="auto" data-q="${q.id}"><b>자동 진행</b><small>성공률로 판정 · 보수 80% · 성공해도 출동 피로 피해</small></button></div>` : ""}
       <div class="est" id="est-${q.id}"></div>
       <div class="assign">${q.kind!=="특색 심사"&&q.boss!=="forgotten"&&!q.fingerDefense ? `<button data-refuse="${q.id}">${q.accepted?'계약 포기':'거절'}</button>` : ""}<button data-fold="${q.id}">접기</button>${q.accepted ? `<span style="font-size:12px;color:#9fe8b0;align-self:center">계약 수락됨</span>` : `<button class="primary" data-accept="${q.id}">계약 수락</button>`}<button class="primary" data-go="${q.id}" disabled>${q.outskirts==="survey"?"탐사 시작":"출동"}</button></div></div></div>`; }
