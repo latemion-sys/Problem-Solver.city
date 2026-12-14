@@ -1701,6 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
 <script src="/weapon-arts-preview.js?rev=7"></script>
+<script src="/surt-preview.js"></script>
 <script src="/laevateinn-mesh.js?rev=5"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
 <script src="/dainsleif-mesh.js?rev=3"></script>
@@ -8626,7 +8627,7 @@ function mgCombat(ctx){
       const myWeapon=party[act].bloodStrike||party[act].spec, myKind=myWeapon?.kind||party[act].wt;
       const special=by!=="foe" && !!myWeapon?.relic && !!card && card.n===TECHS["r_"+myWeapon.relic]?.n;
       const gungnirMove=myWeapon?.relic==="gungnir" && by!=="foe" ? (special?"signature":card?.n==="금봉 관통"?"throw":card?.n==="작살 심기"?"plant":"pierce") : null;
-      const tmA=by==="tie" ? [200,90,90,360] : myWeapon?.relic==="magicbullet" && by==="me" && !special ? timingOf("blunt") : (gungnirMove && RelicMotion.timing("gungnir",gungnirMove)) || (special && RelicMotion.timing(myWeapon.relic)) || timingOf(by==="me"?party[act].wt:foe.wt);
+      const tmA=by==="tie" ? [200,90,90,360] : myWeapon?.relic==="magicbullet" && by==="me" && !special ? timingOf("blunt") : (gungnirMove && RelicMotion.timing("gungnir",gungnirMove)) || (special && SurtPreview.timing(myWeapon.relic)) || timingOf(by==="me"?party[act].wt:foe.wt);
       const t0=clock, big=st.crit?1.6:1, imp=tmA[0]+tmA[1];
       const magicMotion = myWeapon?.relic==="magicbullet" && by!=="foe" ? (special && by==="me" ? "shot" : "stock") : null;
       const attackStyle = magicMotion==="stock" ? "swing" : magicMotion==="shot" ? "aim" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
@@ -8647,7 +8648,7 @@ function mgCombat(ctx){
       const customMain=art && art.main!=="none";
       if(art && (customMain || art.sub!=="none"))event.egoImpact={x,y,dir,art,imp};
       if(relicVisual && !customMain){ event.relicVisual={id:meshEffect,x,y,fromX:POS.me.x+70,fromY:POS.me.gy-POS.me.h*.62,groundY:POS[tgt].gy,face:dir,R:76*(st.crit?1.15:1),seal:myWeapon.seal||0,style:myS,special:event.special,gungnirMove:event.gungnirMove,impact:imp};
-        if(SFX && ["laevateinn","gungnir"].includes(meshEffect))WeaponArts.baseSlash(SFX,event.relicVisual,imp/1000);
+        if(SFX && !(meshEffect==="laevateinn" && (myWeapon.seal || special)) && ["laevateinn","gungnir"].includes(meshEffect))WeaponArts.baseSlash(SFX,event.relicVisual,imp/1000);
       }
       else if(customMain){ /* Drawn on the target by overlay at contact. */ }
       else if(AB && !AB.possessed && by==="foe"){ abnoAtk(card, x, y, imp, dmg); }
@@ -8687,7 +8688,7 @@ function mgCombat(ctx){
           const lunge=who==="me" && e.special && e.by==="me" && myActiveRelic==="laevateinn";
           const press=lunge ? (k<tm[0] ? -.065*ease(k/tm[0]) : k<impK ? -.065+.85*ease((k-tm[0])/tm[1]) : .785*go) : f*go;
           // Ordinary combat-space trajectory; relic wrist motion is local.
-          if(!throwOnly){dx += tx*press; dy += ty*press; rot+=.1*P.face*go;}else{dy=0;rot=0;}
+          if(!throwOnly && !(lunge && myActiveRelic==="laevateinn" && !party[act].spec?.seal)){dx += tx*press; dy += ty*press; rot+=.1*P.face*go;}else{dy=0;rot=0;}
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
@@ -8750,7 +8751,7 @@ function mgCombat(ctx){
       const c = m.c, me = party[act]; if(!keep) c.clearRect(0,0,W,H);
       if(SFX && SFX.active()){ SFX.render(); c.drawImage(SFX.canvas, 0, 0, W, H); }
       for(const e of st.ev){
-        if(e.relicVisual)WeaponArts.drawHit(c,e.relicVisual,clock-e.t0-e.relicVisual.impact);
+        if(e.relicVisual)SurtPreview.hit(c,e.relicVisual,clock-e.t0-e.relicVisual.impact);
         if(e.egoImpact){
           const {x,y,dir,art,imp}=e.egoImpact;
           WeaponArts.impact(c,x,y,76,dir,clock-e.t0-imp,art.main,art.sub,WeaponArts.colors[art.pigment]);
@@ -23230,7 +23231,7 @@ const RTW = (()=>{
     const st = o.state || "idle", foe = (o.face||1)===-1;
     const magicBullet = s?.relic==="magicbullet";
     const stockSwing = magicBullet && o.atk?.magicMotion==="stock";
-    const signature=st==="combat" && WeaponArts.pose(s?.relic,o.atk,o.t??performance.now()/1000);
+    const signature=st==="combat" && SurtPreview.pose(s?.relic,s?.relic==="laevateinn" && o.atk?{...o.atk,seal:s.seal}:o.atk,o.t??performance.now()/1000);
     const kk=stockSwing ? "blunt" : signature?.rig || kindKey(s)||"fist";
     let role, R, bodyP, depP, fi = 0, nf = 8, mats = [], bones = null, acc = [];
     const mk = s && s.kind!=="none" ? modelKey(s) : null;
@@ -23309,7 +23310,9 @@ const RTW = (()=>{
         weaponMount = [-b,0,a,-.06*recoil, 0,-1,0,0, a,0,b,0];
       }
     }
-    if(mk) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
+    const airborne=signature?.flight!=null && !!o.atk?.target;
+    let flyingBlade;
+    if(mk && !airborne) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
       if(sty && IDX.adds[sty]) parts.push([sty, m, "sty", s.metal]); });
     const profile=WeaponArts.profileMatrix(s?.egoArt);
     if(profile)for(const part of parts)part[1]=mul(part[1],profile);
@@ -23408,11 +23411,21 @@ const RTW = (()=>{
         const px=(mount[2]*z+mount[3]+ox)*R.ppm*k,py=-(mount[6]*z+mount[7]+oy)*R.ppm*k;
         return [px*cs-py*sn,px*sn+py*cs];
       };
-      const tip=local(length),base=local(length*.14);
-      // Sample weapon contact without ever translating the fighter root.
+      const tip=local(length),base=local(length*.14),deep=signature.mode==="special"?.66:.88;
+      const bite=local(length*deep),[tx,ty]=o.atk.target;
+      const dx=tx-x-bite[0],dy=ty-gy-bite[1];
+      const pin=s?.relic==="laevateinn" && !o.atk.clash && (s.seal || o.atk.special)?signature.pin:0;
+      const weaponX=x+dx*(airborne?signature.flight:pin),weaponY=gy+dy*(airborne?signature.flight:pin);
+      if(airborne){
+        const heel=local(mainM.H.bb[0][2]);
+        flyingBlade={x:weaponX+(heel[0]+tip[0])/2,y:weaponY+(heel[1]+tip[1])/2,
+          length:Math.hypot(tip[0]-heel[0],tip[1]-heel[1]),angle:Math.atan2(tip[1]-heel[1],tip[0]-heel[0]),
+          heat:[weaponX+base[0],weaponY+base[1],weaponX+tip[0],weaponY+tip[1]]};
+      }
+      x+=dx*pin;gy+=dy*pin;
       const visual=o.atk.visual;
       if(visual){
-        const shaft={bx:x+base[0],by:gy+base[1],tx:x+tip[0],ty:gy+tip[1]};
+        const shaft={bx:weaponX+base[0],by:weaponY+base[1],tx:weaponX+tip[0],ty:weaponY+tip[1]};
         visual.shaft=shaft;
         if(!visual.contactLocked){
           visual.contactAngle=Math.atan2(tip[1]-base[1],tip[0]-base[0]);
@@ -23440,7 +23453,7 @@ const RTW = (()=>{
       c.restore();
       if(o.shin.ally) shinPlume(c, h, t, false, mv); }
     put();
-    if(st==="combat" && s?.relic==="laevateinn" && !s.seal && mainM && mats.length){
+    if(!airborne && st==="combat" && s?.relic==="laevateinn" && !s.seal && mainM && mats.length){
       const mount=mul(inv(R.cam),mul(mats[0],weaponMount)), length=mainM.H.bb[1][2];
       const project=z=>[(R.res/2+R.ppm*(mount[2]*z+mount[3])-x0-R.gx)*k,(R.res/2-R.ppm*(mount[6]*z+mount[7])-y0-R.gy)*k];
       const base=project(length*.16), tip=project(length*.97);
@@ -23493,6 +23506,14 @@ const RTW = (()=>{
       gl.bindVertexArray(null);
       c.globalCompositeOperation = "lighter"; c.globalAlpha *= 0.5; try{ c.filter = `blur(${Math.max(1.5, 3*k*dpr)}px)`; }catch(_){ } put(); }
     c.restore();
+    if(flyingBlade){
+      const b=flyingBlade;
+      c.save();c.translate(b.x,b.y);c.rotate(b.angle);
+      item(c,s,0,0,b.length/.92,b.length*.36,{spin:.35,t,act:1});
+      c.restore();
+      if(o.onHeat)o.onHeat(b.heat);
+      else WeaponArts.wisps(c,b.heat.slice(0,2),b.heat.slice(2),t,h);
+    }
     return true;
   }
   /* 무기 하나만 크게: 자루 축을 화면 가로로 눕히고 축을 따라 돌린다(o.spin · o.tilt · o.t · o.line) */
@@ -24885,9 +24906,9 @@ function fxTestPanel(){
     const id=el.querySelector("[data-relic-fx-choice]").value, shopWeapon=workshopWeapons.find(w=>w.id===id);
     const R=shopWeapon || RELICS.find(r=>r.id===id);
     if(!R||(!shopWeapon && typeof RelicAttackFX==="undefined"))return;
-    modal(R.name+" · 공격 이펙트",`<canvas data-relic-fx-canvas width="720" height="380" style="width:100%;height:auto;display:block;background:#14121c;border-radius:6px"></canvas><p class="muted">원본 무기 공격 연출 · 자동 반복 <b data-gungnir-fx-label></b></p>`,[{t:"닫기"}],null,root=>{
+    modal(R.name+" · 공격 이펙트",`<canvas data-relic-fx-canvas width="720" height="380" style="width:100%;height:auto;display:block;background:#14121c;border-radius:6px"></canvas>${id==="laevateinn"?'<label>봉인 상태 <select data-surt-seal><option value="0">원본</option><option value="1">한 겹 봉인</option><option value="2">두 겹 봉인</option></select></label>':''}<p class="muted">공격 연출 · 자동 반복 <b data-gungnir-fx-label></b></p>`,[{t:"닫기"}],null,root=>{
       const canvas=root.querySelector("[data-relic-fx-canvas]"),c=canvas.getContext("2d"),start=performance.now();
-      const weapon=weaponSpecOf(shopWeapon || relicItem(R,{id:0,name:"시험"},0)), magic=id==="magicbullet";
+      let weapon=weaponSpecOf(shopWeapon || relicItem(R,{id:0,name:"시험"},0));const magic=id==="magicbullet";
       const signature=id==="gungnir" || id==="laevateinn";
        const remaster=["dainsleif","magicbullet","astrape","gyeongui","ruyi","claiomh","drepanon"].includes(id);
       const workshopTiming=timingOf(weapon.kind);
@@ -24896,6 +24917,11 @@ function fxTestPanel(){
       let fireBase=null; if(signature)try{fireBase=SlashFX.make(720,380);}catch(e){console.warn(e);}
       let defaultFxState={}, lastCycleTime=-1;
       const fx={id,x:528,y:122,fromX:248,fromY:242,groundY:182,R:76,face:1,seal:0};
+      const sealChoice=root.querySelector("[data-surt-seal]");
+      if(sealChoice)sealChoice.onchange=()=>{
+        fx.seal=Number(sealChoice.value);
+        weapon=weaponSpecOf(relicItem(R,{id:0,name:"시험"},fx.seal));
+      };
       const loop=now=>{
         if(!canvas.isConnected)return;
         c.clearRect(0,0,720,380); c.fillStyle="#181521";c.fillRect(0,0,720,380);
@@ -24932,7 +24958,7 @@ function fxTestPanel(){
           advance=(355-180)*.62*go; signatureRise=(232+150*.5-352)*.62*go;
         }
         if(!magic){
-          const elapsed=t-(signature?1040:180), swingTiming=(fx.gungnirMove && RelicMotion.timing(id,fx.gungnirMove)) || (fx.special && RelicMotion.timing(id)) || workshopTiming;
+          const elapsed=t-(signature?1040:180), swingTiming=(fx.gungnirMove && RelicMotion.timing(id,fx.gungnirMove)) || (fx.special && SurtPreview.timing(id)) || workshopTiming;
           impact=elapsed-swingTiming[0]-swingTiming[1];
           if(elapsed>=0 && elapsed<swingTiming.reduce((a,b)=>a+b,0)){
             atk={style:(signature||remaster)?fx.style:workshopStyle,special:fx.special,gungnirMove:fx.gungnirMove,ph:atkPhase(elapsed/1000,1,swingTiming)};
@@ -24944,6 +24970,7 @@ function fxTestPanel(){
             }else if(remaster){const go=elapsed<contact?ease(elapsed/contact):1-ease(clamp((elapsed-contact-swingTiming[2])/swingTiming[3],0,1));advance=145*go;signatureRise=-74*go;}else advance=130*Math.sin(Math.PI*elapsed/swingTiming.reduce((a,b)=>a+b,0));
           }
         }
+        if(id==="laevateinn" && fx.special && !fx.seal && atk && !atk.clash){advance=0;signatureRise=0;};
         if(signature && atk){
           atk.target=atk.clash?[355,232]:[fx.x,fx.y];atk.age=impact;
           if(!atk.clash)atk.visual=fx;
@@ -24953,11 +24980,11 @@ function fxTestPanel(){
         drawFixer(c,(signature||remaster)?528:528-advance*.7,(signature||remaster)?182:182+advance*.2,110,{face:-1,state:"combat",col:"#ad7777"});
         if(shopWeapon)weaponFx(c,defaultFxState,defaultFxOptions,t/1000,(180+workshopTiming[0]+workshopTiming[1])/1000,fx.fromX,fx.fromY,fx.x,fx.y);
         else {
-          if(fireBase && (!fx.special||id==="gungnir") && impact>=-120 && impact<140 && !defaultFxState.fireBase){
+          if(fireBase && !fx.seal && (!fx.special||id==="gungnir") && impact>=-120 && impact<140 && !defaultFxState.fireBase){
             defaultFxState.fireBase=true;WeaponArts.baseSlash(fireBase,fx,Math.max(0,-impact/1000));
           }
           if(fireBase?.active()){fireBase.render();c.drawImage(fireBase.canvas,0,0,720,380);}
-          WeaponArts.drawHit(c,fx,impact);
+          SurtPreview.hit(c,fx,impact);
         }
         requestAnimationFrame(loop);
       };
