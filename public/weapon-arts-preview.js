@@ -8,13 +8,6 @@ const WeaponArts = (() => {
     sub:{none:"없음",ember:"잔불",petal:"꽃잎",shard:"파편",mote:"반딧불",echo:"잔향",rain:"은비"}
   };
   const colors={silver:"#dbebff",amber:"#ffb44d",ruby:"#fb445d",jade:"#46d8ac",iris:"#b29aff",ice:"#62cffa",copper:"#c77c51",cinnabar:"#ff542e",coral:"#ff919a",orchid:"#ed4aae",plum:"#844ef4",indigo:"#576af5",sea:"#25c5cd",lime:"#add950",gold:"#ffda57",pearl:"#f8d9c9"};
-  const motifs={
-    mjolnir:["pulse","shard","ice"], dainsleif:["fault","petal","ruby"],
-    magicbullet:["ray","ember","amber"], laevateinn:["flare","ember","cinnabar"],
-    gungnir:["ray","shard","gold"], astrape:["fault","rain","ice"],
-    claiomh:["crescent","mote","amber"], gyeongui:["ray","echo","silver"],
-    ruyi:["pulse","echo","amber"], drepanon:["crescent","petal","jade"]
-  };
   const defaults={profile:"none",finish:"none",pigment:"silver",main:"none",sub:"none"};
   const profiles={needle:[.70,.75,1.18],broad:[1.42,1.35,.86],flat:[1.25,.58,1.03]};
   function profileMatrix(art){
@@ -69,11 +62,7 @@ const WeaponArts = (() => {
   }
 
   function drawHit(c,e,ms){
-    const art=motifs[e.id];if(!art)return;
-    // The muzzle flash and flight trail lead into the new material at contact.
-    if(ms<0){RelicAttackFX.draw(c,e,ms);return;}
-    const main=e.id==="laevateinn" && e.seal===2?"pulse":art[0];
-    impact(c,e.x,e.y,(e.R||76)*(e.special?1.26:1.02),e.face||1,ms,main,art[1],colors[art[2]]);
+    RelicImpact.draw(c,e,ms);
   }
 
   function wisps(c,base,tip,t,h){
@@ -88,20 +77,7 @@ const WeaponArts = (() => {
   }
 
   function pose(id,atk,t){
-    if(id!=="gungnir" && id!=="laevateinn")return null;
-    const spear=id==="gungnir", clash=!!atk?.clash, special=!!atk?.special&&!clash;
-    const ph=atk?.ph||0,wind=Math.min(ph,1),strike=Math.min(1,Math.max(0,ph-1)),recover=Math.max(0,ph-2);
-    const rest=spear?.22:-2.31;
-    const guard=clash?(spear?1.19:.96):special?(spear?.02:-2.92):(spear?2.08:-3.58);
-    const end=clash?(spear?.83:1.52):special?(spear?.04:-.05):(spear?-.66:-.42);
-    let angle=rest+(guard-rest)*wind+(end-guard)*strike;
-    angle+=(rest-angle)*recover+Math.sin(t*1.8)*.018*(1-strike+recover);
-    let rig="blade",style="up",phase=2;
-    if(spear||ph>0 && ph<3){
-      rig=special?"rapier":"blade";style=special?"thrust":clash?"up":spear?"horiz":"down";
-      phase=ph<2?ph:2*(1-recover);
-    }
-    return {rig,style,phase,angle};
+    return RelicMotion.sample(id,atk);
   }
 
   async function edit(f){

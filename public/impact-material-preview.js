@@ -3,6 +3,7 @@
 const ImpactMaterial=(()=>{
   const atlas=new Image();
   atlas.src="/spr/weapon-impact-atlas.webp";
+  const relicAtlas=new Image();relicAtlas.src="/spr/relic-impact-originals.webp";
   const size=256, span=3.4;
   const surface=document.createElement("canvas");
   surface.width=surface.height=size;
@@ -24,13 +25,20 @@ const ImpactMaterial=(()=>{
       layout(location=2) in vec4 material;out vec2 uv;flat out vec4 brush;
       void main(){uv=local;brush=material;gl_Position=vec4(point*vec2(1.,-1.),0.,1.);}`],
       [gl.FRAGMENT_SHADER,`#version 300 es
-      precision highp float;uniform sampler2D atlas;uniform vec3 tint;uniform float age;
+      precision highp float;uniform sampler2D atlas;uniform bool original;uniform vec3 tint;uniform float age;
       in vec2 uv;flat in vec4 brush;out vec4 outColor;
       void main(){
         vec2 p=uv;
         float flow=sin(uv.y*16.+2.*sin(uv.x*10.-age*6.)-age*8.+brush.w);
         p.x+=flow*.024*(.2+age);
         p.y+=sin(uv.x*18.+age*5.+brush.w)*.011;
+        if(original){
+          float index=brush.x;
+          vec2 cell=vec2(mod(index,4.),floor(index*.25));
+          vec4 art=texture(atlas,(cell+clamp(p,.005,.995))*.25);
+          float alpha=art.a*brush.y*smoothstep(.006+age*.045,.15,art.a);
+          outColor=vec4(art.rgb*alpha,alpha);return;
+        }
         vec2 cell=vec2(mod(brush.x,2.),floor(brush.x*.5));
         float mask=texture(atlas,(cell+clamp(p,.004,.996))*.5).a;
         float density=smoothstep(.018+age*.07,.80,mask)*brush.y;
@@ -56,7 +64,7 @@ const ImpactMaterial=(()=>{
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0,0,0,0);
-    return gpu={gl,age:gl.getUniformLocation(program,"age"),tint:gl.getUniformLocation(program,"tint")};
+    return gpu={gl,tex,original:gl.getUniformLocation(program,"original"),age:gl.getUniformLocation(program,"age"),tint:gl.getUniformLocation(program,"tint")};
   }
   function colored(color){
     if(!tinted.has(color)){
@@ -66,7 +74,8 @@ const ImpactMaterial=(()=>{
     }
     return tinted.get(color);
   }
-  function draw(c,x,y,r,face,t,color,layers){
+  function draw(c,x,y,r,face,t,color,layers,original=false){
+    if(original && !relicAtlas.naturalWidth)return;
     if(!atlas.complete||!atlas.naturalWidth||!layers.length)return;
     const g=init();
     c.save();c.translate(x,y);c.scale(face*r,r);c.globalCompositeOperation="lighter";
@@ -80,14 +89,20 @@ const ImpactMaterial=(()=>{
         }
       }
       const {gl}=g,col=parseInt(color.slice(1),16);
+      if(original && !g.relicTex){
+        g.relicTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,g.relicTex);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,relicAtlas);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      }
+      gl.bindTexture(gl.TEXTURE_2D,original?g.relicTex:g.tex);gl.uniform1i(g.original,original?1:0);
       gl.clear(gl.COLOR_BUFFER_BIT);gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices,0,n);
       gl.uniform3f(g.tint,(col>>16)/255,(col>>8&255)/255,(col&255)/255);gl.uniform1f(g.age,t);
       gl.drawArrays(gl.TRIANGLES,0,n/stride);c.drawImage(surface,-span/2,-span/2,span,span);
     }else{
-      const cv=colored(color),cell=cv.width/2;
+      const cv=original?relicAtlas:colored(color),cols=original?4:2,cell=cv.width/cols;
       for(const [tile,cx,cy,w,h,a,opacity] of layers){
         c.save();c.translate(cx,cy);c.rotate(a);c.globalAlpha*=opacity;
-        c.drawImage(cv,tile%2*cell,(tile>>1)*cell,cell,cell,-w/2,-h/2,w,h);c.restore();
+        c.drawImage(cv,tile%cols*cell,Math.floor(tile/cols)*cell,cell,cell,-w/2,-h/2,w,h);c.restore();
       }
     }
     c.restore();
