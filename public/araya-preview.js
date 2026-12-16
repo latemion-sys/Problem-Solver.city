@@ -8,34 +8,85 @@ const Araya=(()=>{
   const is=g=>g?.id==="relic-araya";
   const open=g=>is(g)&&!g.seal;
   const forms=["검집 해방","검집 봉인"];
-  const art=seal=>`<img width="260" style="max-width:100%;display:block;margin:auto;background:radial-gradient(ellipse,#454247,#111016);border:1px solid #71644c" src="/spr/araya${seal}.png" alt="${forms[seal]}">`;
-  const images=forms.map((_,i)=>{const img=new Image();img.src="/spr/araya"+i+".png";return img});
+  const art=seal=>`<img width="260" style="max-width:100%;display:block;margin:auto;background:radial-gradient(ellipse,#454247,#111016);border:1px solid #71644c" src="/spr/araya${seal}.png?v=2" alt="${forms[seal]}">`;
+  const images=forms.map((_,i)=>{const img=new Image();img.src="/spr/araya"+i+".png?v=2";return img});
   function refuse(key){
     const x=state();
     if(member()||x.letter)return;
     if(!x.refused.includes(key))x.refused.push(key);
     if(["thumb","index","middle","ring"].every(k=>x.refused.includes(k))&&Math.random()<.1)x.letter=true;
   }
+  function burnLetter(root){
+    const paper=root.querySelector(".modal"),footer=root.querySelector(".mf");
+    paper.style.cssText+=";background:linear-gradient(120deg,#24242c,#08080c 67%,#171720);color:#f9f5ea;border:1px solid #77737b";
+    footer.style.cssText="overflow:auto;max-height:36dvh";
+    footer.addEventListener("click",e=>{
+      const button=e.target.closest("button");if(!button)return;
+      e.stopImmediatePropagation();
+      if(paper.inert)return;
+      paper.inert=true;
+      const rect=paper.getBoundingClientRect(),canvas=document.createElement("canvas");
+      canvas.width=rect.width;canvas.height=rect.height+90;
+      canvas.style.cssText=`position:fixed;pointer-events:none;left:${rect.left}px;top:${rect.top-90}px;z-index:20`;
+      root.append(canvas);
+      const g=canvas.getContext("2d"),start=performance.now(),w=canvas.width,h=rect.height;
+      function frame(now){
+        const p=Math.min(1,(now-start)/1340),t=p*15,edge=[];
+        g.clearRect(0,0,w,h+90);
+        for(let x=0;x<=w+3;x+=3){
+          const y=h+40-(h+90)*p-30*Math.sin(x/w*Math.PI)+9*Math.sin(x*.044+t)+6*Math.cos(x*.107-t*2);
+          edge.push(x+"px "+y+"px");
+          const flame=18+26*Math.pow(Math.sin(x*.08+t*2),4)+14*Math.cos(x*.13+t);
+          const hot=g.createLinearGradient(0,y+90-flame,0,y+98);
+          hot.addColorStop(0,"#ff390000");hot.addColorStop(.68,"#ff5100ae");hot.addColorStop(.86,"#fff7a8");hot.addColorStop(1,"#9e1f0000");
+          g.fillStyle=hot;g.fillRect(x,y+90-flame,4,flame+8);
+          if(x%21===0){g.fillStyle="#ffbf66";g.fillRect(x+Math.sin(t+x)*7,y+70-((t*16+x)%92),1.6,2.8);}
+        }
+        paper.style.clipPath="polygon(0 0,"+edge.join(",")+",100% 0)";
+        canvas.style.opacity=Math.min(1,(1-p)*8);
+        if(p<1)requestAnimationFrame(frame);else button.onclick();
+      }
+      requestAnimationFrame(frame);
+    },true);
+  }
   async function letter(){
+    window.scrollTo({top:0,behavior:"smooth"});
+    await playScene("편지",{name:S.officeName,little:true});
     const x=state();
-    const buttons=S.fixers.map((f,i)=>({t:f.name+" 입단",v:i}));
+    const buttons=S.fixers.map((f,i)=>({t:"수락 · "+f.name+" 입단",v:i}));
     const i=await modal("발신인이 없는 편지",`<p>봉투 안에서 종이 네 장이 떨어졌다. 우리가 돌려보낸 의뢰서였다. 맨 밑장 뒷면에 잉크가 채 마르지 않았다.</p>
-      <p class="ledger-q">엄지에겐 고개를 숙이고도 끝내 도장을 안 찍었더군. 검지가 시킨 일도, 중지의 집안일도, 약지의 심사도 마찬가지고.<br><br>덕분에 자네 사무소를 찾기가 아주 쉬웠어. 네 군데 명단을 겹쳐 봤더니 딱 한 줄이 비더라고.<br><br>거기다 이름 하나만 적어 주게. 내일부터는 우리 소지의 식구야.</p><p>입단한 사람에게 흉살성이 찾아올 수 있다.</p>`,[...buttons,{t:"편지를 태운다",v:-1}]);
+      <p class="ledger-q">엄지에겐 고개를 숙이고도 끝내 도장을 안 찍었더군. 검지가 시킨 일도, 중지의 집안일도, 약지의 심사도 마찬가지고.<br><br>덕분에 자네 사무소를 찾기가 아주 쉬웠어. 네 군데 명단을 겹쳐 봤더니 딱 한 줄이 비더라고.<br><br>거기다 이름 하나만 적어 주게. 내일부터는 우리 소지의 식구야.</p><p>입단한 사람에게 흉살성이 찾아올 수 있다.</p>`,[...buttons,{t:"거절한다",v:-1}],false,burnLetter);
     if(i==null)return;
     x.letter=false;x.refused=[];
     if(i>=0){S.fixers[i].littleFinger=true;addLog(S.fixers[i].name+" · 소지 입단");}
     save();render();
   }
-  const rules=["같은 사람의 복제체와 원본을 7일 이상 도시에 남겨 둔다.","인간과 구분할 수 없는 자의식을 지닌 인공지능을 만든다.","사망이 확인된 사람을 생전의 모습과 자아 그대로 되살린다."];
-  async function menu(){
-    const x=state(),f=member();
-    const options=x.due?[]:rules.map((_,i)=>({t:["복제 기한 무시","인공지능 제작","죽은 이의 부활"][i],v:i,danger:true}));
-    const i=await modal("도시의 금기",`<p>머리가 도시 전역에 내린 금기다. 둥지 밖에서도 예외는 없다.</p>${rules.map((s,i)=>`<p>${i+1}. ${s}</p>`).join("")}
-      <p style="color:#ff9387">금기를 어기면 3일 안에 사무소로 금기 사냥꾼이 찾아온다. 전투는 연속 네 번이며 중간에 회복할 수 없다.</p>
-      ${x.due?`<p>위반 기록 · ${rules[x.rule]}<br>${x.due}일차 출동 예정</p>`:""}
-      <p>소지 · ${f?esc(f.name):"미가입"}${f&&x.returnDay?" · 흉살성 재등장 "+x.returnDay+"일차":""}</p>`,[...options,{t:"닫기",v:-1}]);
-    if(i==null||i<0||x.due||!await confirmBox("금기를 어긴다",rules[i]+" 금기 사냥꾼과의 4연전을 감수하겠습니까?"))return;
-    x.rule=i;x.due=S.day+rnd(1,3);addLog("도시의 금기를 어겼다. "+rules[i]);save();render();
+  // Keep indices 0–2 compatible with visits already scheduled in older saves.
+  const incidents=[
+    ["일곱째 날","약속 장소에 의뢰인이 두 명 나왔다. 얼굴도, 오른손 새끼손가락이 반 토막 난 것도 똑같았다. 한쪽이 손목을 슬쩍 내밀었다. A사 표준시로 열두 분 뒤면 둘이 된 지 꼭 이레였다.","“그때까지만 저 녀석을 외곽으로 내보내면 되는데…… 아직 애가 아빠한테 인사를 못 했대요. 내일 아침까지만 둘 다 여기 있게 해 줍시다.”","둘 다 사무소에서 재운다.","지금 떠나야 해. 아이한텐 내 전화로 걸어."],
+    ["교대 시간","의뢰인이 가져온 짐에서 자꾸만 퇴근 시간을 묻는 소리가 났다. 뚜껑을 열어 보니 작은 스피커와 연산 장치가 전부였다.","“사람의 뇌를 쓴 건 아닙니다. 제가 처음부터 만들었어요. 저 녀석은 자기가 우리 공방에서 십 년 일한 줄 알아요. 오늘로 딱 십 년째거든요.”\n\n스피커 너머로 한숨이 들렸다. “소장님. 야근 수당 얘기만 나오면 꼭 그 소리시네.”","같이 제작한 걸로 서명하고 우리 사무소에 들인다.","손대지 말고 나와. 인공지능 윤리 개정안 위반으로 신고한다."],
+    ["장례를 치른 집","의뢰인은 내게 사망확인서를 보여 주고는 옆방으로 들어갔다. 한참 뒤에야 낡은 실내화를 질질 끌며 돌아왔다. 뒤꿈치에 수놓은 이름이 확인서에 적힌 것과 같았다.","“죽기 전으로 시간을 돌리는 건 안 된대요. 그럼 그동안 나랑 애들이 산 세월은요? 그 사람만 죽던 날 모습 그대로, 정신도 그대로 살려 준다는데…… 저걸 좀 눌러 주실래요?”","의뢰인 대신 부활 장치를 작동한다.","손 떼세요. 저 장치부터 신고하겠습니다."],
+    ["품속의 손님","검문소 앞에서 의뢰인의 외투가 꿈틀거렸다. 그러더니 안주머니 틈으로 가느다란 손이 불쑥 나와 내 소매를 잡았다. 마디가 일곱 개였다.","“나도 내 몫은 냈어요. 이 사람한테 물어봐요.”\n\n의뢰인이 황급히 옷깃을 여몄다. “외곽에서 따라온 녀석입니다. 도시 안으로만 데려다주시면 그 뒤로는 제가 알아서 할게요.”","내 짐에 숨어. 들어가고 나면 둘이서 알아서 해.","인간이 아닌 지성체를 들이겠다고? 검문소에 알린다."],
+    ["세 시 십삼 분","뒷골목 건너편 간판이 꺼졌다. 새벽 세 시 십삼 분. 의뢰인은 내 손에 녹음기를 쥐여 줬다. 건물 아래로 익숙한 목소리 둘이 지나갔다.","“저 둘이 오늘 밤 우리 애를 어디다 팔았는지 얘기할 겁니다. 나중에 딴소리 못 하게 목소리 좀 따 주세요.”","녹음기를 켜고 둘을 뒤쫓는다.","녹취는 안 돼요. 내가 직접 듣고 증인으로 서죠."],
+    ["잠긴 빗장","새벽 네 시. 청소부들이 골목 어귀를 돌아 들어왔다. 의뢰인이 불 꺼진 주택의 빗장을 잡아 흔들었다. 안에서 어린애가 우는 소리가 났다.","“아까 그 힘이면 이거 하나쯤은 부술 수 있잖아요! 설마 여기서 나랑 같이 죽고 싶어요?”","빗장을 부수고 민가로 들어간다.","거긴 사람 사는 집이야. 저쪽 빈 점포로 뛰어!"],
+    ["손금","공방 주인이 새로 만든 의수를 내 손 옆에 내려놨다. 상처며 잔털은 물론이고 손톱 밑 거스러미까지 똑같았다. 안쪽엔 모터가 돌아가고 있었다.","“살을 복제한 건 아니고 전부 합성이에요. 이음매만 덮어 주면 아무도 모를 겁니다. 마지막 마감은 사무소 명의로 해 주실 거죠?”","이음매를 덮어 맨손과 구별할 수 없게 만든다.","의체인 줄은 알아보게 해 둬. 마감은 거절하지."],
+    ["지워진 공방 이름","납품서 한가운데 칼로 긁어낸 자국이 있었다. 종이를 뒤집어 연필로 문지르자 어제 찾아갔던 공방의 특허 번호가 떠올랐다.","“사용료 내고 나면 이번 달 애들 주급도 안 나와요. 설계도 봤으니 저희도 똑같이 만들 수 있는데, 한 번만 눈감아 주시면 안 될까요?”","사무소 이름으로 무단 복제 생산을 발주한다.","특허권자한테 연락해. 사용료를 나눠 내든가 해야지."]
+  ];
+  const rules=["복제 인간 공존 기한 초과","인공지능 윤리 개정안 위반","사망자의 생전 모습과 자아를 그대로 복원","인간 이외의 지성체 반입","뒷골목의 밤 녹취","뒷골목의 밤 거주구역 침입 및 파괴","인간의 신체와 구별할 수 없는 의체 제작","특허권 침해"];
+  async function incident(q){
+    if(q.tabooChecked||q.boss||q.fingerDefense||q.outskirts||q.prescript||q.officeExpansion||q.bloodfiend||!["일반","수색","호위"].includes(q.kind))return;
+    const x=state();
+    q.tabooChecked=true;
+    if(x.due!=null||x.battle||Math.random()>=.03)return;
+    const pool=incidents.map((_,i)=>i).filter(i=>i!==x.lastIncident);
+    const i=pool[rnd(0,pool.length-1)], [title,intro,line,yes,no]=incidents[i];
+    x.lastIncident=i;
+    const choice=await modal(title,`<p>${esc(intro)}</p><p class="ledger-q" style="white-space:pre-line">${esc(line)}</p><p style="color:#ff998a">도시의 금기 · ${rules[i]}<br>위반 시 3일 안에 금기 사냥꾼과 4연전이 시작됩니다.</p>`,[
+      {t:yes+" [금기 위반]",v:true,danger:true},{t:no+" [위반 없음]",v:false}]);
+    if(choice===true){
+      x.rule=i;x.due=S.day+rnd(1,3);
+      addLog(title+" · 도시의 금기를 어겼다. "+rules[i]);
+    }else addLog(title+" · 금기를 지켰다.");
   }
   const hunters=["금기 사냥꾼 · 현장 기록원","금기 사냥꾼 · 집행 요원","금기 사냥꾼 · 선임 집행관","노란 브릿지의 1급 해결사 · 궁니르"];
   function encounter(boss,n){
@@ -105,30 +156,32 @@ const Araya=(()=>{
   }
   function gain(me,i){me.mua=Math.min(40,(me.mua||0)+3+i)}
   const damage=me=>5*Math.floor((me.mua||0)/10);
+  const cost=f=>Math.min(10,3+(f.arayaUses||0));
   async function pay(me){
     const f=me.f;
     if(!open(wGear(f))||me.mua!==40)return false;
-    const opts=ATTRS.filter(k=>f.stats[k]>=5).map(k=>({t:ATTR_NAME[k]+" "+f.stats[k]+" → "+(f.stats[k]-5),v:k,danger:true}));
-    const k=await modal("천지인살(天地人殺)","무아 40과 선택한 기본 능력치 5를 영구 소모해 대상을 제거한다.",[...opts,{t:"취소",v:false}]);
-    if(!k||!ATTRS.includes(k)||f.stats[k]<5)return false;
-    f.stats[k]-=5;me.mua=0;syncStatVitals(f);me.frontline=me.fought=true;return true;
+    const n=cost(f);
+    const opts=ATTRS.filter(k=>f.stats[k]>=n).map(k=>({t:ATTR_NAME[k]+" "+f.stats[k]+" → "+(f.stats[k]-n),v:k,danger:true}));
+    const k=await modal("천지인살(天地人殺)","무아 40과 선택한 기본 능력치 "+n+"만큼을 영구 소모해 대상을 제거한다.",[...opts,{t:"취소",v:false}]);
+    if(!k||!ATTRS.includes(k)||f.stats[k]<n)return false;
+    f.stats[k]-=n;f.arayaUses=(f.arayaUses||0)+1;me.mua=0;syncStatVitals(f);me.frontline=me.fought=true;return true;
   }
   // Render the actual target on an isolated surface. Source-atop keeps the white wash inside its silhouette.
   function erase(c,pos,foe,paint){
-    const t=performance.now()-foe.eraseAt;if(t>=1320)return;
+    const t=performance.now()-foe.eraseAt;if(t>=1770)return;
     const {x,gy,h}=pos;
     const layer=foe.eraseCanvas??=document.createElement("canvas");
     if(layer.width!==c.canvas.width||layer.height!==c.canvas.height){layer.width=c.canvas.width;layer.height=c.canvas.height;}
     const g=layer.getContext("2d");g.resetTransform();g.clearRect(0,0,layer.width,layer.height);g.globalCompositeOperation="source-over";g.setTransform(c.getTransform());paint(g);
-    g.globalCompositeOperation="source-atop";g.fillStyle="rgba(255,255,255,"+Math.min(1,t/540)+")";g.fillRect(x-h*2,gy-2*h,h*4,h*3);
-    c.save();c.resetTransform();c.globalAlpha=Math.min(1,(1320-t)/440);c.drawImage(layer,0,0);c.restore();
-    for(let i=0;i<38;i++){
-      const a=(t-i*21)/380;if(a<0||a>1)continue;
+    g.globalCompositeOperation="source-atop";g.fillStyle="rgba(255,255,255,"+Math.min(1,Math.max(0,(t-390)/860))+")";g.fillRect(x-h*2,gy-2*h,h*4,h*3);
+    c.save();c.resetTransform();c.globalAlpha=Math.min(1,(1770-t)/440);c.drawImage(layer,0,0);c.restore();
+    for(let i=0;i<49;i++){
+      const a=(t-135-Math.floor(i/7)*235-(i%7)*10)/300;if(a<0||a>1)continue;
       c.save();c.translate(x+Math.sin(i*17)*h*.26,gy-h*(.52+.36*Math.cos(i*41)));c.rotate(i*2.4);
       const r=h*1.7; c.globalAlpha=Math.sin(a*Math.PI);
       const grad=c.createLinearGradient(-r,0,r,0);grad.addColorStop(0,"#fff0");grad.addColorStop(.5,"#fff");grad.addColorStop(1,"#fff0");c.fillStyle=grad;
       c.shadowColor="#d7edff";c.shadowBlur=8;c.fillRect(-r,0,2*r*Math.min(1,a*3),h*(i%4===0?.029:.009));c.restore();
     }
   }
-  return {state,member,refuse,letter,menu,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
+  return {state,member,refuse,letter,incident,cost,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
 })();

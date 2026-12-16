@@ -45,21 +45,21 @@ def build(sealed):
     else:
         def point(i,x,y):
             z=.035+1.205*i/112
-            taper=min(1,((112-i)/11)**.7)
+            taper=min(1,((112-i)/15)**.84)
             return curve(z)+x*taper,y*taper,z
         for i in range(112):
             for side in (-1,1):
                 def section(n):
-                    return [point(n,.032,0),point(n,.018,.014*side),
-                        point(n,-.014+.004*sin(n*1.65)+.002*cos(n*.61),.009*side),
+                    return [point(n,.032,0),point(n,.021,.011*side),point(n,.016,.013*side),
+                        point(n,-.012+.003*sin(n*.95)+.002*cos(n*.61),.007*side),point(n,-.027,.002*side),
                         point(n,-.032,0)]
                 a,b=section(i),section(i+1)
-                for j,mat in enumerate([43,41,42]):
+                for j,mat in enumerate([43,65,63,64,65]):
                     q=[a[j],b[j],b[j+1],a[j+1]]
                     m.quad(*(q if side<0 else q[::-1]),mat)
     return m
 def main():
-    pack="araya-v1"
+    pack="araya-v2"
     idx={"relics":{"araya":1},"mesh":{},"packs":{}}
     blob=bytearray()
     for i in (0,1):
