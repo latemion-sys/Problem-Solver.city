@@ -98,6 +98,9 @@ const EgoMemory=(()=>{
     if(!Object.hasOwn(bodies,e.memory.body)){
       e.memory.body=selectBody(f);
       e.memory.kind=bodies[e.memory.body][1];
+      // Keep the original evidence even after later sorties or a change in personality.
+      e.memory.practice=Math.max(0,Math.floor(Number(f.wuse?.[e.memory.kind])||0));
+      e.memory.affinity=f.personality===bodies[e.memory.body][4]?f.personality:"";
     }
     return e.memory;
   }
@@ -116,7 +119,14 @@ const EgoMemory=(()=>{
   }
   function describe(f){
     const m=ensure(f);if(!m)return "";
-    return (f.ego.look ? (f.ego.look.formName||"") : bodies[m.body][0])+" 「"+forms[m.id][0]+"」 "+forms[m.id][6]+" · "+(m.evidence||"출동 기록이 없어 첫 개화의 꽃을 피웠다.");
+    const name=f.ego.look ? f.ego.look.formName : bodies[m.body][0];
+    const details=[m.evidence||"출동 기록이 없어 첫 개화의 꽃을 피웠다."];
+    if(!f.ego.look || f.ego.look.bloom===m.body){
+      if(m.practice && typeof WEAPON_KINDS!=="undefined" && WEAPON_KINDS[m.kind])
+        details.push(WEAPON_KINDS[m.kind].n+" 사용 "+m.practice+"회");
+      if(m.affinity)details.push("성격 · "+m.affinity);
+    }
+    return (name?name+" ":"")+"「"+forms[m.id][0]+"」 "+forms[m.id][6]+" · "+details.join(" · ");
   }
   return {ensure,automatic,art,describe,forms,bodies,look,spec};
 })();
