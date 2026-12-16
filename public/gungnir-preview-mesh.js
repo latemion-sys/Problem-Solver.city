@@ -1,0 +1,1 @@
+const GUNGNIR_MESH = {"relics":{"gungnir":1},"mesh":{"relic_gungnir_s0":["gungnir-preview-v7",0,319684],"relic_gungnir_s1":["gungnir-preview-v7",319684,181576]},"packs":{"gungnir-preview-v7":[512,327]}};

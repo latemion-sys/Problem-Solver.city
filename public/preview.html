@@ -1712,7 +1712,8 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/dainsleif-mesh.js?rev=3"></script>
 <script src="/magicbullet-mesh.js?rev=5"></script>
 <script src="/workshop-meshes.js?rev=2"></script>
-<script src="/gungnir-mesh.js?rev=6"></script>
+<script src="/guard-preview.js?rev=1"></script>
+<script src="/gungnir-preview-mesh.js?rev=7"></script>
 <script src="/relic-meshes.js?rev=2"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
@@ -24043,6 +24044,10 @@ const RTW = (()=>{
         vec3 silver=m==63 ? vec3(.17,.19,.23)+steel*.25 : m==64 ? vec3(.78,.82,.89)+steel*.15 : vec3(.99);
         o=vec4(srgb(silver+vec3(sheen*.35+brush*.018)),1.);return;
       }
+      if(m==76 || m==77){
+        float soft=.55+.41*max(0.,dot(N,normalize(sun)))+.10*abs(dot(N,eye));
+        o=vec4(srgb(metal*soft*(m==77?.57:1.)),1.);return;
+      }
       if(m>=71 && m<=75){
         vec3 R=reflect(-normalize(eye),N);
         float light=.28+.72*max(dot(N,normalize(sun)),0.);
@@ -24196,7 +24201,7 @@ const RTW = (()=>{
       vec2 t = vec2((fr + uv.x)/nf, uv.y);
       vec4 b = texture(bt,t), d=texture(dt,t);vec2 range=dr;
       float height=cut.y-uv.y*cut.w;
-      if(bodyPart==1 && height<=.81){
+      if((bodyPart==1 || bodyPart==3) && height<=.81){
         vec2 still=vec2(uv.x/nf,uv.y);
         b=texture(stance,still);d=texture(stanceDepth,still);range=stanceRange;
       }
@@ -24273,7 +24278,7 @@ const RTW = (()=>{
       .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
       .then(j=>{
         if(!j?.styles || !j.mesh)throw Error("Invalid sprite index");
-        for(const supplemental of [ARAYA_MESH,EGO_MOTIFS,EGO_FORMS,typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
+        for(const supplemental of [ARAYA_MESH,GUARD_MESH,EGO_MOTIFS,EGO_FORMS,typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
           typeof MJOLNIR_MESH==="undefined"?null:MJOLNIR_MESH,
           typeof DAINSLEIF_MESH==="undefined"?null:DAINSLEIF_MESH,
           typeof MAGICBULLET_MESH==="undefined"?null:MAGICBULLET_MESH,
@@ -24284,7 +24289,7 @@ const RTW = (()=>{
           for(const group of ["relics","mesh","packs"])Object.assign(j[group],supplemental[group]);
         }
         IDX=j;idxState=2;
-        for(const key of Object.keys(EGO_MOTIFS.packs))pack(key);
+        for(const key of [...Object.keys(EGO_MOTIFS.packs),...Object.keys(GUARD_MESH.packs)])pack(key);
       })
       .catch(()=>{ idxState=3; retryIndexAt=performance.now()+3000; });
   }
@@ -24520,7 +24525,13 @@ const RTW = (()=>{
     const st = o.state || "idle", foe = (o.face||1)===-1;
     const magicBullet = s?.relic==="magicbullet";
     const stockSwing = magicBullet && o.atk?.magicMotion==="stock";
-    const signature=st==="combat" && SurtPreview.pose(s?.relic,s?.relic==="laevateinn" && o.atk?{...o.atk,seal:s.seal}:o.atk,o.t??performance.now()/1000);
+    const guard=st==="combat" && (!o.atk || o.atk.ph===0 || o.atk.ph===3) &&
+      (s?.relic==="araya" || s?.relic==="laevateinn") ? s.relic : null;
+    const arayaGuard=guard==="araya";
+    const signature=guard ? (arayaGuard
+      ? {rig:"long",style:"down",phase:1,lean:.32,drop:.021,shift:.014,angle:-2.94,roll:.05}
+      : {rig:"blade",style:"up",phase:0,lean:0,drop:0,shift:0,angle:-2.22,roll:.065})
+      : st==="combat" && SurtPreview.pose(s?.relic,s?.relic==="laevateinn" && o.atk?{...o.atk,seal:s.seal}:o.atk,o.t??performance.now()/1000);
     const kk=stockSwing ? "blunt" : signature?.rig || kindKey(s)||"fist";
     let role, R, bodyP, depP, fi = 0, nf = 8, mats = [], bones = null, acc = [];
     const mk = s && s.kind!=="none" ? modelKey(s) : null;
@@ -24549,7 +24560,7 @@ const RTW = (()=>{
       if(bones)bones=Object.fromEntries(Object.entries(bones).map(([key,m])=>[key,mul(world,m)]));
     }
     const BT = tex(bodyP), DT = tex(depP); if(BT===null || DT===null) return false; if(!BT || !DT) return false;
-    const stanceKey=signature && "blade_up_"+role;
+    const stanceKey=signature && (arayaGuard?"long_down_":"blade_up_")+role;
     const stillBody=stanceKey && tex("b/"+stanceKey+".webp"), stillDepth=stanceKey && tex("d/"+stanceKey+".webp");
     if(signature && (!stillBody||!stillDepth))return false;
     // 모형 목록: [열쇠, 행렬, 늘림 · 넓힘, 재질 색]
@@ -24576,6 +24587,13 @@ const RTW = (()=>{
       }
       const u=Math.cos(angle)*facing,v=Math.sin(angle), roll=flight>0?.04:signature.roll, flat=Math.sqrt(1-roll*roll);
       const target=[-v,-u*roll,u*flat,hand[3], u,-v*roll,v*flat,hand[7], 0,flat,roll,hand[11]];
+      if(guard){
+        // Work in the same view space as the body depth sheet. The ally camera sees the back.
+        target[3]=(arayaGuard ? .317 : .259)*facing-ox;
+        target[7]=(arayaGuard ? .903 : 1.275)-oy;
+        target[11]=arayaGuard?-8.56:foe?-9.36:-8.59;
+        if(arayaGuard)for(const i of [0,1,4,5,8,9])target[i]*=-1;
+      }
       if(throwing && length){
         const px=(target[3]+target[2]*length+ox)*unit,py=-(target[7]+target[6]*length+oy)*unit;
         const visual=o.atk.visual;
@@ -24603,6 +24621,7 @@ const RTW = (()=>{
     let flyingBlade;
     if(mk && !airborne) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
       if(sty && IDX.adds[sty]) parts.push([sty, m, "sty", s.metal]); });
+    if(arayaGuard)parts.push(["araya_guard",mul(R.cam,[facing,0,0,-ox, 0,1,0,-oy, 0,0,1,-8.56]),[0,0],o.col||"#3d9fd6"]);
     const profile=bloomScale(s);
     if(profile)for(const part of parts)part[1]=mul(part[1],profile);
     acc.forEach(([k, m])=>parts.push([k, m || [1,0,0,0, 0,1,0,0, 0,0,1,0], m ? lw : [0,0], "#8e959e"]));
@@ -24633,10 +24652,11 @@ const RTW = (()=>{
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const paintBody=()=>{
-      gl.uniform1i(ULb.bodyPart,signature?1:0);
+      // Guards keep one continuous torso grid, with the unchanged stance below the belt.
+      gl.uniform1i(ULb.bodyPart,guard?3:signature?1:0);
       gl.bindVertexArray(signature?torsoGrid:quad);
       gl.drawArrays(signature?gl.TRIANGLES:gl.TRIANGLE_STRIP,0,signature?48*6*6:4);
-      if(signature){
+      if(signature && !guard){
         gl.uniform1i(ULb.bodyPart,2);
         gl.bindVertexArray(quad);
         gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
@@ -24682,7 +24702,7 @@ const RTW = (()=>{
         gl.bindVertexArray(m.vao);
         gl.disable(gl.CULL_FACE); gl.uniform1i(ULm.outline, 0); gl.uniform1f(ULm.ext, 0); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
         gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1i(ULm.outline, 1); gl.uniform3fv(ULm.lineCol, lc);
-        gl.uniform1f(ULm.ext, m.H.armor ? R.lwb*0.5 : R.lw*(kk==="fist" ? 0.85 : 1)); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+        gl.uniform1f(ULm.ext, m.H.armor ? R.lwb*0.5 : m.H.relic==="araya_guard" ? R.lw*.54 : R.lw*(kk==="fist" ? 0.85 : 1)); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
       }
       setEgoFinish(null);setRelicFinish(null);
       // 망(望): 주 무기마다 익힌(감은) 만큼 고리를 감는다
@@ -24697,7 +24717,7 @@ const RTW = (()=>{
     if(gl.isContextLost())return false;
     const put = () => c.drawImage(cv, 0, CH - H, W, H, -gxE*k, -gyE*k, Wr*k, Hr*k);
     const gxE = R.gx + mx, gyE = R.gy + myT, t = o.t!=null ? o.t : performance.now()/1000;
-    if(signature && o.atk?.target && mainM && mats.length){
+    if(!guard && signature && o.atk?.target && mainM && mats.length){
       const mount=mul(inv(R.cam),mul(mats[0],weaponMount));
       const length=mainM.H.bb[1][2],ang=o.rot||0,cs=Math.cos(ang),sn=Math.sin(ang);
       const local=(z)=>{
@@ -24790,7 +24810,7 @@ const RTW = (()=>{
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.useProgram(PB); gl.depthFunc(gl.ALWAYS); gl.colorMask(false,false,false,false); paintBody(); gl.colorMask(true,true,true,true);
       gl.useProgram(PM); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND); gl.uniform1i(ULm.outline, 2);
-      for(const [m, M, lwv] of GM){ if(m.H.armor || m.H.acc) continue; const st = m.H.st; gl.uniform3f(ULm.sr, st ? st[0] : 0, st ? st[1] : 1, st ? st[2]*act : 0); gl.uniformMatrix4fv(ULm.M, false, m4(M)); gl.uniform2f(ULm.LW, lwv[0], lwv[1]); gl.bindVertexArray(m.vao);
+      for(const [m, M, lwv] of GM){ if(m.H.armor || m.H.acc || m.H.relic==="araya_guard") continue; const st = m.H.st; gl.uniform3f(ULm.sr, st ? st[0] : 0, st ? st[1] : 1, st ? st[2]*act : 0); gl.uniformMatrix4fv(ULm.M, false, m4(M)); gl.uniform2f(ULm.LW, lwv[0], lwv[1]); gl.bindVertexArray(m.vao);
         if(s.relic){ gl.colorMask(false,false,false,false); gl.disable(gl.CULL_FACE); gl.uniform1i(ULm.outline, 0); gl.uniform1f(ULm.ext, 0); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); gl.colorMask(true,true,true,true); gl.uniform1i(ULm.outline, 2);
           gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(ULm.ext, R.lw*2.2); }
         else { gl.disable(gl.CULL_FACE); gl.uniform1f(ULm.ext, R.lw*1.2); }
