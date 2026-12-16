@@ -25,6 +25,60 @@ const EgoMemory=(()=>{
     return v.map(x=>x/n);
   }
   const training=Object.entries(examples).flatMap(([id,rows])=>rows.map(row=>({id,v:vector(row)})));
+  // Classify the body separately from its ornament. Vectors describe representative
+  // histories, with a smaller prior for accumulated weapon experience and character.
+  const bodies={
+    double:["양날검","blade",0,{escort:7,spare:5},"정의감"],
+    hwando:["환도","blade",4,{chase:8,spare:4},"침착함"],
+    katana:["카타나","long",1,{solo:9,kill:7},"오만함"],
+    dagger:["단검","blade",3,{solo:9,chase:6},"냉소"],
+    rapier:["레이피어","rapier",0,{search:8,spare:6},"신중함"],
+    labrys:["양날도끼","blunt",3,{kill:10,heavy:5},"광기"],
+    axe:["외날도끼","blunt",3,{kill:9,chase:5},"충동적"],
+    poleaxe:["한손 폴엑스","blunt",3,{hunt:7,crew:7},"헌신"],
+    short:["단창","spear",0,{chase:10},"충동적"],
+    pike:["장창","spear",2,{escort:8,crew:10},"헌신"],
+    lance:["랜스 · 기마창","lance",0,{hunt:8,chase:10},"오만함"],
+    moon:["월","spear",4,{hunt:8,grief:1},"비관적"],
+    whip:["채찍","staff",0,{spare:9,chase:5,crew:8},"집요함"],
+    chain:["사슬낫","long",1,{hunt:7,solo:7},"집요함"],
+    club:["몽둥이","blunt",2,{heavy:6,fail:5},"공격적"],
+    cane:["지팡이","staff",1,{escort:8,heavy:4},"다정함"],
+    mace:["메이스","blunt",1,{hunt:8,kill:9},"공격적"],
+    tonfa:["톤파","blunt",0,{spare:12},"정의감"],
+    pistol:["권총","gun",3,{solo:7,search:7},"무심함"],
+    rifle:["소총","gun",2,{crew:8,kill:7},"냉소"],
+    bolt:["볼트액션 저격총","gun",2,{search:7,kill:6,solo:8},"신중함"],
+    fan:["접부채","blade",1,{abno:6,spare:7},"낙천적"],
+    branch:["꽃가지","staff",1,{fail:5,grief:2},"다정함"],
+    lantern:["길잡이 등불","staff",0,{search:6,abno:7},"소심함"]
+  };
+  const profiles=Object.entries(bodies).map(([id,[,kind,,life,trait]])=>({id,kind,trait,v:vector(life)}));
+  function selectBody(f){
+    const x=vector(f.life||{}), usage=f.wuse||{};
+    const peak=Math.max(1,...profiles.map(p=>Number(usage[p.kind])||0));
+    const held=f.ego.initialWeapon?.kind||f.gear?.weapon?.wtype;
+    const seed=[f.personality,f.precious?.kind,f.precious?.name,f.id].join("|");
+    let high=-Infinity,best;
+    for(const p of profiles){
+      let h=17;
+      for(const c of p.id+seed)h=Math.imul(h^c.charCodeAt(0),16777619);
+      const score=p.v.reduce((n,v,i)=>n+v*x[i],0)
+        +(.08+.29*peak/(peak+15))*(Number(usage[p.kind])||0)/peak + (p.kind===held ? .07:0)
+        +(p.trait===f.personality ? .085:0)+.014*((h>>>0)/4294967296);
+      if(score>high){high=score;best=p.id;}
+    }
+    return best;
+  }
+  function spec(id){
+    const [formName,kind,v]=bodies[id];
+    return {...defaultSpec(kind),v,formName,bloom:id,...(id==="whip"?{form:"whip"}:id==="chain"?{form:"scythe"}:{})};
+  }
+  function look(f){
+    const m=ensure(f);
+    if(!m)return null;
+    return f.ego.look || spec(m.body);
+  }
   function infer(f){
     const life=f.life||{}, x=vector(life);
     const ranked=keys.filter((k,i)=>x[i]>0).sort((a,b)=>x[keys.indexOf(b)]-x[keys.indexOf(a)]);
@@ -41,6 +95,10 @@ const EgoMemory=(()=>{
     const e=f?.ego;
     if(!e||!["weapon","both"].includes(e.type))return null;
     if(!Object.hasOwn(forms,e.memory?.id))e.memory=infer(f);
+    if(!Object.hasOwn(bodies,e.memory.body)){
+      e.memory.body=selectBody(f);
+      e.memory.kind=bodies[e.memory.body][1];
+    }
     return e.memory;
   }
   function automatic(f){
@@ -58,7 +116,7 @@ const EgoMemory=(()=>{
   }
   function describe(f){
     const m=ensure(f);if(!m)return "";
-    return "「"+forms[m.id][0]+"」 "+forms[m.id][6]+" · "+(m.evidence||"출동 기록이 없어 첫 개화의 꽃을 피웠다.");
+    return (f.ego.look ? (f.ego.look.formName||"") : bodies[m.body][0])+" 「"+forms[m.id][0]+"」 "+forms[m.id][6]+" · "+(m.evidence||"출동 기록이 없어 첫 개화의 꽃을 피웠다.");
   }
-  return {ensure,automatic,art,describe,forms};
+  return {ensure,automatic,art,describe,forms,bodies,look,spec};
 })();

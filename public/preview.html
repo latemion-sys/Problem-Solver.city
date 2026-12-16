@@ -1700,9 +1700,10 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
+<script src="/ego-forms-preview.js?rev=1"></script>
 <script src="/ego-motifs-preview.js?rev=1"></script>
-<script src="/ego-memory-preview.js?rev=1"></script>
-<script src="/weapon-arts-preview.js?rev=8"></script>
+<script src="/ego-memory-preview.js?rev=2"></script>
+<script src="/weapon-arts-preview.js?rev=9"></script>
 <script src="/surt-preview.js?rev=2"></script>
 <script src="/araya-preview.js?v=4"></script>
 <script src="/araya-mesh.js?v=4"></script>
@@ -1941,7 +1942,7 @@ const UNIQUE_WEAPON_STATS={attack:25, clash:5, fixed:3};
 const egoWeaponPower=e=>EGO_WEAPON_STATS[e?.type]?.attack||0;
 function egoStatBonus(e,slot){
   if(!e) return {};
-  const kind=e.look?.kind||e.initialWeapon?.kind||"blade";
+  const kind=e.look?.kind||e.memory?.kind||e.initialWeapon?.kind||"blade";
   const weapon=egoHasWeapon(e)&&slot!=="armor";
   const armor=egoHasArmor(e)&&slot!=="weapon";
   const w=weapon?profBonus(WEAPON_KINDS[kind]?kind:"blade",(e.type==="weapon"?28:27)):{};
@@ -7008,7 +7009,7 @@ function level(cur,max){ const p = cur/max*100; return p>=60?["안정","s"]:p>30
 /* ================= 장비 정보(연출용) ================= */
 function weaponTypeOf(g){ if(!g) return null; if(g.wtype) return g.wtype==="drill" ? "lance" : g.wtype; const s = SHOP.find(i=>i.name===g.name); return s ? s.wtype : "blade"; }
 // E.G.O.가 형상을 갖추면 그 무기·방어구 모습으로 나선다(가진 장비 대신)
-function wGear(f){const blood=activeBloodWeapons.get(f); if(blood)return blood; const w=needsRepair(f.gear.weapon)?null:combatEquippedWeapon(f);if(egoHasWeapon(f.ego)){const kind=f.ego.look?.kind||f.ego.initialWeapon?.kind||weaponTypeOf(w)||"blade",look=f.ego.look||f.ego.initialWeapon?.look||w?.look||defaultSpec(kind);return {name:egoLabel(f.ego),wtype:kind,look:{...look,egoArt:EgoMemory.art(f)},ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
+function wGear(f){const blood=activeBloodWeapons.get(f); if(blood)return blood; const w=needsRepair(f.gear.weapon)?null:combatEquippedWeapon(f);if(egoHasWeapon(f.ego)){const look=EgoMemory.look(f),kind=look.kind;return {name:egoLabel(f.ego),wtype:kind,look:{...look,egoArt:EgoMemory.art(f)},ego:true,egoType:f.ego.type,tier:EGO_WORKSHOP_TIER,power:egoWeaponPower(f.ego)};}return w; }
 function aGear(f){
   if(!egoHasArmor(f.ego)) return (f.ab?.coatOff&&S&&S.day<=f.ab.coatOff)?null:f.gear.armor;
   const e = f.ego;
@@ -15262,7 +15263,7 @@ async function openForge(f, slot0, mode){
   if((mode==="upgrade" || mode==="retouch") && !wpn) return;
   const prevW = up ? wpn : null;
   const prevA = ego || up ? null : (f.unique && f.unique.armor && f.gear.armor && f.gear.armor.unique ? f.gear.armor : null);
-  const eL = ego && f.ego.look ? Object.assign({add:[]}, f.ego.look) : null;
+  const eL = ego && egoHasWeapon(f.ego) ? EgoMemory.look(f) : null;
   const st = {step: up ? 3 : 2, slot: ego ? egoSlot(f.ego) : up ? "weapon" : "armor", view:"combat",
     w: ego ? (egoSlot(f.ego)==="weapon" ? eL : null) : up ? Object.assign(defaultSpec(wpn.wtype), wpn.look||{}, {kind:wpn.wtype}) : null,
     a: ego ? (egoSlot(f.ego)==="armor" ? eL : f.ego.type==="both"?Object.assign({type:2,pad:1,collar:1,trim:null},f.ego.look2||{}):null) : prevA ? Object.assign({}, prevA.look) : null,
@@ -15298,6 +15299,12 @@ async function openForge(f, slot0, mode){
     const back2 = "";
     if(st.step===2){
       const lead = ego ? `<p class="muted">${esc(f.name)}의 <b>${esc(egoLabel(f.ego))}</b> — 어떤 ${({weapon:"무기", armor:"옷", both:"무기와 의복"})[f.ego.type]||"무기"}의 모습으로 드러날까?</p>` : "";
+      if(ego && st.slot==="weapon"){
+        const rec=EgoMemory.ensure(f).body;
+        return head+lead+`<p>행적에 따른 추천 · <b>${esc(EgoMemory.describe(f))}</b></p><p class="muted">아래는 형상 예시입니다. 선택하면 내 행적에 맞는 장식으로 미리 볼 수 있습니다.</p>
+          <div class="fg-kinds">${Object.entries(EgoMemory.bodies).map(([id,[name,k]],i)=>`<button data-bloom="${id}" class="${id===st.w?.bloom?"on":""}"><span aria-hidden="true" style="display:block;width:100%;aspect-ratio:400/118;background:url('/spr/preview/ego-forms-v1.png') ${(i%3)*50}% ${Math.floor(i/3)*14400/1034}% / 300% auto no-repeat;border-radius:5px"></span><b>${name}</b><small>${id===rec?"★ 추천 · ":""}${WEAPON_KINDS[k].n} 동작</small></button>`).join("")}</div>
+          <details><summary>기존 공방형으로 직접 만들기</summary><div class="fg-kinds">${Object.entries(WEAPON_KINDS).map(([k,K])=>`<button data-kind="${k}">${K.n}</button>`).join("")}</div></details>`;
+      }
       if(st.slot==="weapon") return head + lead + `<p class="muted">무기 종류를 고른다. 종류마다 전투 기술이 다르다.</p>
         <div class="fg-kinds">${Object.entries(WEAPON_KINDS).map(([k,K])=>`<button data-kind="${k}" class="${st.w&&st.w.kind===k?"on":""}"><canvas class="wicon" data-ik="${k}"></canvas><b>${K.n}</b><small>${CAT_NAME[K.cat]}</small></button>`).join("")}</div>${back2}`;
       return head + lead + `<p class="muted">방어구 형태를 고른다.</p>
@@ -15308,11 +15315,11 @@ async function openForge(f, slot0, mode){
       let ctl;
       if(st.slot==="weapon"){ const K = WEAPON_KINDS[st.w.kind];
         const ad = st.w.add||[];
-        ctl = seg(K.vars, st.w.v||0, "wv", "모양")
+        ctl = (st.w.bloom ? "<h4>"+esc(st.w.formName)+"</h4>" : seg(K.vars, st.w.v||0, "wv", "모양"))
           + `<div class="fg-row"><span>길이</span><input type="range" min="0.75" max="1.5" step="0.05" value="${st.w.len}" data-wlen="1"></div>`
           + `<div class="fg-row"><span>폭·두께</span><input type="range" min="0.7" max="1.6" step="0.05" value="${st.w.wid}" data-wwid="1"></div>`
           + sw(METALS, st.w.metal, "metal", "금속색") + sw(GLOWS, st.w.glow, "glow", "발광")
-          + `<div class="fg-row"><span>추가 붙임<br><small class="muted">${ad.length}/${ADD_MAX}</small></span><div class="fg-seg fg-add">${addsFor(st.w.kind).map(a=>`<button class="${ad.includes(a.id)?"on":""}" data-add="${a.id}" title="${esc(a.d)}" ${!ad.includes(a.id) && ad.length>=ADD_MAX ? "disabled" : ""}>${a.n}</button>`).join("")}</div></div>`;
+          + (st.w.bloom?"":`<div class="fg-row"><span>추가 붙임<br><small class="muted">${ad.length}/${ADD_MAX}</small></span><div class="fg-seg fg-add">${addsFor(st.w.kind).map(a=>`<button class="${ad.includes(a.id)?"on":""}" data-add="${a.id}" title="${esc(a.d)}" ${!ad.includes(a.id) && ad.length>=ADD_MAX ? "disabled" : ""}>${a.n}</button>`).join("")}</div></div>`);
       } else ctl = seg(ARMOR_TYPES, st.a.type, "atype", "형태") + seg(["없음","작게","크게"], st.a.pad||0, "pad", "어깨 장갑") + seg(["낮게","세움"], st.a.collar||0, "collar", "깃") + sw(GLOWS, st.a.trim, "trim", "장식선");
       if(ego&&f.ego.type==="both"){ctl+=`<h4>일체형 의복</h4>`+seg(ARMOR_TYPES,st.a.type,"atype","형태")+seg(["없음","작게","크게"],st.a.pad||0,"pad","어깨 장갑")+seg(["낮게","세움"],st.a.collar||0,"collar","깃")+sw(GLOWS,st.a.trim,"trim","장식선");}
       return head + `<div class="fg-body">${prev}<div class="fg-ctl">${ctl}
@@ -15335,7 +15342,7 @@ async function openForge(f, slot0, mode){
     }
     return head + `<div class="fg-body">${prev}<div class="fg-ctl">
       <h4 style="margin:0 0 6px">${esc(st.name || defName())}</h4>
-      <div class="kv"><span>주인</span><b>${esc(f.name)}${f.title?` [${esc(f.title)}]`:""}</b><span>종류</span><b>${ego?"E.G.O. ":up?"고유 무기 · ":""}${st.slot==="weapon" ? kindName()+" · "+WEAPON_KINDS[st.w.kind].vars[st.w.v||0] : "방어구 · "+kindName()}${st.slot==="weapon" && (st.w.add||[]).length ? " · "+st.w.add.map(id=>(WEAPON_ADDS.find(a=>a.id===id)||{}).n).join("·") : ""}</b><span>능력</span><b>${statLine()}</b>${up && wpn.maker ? `<span>벼린 곳</span><b>${esc(wpn.maker)}</b>` : ""}</div>
+      <div class="kv"><span>주인</span><b>${esc(f.name)}${f.title?` [${esc(f.title)}]`:""}</b><span>종류</span><b>${ego?"E.G.O. ":up?"고유 무기 · ":""}${st.slot==="weapon" ? kindName()+" · "+(st.w.formName||WEAPON_KINDS[st.w.kind].vars[st.w.v||0]) : "방어구 · "+kindName()}${st.slot==="weapon" && (st.w.add||[]).length ? " · "+st.w.add.map(id=>(WEAPON_ADDS.find(a=>a.id===id)||{}).n).join("·") : ""}</b><span>능력</span><b>${statLine()}</b>${up && wpn.maker ? `<span>벼린 곳</span><b>${esc(wpn.maker)}</b>` : ""}</div>
       <p class="muted" style="font-size:12px">${ego ? "확정하면 E.G.O.의 형상, 능력치 배분과 특수 능력이 영구적으로 결정된다. 확정하기 전에 신중히 확인하자." : up ? (mode==="upgrade" ? "확정하면 이 이름과 모습으로 손에 쥔다. 이름은 이후 바꿀 수 없다." : "확정하면 이 모습과 능력으로 손질된다.") : "확정하면 바로 장착한다. " + (prevA?"기존 고유 방어구는 대체된다.":"지금 입고 있는 방어구는 보관함으로 옮겨진다.")}</p>
       <div class="fg-nav"><button data-fgo="${up ? 3 : 4}">이전</button><button class="primary" data-confirm="1">확정</button></div></div></div>`;
   };
@@ -15351,7 +15358,8 @@ async function openForge(f, slot0, mode){
       const b = e.target.closest("button"); if(!b || b.disabled) return; const d = b.dataset;
       if(d.slot){ st.slot = d.slot; st.step = 2; st.name = ""; st.alloc = null; }
       else if(d.add){ const ad = st.w.add = st.w.add||[]; const i = ad.indexOf(d.add); if(i>=0) ad.splice(i,1); else if(ad.length < ADD_MAX) ad.push(d.add); }
-      else if(d.kind){ st.w = Object.assign(defaultSpec(d.kind), st.w && st.w.kind===d.kind ? st.w : {}); st.w.add = (st.w.add||[]).filter(id=>addsFor(d.kind).some(a=>a.id===id)); st.step = 3; }
+      else if(d.bloom && ego){st.w=EgoMemory.spec(d.bloom);st.step=3;}
+      else if(d.kind){ st.w = Object.assign(defaultSpec(d.kind), st.w && !st.w.bloom && st.w.kind===d.kind ? st.w : {}); st.w.add = (st.w.add||[]).filter(id=>addsFor(d.kind).some(a=>a.id===id)); st.step = 3; }
       else if(d.atype!==undefined){ st.a = Object.assign({type:1, pad:1, collar:0, trim:null}, st.a||{}, {type:+d.atype}); if(st.step===2) st.step = 3; }
       else if(d.wv!==undefined){ st.w.v = +d.wv; }
       else if(d.metal){ st.w.metal = d.metal; }
@@ -24035,6 +24043,32 @@ const RTW = (()=>{
         vec3 silver=m==63 ? vec3(.17,.19,.23)+steel*.25 : m==64 ? vec3(.78,.82,.89)+steel*.15 : vec3(.99);
         o=vec4(srgb(silver+vec3(sheen*.35+brush*.018)),1.);return;
       }
+      if(m>=71 && m<=75){
+        vec3 R=reflect(-normalize(eye),N);
+        float light=.28+.72*max(dot(N,normalize(sun)),0.);
+        float rim=pow(1.-clamp(abs(dot(N,eye)),0.,1.),3.);
+        float strip=pow(max(0.,cos(6.*R.x+3.*R.z+opos.z*8.)),12.);
+        float grain=vnoise(opos*vec3(120.,120.,9.));
+        vec3 base;
+        if(m==73){
+          float wood=sin(opos.x*520.+opos.y*250.+grain*13.);
+          base=mix(vec3(.058,.019,.009),vec3(.46,.19,.063),.47+.30*wood+.18*grain)*light;
+        }else if(m==75){
+          base=mix(vec3(.55,.30,.18),vec3(.99,.90,.69),grain)*light+rim*.16;
+        }else{
+          float rough=m==74?.14:m==72?.85:.56;
+          vec3 alloy=m==74?vec3(.065,.072,.095):m==72?vec3(.93,.96,1.):metal;
+          base=alloy*(.28+.5*light+.12*R.y)+rough*(strip+.5*rim+.08*grain);
+          if(egoFinish>0 && m==71){
+            float p=opos.x+opos.y;
+            float wave=egoFinish==1?sin(opos.z*31.+grain):egoFinish==2?cos(82.*opos.z):egoFinish==3?abs(sin(56.*opos.z)):sin(22.*opos.z);
+            float vein=abs(p-.007*wave);
+            base=mix(base,egoTint*1.32,.72*(1.-smoothstep(.001,.002+fwidth(vein),vein)));
+          }
+        }
+        if(glowOn==1 && m==72)base+=glow*.62;
+        o=vec4(srgb(base),1.);return;
+      }
       if(m==70){
         float pulse=.86+.14*sin(tm*2.6+opos.z*4.);
         o=vec4(srgb(egoTint*pulse*1.6+vec3(.13)*abs(dot(N,eye))),1.);return;
@@ -24239,7 +24273,7 @@ const RTW = (()=>{
       .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
       .then(j=>{
         if(!j?.styles || !j.mesh)throw Error("Invalid sprite index");
-        for(const supplemental of [ARAYA_MESH,EGO_MOTIFS,typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
+        for(const supplemental of [ARAYA_MESH,EGO_MOTIFS,EGO_FORMS,typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
           typeof MJOLNIR_MESH==="undefined"?null:MJOLNIR_MESH,
           typeof DAINSLEIF_MESH==="undefined"?null:DAINSLEIF_MESH,
           typeof MAGICBULLET_MESH==="undefined"?null:MAGICBULLET_MESH,
@@ -24432,6 +24466,7 @@ const RTW = (()=>{
   function modelKey(s){
     if(!s || !IDX) return null;
     if(s.relic && IDX.relics?.[s.relic]) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
+    if(s.egoArt && Object.hasOwn(EgoMemory.bodies,s.bloom))return "bloom_"+s.bloom;
     if(s.workshopModel && Object.hasOwn(IDX.mesh,s.workshopModel))return s.workshopModel;
     if(s.id && IDX.basic.includes(s.id)) return s.id;
     const k = `${s.kind}_v${s.v||0}`, M = IDX.models[k];
@@ -24444,16 +24479,28 @@ const RTW = (()=>{
       return IDX.mesh[key] || !Number.isInteger(length) ? key : `${k}@${length.toFixed(1)}`;
     }
     return k; }
+  function bloomScale(s){
+    const scale=WeaponArts.profileMatrix(s?.egoArt);
+    if(!s?.bloom)return scale;
+    const M=scale||[1,0,0,0,0,1,0,0,0,0,1,0];
+    for(const i of [0,5,10])M[i]=(1+(M[i]-1)*.45)*(i===10?s.len||1:s.wid||1);
+    return M;
+  }
   function motifFor(m,art){
     if(!art || !Object.hasOwn(EgoMemory.forms,art.motif))return null;
     const ornament=mesh("memory_"+art.motif);
     if(!ornament)return null;
-    const p=m.prof, size=Math.max(.074,Math.min(.15,p.len*(.091+.022*(art.depth||0))));
+    const bloom=m.H.relic?.startsWith("bloom_");
+    const p=m.H.relic==="bloom_fan"?{a:2,b:0,c:1,len:.65}:m.prof;
+    const size=bloom?Math.min(.085,p.len*(.056+.012*(art.depth||0))):Math.max(.074,Math.min(.15,p.len*(.091+.022*(art.depth||0))));
     const T=new Array(12).fill(0);
     const scale=WeaponArts.profileMatrix(art);
     const axis=i=>size/(scale?.[5*i]||1);
     T[p.a*4+2]=axis(p.a);T[p.b*4]=axis(p.b);T[p.c*4+1]=axis(p.c);
-    T[p.a*4+3]=p.lo+p.len*.34;
+    T[p.a*4+3]=bloom?Math.min(.18,p.len*.15):p.lo+p.len*.34;
+    if(m.H.relic==="bloom_tonfa")T[3]=-.118;
+    if(m.H.relic==="bloom_fan")T[11]=.081;
+    if(["bloom_pistol","bloom_bolt","bloom_rifle"].includes(m.H.relic))T[3]=.036;
     return [ornament,T];
   }
   function setRelicFinish(s){
@@ -24509,11 +24556,11 @@ const RTW = (()=>{
     const L = (s && s.len) || 1, Wd = (s && s.wid) || 1, basic = mk && (!mk.includes("_v") || mk.startsWith("relic_"));
     const lw = basic || (mk && IDX.models[mk.split("@")[0]] && IDX.models[mk.split("@")[0]].Ls) ? [0, Wd-1] : [L-1, Wd-1];
     const parts = [];
-    const whipPhase = s?.form==="whip" && o.atk ? clamp(1-Math.abs((o.atk.ph-1.9)/.95),0,1) : 0;
+    const whipPhase = (s?.form==="whip" || s?.bloom==="chain") && o.atk ? clamp(1-Math.abs((o.atk.ph-1.9)/.95),0,1) : 0;
     const sty = s && s.style ? `sty_${s.style}_${s.kind}_v${s.v||0}` : null;
     // Relic meshes are displayed along Z. The rifle rig points along X.
     // During a clash the blunt swing rig instead carries the stock forward.
-    let weaponMount=null;
+    let weaponMount=s?.bloom && s.kind==="gun" ? [0,0,1,0,0,-1,0,0,1,0,0,0] : null;
     const throwing=s?.relic==="gungnir" && RelicMotion.isThrow(o.atk) && !o.atk.clash && o.atk.target;
     const flight=throwing?RelicMotion.flight(o.atk.age):0;
     if(signature && mats.length){
@@ -24556,7 +24603,7 @@ const RTW = (()=>{
     let flyingBlade;
     if(mk && !airborne) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
       if(sty && IDX.adds[sty]) parts.push([sty, m, "sty", s.metal]); });
-    const profile=WeaponArts.profileMatrix(s?.egoArt);
+    const profile=bloomScale(s);
     if(profile)for(const part of parts)part[1]=mul(part[1],profile);
     acc.forEach(([k, m])=>parts.push([k, m || [1,0,0,0, 0,1,0,0, 0,0,1,0], m ? lw : [0,0], "#8e959e"]));
     const A = o.armor && !o.armor.relic && !o.armor.none ? o.armor : null;
@@ -24774,7 +24821,7 @@ const RTW = (()=>{
     const rot = v => [v[0]*cr - v[1]*sr, v[0]*sr + v[1]*cr, v[2]];
     const X = rot(cx_), Y = rot(cy_), Z = rot(cz_);
     const Lm = [X[0], Y[0], Z[0], -Z[0]*cz, X[1], Y[1], Z[1], -Z[1]*cz, X[2], Y[2], Z[2], -Z[2]*cz - 5];
-    const profile=WeaponArts.profileMatrix(s.egoArt);
+    const profile=bloomScale(s);
     if(profile){Lm[3]*=profile[10];Lm[7]*=profile[10];}
     const M = mul(cam,profile?mul(Lm,profile):Lm);
     const tf = c.getTransform ? c.getTransform() : {a:1}, dpr = Math.hypot(tf.a, tf.b) || 1;
@@ -26172,6 +26219,39 @@ function fxTestPanel(){
   const weaponOptions = list=>list.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join("");
   const workshopWeapons = SHOP.filter(w=>w.slot==="weapon" && w.tier>=0 && w.tier<=2);
   el.insertAdjacentHTML("afterbegin",`<b>유물·공방 무기 공격 이펙트</b><div class="g"><select data-relic-fx-choice><optgroup label="유물">${weaponOptions(RELICS.filter(r=>r.slot==="weapon"))}</optgroup><optgroup label="양산 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===0))}</optgroup><optgroup label="정식 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===1))}</optgroup><optgroup label="상급 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===2))}</optgroup></select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
+  el.insertAdjacentHTML("afterbegin",'<div class="g"><button data-bloom-test>개화 E.G.O 형상 시험</button></div>');
+  el.querySelector("[data-bloom-test]").onclick=ev=>{
+    ev.stopPropagation();
+    modal("개화 E.G.O 형상 시험",`<select data-bloom-view style="width:100%">${Object.entries(EgoMemory.bodies).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select>
+      <canvas width="660" height="230" style="width:100%;background:#15131c"></canvas><p data-reason></p>
+      <div style="display:flex;gap:8px"><button data-prev>이전</button><button data-next>다음</button><button data-mode>전투 동작</button></div>
+      <small class="muted">예시 행적을 적용합니다. 세이브에는 영향을 주지 않습니다.</small>`,[{t:"닫기"}],true,root=>{
+      const select=root.querySelector("[data-bloom-view]"), cv=root.querySelector("canvas"),ctx=cv.getContext("2d");
+      let spec,combat=false,last=0;
+      function update(){
+        const [,,,life,personality]=EgoMemory.bodies[select.value];
+        const f={ego:{type:"weapon"},gear:{},life,personality};
+        spec={...EgoMemory.spec(select.value),egoArt:EgoMemory.art(f)};
+        root.querySelector("[data-reason]").textContent=EgoMemory.describe(f);
+      }
+      select.onchange=update;
+      for(const [key,d] of [["prev",-1],["next",1]])root.querySelector("[data-"+key+"]").onclick=()=>{
+        select.selectedIndex=(select.selectedIndex+d+select.length)%select.length;update();
+      };
+      root.querySelector("[data-mode]").onclick=ev=>{combat=!combat;ev.target.textContent=combat?"형상 보기":"전투 동작";};
+      update();
+      function tick(now){
+        if(!cv.isConnected)return;
+        requestAnimationFrame(tick);if(now-last<40)return;last=now;
+        ctx.clearRect(0,0,660,230);
+        const t=now/1000,kind=spec.kind;
+        if(combat)RTW.draw(ctx,242,213,150,{face:1,state:"combat",col:"#528a80",weapon:spec,
+          atk:{style:kind==="gun"?"aim":kind==="staff"?"spin":WEAPON_KINDS[kind].cat==="pierce"?"thrust":"down",ph:(t*1.65)%3}});
+        else RTW.item(ctx,spec,330,115,640,210,{spin:.48*Math.sin(t),t,tight:true});
+      }
+      requestAnimationFrame(tick);
+    });
+  };
   el.querySelector("[data-relic-fx-play]").onclick=()=>{
     const id=el.querySelector("[data-relic-fx-choice]").value, shopWeapon=workshopWeapons.find(w=>w.id===id);
     const R=shopWeapon || RELICS.find(r=>r.id===id);

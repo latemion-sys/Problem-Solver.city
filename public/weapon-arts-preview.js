@@ -109,8 +109,8 @@ const WeaponArts = (() => {
 
   async function edit(f){
     if(!egoHasWeapon(f.ego))return;
-    const draft=EgoMemory.art(f), kind=f.ego.look?.kind || f.ego.initialWeapon?.kind || weaponTypeOf(f.gear.weapon)||"blade";
-    const spec={...defaultSpec(kind),...(f.ego.look||f.ego.initialWeapon?.look),kind};
+    const draft=EgoMemory.art(f), look=EgoMemory.look(f);
+    const spec={...defaultSpec(look.kind),...look};
     const labels={profile:"무기 윤곽",finish:"무기 표면",pigment:"꾸밈색",main:"메인 명중 효과",sub:"서브 명중 효과"};
     const fields=Object.entries(labels).map(([k,label])=>`<label class="fg-row">${label}<select data-ego-art="${k}">${Object.entries(choices[k]).map(([v,n])=>`<option value="${v}" ${draft[k]===v?"selected":""}>${n}</option>`).join("")}</select></label>`).join("");
     const ok=await modal("개화 E.G.O 꾸미기",`<p>${esc(EgoMemory.describe(f))}</p><button type="button" data-memory-reset>행적에 맞춰 복원</button> <label><input type="checkbox" data-memory-on ${draft.motif!=="none"?"checked":""}> 행적 장식 표시</label><canvas width="520" height="152" style="width:100%;background:#10141b;border-radius:6px"></canvas>${fields}<div role="group" aria-label="꾸밈색 견본" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${Object.entries(colors).map(([k,v])=>'<button type="button" data-swatch="'+k+'" aria-label="'+choices.pigment[k]+'" title="'+choices.pigment[k]+'" style="height:26px;width:26px;min-width:0;border-radius:50%;background:'+v+'"></button>').join("")}</div>`,[{t:"취소",v:false},{t:"적용",v:true,primary:true}],true,root=>{
