@@ -110,6 +110,10 @@ const Outskirts = (() => {
     const exact=[...questions.values()].find(f=>normalizeAnswer(f.prompt)===q);
     if(exact)return {key:exact.key,negative:false};
     if(/또는|혹은|그리고|동시에|아니면|이면서|인동시에/.test(q))return null;
+    if(typeof guardianPredicate==="function"){
+      const predicate=guardianPredicate(q);
+      if(predicate)return predicate;
+    }
     if(!/[?？]\s*$/.test(raw)&&!ending.test(q))return null;
     const negative=/(?:아닙니까|아닌가요|아닌가|아니야|없습니까|없나요|없어|않습니까|않나요|않았습니까|않는가)$/.test(q);
     const b=stem(q);
@@ -160,6 +164,10 @@ const Outskirts = (() => {
   }
   function answerRiddleQuestion(t,v){
     const p=interpretRiddleQuestion(v);if(!p)return null;
+    if(p.key.startsWith("genericDamage:")){
+      const type=p.key.split(":")[1];
+      p.key=(t.cat==="abnormal"?"workDamage:":"damage:")+type;
+    }
     const [k]=p.key.split(":");
     if(t.cat==="abnormal"&&((k==="workDamage"&&!t.workDamage)||(["escape","nonEscape","indirectEscape","escapeGrade"].includes(k)&&!t.escape)||(k==="code"&&!t.code)))return null;
     if(t.cat==="abnormal"&&t.name==="검은 군단"&&k==="grade")return null;
@@ -202,7 +210,7 @@ const Outskirts = (() => {
     const log=()=>history.length?`<details open><summary>지금까지의 문답 (${history.length})</summary><div style="max-height:220px;overflow:auto">${history.map(([q,a])=>`<div style="margin:.35em 0">${esc(q)} <b>${a?"그렇다.":"아니다."}</b></div>`).join("")}</div></details>`:"";
     while(history.length<20){
       let questionField;
-      const selected=await modal("유적 수호자 · 스무고개",`<small>질문 ${history.length}/20 · 남은 질문 ${20-history.length}회 · 정답 기회 1회</small><p>“인물, 주요 사건, 도구 및 특이점, E.G.O., 환상체 중 하나다. 네가 묻고 내가 답하겠다. 한 번에 하나씩 물어라.”</p>${log()}${notice?`<p role="status"><b>${esc(notice)}</b></p>`:""}<label for="outskirts-riddle-question">수호자에게 물을 질문</label><input id="outskirts-riddle-question" maxlength="180" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="질문을 직접 입력하세요."><details><summary>질문 작성 도움말</summary><p>분류, 등장 작품, 본편에서의 대표 소속, 과거 소속, 연관 관계, 직책, 위험 등급, E.G.O. 무기·방어구 등급, 원본 환상체, 식별 코드, 작업 피해, 탈출 여부를 구분합니다. 예: 도서관 소속인가요? / 도서관과 관련이 있나요? / 라오루에 등장합니까? / 과거 L사 소속이었습니까? / 무기 등급이 HE급입니까? 복합·불명확한 질문은 횟수에 포함되지 않습니다.</p></details>`,[{t:"질문한다",v:"__ask",primary:true},{t:"정답을 말한다",v:"__guess"}],false,root=>{
+      const selected=await modal("유적 수호자 · 스무고개",`<small>질문 ${history.length}/20 · 남은 질문 ${20-history.length}회 · 정답 기회 1회</small><p>“인물, 주요 사건, 도구 및 특이점, E.G.O., 환상체 중 하나다. 네가 묻고 내가 답하겠다. 한 번에 하나씩 물어라.”</p>${log()}${notice?`<p role="status"><b>${esc(notice)}</b></p>`:""}<label for="outskirts-riddle-question">수호자에게 물을 질문</label><input id="outskirts-riddle-question" maxlength="180" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="질문을 직접 입력하세요."><details><summary>질문 작성 도움말</summary>${typeof guardianPredicate==="function"?"<p>‘환상체에게서 추출하나요?’ 또는 ‘RED 피해를 가합니까?’처럼 물어보세요. 피해는 E.G.O.의 무기 피해와 환상체의 작업 피해를 기준으로 답합니다.</p>":""}<p>분류, 등장 작품, 본편에서의 대표 소속, 과거 소속, 연관 관계, 직책, 위험 등급, E.G.O. 무기·방어구 등급, 원본 환상체, 식별 코드, 작업 피해, 탈출 여부를 구분합니다. 예: 도서관 소속인가요? / 도서관과 관련이 있나요? / 라오루에 등장합니까? / 과거 L사 소속이었습니까? / 무기 등급이 HE급입니까? 복합·불명확한 질문은 횟수에 포함되지 않습니다.</p></details>`,[{t:"질문한다",v:"__ask",primary:true},{t:"정답을 말한다",v:"__guess"}],false,root=>{
         foreground(root);
         questionField=root.querySelector("#outskirts-riddle-question");
         const button=root.querySelector(".mf .primary");
