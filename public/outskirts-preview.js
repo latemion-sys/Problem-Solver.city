@@ -191,10 +191,11 @@ const Outskirts = (() => {
   }):null;
   function surveyQuestions(){
     const topics=searchShuffle([...new Set(guardianQuizRows.map(r=>r[0]))]).slice(0,4);
-    return topics.map((topic,i)=>{
-      const row=expert && i>=2?expert.generate(topic):pick(guardianQuizRows.filter(r=>r[0]===topic));
-      return [topic,...row.slice(1)];
-    });
+    const bank=topic=>pick(guardianQuizRows.filter(r=>r[0]===topic));
+    if(!expert)return topics.map(bank);
+    const [first,second]=topics.filter(topic=>topic!=="로보토미");
+    const record=expert.recordQuiz();
+    return [bank(first),expert.generate(second),record,expert.auditQuiz(record[2])];
   }
   // Validation: unique answer signatures using actual accepted questions; no duplicate quiz choices.
   const catalogueSignatures=new Set();

@@ -129,13 +129,44 @@ function createGuardianExpert({targets,questions,normalize,shuffle,choose}){
       const records=sinners.flatMap((name,i)=>name?[{name,number:(i+1)+"번"}]:[]);
       return reports(records,["number","name"],topic);
     }
-    if(topic==="도시"){
-      const rows=targets.filter(t=>t.company).map(t=>({company:t.company==="G"?"구 G사":t.company+"사",name:t.name}));
-      return reports(rows,["company","name"],topic);
-    }
-    const items=targets.filter(t=>t.cat==="ego"&&t.weaponGrade!=="-"&&t.armorGrade!=="-");
-    const rows=items.map(t=>({name:t.name,origin:t.origin,grade:t.weaponGrade.toUpperCase(),damage:t.damage.join(" / ").toUpperCase()}));
-    return reports(rows,["origin","name","grade","damage"],topic);
+    const rows=targets.filter(t=>t.company).map(t=>({company:t.company==="G"?"구 G사":t.company+"사",name:t.name}));
+    return reports(rows,["company","name"],topic);
   }
-  return {infer,clarify,generate};
+
+  // Rewritten incident notes. Use the same equipment records as the riddle.
+  const notes=[
+    ["단 한 번의 악과 수백 가지의 선행","신입이 사소한 거짓말을 털어놓자 녀석은 미동도 하지 않았다. 끝내 입 밖에 내지 않겠다던 일을 고백한 건 그로부터 한 시간 뒤였다. 그날 부서 직원들은 한결 마음이 편해졌다고 했다."],
+    ["불타버린 소녀","복도에서 마주친 직원들은 모두 무사했다. 녀석은 그들을 지나쳐 단 한 사람만 쫓아갔다. 불붙은 성냥이 그 직원에게 닿은 순간, 인근의 통신이 일제히 끊겼다."],
+    ["부서져 가는 갑옷","첫 작업을 억압으로 배정한 직원의 목이 잘렸다. 어제 무사히 표식을 받아 간 직원도 뒤늦게 같은 꼴이 됐다. 두 번째 직원이 마지막으로 한 일은 다른 격리실에서의 애착 작업이었다."],
+    ["죽은 나비들의 장례","검은 양복 차림의 개체가 등에 멘 관을 내려놓았다. 관 안에서 쏟아진 흰 것들은 한동안 복도 천장을 뒤덮었다. 날개가 달린 것들이었다."],
+    ["마탄의 사수","여섯 번을 의뢰하는 동안 표적을 잘못 짚은 일은 없었다. 일곱 번째 의뢰서에는 분명 다른 부서의 좌표가 적혀 있었다. 탄환이 지나간 건 우리가 대기하던 복도였다."],
+    ["커다랗고 나쁠 늑대","인원 점검에서 한 명이 모자랐다. 시신을 수습하러 나간 제압반이 그 직원을 산 채로 데려왔다. 제압이 끝날 때까지 녀석의 뱃속에 갇혀 있었다고 한다."],
+    ["붉은 두건의 용병","에너지 지출 내역과 제압 기록을 대조했다. 비용을 지불한 직후 격리실을 나온 개체는 우리가 지목한 표적만 처리하고 제 발로 돌아갔다."],
+    ["심판 새","측정 담당자가 양쪽 접시를 비우고도 수평이 맞지 않는다며 수리를 요청했다. 기각했다. 숲에서 죄의 무게를 재던 시절부터 저 천칭은 한쪽으로 기울어 있었다."],
+    ["아무 것도 없는","사망 처리한 직원이 자기 이름을 대며 복귀했다. 인사 기록의 사진과 얼굴이 일치했다. 잠시 뒤 녀석이 같은 목소리로 개 짖는 소리를 내기 시작했다."],
+    ["백야","축복을 받은 직원들의 이름을 대조했다. 열두 번째 이름이 채워지자 새의 부리 같은 가면을 쓴 의사는 사라졌다. 명단에 있던 직원 가운데 한 명만이 다른 사도들과 달리 행동했다."],
+    ["절망의 기사","검은 눈물을 흘리던 개체가 한 직원에게 가호를 내렸다. 그 직원이 다른 부서에서 사망하자 격리실이 비었다. 직후 복도 곳곳에서 검이 날아들었다."],
+    ["증오의 여왕","사망자가 하나도 없었던 근무일의 기록이다. 스스로 사랑과 정의를 지킨다던 아이는 구할 사람이 없다며 불안해했다. 얼마 뒤 화면을 가득 채운 것은 날개 달린 뱀이었다."],
+    ["푸른 별","심장 뛰는 소리가 시설 전체에 울렸다. 정신을 잃은 직원들은 달아나는 대신 소리가 나는 쪽으로 끌려갔다. 수많은 다리 사이로 사라진 뒤에는 시신조차 남지 않았다."],
+    ["웃는 시체들의 산","제압반이 도착했을 때는 격리실에서 나올 때보다 몸집이 훨씬 커져 있었다. 이동 경로를 거슬러 가 보니, 복도에 두었던 시신들이 모조리 사라졌다."],
+    ["탐욕의 왕","복도 끝에서 거대한 입이 나타나 일직선으로 지나갔다. 입이 사라졌다고 진입한 직원들은 반대편에서 다시 열린 입에 휘말렸다. 통과 횟수를 끝까지 확인할 것."],
+    ["샤덴프로이데","관리자가 작업 과정을 지켜보겠다며 화면을 고정하자 카운터가 떨어졌다. 탈출 뒤에도 화면을 다른 부서로 돌려 두자 제압반이 더 수월하게 접근할 수 있었다."],
+    ["고요한 오케스트라","막이 오르자 지휘자가 나타났다. 악장이 바뀔 때마다 제압에 유효한 피해 유형도 달라졌다. 마지막까지 연주를 들은 날에는 그동안 모은 에너지가 사라졌다."]
+  ].map(([name,note])=>({name,note,item:origins.get(name)}));
+  function recordQuiz(){
+    const [answer,...others]=shuffle(notes).slice(0,4);
+    const shortList=notes.filter(r=>r!==answer && r.item.weaponGrade===answer.item.weaponGrade);
+    const wrong=shortList.length>=3?shuffle(shortList).slice(0,3):others;
+    return ["L사 관찰 기록",answer.note+"  이 기록이 남은 격리실의 환상체는?",answer.name,...wrong.map(r=>r.name)];
+  }
+  function auditQuiz(exclude){
+    const pool=shuffle(notes.filter(r=>r.name!==exclude));
+    const first=pool[0],second=pool.find(r=>r.item.damage.join()!==first.item.damage.join() && r.item.armorGrade!==first.item.armorGrade);
+    const damage=r=>r.item.damage.join(" / ").toUpperCase();
+    const grade=r=>r.item.armorGrade.toUpperCase();
+    const answer=(a,b)=>damage(a)+" · "+grade(b);
+    const prompt="【가】 "+first.note+"  【나】 "+second.note+"  두 장비의 표찰이 사라졌다. 가에서 추출한 무기의 피해 유형 전체와 나에서 추출한 방어구 등급을 순서대로 고르면?";
+    return ["L사 장비 대조",prompt,answer(first,second),answer(second,first),answer(first,first),answer(second,second)];
+  }
+  return {infer,clarify,generate,recordQuiz,auditQuiz};
 }

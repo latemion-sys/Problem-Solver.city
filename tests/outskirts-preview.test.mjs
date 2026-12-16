@@ -214,6 +214,9 @@ test('네 단계에 서로 다른 분야가 출제되고 스무고개 정답의 
     sandbox.pick=arr=>arr[Math.floor(Math.random()*arr.length)];
     const questions=inspect.surveyQuestions();
     assert.equal(questions.length,4);
+    assert.equal(questions[2][0],'L사 관찰 기록');
+    assert.equal(questions[3][0],'L사 장비 대조');
+    assert.match(questions[3][1],/【가】.*【나】/);
     assert.equal(new Set(questions.map(row=>row[0])).size,4);
     for(const row of questions){
       assert.ok(row.length>=5);
