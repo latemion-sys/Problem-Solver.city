@@ -1,0 +1,1 @@
+const EGO_MOTIFS={"mesh":{"memory_shelter":["ego-motifs-v1",0,49120],"memory_watch":["ego-motifs-v1",49120,81476],"memory_thorn":["ego-motifs-v1",130596,49088],"memory_wake":["ego-motifs-v1",179684,55596],"memory_vigil":["ego-motifs-v1",235280,190356],"memory_mend":["ego-motifs-v1",425636,104212]},"packs":{"ego-motifs-v1":[512,345]},"relics":{}};
