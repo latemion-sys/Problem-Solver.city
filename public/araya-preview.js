@@ -8,8 +8,8 @@ const Araya=(()=>{
   const is=g=>g?.id==="relic-araya";
   const open=g=>is(g)&&!g.seal;
   const forms=["검집 해방","검집 봉인"];
-  const art=seal=>`<img width="260" style="max-width:100%;display:block;margin:auto;background:radial-gradient(ellipse,#454247,#111016);border:1px solid #71644c" src="/spr/araya${seal}.png?v=2" alt="${forms[seal]}">`;
-  const images=forms.map((_,i)=>{const img=new Image();img.src="/spr/araya"+i+".png?v=2";return img});
+  const art=seal=>`<img width="260" style="max-width:100%;display:block;margin:auto;background:radial-gradient(ellipse,#454247,#111016);border:1px solid #71644c" src="/spr/araya${seal}.png?v=3" alt="${forms[seal]}">`;
+  const images=forms.map((_,i)=>{const img=new Image();img.src="/spr/araya"+i+".png?v=3";return img});
   function refuse(key){
     const x=state();
     if(member()||x.letter)return;
