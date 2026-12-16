@@ -195,7 +195,7 @@ const Outskirts = (() => {
     if(!expert)return topics.map(bank);
     const [first,second]=topics.filter(topic=>topic!=="로보토미");
     const record=expert.recordQuiz();
-    return [bank(first),expert.generate(second),record,expert.auditQuiz(record[2])];
+    return [bank(first),expert.generate(second),record.row,expert.auditQuiz(record.used)];
   }
   // Validation: unique answer signatures using actual accepted questions; no duplicate quiz choices.
   const catalogueSignatures=new Set();
@@ -213,7 +213,7 @@ const Outskirts = (() => {
     for(const [index,question] of rounds.entries()){
       const [story,prompt,answer,...wrong]=question;
       const choices=searchShuffle([answer,...wrong]).map(t=>({t,v:t}));
-      const picked=await modal("유적 수호자",`<small>문답 ${index+1}/4</small><p>${esc(story)}</p><p><b>${esc(prompt)}</b></p>`,choices,false,root=>{
+      const picked=await modal("유적 수호자",`<small>문답 ${index+1}/4 · 유물 발견 확률 정답당 1% (최대 4%)</small><p>${esc(story)}</p><p style="white-space:pre-line"><b>${esc(prompt)}</b></p>`,choices,false,root=>{
         foreground(root);
         if(choices.length>=4)root.classList.add("outskirts-many-choices");
       });

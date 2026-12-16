@@ -154,19 +154,27 @@ function createGuardianExpert({targets,questions,normalize,shuffle,choose}){
     ["고요한 오케스트라","막이 오르자 지휘자가 나타났다. 악장이 바뀔 때마다 제압에 유효한 피해 유형도 달라졌다. 마지막까지 연주를 들은 날에는 그동안 모은 에너지가 사라졌다."]
   ].map(([name,note])=>({name,note,item:origins.get(name)}));
   function recordQuiz(){
-    const [answer,...others]=shuffle(notes).slice(0,4);
-    const shortList=notes.filter(r=>r!==answer && r.item.weaponGrade===answer.item.weaponGrade);
-    const wrong=shortList.length>=3?shuffle(shortList).slice(0,3):others;
-    return ["L사 관찰 기록",answer.note+"  이 기록이 남은 격리실의 환상체는?",answer.name,...wrong.map(r=>r.name)];
+    const [a,b,c,d]=shuffle(notes).slice(0,4);
+    // Every candidate appears twice in each position.
+    const pairs=[[a,b],[a,c],[b,c],[b,d],[c,d],[c,a],[d,a],[d,b]];
+    const prompt="【가】 "+a.note+"\n\n【나】 "+b.note+"\n\n두 격리실의 환상체를 가, 나 순서로 고르면?";
+    return {row:["L사 관찰 기록",prompt,...pairs.map(([x,y])=>x.name+" → "+y.name)],used:[a.name,b.name]};
   }
   function auditQuiz(exclude){
-    const pool=shuffle(notes.filter(r=>r.name!==exclude));
-    const first=pool[0],second=pool.find(r=>r.item.damage.join()!==first.item.damage.join() && r.item.armorGrade!==first.item.armorGrade);
-    const damage=r=>r.item.damage.join(" / ").toUpperCase();
-    const grade=r=>r.item.armorGrade.toUpperCase();
-    const answer=(a,b)=>damage(a)+" · "+grade(b);
-    const prompt="【가】 "+first.note+"  【나】 "+second.note+"  두 장비의 표찰이 사라졌다. 가에서 추출한 무기의 피해 유형 전체와 나에서 추출한 방어구 등급을 순서대로 고르면?";
-    return ["L사 장비 대조",prompt,answer(first,second),answer(second,first),answer(first,first),answer(second,second)];
+    const pool=shuffle(notes.filter(r=>!exclude.includes(r.name)));
+    const first=pool[0];
+    const second=pool.find(r=>r.item.damage.join()!==first.item.damage.join() &&
+      r.item.armorGrade!==first.item.armorGrade && r.item.weaponGrade!==first.item.weaponGrade);
+    const damage=r=>r.item.damage.join("/").toUpperCase();
+    const fields=[r=>r.item.weaponGrade.toUpperCase(),damage,r=>r.item.armorGrade.toUpperCase(),damage];
+    // Preserve both possible values in each column. Include all four single-error distractors.
+    const combinations=shuffle([3,5,6,7,9,10,11,12,13,14,15]).slice(0,3);
+    const answers=[0,1,2,4,8,...combinations].map(mask=>{
+      const values=fields.map((read,i)=>read((i<2)!==Boolean(mask&(1<<i))?first:second));
+      return "가  "+values[0]+" · "+values[1]+"  ｜  나  "+values[2]+" · "+values[3];
+    });
+    const prompt="【가】 "+first.note+"\n\n【나】 "+second.note+"\n\n가의 무기 등급과 무기 피해 유형, 나의 방어구 등급과 무기 피해 유형을 차례로 고르시오. 피해 유형은 모두 기재해야 한다.";
+    return ["L사 장비 대조",prompt,...answers];
   }
   return {infer,clarify,generate,recordQuiz,auditQuiz};
 }

@@ -214,9 +214,12 @@ test('네 단계에 서로 다른 분야가 출제되고 스무고개 정답의 
     sandbox.pick=arr=>arr[Math.floor(Math.random()*arr.length)];
     const questions=inspect.surveyQuestions();
     assert.equal(questions.length,4);
+    assert.deepEqual(Array.from(questions,row=>row.length-2),[4,4,8,8]);
+    assert.match(questions[2][1],/【가】.*【나】/s);
+    assert.match(questions[3][1],/무기 등급.*방어구 등급/);
     assert.equal(questions[2][0],'L사 관찰 기록');
     assert.equal(questions[3][0],'L사 장비 대조');
-    assert.match(questions[3][1],/【가】.*【나】/);
+    assert.match(questions[3][1],/【가】.*【나】/s);
     assert.equal(new Set(questions.map(row=>row[0])).size,4);
     for(const row of questions){
       assert.ok(row.length>=5);
@@ -250,4 +253,17 @@ test('직전 질문의 등급과 피해 범위를 이어받고 자료가 없을 
   assert.equal((await d.judge({name:'이스마엘'},'피쿼드호에 탔어?',[])).yes,true);
   assert.equal(await d.judge({name:'이스마엘'},'좋아하는 과일은 사과야?',[]),null);
   assert.equal(d.quiz(data,a=>a[0])[2],'8번');
+});
+
+test('한 문제만 맞혀도 1% 미만에서 유물 적합도 판정을 한 번 진행한다',async()=>{
+  for(const roll of [.009999,.01]){
+    const {outskirts,sandbox,visits}=setup();
+    outskirts.post(sandbox.S,true);
+    let draws=0, round=0;
+    sandbox.Math.random=()=>draws++===0?.1:roll;
+    sandbox.modal=(title,body,choices)=>title==='유적 수호자'?choices[round++===0?0:1].v:true;
+    await outskirts.survey(sandbox.S,sandbox.S.requests[0],[{hp:80,mp:90}]);
+    assert.equal(round,4);
+    assert.equal(visits.length,roll<.01?1:0);
+  }
 });
