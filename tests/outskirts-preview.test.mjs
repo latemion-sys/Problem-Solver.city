@@ -240,3 +240,14 @@ test('수호자가 추출원·등급·피해·소속을 구분하고 모호한 �
   assert.match(expert.clarify('등급은?'),/무기와 방어구/);
   assert.match(expert.clarify('인물인가요? 그리고 남자인가요?'),/하나씩/);
 });
+
+test('직전 질문의 등급과 피해 범위를 이어받고 자료가 없을 때 추측하지 않는다',async()=>{
+  const file=name=>readFileSync(new URL('../public/'+name,import.meta.url),'utf8');
+  const data=JSON.parse(file('guardian-lore.json'));
+  const d=vm.runInNewContext(file('guardian-dialogue.js')+'\nGuardianDialogue',{AbortSignal,fetch:async()=>({ok:true,json:()=>data})});
+  assert.equal(d.rephrase('그럼 방어구는?','weaponGrade:aleph'),'방어구 등급이 aleph인가요?');
+  assert.equal(d.rephrase('그럼 PALE은?','damage:red'),'무기가 PALE 피해를 입히나요?');
+  assert.equal((await d.judge({name:'이스마엘'},'피쿼드호에 탔어?',[])).yes,true);
+  assert.equal(await d.judge({name:'이스마엘'},'좋아하는 과일은 사과야?',[]),null);
+  assert.equal(d.quiz(data,a=>a[0])[2],'8번');
+});
