@@ -123,7 +123,9 @@ const previewExpansion = (function officeExpansionFactory(){
     ]);
     if(S!==game||!answer||(!testKey&&!fingerOfferReady().includes(key))||f.pending!=null||f.reprisal)return;
     f.lastKey=key;f.lastJob=job.id;f.nextDay=S.day+6;f.seen=[...f.seen.filter(id=>id!==job.id),job.id];
+    if(key==="index"&&typeof ac==="function"){ac("idxGot");achCheck();}
     if(answer.k!==1){
+      if(typeof Araya!=="undefined")Araya.refuse(key);
       const attack=fingerDecline(key,job,answer.k===-1);save();render();
       if(attack&&S===game&&S.fixers.some(canGo))await startFingerDefense();
       return;
@@ -172,6 +174,7 @@ const previewExpansion = (function officeExpansionFactory(){
     if(tag.type==="fingerDefense"){
       if(f.reprisal?.requestId!==q.id||!["success","failure"].includes(result))return;
       const d=fingerReprisal[tag.key],note=result==="success"?d.win:d.fail;
+      if(result==="success"&&typeof ac==="function"){ac("fingerDefense");achCheck();}
       delete f.reprisal;log(d.title,note);if(Array.isArray(lines))lines.push(esc(note));return;
     }
     const job=fingerJobs[tag.key]?.find(j=>j.id===tag.job);if(!job)return;
@@ -181,12 +184,19 @@ const previewExpansion = (function officeExpansionFactory(){
     if(declined){
       if(q.fingerDeclineSettled||(!matchesPending&&!S.requests.includes(q)))return false;
       q.fingerDeclineSettled=true;
+      if(result==="decline"&&typeof Araya!=="undefined")Araya.refuse(tag.key);
       if(matchesPending)delete f.pending;
       f.nextDay=Math.max(f.nextDay||0,S.day+3);
       return fingerDecline(tag.key,job);
     }
-    if(!matchesPending)return;
-    delete f.pending;f.nextDay=Math.max(f.nextDay||0,S.day+3);
+    if(q.fingerSettled||q.fingerDeclineSettled||(!matchesPending&&!S.requests.includes(q)))return;
+    q.fingerSettled=true;
+    if(result==="success"&&typeof ac==="function"){
+      ac("finger_"+tag.key);
+      if(tag.key==="index")ac("idxDone");
+      achCheck();
+    }
+    if(matchesPending)delete f.pending;f.nextDay=Math.max(f.nextDay||0,S.day+3);
     const note=result==="success"?job.win:job.fail;
     log(q.companionTitle,note);if(Array.isArray(lines))lines.push(esc(note));
   }

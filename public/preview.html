@@ -1687,7 +1687,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 
 </script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
-<script src="/story-preview/office-expansion.js?v=10"></script>
+<script src="/story-preview/office-expansion.js?v=11"></script>
 <script src="/bloodfiend-preview/preview-contracts.js?rev=outskirts"></script>
 <script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
@@ -21667,9 +21667,15 @@ const ACH_RAW = [
 [0,"일반","현장의 변수","의뢰 현장에서 뜻밖의 일을 처음 겪는다.", X=>X.L.field>=1],
 [3,"일반","골목의 얼굴들","도시 일람에 조직 3곳이 오른다.", X=>X.citySeen>=3],
 [1,"일반","손때 묻은 장식","고유 무기에 추가 붙임을 단다.", X=>X.S && X.S.fixers.some(f=>f.gear.weapon && f.gear.weapon.unique && f.gear.weapon.look && (f.gear.weapon.look.add||[]).length)],
-[3,"일반","하얀 봉투","검지의 지령서를 처음 받는다.", X=>X.L.idxGot>=1],
+[3,"일반","하얀 봉투","검지의 지령서를 처음 받는다.", X=>X.L.idxGot>=1||X.R.idxGot>=1||X.fingers.index],
+[3,"드묾","예의를 갖춰","엄지의 의뢰를 완수한다.",X=>X.fingers.thumb],
+[3,"드묾","지령대로","검지의 지령을 이행한다.",X=>X.fingers.index],
+[3,"드묾","가족의 부탁","중지의 의뢰를 완수한다.",X=>X.fingers.middle],
+[3,"드묾","심사를 통과한 솜씨","약지의 의뢰를 완수한다.",X=>X.fingers.ring],
+[3,"희귀","네 손가락의 단골","엄지, 검지, 중지, 약지의 의뢰를 각각 완수한다.",X=>Object.values(X.fingers).every(Boolean)],
+[3,"희귀","간판은 그대로","손가락의 보복을 막아낸다.",X=>X.L.fingerDefense||X.R.fingerDefense],
 [0,"드묾","조직 사냥꾼","서로 다른 뒷골목 조직 5곳과 맞선다.", X=>X.cityMet>=5],
-[3,"드묾","약속을 지키는 사무소","검지의 지령을 모두 합쳐 3번 지킨다.", X=>X.L.idxDone>=3],
+[3,"드묾","약속을 지키는 사무소","검지의 지령을 모두 합쳐 3번 지킨다.", X=>X.indexCount>=3],
 [0,"드묾","웃돈과 외상","의뢰 현장에서 뜻밖의 일을 모두 합쳐 10번 겪는다.", X=>X.L.field>=10],
 [0,"희귀","골목의 지도","도시 일람의 뒷골목 조직 모두와 한 번 이상 맞선다.", X=>X.cityMet>=SYNDICATES.length],
 [3,"희귀","다른 끝","특수 엔딩을 하나 본다.", X=>X.specialEnd>=1],
@@ -21763,6 +21769,17 @@ function achCtx(){
     achN: Object.keys(achLoad()).filter(id=>ACHIEVEMENTS.some(a=>a.id===id)).length };
   try{ const cd = cityLoad(), ss = SYNDICATES.map(x=>cd.synd[x.id]||{}); X.citySeen = ss.filter(e=>e.seen).length; X.cityMet = ss.filter(e=>e.met>=1).length; X.cityLore = ss.filter(e=>e.met>=3).length;
     const best = Math.min(cd.best, S && !S.over ? S.officeGrade : 9); X.cityFix = CITY_FIXERS.filter(f=>best<=f.need).length; }catch(_){ X.citySeen = X.cityMet = X.cityLore = X.cityFix = 0; }
+  const history=(S?.officeOperations||S?.officeExpansion)?.history||[];
+  X.fingers={};
+  for(const key of ["thumb","index","middle","ring"]){
+    const jobs=previewExpansion.fingerJobs[key];
+    const n=history.filter(h=>jobs.some(j=>h.note===j.win && h.title?.endsWith(j.title))).length;
+    X.fingers[key]=Math.max(n,X.R["finger_"+key],X.L["finger_"+key])>0;
+    if(key==="index"){
+      X.indexCount=Math.max(n,X.L.idxDone,X.R.idxDone,S?.idx?.done||0,S?.records?.filter(r=>r.what==="지령 이행").length||0);
+      X.fingers.index ||= X.indexCount>0;
+    }
+  }
   X.specialEnd = (L.set.ending||[]).filter(e=>ACH_ENDINGS.includes(e) && e!=="다음 손님").length;
   return X; }
 let achBusy = false;

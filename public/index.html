@@ -1721,7 +1721,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/leader-stories/grade6-b.js?v=a5.11.6.8"></script>
 <script src="/leader-stories/route.js?v=a5.11.6.8"></script>
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
-<script src="/story-preview/office-expansion.js?v=10"></script>
+<script src="/story-preview/office-expansion.js?v=11"></script>
 <script src="/bloodfiend-preview/preview-contracts.js?rev=outskirts"></script>
 <script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
@@ -1729,7 +1729,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
-<script src="/guardian-dialogue.js?rev=1"></script>
+<script src="/guardian-dialogue.js?rev=2"></script>
 <script src="/guardian-questions.js?rev=expert3"></script>
 <script src="/outskirts-preview.js?rev=guardian-dialogue2"></script>
 <script src="/relic-attack-fx.js?rev=8"></script>
@@ -1750,8 +1750,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a7.1.4.2";
+const VERSION = "v.a7.6.1.3";
 const CHANGELOG = [
+  ["v.a7.6.1.3",["검지 지령 이행 기록으로 하얀 봉투를 받을 수 있도록 수정하고 손가락 업적 6종을 추가했습니다.","유적 수호자의 퀴즈와 스무고개에 도시의 금기와 손가락 등 관련 자료를 보강했습니다.","연속 출동과 주급 미납에 따른 신뢰 하락폭을 키우고 높은 신뢰에 따른 전투 피해와 의뢰 보수를 상향했습니다."]],
   ["v.a7.1.4.1",["마왕과의 결전에서 부름에 대응하거나 끌려간 동료를 구출하는 선택창이 전투 화면에 가려져 진행할 수 없던 문제를 수정했습니다.","전투 및 미니게임 도중 열리는 선택창의 표시 순서를 정리했습니다."]],
   ["v.a7.1.4",["외곽 마을의 미발견 유적 탐사 의뢰를 추가했습니다. 유적 수호자의 시험은 고난도 퀴즈와 직접 질문하는 스무고개로 진행되며, 시험 결과에 따라 유물 발견 여부가 결정됩니다.","스무고개 출제 대상을 도시의 인물, 물건, 사건, 지역, 환상체와 E.G.O. 등으로 넓히고 질문에 대한 응답과 단답형 정답 판정을 보강했습니다.","외곽 탐사에서 발견할 수 있는 유물과 무기의 고유 기술, 봉인 해제 및 전투 효과를 개편했습니다.","레바테인과 궁니르를 비롯한 유물 무기의 외형, 공격 동작과 명중 연출을 개편했습니다. 합을 겨룰 때 전투원이 옆으로 지나치게 이동하는 문제를 수정했습니다.","마탄의 일반 공격은 총몸을 이용한 타격으로, 고유 기술은 사격으로 구분하고 궁니르의 기본 공격과 고유 기술에 서로 다른 효과를 적용했습니다.","공방 무기 모델과 개화 E.G.O. 무기의 외형을 보강하고 일반 공방 무기의 기본 공격 연출을 정리했습니다.","엄지, 검지, 중지, 약지의 의뢰와 후속 사건을 개편했습니다. 의뢰서에서 거절하거나 수락한 계약을 포기할 때도 해당 조직의 반응과 보복이 발생하도록 수정했습니다.","혈귀 영입 조건과 신·망 사용 판정을 정리했습니다."]],
   ["v.a6.10.4", ["망 사용 및 획득 조건을 일정 수준까지에 한해 완화했습니다.", "유물 획득 제한을 해결사별로 변경하고 장착 해제 중에도 귀속을 유지합니다.", "영입 후보의 외형 설명 대신 자기소개를 표시하고 혈귀 영입 확률을 기존 1%로 되돌렸습니다.", "전투 중 신을 강제로 발동할 수 있습니다."]],
@@ -2000,9 +2001,10 @@ function egoStatBonus(e,slot){
 const egoExtraDamage=e=>egoHasWeapon(e)?(e.type==="weapon"?7:3):0;
 const egoFixedDamage=e=>EGO_WEAPON_STATS[e?.type]?.fixed||0;
 const isUniqueWeapon=w=>Boolean(w?.unique&&!w.ego&&!w.relic);
+function loyaltyDamage(f){const t=f?.isLeader?0:(f?.trust??0);return t>=90?8:t>=75?4:0;}
 function combatFixedDamage(f,mang=0){
   const weapon=wGear(f);
-  return (weapon?.bloodMimic?0:egoFixedDamage(f.ego))+(isUniqueWeapon(weapon)?UNIQUE_WEAPON_STATS.fixed:0)+mangEffects(mang).damage;
+  return loyaltyDamage(f)+(weapon?.bloodMimic?0:egoFixedDamage(f.ego))+(isUniqueWeapon(weapon)?UNIQUE_WEAPON_STATS.fixed:0)+mangEffects(mang).damage;
 }
 const egoShieldBase=e=>egoHasArmor(e)?(e.type==="armor"?20:5):0;
 const egoShieldMax=e=>Math.min(30,egoShieldBase(e)+(egoHasArmor(e)&&e.special==="shield"?10:0));
@@ -4007,7 +4009,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
 /* ================= 사무소 신뢰도 · 계약 이행 =================
    단골별 수치와 계약 이행을 하나의 사무소 신뢰도로 통합한다.
    의뢰 상세 확인은 계약이 아니며, 수락 버튼을 누른 뒤에만 계약이 성립한다.
-   기존 단골 보수 효과는 사무소 신뢰도 단계에 따라 동일하게 10%/20%로 산정한다. */
+   기존 단골 보수 효과는 사무소 신뢰도 단계에 따라 동일하게 20%/40%로 산정한다. */
 /* 1.2.4.7: 이미 수락한 계약 금액은 변경하지 않는다. 이전 버전 미수락 의뢰만 10% 조정. */
 function migrateEgoStory169(d){if(!d||!Array.isArray(d.requests))return;const pairs=[["현상금이 걸린 강도를 처리해 달라. 살려 둘 필요는 없다고 한다","현상금이 걸린 강도를 찾아 사살해 달라"],["현상금이 걸린 강도를 처리해 달라. 살려 둘 필요는 없다","현상금이 걸린 강도를 찾아 사살해 달라"],["가게 뒤 창고에 불 지른 놈을 찾아 끝내 달라. 두 번은 없다","가게 뒤 창고에 불 지른 놈을 이번에 확실히 처리해 달라"],["골목 아이들을 노리는 쥐를 처리해 달라. 살려 둘 필요는 없다","골목 아이들을 노리는 쥐를 처리해 달라. 사살로 마무리해 달라"],["살려 둘 필요는 없다고 했다.","사살로 계약해 달라고 했다."],["조사반은 넷이었고, 돌아온 사람은 없다.","조사반 네 명 모두 실종 처리됐다."],["다른 단서는 없었다.","사진 한 장이 수색의 출발점이었다."],["보낸 사람 이름은 없었다.","봉투의 발신인 칸은 비어 있었다."],["들어간 다섯 명 중 돌아온 사람은 없다.","투입된 다섯 명은 전원 실종 처리됐다."],["이번 작전에 협상은 없다.","이번 작전은 사살을 전제로 한다."],["돈은 빠져나갔는데, 물건이 나간 흔적은 없었다.","출금 내역만 남고 출고란은 비어 있었다."],["아직 다친 손님은 없어요.","다행히 손님들은 피했어요."]];const edit=t=>typeof t==="string"?pairs.reduce((v,[a,b])=>v.split(a).join(b),t):t;for(const q of d.requests){q.text=edit(q.text);if(typeof q.sourceText==="string")q.sourceText=edit(q.sourceText);if(Array.isArray(q.story))q.story=q.story.map(edit);}}
 // 예전 현장 사건이 날짜를 남은 일수로 저장한 의뢰를 복구한다.
@@ -4072,10 +4074,10 @@ function officeTrustSpecial(q){
 }
 function contractResult(q,success){
   if(!q || q.fingerDefense || q.kind==='특색 심사') return null;
-  if(!success) return changeOfficeTrust(-4,`의뢰 실패 · ${q.client}`);
-  const base = Math.random()<0.5 ? 1 : 2, extra = officeTrustSpecial(q) ? 2 : 0;
-  if(startedAsBloodfiend())return changeOfficeTrust(Math.max(0,base+extra-1),`계약 이행 · ${q.client} · 혈귀 사무소 보정`);
-  return changeOfficeTrust(base+extra,`계약 이행 · ${q.client}${extra?" · 뒤틀림/죄종/환상체 관련 보너스 +2":""}`);
+  if(!success) return changeOfficeTrust(-8,`의뢰 실패 · ${q.client}`);
+  const base = 1, extra = officeTrustSpecial(q) ? 1 : 0;
+  if(startedAsBloodfiend())return changeOfficeTrust(Math.max(0,base+extra-(Math.random()<.35?1:0)),`계약 이행 · ${q.client} · 혈귀 사무소 보정`);
+  return changeOfficeTrust(base+extra,`계약 이행 · ${q.client}${extra?" · 뒤틀림/죄종/환상체 관련 보너스 +1":""}`);
 }
 // Authored contract rows can introduce a senior officer as client, target or escort.
 function storyRowAllowed(row,game){
@@ -4158,8 +4160,8 @@ function makeRequest(grade, opts={}){
   if(!opts.kind && !ab && IDX_THREATS.includes(threat) && !(S.idx && S.idx.closed) && Math.random() < IDX_P) return Object.assign(prescriptReq(q), opts.over||{});
   if(!opts.kind && !opts.over && !q.synd && !q.distFoe)bloodHunt(q);
   if(!opts.noRelic && !q.bloodfiend && !q.foe?.includes("피주머니")) markRelic(q);
-  // 신뢰도 보수는 그대로 유지한다. 65 이상 10%, 85 이상 20% 가산.
-  { const t = officeTrustTier(); if(t && !q.prescript){ q.trustBonus=t; q.reward=Math.round(q.reward*(1+0.1*t)/100)*100; } }
+  // 신뢰도 보수는 그대로 유지한다. 65 이상 20%, 85 이상 40% 가산.
+  { const t = officeTrustTier(); if(t && !q.prescript){ q.trustBonus=t*2; q.reward=Math.round(q.reward*(1+0.2*t)/100)*100; } }
   return rememberReqText(fixGrade1Threat(!opts.kind&&!opts.over?previewExpansion.adjust(q):Object.assign(q, opts.over||{})));
 }
 /* ================= 이상 의뢰 · 뒤틀림 처리 =================
@@ -11364,7 +11366,7 @@ async function dispatch(qid, fids, modeArg){
     mental=false;
     mgLine+=" · 혈귀 사냥꾼 난입 — "+(success?"격퇴":"돌파 실패");
   }
-  team.forEach(f=>{ if(f.isLeader)return; const n=success ? Math.min(4,1+(q.grade<=f.grade?1:0)+(mode==="play"?1:0)+(mgScore!=null&&mgScore>=.85?1:0)) : -Math.min(3,1+(q.grade<f.grade?1:0)+(f.hp<=f.hpMax*.35?1:0));changeFixerTrust(f,n,success?"의뢰 완수":"의뢰 실패"); });
+  team.forEach(f=>{ if(f.isLeader)return; const n=success ? ((f.streak||0)>=2?0:1+(mgScore>=.85&&q.grade<=f.grade?1:0)) : (f.hp<=f.hpMax*.35?-9:-5);changeFixerTrust(f,n,success?"의뢰 완수":"의뢰 실패"); });
   // 이번 주 심사 기록(사무소 · 해결사): 해낸 수, 수행 점수, 성공 비중
   { const best = Math.min(...team.map(f=>f.grade)), th = threatOf(q); S.st = S.st || {};
     if(success){ ac("ok"); ac(mode==="play" ? "play" : "auto"); ac("pay", pay); if(team.length===1) ac("solo"); if(team.length>=3) ac("crew");
@@ -11444,8 +11446,8 @@ async function dispatch(qid, fids, modeArg){
     if(A.catDebt){ f.mp = Math.max(0, f.mp - A.catDebt); lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 출동한 길목에서 고양이와 눈이 마주쳤다 — 정신력 -${A.catDebt}</span>`); delete A.catDebt; } });
   // 목소리의 틈: 의뢰를 다녀올 때마다 1씩 벌어진다(보이지 않음)
   team.forEach(f=>{ f.rift = (f.rift||0) + 1; });
-  // 내키지 않는 의뢰: 신뢰 -2
-  team.forEach(f=>{ const why = dislikeOf(f, q); if(!why) return; const t = why.replace("{N}", jo(f.name,"은")); const d = changeFixerTrust(f, -2, "내키지 않는 의뢰였다"); if(d) lines.push(`<span style="color:#e7a07c">${esc(t)} (신뢰 ${d})</span>`); });
+  // 내키지 않는 의뢰: 신뢰 -5
+  team.forEach(f=>{ const why = dislikeOf(f, q); if(!why) return; const t = why.replace("{N}", jo(f.name,"은")); const d = changeFixerTrust(f, -5, "내키지 않는 의뢰였다"); if(d) lines.push(`<span style="color:#e7a07c">${esc(t)} (신뢰 ${d})</span>`); });
   // 무기 내구도: 실제로 전투를 치른 무기만 1씩 닳는다(E.G.O.·고유 무기·수리가 필요한 무기는 빼고)
   team.forEach(f=>{ const g = f.gear.weapon; if(!isWornable(g) || !g.durMax || needsRepair(g) || wGear(f)!==g) return;
     const fb = combat && combat.battle && combat.battle.find(x=>x.f===f), autoFight = !combat && mode!=="play" && !!(q.goal || q.kind==="호위");   // 자동 진행은 전투 의뢰(제압·사살·호위)만 싸운 것으로 본다
@@ -13132,8 +13134,10 @@ async function endDayInner(reason){
   // 템포: 나흘 연속 출동하면 피로가 붙고, 하루 쉬면 풀린다
   const tiredNew = [], rested = [];
   S.fixers.forEach(f=>{ const worked = f.lastDispatch===ended;
-    if(worked){ f.streak = (f.streak||0) + 1; if(f.streak >= STREAK_MAX && !f.tired){ f.tired = true; tiredNew.push(f.name); } }
-    else { if((f.streak||0) > 0 || f.tired){ const was = f.tired; f.hp = Math.min(f.hpMax, f.hp + Math.round(f.hpMax*REST_BONUS*recK(f))); f.mp = Math.min(f.mpMax, f.mp + Math.round(f.mpMax*REST_BONUS*recK(f))); if(was) rested.push(f.name); }
+    if(worked){ f.streak = (f.streak||0) + 1;
+      if(f.streak>=3)changeFixerTrust(f,-Math.min(15,4+(f.streak-3)*4),f.streak+"일 연속 출동");
+       if(f.streak >= STREAK_MAX && !f.tired){ f.tired = true; tiredNew.push(f.name); } }
+    else { if((f.streak||0) > 0 || f.tired){ const was = f.tired; if(was)changeFixerTrust(f,3,"피로 회복"); f.hp = Math.min(f.hpMax, f.hp + Math.round(f.hpMax*REST_BONUS*recK(f))); f.mp = Math.min(f.mpMax, f.mp + Math.round(f.mpMax*REST_BONUS*recK(f))); if(was) rested.push(f.name); }
       if(accFx(f,"sleep")){ f.hp = Math.min(f.hpMax, f.hp + Math.round(f.hpMax*0.1*recK(f))); }
       f.streak = 0; f.tired = false; } });
   if(tiredNew.length){ abLines.push(`<span style="color:#e7a07c">${tiredNew.map(esc).join(", ")}: 나흘 연속 출동 — 피로 (출동 시 성공률 -${TIRED_RATE}% · 받는 피해 +${Math.round((TIRED_DMG-1)*100)}%, 하루 쉬면 풀린다)</span>`); addLog(`${tiredNew.join(", ")}: 피로가 쌓였다`); }
@@ -13382,7 +13386,7 @@ function officeFees(ended){ S.money=Math.max(0,Number(S.money)||0); let h = "";
       due+=f.wageDue;
       const t=Math.min(Math.max(0,S.money),f.wageDue);
       S.money=Math.max(0,S.money-t);f.wageDue-=t;paid+=t;unpaid+=f.wageDue;
-      if(f.wageDue>0){ f.mp=Math.max(1,f.mp-Math.round(f.mpMax*0.1));changeFixerTrust(f,-3,"주급 미납");ac("wageLate"); }
+      if(f.wageDue>0){ f.mp=Math.max(1,f.mp-Math.round(f.mpMax*0.1));changeFixerTrust(f,-12,"주급 미납");ac("wageLate"); }
       else {changeFixerTrust(f,1,"주급 전액 지급");ac("wagePaid");}
     });
     if(due>0){h+=`<span>주급(지난 미납액 포함)</span><b>-${won(paid)} (${workers.length}명)${unpaid?` · 미납 ${won(unpaid)}`:""}</b>`;
@@ -13624,7 +13628,7 @@ async function openManage(){
       <span>등급</span><b>${gName(f.grade)}${f.title?" · "+esc(f.title):""}</b>
       <span>성격</span><b>${f.personality}</b>
       ${(()=>{const p=previewExpansion.profile(f);return `<span>나이(설정)</span><b>${p.age}세</b><span>강점</span><b>${esc(p.talent)}</b>${!f.isLeader?`<span>이전 생활</span><b>${esc(p.past)}</b><span>개인 목표</span><b>${esc(p.goal)}</b>`:""}`;})()}
-      ${!f.isLeader?`<span>개인 신뢰</span><b>${fixerTrust(f)}/100 · 의뢰 성과·주급에 따라 변동</b><span>주급</span><b>${won(syncGradeWage(f))}${f.wageDue>0?` · <span style="color:#ff8a7a">미납 ${won(f.wageDue)}</span>`:""}${f.grade>1?` · <span class="muted">다음 승급 시 +${won(WAGE_BY_GRADE[f.grade-1]-WAGE_BY_GRADE[f.grade])}</span>`:f.grade===1?` · <span class="muted">특색 지정 시 주급 유지</span>`:""}</b>`:""}
+      ${!f.isLeader?`<span>개인 신뢰</span><b>${fixerTrust(f)}/100 · 고정 피해 +${loyaltyDamage(f)} (75/90부터 +4/+8) · 연속 출동 3일째부터 −4/−8/−12/−15 · 피로 회복 +3 · 미납 −12</b><span>주급</span><b>${won(syncGradeWage(f))}${f.wageDue>0?` · <span style="color:#ff8a7a">미납 ${won(f.wageDue)}</span>`:""}${f.grade>1?` · <span class="muted">다음 승급 시 +${won(WAGE_BY_GRADE[f.grade-1]-WAGE_BY_GRADE[f.grade])}</span>`:f.grade===1?` · <span class="muted">특색 지정 시 주급 유지</span>`:""}</b>`:""}
       <span>간직한 것</span><b style="${f.precious&&f.precious.lost?"color:#e7a07c":""}">${esc(preciousText(f))}</b>
       <span>머리</span><b>${esc(hairText(f.look))}${f.isLeader?` <button data-relook="1" style="padding:2px 8px">외형 변경</button>`:""}</b>
       <span>눈</span><b>${esc(eyeText(f.look))}</b>
@@ -18879,7 +18883,7 @@ function hanaStarAfter(q, success, lines){ if(!q.hanaStar) return;
     try{ rememberCityRumor("office", `${jo(S.officeName,"이")} 하나 협회 지정 의뢰 ${jo(`「${q.foe}」`,"을")} 처리했다고 한다.`); }catch(_){} }
   else S.records.push({day:S.day, name:S.officeName, what:"지정 도시의 별", note:`${q.foe} — 실패`}); }
 function fixerTrust(f){if(!f||f.isLeader)return 0;return Math.max(0,Math.min(100,Number.isFinite(f.trust)?f.trust:f.founder?65:50))}
-/* 해결사마다 내키지 않는 의뢰가 있다(성격 · 능력치). 맡겨서 다녀오면 결과와 상관없이 신뢰 -2 */
+/* 해결사마다 내키지 않는 의뢰가 있다(성격 · 능력치). 맡겨서 다녀오면 결과와 상관없이 신뢰 -5 */
 function dislikeOf(f, q){ if(!f || f.isLeader || !q) return null; const P = f.personality, th = threatOf(q), st = f.stats||{};
   const low = ATTRS.reduce((b,a)=>(st[a]||0) < (st[b]||0) ? a : b, "str"), base = (REQ_BASE[q.grade]||[0])[0];
   if(["다정함","헌신"].includes(P) && q.goal==="사살") return "{N} 돌아오는 내내 말이 없었다. 사람 목숨을 끊는 일은 아직도 손에 익지 않는다";
@@ -20306,7 +20310,7 @@ function render(){
   app.querySelector(".topbar").innerHTML = `
     <span class="office">${esc(S.officeName)} <span class="badge">${gName(S.officeGrade)} 사무소</span> <span class="badge" title="${esc(districtOf().note||"")}">${esc(districtOf().name)}</span></span>
     <span class="stat">${S.day}일차${S.weather ? ` · ${weatherText(S.weather)}` : ""}</span>
-    <span class="stat" title="의뢰 성공 +1 또는 +2 (각 50%) · 뒤틀림/죄종/환상체 의뢰 성공 추가 +2 · 실패 -4 · 수락한 의뢰 기한 초과 -7 · 계약 포기 -6 · 매일 밤 -2">사무소 신뢰도 <b>${officeTrust()}/100</b> · 수락 ${S.requests.filter(q=>q.accepted).length}건</span>
+    <span class="stat" title="신뢰 65/85 이상 신규 보수 +20%/+40% · 성공 +1 · 뒤틀림/죄종/환상체 추가 +1 · 실패 -8 · 수락한 의뢰 기한 초과 -7 · 계약 포기 -6 · 매일 밤 -2">사무소 신뢰도 <b>${officeTrust()}/100</b> · 수락 ${S.requests.filter(q=>q.accepted).length}건</span>
     <span class="stat">자금 <b>${won(S.money)}</b></span>
     <span class="stat">남은 빚 <b>${won(S.debt)}</b></span>
     <span class="stat">${S.debt>0?`흉터 방문 <b>${nextVisit-1===0?"오늘 밤":(nextVisit-1)+"일 뒤"}</b>`:"<b style='color:var(--accent)'>빚 청산</b>"}</span>
@@ -20694,9 +20698,15 @@ const ACH_RAW = [
 [0,"일반","현장의 변수","의뢰 현장에서 뜻밖의 일을 처음 겪는다.", X=>X.L.field>=1],
 [3,"일반","골목의 얼굴들","도시 일람에 조직 3곳이 오른다.", X=>X.citySeen>=3],
 [1,"일반","손때 묻은 장식","고유 무기에 추가 붙임을 단다.", X=>X.S && X.S.fixers.some(f=>f.gear.weapon && f.gear.weapon.unique && f.gear.weapon.look && (f.gear.weapon.look.add||[]).length)],
-[3,"일반","하얀 봉투","검지의 지령서를 처음 받는다.", X=>X.L.idxGot>=1],
+[3,"일반","하얀 봉투","검지의 지령서를 처음 받는다.", X=>X.L.idxGot>=1||X.R.idxGot>=1||X.fingers.index],
+[3,"드묾","예의를 갖춰","엄지의 의뢰를 완수한다.",X=>X.fingers.thumb],
+[3,"드묾","지령대로","검지의 지령을 이행한다.",X=>X.fingers.index],
+[3,"드묾","가족의 부탁","중지의 의뢰를 완수한다.",X=>X.fingers.middle],
+[3,"드묾","심사를 통과한 솜씨","약지의 의뢰를 완수한다.",X=>X.fingers.ring],
+[3,"희귀","네 손가락의 단골","엄지, 검지, 중지, 약지의 의뢰를 각각 완수한다.",X=>Object.values(X.fingers).every(Boolean)],
+[3,"희귀","간판은 그대로","손가락의 보복을 막아낸다.",X=>X.L.fingerDefense||X.R.fingerDefense],
 [0,"드묾","조직 사냥꾼","서로 다른 뒷골목 조직 5곳과 맞선다.", X=>X.cityMet>=5],
-[3,"드묾","약속을 지키는 사무소","검지의 지령을 모두 합쳐 3번 지킨다.", X=>X.L.idxDone>=3],
+[3,"드묾","약속을 지키는 사무소","검지의 지령을 모두 합쳐 3번 지킨다.", X=>X.indexCount>=3],
 [0,"드묾","웃돈과 외상","의뢰 현장에서 뜻밖의 일을 모두 합쳐 10번 겪는다.", X=>X.L.field>=10],
 [0,"희귀","골목의 지도","도시 일람의 뒷골목 조직 모두와 한 번 이상 맞선다.", X=>X.cityMet>=SYNDICATES.length],
 [3,"희귀","다른 끝","특수 엔딩을 하나 본다.", X=>X.specialEnd>=1],
@@ -20790,6 +20800,17 @@ function achCtx(){
     achN: Object.keys(achLoad()).filter(id=>ACHIEVEMENTS.some(a=>a.id===id)).length };
   try{ const cd = cityLoad(), ss = SYNDICATES.map(x=>cd.synd[x.id]||{}); X.citySeen = ss.filter(e=>e.seen).length; X.cityMet = ss.filter(e=>e.met>=1).length; X.cityLore = ss.filter(e=>e.met>=3).length;
     const best = Math.min(cd.best, S && !S.over ? S.officeGrade : 9); X.cityFix = CITY_FIXERS.filter(f=>best<=f.need).length; }catch(_){ X.citySeen = X.cityMet = X.cityLore = X.cityFix = 0; }
+  const history=(S?.officeOperations||S?.officeExpansion)?.history||[];
+  X.fingers={};
+  for(const key of ["thumb","index","middle","ring"]){
+    const jobs=previewExpansion.fingerJobs[key];
+    const n=history.filter(h=>jobs.some(j=>h.note===j.win && h.title?.endsWith(j.title))).length;
+    X.fingers[key]=Math.max(n,X.R["finger_"+key],X.L["finger_"+key])>0;
+    if(key==="index"){
+      X.indexCount=Math.max(n,X.L.idxDone,X.R.idxDone,S?.idx?.done||0,S?.records?.filter(r=>r.what==="지령 이행").length||0);
+      X.fingers.index ||= X.indexCount>0;
+    }
+  }
   X.specialEnd = (L.set.ending||[]).filter(e=>ACH_ENDINGS.includes(e) && e!=="다음 손님").length;
   return X; }
 let achBusy = false;
