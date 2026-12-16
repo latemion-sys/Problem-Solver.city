@@ -4,7 +4,7 @@ import math
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH, Image, lay_chain
 from sculta_mesh import part
 
-PACK = "laevateinn-v8"
+PACK = "laevateinn-v9"
 
 
 def panel(m, x, y, z, w, d, h, mat):
@@ -82,7 +82,11 @@ def sleeve(m):
     def face(points, mat, depth, offset=0):
         m.plate([uv(u,v) for u,v in points],depth,mat,offset)
 
-    # The hooked upper collar and the lower plate have separate silhouettes.
+    # Solid black web under the collar, grip socket and pentagonal panel.
+    # Extend inside both adjoining volumes so the throat stays closed in profile.
+    face([(130,66),(149,55),(166,50),(187,69),(184,100),
+          (157,109),(132,95)],69,.078)
+    face([(148,55),(155,39),(170,38),(169,54),(162,72)],69,.032)
     face([(132,65),(148,54),(164,58),(169,71),(148,78),(133,86)],69,.088)
     face([(148,54),(155,39),(174,37),(163,53),(155,65)],69,.09)
     face([(158,50),(170,49),(191,68),(187,79),(163,67)],69,.086)
