@@ -19,7 +19,9 @@ function setup(){
     keywordAdd:(target,key,n)=>{target[key]=(target[key]||0)+n;},
   };
   const context=vm.createContext(sandbox);
-  const outskirts=vm.runInContext(script+'\nOutskirts',context);
+  vm.runInContext(readFileSync(new URL('../public/guardian-questions.js',import.meta.url),'utf8'),context);
+  const exposed=script.replace('return {relics,state,villageRequest','return {questions,truth,guardianQuizRows,surveyQuestions,riddleTargets,answerRiddleQuestion,matchesRiddle,expert,relics,state,villageRequest');
+  const outskirts=vm.runInContext(exposed+'\nOutskirts',context);
   return {outskirts,sandbox,visits,context};
 }
 
@@ -76,8 +78,7 @@ test('네 문답 점수별 확률과 만점 4%, 오답 무피해 및 유물 판�
 
 test('스무고개 자유 입력은 유효한 질문 20개, 중복 및 미판정 무소모, 단답 1회로 끝난다',async()=>{
   const {outskirts,sandbox,visits,context}=setup(), {S}=sandbox;
-  const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
-  const questions=vm.runInContext(quiz+'\nriddleQuestions',context).slice(0,20).map(row=>row[1]);
+  const questions=Array.from(outskirts.questions.values(),f=>f.prompt).slice(0,20);
   const inputs=['키가 170cm 이상입니까?',questions[0],questions[0],...questions.slice(1)];
   outskirts.post(S,true);
   let count=0, draws=0, submissions=0;
@@ -109,10 +110,10 @@ test('스무고개 자유 입력은 유효한 질문 20개, 중복 및 미판정
 });
 
 test('카르멘과 검지의 L사 관련 자유 질문, 분류, 부정 질문, 단답 판정을 확인한다',()=>{
-  const {context}=setup();
-  const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
-  const {riddleTargets,answerRiddleQuestion,matchesRiddle}=vm.runInContext(quiz+'\n({riddleTargets,answerRiddleQuestion,matchesRiddle})',context);
-  const carmen=riddleTargets.find(t=>t[0]==='카르멘'), index=riddleTargets.find(t=>t[0]==='검지');
+  const {outskirts:{riddleTargets,answerRiddleQuestion,matchesRiddle}}=setup();
+  const carmen=riddleTargets.find(t=>t.name==='카르멘');
+  const index={name:'검지',cat:'organization',tags:new Set(),related:[]};
+  assert.equal(answerRiddleQuestion(riddleTargets.find(t=>t.name==='카론'),'L사와 관련이 있습니까?').yes,false);
   const q='로보토미 코퍼레이션, L사와 직접적으로 연관이 있습니까?';
   assert.equal(answerRiddleQuestion(carmen,q).yes,true);
   assert.equal(answerRiddleQuestion(index,q).yes,false);
@@ -192,26 +193,21 @@ test('일반 의뢰와 외곽 탐사의 유물 풀이 섞이지 않고 발견 �
 });
 
 test('네 단계에 서로 다른 분야가 출제되고 스무고개 정답의 속성이 중복되지 않는다',()=>{
-  const {sandbox,context}=setup();
-  const quiz=script.slice(script.indexOf('  const quizTopics='),script.indexOf('  const relics = ['));
-  const inspect=vm.runInContext(quiz+'\n({quizBank,quizTopics,surveyQuestions,riddleQuestions,riddleTargets,matchesRiddle,riddleAnswer})',context);
-  assert.equal(inspect.quizBank.length,4);
+  const {sandbox,outskirts:inspect}=setup();
   const prompts=new Set();
-  for(const tier of inspect.quizBank){
-    for(const topic of inspect.quizTopics)assert.ok(tier.some(row=>row[0]===topic));
-    for(const row of tier){
-      assert.ok(row.length>=6);
-      assert.equal(new Set(row.slice(3)).size,row.length-3);
-      assert.ok(!prompts.has(row[2]));prompts.add(row[2]);
-    }
+  assert.equal(new Set(inspect.guardianQuizRows.map(row=>row[0])).size,4);
+  for(const row of inspect.guardianQuizRows){
+    assert.equal(row.length,6);
+    assert.equal(new Set(row.slice(2)).size,4);
+    assert.ok(!prompts.has(row[1]));prompts.add(row[1]);
   }
   const signatures=new Set();
   for(const target of inspect.riddleTargets){
-    const signature=inspect.riddleQuestions.map(([key])=>Number(inspect.riddleAnswer(target,key))).join('');
+    const signature=Array.from(inspect.questions.keys(),key=>Number(inspect.truth(target,key))).join('');
     assert.ok(!signatures.has(signature));signatures.add(signature);
-    assert.equal(inspect.matchesRiddle(target,target[0]),true);
+    assert.equal(inspect.matchesRiddle(target,target.name),true);
     assert.equal(inspect.matchesRiddle(target,'무관한 정답'),false);
-    for(const alias of target[2]||[])assert.equal(inspect.matchesRiddle(target,alias),true);
+    for(const alias of target.aliases)assert.equal(inspect.matchesRiddle(target,alias),true);
   }
   for(let trial=0;trial<100;trial++){
     sandbox.searchShuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;};
@@ -224,4 +220,20 @@ test('네 단계에 서로 다른 분야가 출제되고 스무고개 정답의 
       assert.equal(new Set(row.slice(2)).size,row.length-2);
     }
   }
+});
+
+test('수호자가 추출원·등급·피해·소속을 구분하고 모호한 질문은 되묻는다',()=>{
+  const {outskirts:{riddleTargets,answerRiddleQuestion,expert}}=setup();
+  const check=(name,q,expected)=>assert.equal(answerRiddleQuestion(riddleTargets.find(t=>t.name===name),q)?.yes,expected,q);
+  check('엔케팔린','환상체에게서 추출하나요?',true);
+  check('미미크리','아무 것도 없는에게서 추출하나요?',true);
+  check('미미크리','무기 등급이 WAW 이상인가요?',true);
+  check('필사즉생','방어구 등급이 HE 이상인가요?',false);
+  check('엄숙한 애도','BLACK 종류의 피해를 가합니까?',true);
+  check('엄숙한 애도','RED 피해를 입히나요?',false);
+  check('호드','문학의 층 지정사서인가요?',true);
+  check('이스마엘','8번 수감자인가요?',true);
+  check('호드','작업 피해가 RED이고 도서관 소속인가요?',undefined);
+  assert.match(expert.clarify('등급은?'),/무기와 방어구/);
+  assert.match(expert.clarify('인물인가요? 그리고 남자인가요?'),/하나씩/);
 });

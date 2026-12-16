@@ -28,7 +28,7 @@ const Outskirts = (() => {
   // No organization is inferred from a game title, place, encounter or association.
   const organizations={library:["도서관"],ensemble:["잔향악단"],lcorp:["L사","로보토미 코퍼레이션","신 L사"],limbusCorp:["림버스 컴퍼니","림버스","LCB","림버스 컴퍼니 버스팀"],research:["영혼 치료 연구소","연구소"],charles:["찰스 사무소"],dawn:["새벽 사무소"],liu:["리우 협회","리우 협회 남부 1과"],index:["검지"],middle:["중지"],nine:["구인회"],liberation:["기술해방연합"],kcorp:["K사"],ncorp:["N사"],oldg:["구 G사","G사"],head:["머리"],pequod:["피쿼드호"],manse:["워더링하이츠"],lamancha:["라만차랜드"]};
   const personMembership={
-    "카르멘":[["research"],[],[]],"아인":[["lcorp"],["research"],[]],"앤젤라":[["library"],["lcorp"],[]],
+    "카르멘":[["research"],[],["lcorp"]],"아인":[["lcorp"],["research"],[]],"앤젤라":[["library"],["lcorp"],[]],
     "말쿠트":[["library"],["lcorp","research"],[]],"예소드":[["library"],["lcorp","research"],[]],"호드":[["library"],["lcorp","research"],[]],"네짜흐":[["library"],["lcorp"],["research"]],"티페리트":[["library"],["lcorp"],["research"]],"게부라":[["library"],["lcorp","research"],[]],"헤세드":[["library"],["lcorp","research"],[]],"비나":[["library"],["lcorp","head"],["research"]],"호크마":[["library"],["lcorp","research"],[]],
     "롤랑":[["library"],["charles"],[]],"안젤리카":[[],["charles"],[]],"아르갈리아":[["ensemble"],[],["library"]],"이오리":[[],[],["library"]],"필립":[["ensemble"],["dawn"],["library"]],"얀":[["index"],[],["library"]],"샤오":[["liu"],[],["library"]],
     "이상":[["limbusCorp"],["nine"],[]],"파우스트":[["limbusCorp"],[],[]],"돈키호테":[["limbusCorp"],["lamancha"],[]],"료슈":[["limbusCorp"],[],[]],"뫼르소":[["limbusCorp"],["ncorp"],[]],"홍루":[["limbusCorp"],[],[]],"히스클리프":[["limbusCorp"],[],["manse"]],"이스마엘":[["limbusCorp"],["pequod"],[]],"로쟈":[["limbusCorp"],[],[]],"싱클레어":[["limbusCorp"],[],["ncorp"]],"오티스":[["limbusCorp"],[],[]],"그레고르":[["limbusCorp"],["oldg"],[]],"단테":[["limbusCorp"],[],[]],"베르길리우스":[["limbusCorp"],[],[]],"카론":[["limbusCorp"],[],[]],
@@ -94,6 +94,7 @@ const Outskirts = (() => {
   for(const t of riddleTargets.filter(t=>t.cat==="abnormal"))fact("origin:"+t.name,"원본 환상체가 "+t.name+"입니까?");
   for(const g of grades){fact("normalGrade:"+g,"격리 상태의 위험 등급이 "+g.toUpperCase()+"급입니까?");fact("escapeGrade:"+g,"탈출 상태의 위험 등급이 "+g.toUpperCase()+"급입니까?");}
   function truth(t,key){
+    if(key==="extracted")return t.cat==="ego"||t.name==="엔케팔린";
     if(key in categories)return t.cat===key;
     if(key==="escape")return t.escape==="yes";if(key==="nonEscape")return t.escape==="no";if(key==="indirectEscape")return t.escape==="indirect";
     if(key.includes(":")){const [k,v]=key.split(":");if(["member","former","related"].includes(k))return !!t[k]?.includes(v);if(k==="origin")return t.origin===v;if(k==="floor")return t.tags.has(key);if(k==="normalGrade")return (t.name==="검은 군단"?"zayin":t.grade)===v;if(k==="escapeGrade")return t.escape==="yes"&&t.grade===v;if(k==="grade")return (t.cat==="abnormal"?t.grade:t.weaponGrade)===v;if(k==="bothGrade")return t.weaponGrade===v&&t.armorGrade===v;if(k==="damage")return !!t.damage?.includes(v);if(k==="originShape")return !!t.originTags?.has(v);return t[k]===v;}
@@ -163,6 +164,10 @@ const Outskirts = (() => {
     return null;
   }
   function answerRiddleQuestion(t,v){
+    if(expert && !/[?？].+[?？]/.test(v)){
+      const inferred=expert.infer(t,normalizeAnswer(v));
+      if(inferred)return inferred;
+    }
     const p=interpretRiddleQuestion(v);if(!p)return null;
     if(p.key.startsWith("genericDamage:")){
       const type=p.key.split(":")[1];
@@ -181,9 +186,15 @@ const Outskirts = (() => {
     if(["member","former"].includes(k)&&/현재|현소속/.test(normalizeAnswer(v)))return null;
     const yes=truth(t,p.key);return {...p,yes:p.negative?!yes:yes};
   }
+  const expert=typeof createGuardianExpert==="function"?createGuardianExpert({
+    targets:riddleTargets,questions,normalize:normalizeAnswer,shuffle:a=>searchShuffle(a),choose:a=>pick(a)
+  }):null;
   function surveyQuestions(){
     const topics=searchShuffle([...new Set(guardianQuizRows.map(r=>r[0]))]).slice(0,4);
-    return topics.map(topic=>{const [_,prompt,answer,...wrong]=pick(guardianQuizRows.filter(r=>r[0]===topic));return ["“이 물음에 답해 보아라.”",prompt,answer,...wrong];});
+    return topics.map((topic,i)=>{
+      const row=expert && i>=2?expert.generate(topic):pick(guardianQuizRows.filter(r=>r[0]===topic));
+      return [topic,...row.slice(1)];
+    });
   }
   // Validation: unique answer signatures using actual accepted questions; no duplicate quiz choices.
   const catalogueSignatures=new Set();
@@ -223,7 +234,7 @@ const Outskirts = (() => {
       if(selected==="__guess")break;
       const question=questionField?.value.trim()||"";
       const answer=answerRiddleQuestion(target,question);
-      if(!answer){notice="“그 물음에는 확실히 답할 수 없구나. 다른 말로 하나만 물어라.” (질문 횟수 유지)";continue;}
+      if(!answer){notice="“"+(expert?.clarify(question)||"그 물음에는 확실히 답할 수 없구나. 다른 말로 하나만 물어라.")+"” (질문 횟수 유지)";continue;}
       if(used.has(answer.key)){notice="“이미 답한 물음이다.” (질문 횟수 유지)";continue;}
       used.add(answer.key);
       history.push([question,answer.yes]);
