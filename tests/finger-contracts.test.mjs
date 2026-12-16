@@ -7,7 +7,7 @@ function setup({day=40,grade=4,rolls=[],choice=1}={}){
   const S={day,officeGrade:grade,requests:[],fixers:[{id:1,grade:4,hp:100}],nextId:1};
   const math=Object.create(Math);math.random=()=>rolls.length?rolls.shift():0;
   const calls=[],notes=[];
-  const ctx=vm.createContext({S,Math:math,FXTEST:true,
+  const ctx=vm.createContext({S,ac(k){S[k]=(S[k]||0)+1},achCheck(){},Math:math,FXTEST:true,
     makeRequest:(g,opts)=>({id:S.nextId++,grade:g,...opts,reward:5000}),
     vnPlay:async(t,l,a,opts)=>opts?{k:choice}:null,save(){},render(){},addLog:n=>notes.push(n),
     canGo:()=>true,forgottenAllowed:()=>true,dispatch:async(...args)=>calls.push(args),partyMax:()=>3,esc:s=>s,toast(){}});
@@ -47,11 +47,19 @@ test("human-material Ring and Middle refusal can trigger a defense",async()=>{
 });
 test("test mode bypasses rank and time, but normal scheduling respects both",async()=>{
   const {api,S}=setup({day:1,grade:9});
-  assert.equal(api.nextFactionStory(),null);await api.testFinger("index","left-shoe");assert.equal(S.requests[0].client,"검지 전령");
+  assert.equal(api.nextFactionStory(),null);await api.testFinger("index","left-shoe");assert.equal(S.requests[0].client,"검지 수행자");
 });
 test("successful job records its ending without reprisal; following offer observes cooldown",async()=>{
   const {api,S,notes}=setup();
   await api.testFinger("ring","glass-voice");const q=S.requests[0];
   api.finish(q,"success");assert.equal(api.fingerState().pending,undefined);assert.equal(api.fingerState().reprisal,undefined);
   assert.ok(notes.some(n=>n.includes("마지막 판까지 확인")));assert.equal(api.fingerState().nextDay,46);
+});
+test("검지 제안과 의뢰 완료의 업적 기록은 정산을 반복해도 한 번만 증가한다",async()=>{
+  const {api,S}=setup();
+  await api.testFinger("index","left-shoe");
+  assert.equal(S.idxGot,1);
+  const q=S.requests[0];
+  api.record(q,S.fixers,true,[]);api.record(q,S.fixers,true,[]);
+  assert.equal(S.idxDone,1);assert.equal(S.finger_index,1);
 });

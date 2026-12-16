@@ -195,7 +195,7 @@ test('피해 예측과 실제 정산 공통 계산 함수 사용',()=>{
 test('고용 해결사의 신뢰 기본값과 창립 동료',()=>{
   assert.match(game,/hp:100, hpMax:100, mp:100, mpMax:100, trust:50, personality:/);
   assert.match(game,/S\.fixers\.push\(L,P\)/);
-  assert.match(game,/const P2 = newFixer\(randomName\(\), 9, genStats\(9\)\)/);
+  assert.match(game,/const P2 = newFixer\(randomName\(\), 9, genStats\(9\), companionOpts\(1\)\)/);
   assert.match(game,/S\.fixers\.push\(P2\)/);
   assert.match(game,/P\.trust = P2\.trust = 65;/);
   assert.match(game,/L\.founder = P\.founder = P2\.founder = true/);
@@ -342,7 +342,9 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
     assert.ok(previewGame.includes(marker),marker);
   }
   assert.match(preview,/src="\/outskirts-preview\.js/);
-  assert.doesNotMatch(production,/outskirts-preview|Outskirts\./);
+  assert.match(production,/src="\/outskirts-preview\.js/);
+  assert.doesNotMatch(production,/araya-preview|araya-mesh|Araya\./);
+  assert.match(preview,/araya-preview\.js/);
   for(const asset of ['data','engine','battle','encounter']){
     const path='/abnormality-management-preview/'+asset+'.js';
     const script=production.match(new RegExp('<script src="('+path+'[^"]*)"></script>'));
@@ -350,7 +352,7 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
     assert.ok(preview.includes(script[0]),asset);
   }
   assert.match(preview,/const VERSION = "v.a6.10.4";/);
-  assert.match(production,/const VERSION = "v.a6.10.4";/);
+  assert.match(production,/const VERSION = "v.a7.6.1.3";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);
@@ -448,7 +450,7 @@ test('궁니르 금호봉은 다음 진동 공격에서 광란으로 바뀌고 �
   })()`,cx);
   assert.deepEqual(JSON.parse(JSON.stringify(result)),{
     first:[true,10,true,false],unrelated:true,converted:[6,false,true],
-    firstHit:30,secondHit:30,clashCut:false,remaining:30
+    firstHit:30,secondHit:30,clashCut:true,remaining:30
   });
 });
 

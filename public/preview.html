@@ -1702,6 +1702,8 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/relic-impact-preview.js?rev=1"></script>
 <script src="/weapon-arts-preview.js?rev=7"></script>
 <script src="/surt-preview.js?rev=2"></script>
+<script src="/araya-preview.js"></script>
+<script src="/araya-mesh.js"></script>
 <script src="/laevateinn-mesh.js?rev=5"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
 <script src="/dainsleif-mesh.js?rev=3"></script>
@@ -2444,6 +2446,7 @@ function ammoAttack(g,round){
 }
 const RELIC_WEAPON_ATTACK = 31;
 function weaponAttack(weapon,round){
+  if(weapon?.id==="relic-araya"&&weapon.seal)return 16;
   if(!weapon) return 0;
   if(weapon.relic && weapon.slot==="weapon") return sealScale(RELIC_WEAPON_ATTACK,weapon.seal);
   if(gunKind(weapon)) return ammoAttack(weapon,round);
@@ -8300,6 +8303,7 @@ const WEAPON_COIN_RANGE=Object.freeze({blade:[2,3],long:[1,3],great:[1,2],blunt:
 const clashMean=sk=>sk.base+sk.coins*sk.cp/2;
 function weaponTierBonus(tier){return [0,2,4,6][Math.max(0,Math.min(3,Math.floor(Number(tier)||0)))];}
 function weaponClashTier(w){
+  if(w?.id==="relic-araya"&&w.seal)return 1;
   if(!w)return 0;
   if(w.unique||w.relic)return 3;
   const ref=SHOP.find(g=>g.id===w.id||g.name===w.name);
@@ -8311,6 +8315,7 @@ function weaponClashBonus(w){
   return weaponTierBonus(weaponClashTier(w));
 }
 const RELIC_BASIC_ATTACKS = {
+  "relic-araya":[["지참(地斬)",7,1,5],["인참(人斬)",7,2,5],["천참(天斬)",8,3,4]],
   "relic-mjolnir":[["찍는다",7,1,5],["두들긴다",7,2,5],["후드려팬다",8,2,6]],
   "relic-dainsleif":[["죽인다",7,1,5],["피를 내며 죽인다",7,2,5],["피를 내며 갈기갈기 죽인다",8,2,6]],
   "relic-magicbullet":[["총몸 밀어치기",7,1,5],["개머리판 후려치기",7,2,5],["총몸 내려찍기",9,1,11]],
@@ -8331,7 +8336,7 @@ function normalAttackCards(kind,g,reduceHeavy=true){
   return profile.map(([base,coins,cp],i)=>{
     let removed=0;
     const name=relic ? relic[i][0] : names[i];
-    if(relic){
+    if(relic&&!(g.id==="relic-araya"&&g.seal)){
       [,base,coins,cp]=relic[i];
     }else if(reduceHeavy){
       if(sub==="great"){base+=2;cp-=2;}
@@ -8468,6 +8473,7 @@ function mgCombat(ctx){
     const m = mgOpen(trainingDummy ? "허수아비 전투 시험" : `정면 돌파 · ${goal} 의뢰`, trainingDummy ? "허수아비: 합 코인 3개 · 합 위력 1 고정 · 체력 무한. 기존 장비와 기술을 시험할 수 있으며, 시험 종료로 돌아갑니다." : `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
     if(trainingDummy)m.quit.textContent="시험 종료";
     const party = ctx.team.slice(0,5).map(f=>({f, usedEquippedWeapon:!!f.gear.weapon&&wGear(f)===f.gear.weapon, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && (!wGear(f)?.bloodMimic || EGO_SPECIAL.armor.some(x=>x.id===f.ego.special)) ? f.ego.special || null : null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
+    if(FXTEST&&q.arayaTest)party[0].mua=40;
     const laevateinnOwners=party.filter(p=>p.usedEquippedWeapon&&p.f.gear.weapon?.id==="relic-laevateinn").map(p=>p.f);
     for(const f of laevateinnOwners){
       const source=f.gear.weapon;
@@ -8482,7 +8488,7 @@ function mgCombat(ctx){
       abPressure = AB && !AB.kill ? AB_COMBAT_PRESSURE[AB.risk] : null,
       pipeFighter = humanForecast && q.foe==="동네 양아치",
       reqC = q.distFoe && DF ? Math.max(1, q.req - DIST_TIER[DF.th].req) : q.req,   // 뒤틀림: 합 전투는 그 등급의 본래 요구치로 겨룬다(가산된 요구치는 자동 진행 성공률에만)
-      kit = trainingDummy || AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
+      kit = q.arayaBoss||q.hunt?{wt:q.arayaBoss?"long":q.hunt===4?"spear":["blade","blunt","great"][q.hunt-1],v:0,worn:false,aug:null}:trainingDummy || AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
         ? {wt:"blunt",v:WEAPON_KINDS.blunt.vars.indexOf("쇠파이프"),worn:true,aug:null} : q.boss && BOSS_DEF[q.boss] ? Object.assign(foeKit(q.foe || "", g0), {wt:BOSS_DEF[q.boss].wt, v:0, aug:null}) : foeKit(q.foe || FOE_NAMES[g0] || "", g0), fwt = kit.wt;
     const foe = {name: q.foe || FOE_NAMES[g0] || "적", wt:fwt, kit, spec: fwt==="none" ? null : Object.assign(defaultSpec(fwt), {v:kit.v, metal: kit.worn ? pick(RUST_METALS) : pick(["#b9aca9","#aab5b1","#8e959e","#5f6670"]), len: kit.worn ? 0.85 + Math.random()*0.15 : 0.95 + Math.random()*0.15}), parts:{}, cards: AB ? AB.cards.map(c=>Object.assign({},c)) : DF ? DF.cards.map(c=>Object.assign({},c)) : normalAttackCards(fwt,undefined,false).concat(weaponGuardCard(fwt)).map(c=>{const tier=fwt==="none"||kit.worn?0:g0>=8?0:g0>=5?1:g0>=2?2:3,shift=weaponTierBonus(tier)-1-(kit.worn?1:0),a=Math.max(1,c.a+shift);return {...c,a,b:a+c.normalCoins*c.normalCp};})};
     if(q.bloodfiend){foe.wt=fwt==="none"?"blade":fwt;foe.spec=kit.bloodLook||bloodWeapon(defaultSpec(foe.wt));} // bloodfiend-preview
@@ -8508,6 +8514,14 @@ function mgCombat(ctx){
     // 사건 전용 미니게임을 잘 해냈으면 상대가 지친 채로 싸움이 시작된다(최대 25%)
     const storyEdge = q.__edge ? Math.round(foe.max*0.25*clamp(q.__edge,0,1)) : 0; if(storyEdge){ foe.hp = Math.max(1, foe.hp - storyEdge); foe.shownHp = foe.hp; } delete q.__edge;
     foe.baseDamage = foeDmgValue(q,AB,DF,g0);
+    if(q.arayaBoss||q.hunt){
+      const n=q.arayaBoss?5:q.hunt;
+      foe.hp=foe.shownHp=foe.max=[0,155,230,330,470,640][n];
+      foe.baseDamage=[0,14,19,25,31,38][n];
+      foe.defense=2*n;
+      if(q.arayaBoss)foe.spec=weaponSpecOf(relicItem(Araya.relic,{},0));
+      if(n===4)foe.spec=weaponSpecOf(relicItem(RELICS.find(r=>r.id==="gungnir"),{},0));
+    }
     // 유한한 기준 체력은 기존 피해 계산에만 사용하고 모든 체력 감소를 무효화한다.
     if(trainingDummy){
       Object.defineProperty(foe,"hp",{get:()=>foe.max,set:()=>{},enumerable:true});
@@ -8645,7 +8659,10 @@ function mgCombat(ctx){
     const wMod = (me, sk) => { const o = {base:0, cp:0}; { const ad = antiDist(me); if(ad){ o.base += ad.base; o.cp += ad.cp; } }
       if(me.wsp==="cloud" || me.wsp==="yuria") o.base += 1; if(me.wsp==="ye" && sk.def) o.base -= 1; if(me.wsp==="meztil") o.cp += 1;  return o; };
     const livePow = me => (me.shinLive ? SHIN_POW : 0) + mangEffects(me.mangLive).base;
-    const mySkill = (sk,withFirst=true,charge=false) => { const me = party[act], w = wMod(me, sk); return clashStatSkill(capAttackCoins(sk), me.f, w.base + weaponClashBonus(wGear(me.f)) + shinAwakeClash(me.f) + livePow(me) + (!sk.def?(me.resolveBoost||0):0) - (me.bDown||0) - (me.stagger?.clash?STAGGER_CLASH_CUT:0), (withFirst?firstSupport():0) + w.cp + mangEffects(me.mangLive).cp - (me.cpDown||0) + (charge&&(me.charge||0)>=10?1:0)); };
+    const mySkill = (sk,withFirst=true,charge=false) => { const me = party[act], w = wMod(me, sk);
+      sk=capAttackCoins(sk);
+      if(me.cutCoin&&!sk.def)sk={...sk,coins:Math.max(1,sk.coins-1)};
+      return clashStatSkill(sk, me.f, w.base + weaponClashBonus(wGear(me.f)) + shinAwakeClash(me.f) + livePow(me) + (!sk.def?(me.resolveBoost||0):0) - (me.bDown||0) - (me.stagger?.clash?STAGGER_CLASH_CUT:0), (withFirst?firstSupport():0) + w.cp + mangEffects(me.mangLive).cp - (me.cpDown||0) + (charge&&(me.charge||0)>=10?1:0)); };
     const mySp = me => me.sp + (me.wsp==="allas" ? 12 : 0);
     const defCard = wt => weaponGuardCard(wt);
     const basicAtkCards=me=>{const w=wGear(me.f);return egoAttackCards(w?.bloodMimic?null:me.f.ego,normalAttackCards(me.wt,w));};
@@ -8665,8 +8682,8 @@ function mgCombat(ctx){
     const guardModes={guard:"가드"};
     const isBasic=si=>si===0||si===6||si===7;
     const keywordSlot=si=>si===0?0:si===6?1:si===7?2:-1;
-    const armedKeyword=(me,slot)=>slot>=0?keywordFor(me.f,slot):null;
-    const keywordLabel=(me,slot)=>{const k=armedKeyword(me,slot),fixed=Outskirts.basicKeyword(wGear(me.f),slot);return (k?` · 적중 → ${selfKeyword(k.id)?"내":"적"} ${KEYWORD_NAMES[k.id]} +${k.v}`:"")+(fixed?` · 유물 적중 → 적 ${KEYWORD_NAMES[fixed.id]} +${fixed.v}${wGear(me.f)?.id==="relic-laevateinn"&&slot===2&&wGear(me.f).seal?" · 3회 명중마다 봉인 1겹 해제":""}`:"");};
+    const armedKeyword=(me,slot)=>slot>=0&&!Araya.is(wGear(me.f))?keywordFor(me.f,slot):null;
+    const keywordLabel=(me,slot)=>{if(Araya.open(wGear(me.f)))return " · 사용 시 무아 +"+(3+slot)+" · 적중 시 출혈 +"+(2+slot*2);const k=armedKeyword(me,slot),fixed=Outskirts.basicKeyword(wGear(me.f),slot);return (k?` · 적중 → ${selfKeyword(k.id)?"내":"적"} ${KEYWORD_NAMES[k.id]} +${k.v}`:"")+(fixed?` · 유물 적중 → 적 ${KEYWORD_NAMES[fixed.id]} +${fixed.v}${wGear(me.f)?.id==="relic-laevateinn"&&slot===2&&wGear(me.f).seal?" · 3회 명중마다 봉인 1겹 해제":""}`:"");};
     function onWeaponKeyword(me,si,notes){const slot=keywordSlot(si),k=armedKeyword(me,slot),fixed=Outskirts.basicKeyword(wGear(me.f),slot);if(k){const dest=selfKeyword(k.id)?me:foe;keywordAdd(dest,k.id,k.v);notes.push(`${KEYWORD_NAMES[k.id]} +${k.v} (보유 ${dest[k.id]})`);}if(fixed){keywordAdd(foe,fixed.id,fixed.v);notes.push(`유물 · ${KEYWORD_NAMES[fixed.id]} +${fixed.v} (보유 ${foe[fixed.id]})`);}}
     function barrierAct(){if(!foeSkill.barrier)return "";const old=foe.shield||0;foe.shield=Math.min(foe.shieldMax,old+Math.ceil(foe.shieldMax*0.6));return `적 보호막 전개 — ${old} → ${foe.shield}`;}
     const gainResolve=(me,n)=>{me.resolve=clamp(me.resolve+n,0,100);};
@@ -8821,6 +8838,10 @@ function mgCombat(ctx){
       foeOddsReference=lateFoe&&!foeSkill.def&&!normalized?{...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+2}:foeSkill;
       if(DF) foeSkill={...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+DIST_TIER[DF.th].clashCoinBonus};
       else if(!normalized) foeSkill=missionEnemySkill(foeSkill,g0);
+      if(q.hunt||q.arayaBoss){
+        foeSkill={...foeSkill,base:foeSkill.base+(q.arayaBoss?5:q.hunt-1),cp:foeSkill.cp+(q.arayaBoss?2:0)};
+        if(q.arayaBoss&&!foeSkill.def)foeSkill.n=["이름을 베다","기억을 베다","자신을 지우다"][turn%3];
+      }
     }
     const foeLivePow = () => foe.shinMax ? (foe.shinLive ? 1 : 0) + foe.mangLive : 0;
     function foeShinStep(){ if(!foe.shinMax || foe.hp<=0 || outcome) return "";
@@ -8915,6 +8936,8 @@ function mgCombat(ctx){
     }
     const coinStr = sk => "●".repeat(sk.coins);
     function statusLine(){ const me = party[act], a = [], b = [];if(foe.bloodFeast)a.push(foe.bloodFeastReady?"혈찬 · 다음 공격 피해 1.25배":"혈찬 · 출혈 피해·최대치 1.5배");if(foe.defense)a.push(`방어력 ${foe.defense}`);if(foe.keywordId)a.push(`적중 ${KEYWORD_NAMES[foe.keywordId]} +${foe.keywordPower}`);
+      if(me.cutCoin)b.push("다음 공격 코인 −1 (최소 1)");
+      if(Araya.open(wGear(me.f)))b.push("무아 "+(me.mua||0)+"/40 · 피해 +"+Araya.damage(me));
       if(foe.clock != null) a.push(`징벌 새의 시간 ${Math.max(0, foe.clock - turn + 1)}턴`);
       if(AB&&AB.movement)a.push(foe.allow===4?"피날레":(foe.allow+1)+"악장");
       if(AB?.fuse&&turn===AB.fuse-1)a.push("불씨가 커진다. 제한 턴 안에 적의 체력을 0으로 만들어야 한다.");
@@ -9049,7 +9072,7 @@ function mgCombat(ctx){
       }).join("")}</div>
       <div class="pk-moves" data-combat-defense style="border-top:1px solid var(--line);padding-top:6px">
         ${defenseButton()}
-        ${attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword||tk.T.bloodUltimate?"고유 기술":"공격 기술")}
+        ${Araya.open(wGear(me.f))?`<button data-erase class="pk-tech" ${me.mua===40?"":"disabled"}><b>천지인살(天地人殺)</b><small>무아 ${me.mua||0}/40 · 선택 능력치 −5 · 대상 제거</small></button>`:attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword||tk.T.bloodUltimate?"고유 기술":"공격 기술")}
       </div>`;
 
       if(sup.length || cover){
@@ -9085,6 +9108,7 @@ function mgCombat(ctx){
       if(firedRound) gun.mag--;
       if(reloading) loadAmmo(gun,option);
       const relicWeapon=chosen?.bloodUltimate?null:wGear(me.f);
+      if(isBasic(si)&&Araya.open(relicWeapon))Araya.gain(me,keywordSlot(si));
       const magicRound=T?.id==="r_magicbullet"?Outskirts.shot(me):0;
       if(magicRound===7){
         phase="anim";m.ctrl.innerHTML="";me.frontline=me.fought=true;me.magicRecoil=true;
@@ -9172,7 +9196,10 @@ function mgCombat(ctx){
       const hvNote = [];
       if(!guarding&&!foeGuarding&&me.stagger?.clash){stagger(me).clash=false;hvNote.push("진탕 — 이번 합 기본 위력 -"+STAGGER_CLASH_CUT);}
       if(!guarding && !foeGuarding && me.cpDown){ hvNote.push(`손이 무뎌진 채 합에 나섰다(코인 위력 -${me.cpDown})`); me.cpDown = 0; }
-      const won = R.win==="me", wSk = won ? R.a : fk; if(!guarding&&!foeGuarding)gainResolve(me,won?5:15); else if(foeGuarding)gainResolve(me,3); me.spBefore = me.sp; me.lastWonPrev = me.lastWon;
+      const won = R.win==="me", wSk = won ? R.a : fk;
+      if(!guarding)me.cutCoin=false;
+      if(q.arayaBoss&&!won&&!guarding&&!foeGuarding){me.cutCoin=true;rNote.push("흉살성 · 다음 공격 코인 −1");}
+       if(!guarding&&!foeGuarding)gainResolve(me,won?5:15); else if(foeGuarding)gainResolve(me,3); me.spBefore = me.sp; me.lastWonPrev = me.lastWon;
       const lastOffensiveLost=me.lastOffensiveLost;
       if(offensiveClash){
         me.clashLosses=won?0:(me.clashLosses||0)+1;
@@ -9314,6 +9341,10 @@ function mgCombat(ctx){
           dmg=keywordShield(foe,flash?Math.max(1,dmg):dmg,tNote);
         }
         if(flashDamage) dmg+=keywordShield(foe,flashDamage,tNote);
+        if(relicHit&&Araya.open(relicWeapon)){
+          dmg+=Araya.damage(me);
+          if(isBasic(si)){const n=2+2*keywordSlot(si);keywordAdd(foe,"bleed",n);rNote.push("출혈 +"+n);}
+        }
         if(relicHit){dmg+=Outskirts.hit(relicWeapon,me,foe,turn,rNote,{slot:keywordSlot(si),tech:T?.id});dmg+=Outskirts.magicBonus(magicRound);}
         if(!wSk.def){
           const ownDamage=Math.min(foe.hp,Math.max(0,dmg-assist));
@@ -9571,6 +9602,16 @@ function mgCombat(ctx){
     m.ctrl.onchange=e=>{if(phase!=="skill")return;const me=party[act];if(e.target.dataset.basicChoice){me.basicChoice=+e.target.value;skillMenu();}else if(e.target.dataset.guardMode&&guardModes[e.target.value]){me.guardMode=e.target.value;skillMenu();}};
     let confirmingAbnoTurn=false;
     m.ctrl.onclick = async e=>{ const b=e.target.closest("button"); if(!b||done||b.disabled||confirmingAbnoTurn) return;
+      if(b.hasAttribute("data-erase")&&phase==="skill"){
+        confirmingAbnoTurn=true;
+        try{
+          if(!await Araya.pay(party[act]))return;
+          phase="anim";m.ctrl.innerHTML="";foe.eraseAt=performance.now();
+          m.info.textContent="천지인살(天地人殺) · 무아 소진";
+          await wait(1360);foe.hp=0;foe.shownHp=0;outcome=goal;finish();
+        }finally{confirmingAbnoTurn=false}
+        return;
+      }
       const warning=phase==="skill" && b.dataset.sk!==undefined && b.dataset.sk!=="4" ? abnoCombatDanger()
         : phase==="lamp" && b.dataset.lamp==="keep" ? [`${esc(foe.lampPick.name)} — 3턴 안에 큰 새를 쓰러뜨리지 못하면 즉사한다.`] : [];
       if(warning.length){
@@ -9794,6 +9835,7 @@ function mgCombat(ctx){
         if(outcome==="제압"){ frot = 0.42*k; fdim = 0.35*k; fp.sw = -0.2; } else { frot = 1.3*k; fdim = 0.25*k; } }
       const fcol = hexMix(hexMix(SIDE_COL.foe.fill, "#000000", fdim), "#fff4e8", fp.flash);
       const fworst = foe.shownHp/foe.max;
+      const paintTarget=c=>{
       if(AB && !AB.possessed){
         // 환상체: 관측 화면과 같은 모습. 발판 위에 떠 있고, 공격할 때 부풀며 다가오고, 맞으면 하얗게 번쩍인다
         const at = st.abAtk ? clock - st.abAtk.t0 : 1e9, ak = at < st.abAtk?.imp + 360 ? (at < st.abAtk.imp ? ease(at/st.abAtk.imp) : 1 - clamp((at-st.abAtk.imp)/360,0,1)) : 0;
@@ -9808,6 +9850,12 @@ function mgCombat(ctx){
       if(!(useCombat3D && DF && DistGL.draw(c, POS.foe.x+fp.dx, POS.foe.gy+fp.dy, POS.foe.h*0.96*(1 + 0.04*DF.lvl), Object.assign({}, foeOpt, {rot: fp.rot}), dfK))){
         if(DF && outcome!=="사살") drawDistortFx(c, POS.foe.x+fp.dx, POS.foe.gy+fp.dy, POS.foe.h*0.96, DF.lvl, now/1000, 1-fworst);
         drawFixer(c, POS.foe.x+fp.dx + (DF ? (Math.random()-0.5)*DF.lvl*1.5 : 0), POS.foe.gy+fp.dy, POS.foe.h*0.96*(DF ? 1 + 0.04*DF.lvl : 1), foeOpt); } }
+      if(q.hunt===4){
+        c.save();c.translate(POS.foe.x+fp.dx,POS.foe.gy+fp.dy);c.scale(POS.foe.h,POS.foe.h);
+        c.fillStyle="#ffe364";c.beginPath();c.moveTo(-.046,-.949);c.quadraticCurveTo(.014,-.96,.043,-.844);c.quadraticCurveTo(.009,-.9,-.046,-.949);c.fill();c.restore();
+      }
+      };
+      if(foe.eraseAt)Araya.erase(c,POS.foe,foe,paintTarget);else paintTarget(c);
       const ent = clamp((clock-(st.enterAt||-9999))/500,0,1); let mrot = 0, mdim = 0;
       if(me.hp<=0){ st.downAt = st.downAt || clock; mrot = -1.25*ease(clamp((clock-st.downAt)/500,0,1)); mdim = 0.45; } else st.downAt = 0;
       const mcol = hexMix(hexMix(SIDE_COL.ally.fill, "#000000", mdim), "#fff4e8", mp.flash);
@@ -14137,6 +14185,7 @@ async function endDayInner(reason){
   S.weather = rollWeather();
   startDay(false);
   save(); render();
+  await Araya.dawn();
   playFx("아침", `${S.day}일차 · ${weatherText(S.weather)}`, `의뢰 ${S.requests.length}건이 게시판에 올라왔다.`, true);
   S.fixers.forEach(lossByDay); await flushLoss();
   if(ended%SHIN_PERIOD===0){ for(const f of S.fixers.slice()){ if(!S || S.over) break; if(S.fixers.includes(f)) await checkShin(f,ended); } }
@@ -14577,7 +14626,7 @@ async function openManage(){
     };
     const gearRow = (slot,label) => {
       if(egoOccupies(f,slot)) return `<span class="gear-k">${label}</span><b class="gear-v">${esc(egoLabel(f.ego))} · 장착 중<br><small class="muted">${esc(egoGearSummary(f.ego,slot))}</small></b>`;
-      const g=f.gear[slot], nf = slot==="weapon" && needsRepair(g); return `<span class="gear-k${nf?" need-fix":""}">${label}</span><b class="gear-v${nf?" need-fix":""}">${g?(g.relic ? `<span class="relic-name">${esc(g.name)}</span> <span class="badge" style="color:#d8b45a;border-color:currentColor">유물 · 귀속</span>${g.seal!=null ? (g.sealFree ? ` <span class="fg-seg" style="display:inline-flex;margin-left:4px">${[0,1,2].map(k=>`<button data-seal="${k}" data-sslot="${slot}" class="${(g.seal||0)===k?"on":""}" style="padding:2px 8px">${SEAL_NAME[k]}</button>`).join("")}</span>` : ` <span class="badge">${SEAL_NAME[g.seal]}</span>`) : ""}` : esc(g.name))+" <span class='muted' style='"+(needsRepair(g)?"color:#e7a07c":"")+"'>"+gearDesc(g)+"</span>"+(slot==="weapon" ? " "+repairBtn(g, 'data-repair="1"')+(g.unique ? ` <button data-retouch="1" style="padding:2px 8px">손질</button>` : "") : "")+(canUnequipEquipment(f,slot)?` <button data-unequip="${slot}" style="padding:2px 8px">장착 해제</button>`:""):"<span class='muted'>없음</span>"}</b>`; };
+      const g=f.gear[slot], nf = slot==="weapon" && needsRepair(g); return `<span class="gear-k${nf?" need-fix":""}">${label}</span><b class="gear-v${nf?" need-fix":""}">${g?(g.relic ? `<span class="relic-name">${esc(g.name)}</span> <span class="badge" style="color:#d8b45a;border-color:currentColor">유물 · 귀속</span>${g.seal!=null ? (g.sealFree ? ` <span class="fg-seg" style="display:inline-flex;margin-left:4px">${(Araya.is(g)?[0,1]:[0,1,2]).map(k=>`<button data-seal="${k}" data-sslot="${slot}" class="${(g.seal||0)===k?"on":""}" style="padding:2px 8px">${Araya.is(g)?Araya.forms[k]:SEAL_NAME[k]}</button>`).join("")}</span>` : ` <span class="badge">${SEAL_NAME[g.seal]}</span>`) : ""}` : esc(g.name))+" <span class='muted' style='"+(needsRepair(g)?"color:#e7a07c":"")+"'>"+gearDesc(g)+"</span>"+(slot==="weapon" ? " "+repairBtn(g, 'data-repair="1"')+(g.unique ? ` <button data-retouch="1" style="padding:2px 8px">손질</button>` : "") : "")+(canUnequipEquipment(f,slot)?` <button data-unequip="${slot}" style="padding:2px 8px">장착 해제</button>`:""):"<span class='muted'>없음</span>"}</b>`; };
     const hc = healCost(f), relicTechnique = relicAttackOf(f);
     return `<div class="tabs">${S.fixers.map(x=>`<button data-sel="${x.id}" class="${x.id===f.id?"on":""}${x.gear && needsRepair(x.gear.weapon) ? " need-fix" : ""}">${esc(x.name)}${x.gear && needsRepair(x.gear.weapon) ? " ⚠" : ""}</button>`).join("")}</div>
     <div class="item" style="margin:8px 0;align-items:center;flex-wrap:wrap"><div><b>상담 휴식</b> <span class="muted" style="font-size:12px">무료 · 3일에 1회</span><div class="d">선택 대상: ${esc(f.name)}${f.isLeader?" (대표 제외)":""} · 체력 ${f.hp}/${f.hpMax} · 정신력 ${f.mp}/${f.mpMax}</div><div class="d">최대 체력 및 정신력 각각 10% 회복 · 사무소 전체 1명${counselRestRemaining(S)>0?" · "+counselRestRemaining(S)+"일 후 사용 가능":""}</div></div>
@@ -14613,7 +14662,7 @@ async function openManage(){
         ${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
       <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
       ${f.bloodkin&&f.bloodKnown?`<span>혈류 모방 무기</span><b>선호 · ${esc(WEAPON_KINDS[bloodPreference(f)].n)}${bloodProtection(f).hp?`<br>혈류 보호 · 출혈 피해 −${bloodProtection(f).bleed} · 체력 피해 −${Math.round(bloodProtection(f).hp*100)}%`:""}</b>`:""}
-      <span>고유 기술</span><b>${bloodUltimate(f)?`${esc(bloodUltimate(f).n)} · 변경 불가<br><span class="muted">${esc(bloodUltimate(f).d)}</span>`:relicTechnique?`${esc(relicTechnique.n)} <span class="muted">· 유물 원본 장착</span><br><span class="muted">${esc(relicTechnique.d)}</span>`:knownSignature(f)?`${esc(TECHS[f.tech].n)}<br><span class="muted">${esc(signatureDetails(TECHS[f.tech]))}</span>`:"미습득 · 전력 공격 사용"}${!bloodUltimate(f) && !relicTechnique && signatureCanRelearn(f)?'<br><button data-signature-relearn>고유 기술 다시 고르기</button>':""}</b>
+      <span>고유 기술</span><b>${Araya.open(wGear(f))?esc(wGear(f).special):bloodUltimate(f)?`${esc(bloodUltimate(f).n)} · 변경 불가<br><span class="muted">${esc(bloodUltimate(f).d)}</span>`:relicTechnique?`${esc(relicTechnique.n)} <span class="muted">· 유물 원본 장착</span><br><span class="muted">${esc(relicTechnique.d)}</span>`:knownSignature(f)?`${esc(TECHS[f.tech].n)}<br><span class="muted">${esc(signatureDetails(TECHS[f.tech]))}</span>`:"미습득 · 전력 공격 사용"}${!bloodUltimate(f) && !relicTechnique && signatureCanRelearn(f)?'<br><button data-signature-relearn>고유 기술 다시 고르기</button>':""}</b>
       ${(()=>{
         const wt=weaponTypeOf(wGear(f))||"none", selected=equippedTechId(f,wt,true);
         return `<span>방어 기술</span><b><select data-tech="guard">
@@ -14732,7 +14781,7 @@ async function openManage(){
 }
 function gearDesc(g){
   g=workshopBenefits(g);
-  const p=[]; if(g.bonus) Object.entries(g.bonus).filter(([,v])=>v).forEach(([k,v])=>p.push(v<0 ? `<span style="color:#ff8a7a">${ATTR_NAME[k]}${v}</span>` : `${ATTR_NAME[k]}+${v}`));
+  const p=Araya.is(g)?[Araya.art(g.seal)]:[]; if(g.bonus) Object.entries(g.bonus).filter(([,v])=>v).forEach(([k,v])=>p.push(v<0 ? `<span style="color:#ff8a7a">${ATTR_NAME[k]}${v}</span>` : `${ATTR_NAME[k]}+${v}`));
   const pc = (lab, v) => p.push(v<0 ? `<span style="color:#ff8a7a">${lab} 피해 +${Math.abs(Math.round(v*100))}%</span>` : `${lab} 피해 -${Math.abs(Math.round(v*100))}%`);
   if(g.hpRed) pc("체력", g.hpRed); if(g.mpRed) pc("정신력", g.mpRed); const extra=SHOP.find(x=>x.id===g.id&&x.slot==="armor")?.extraRed;if(extra&&!g.unique&&!g.relic)p.push("최종 받는 피해 -"+Math.round(extra*100)+"%");if(g.slot==="weapon"){if(!gunKind(g))p.unshift(`공격력 ${weaponAttack(g)}`);const b=weaponClashBonus(g);if(isUniqueWeapon(g))p.push(`합 기본 위력 +${b} · 고정 추가 피해 +${UNIQUE_WEAPON_STATS.fixed}`);p.push(normalAttackCards(weaponTypeOf(g)||"none",g).map(c=>esc(c.n)+" "+(c.a+b)+"+"+c.normalCoins+"×"+c.normalCp).join(" / "));}
   if(g.effect) p.push(`<span style="color:#cfe2ff">${esc(g.effect)}</span>${g.fx==="enk" ? ` <span class="muted">(사용 ${g.uses||0}회)</span>` : ""}`, g.desc && !g.relic ? `<span class="muted">${esc(g.desc)}</span>` : "");
@@ -15694,7 +15743,7 @@ function promptBox(title, label, def, allowRandom){
    얻은 유물은 그 사람에게 귀속된다 — 장착 해제와 귀속자의 재장착은 가능하지만 양도 및 매각은 불가능하다. 해결사마다 보유한 유물과 같은 장비 종류는 추가로 획득할 수 없다. 보관 중인 유물도 보유로 센다. 어느 공방도 만들지 않은 물건이라 내구도가 닳지 않는다. */
 const RELIC_REQ_P = 0.02, RELIC_FIT_MIN = 20;
 const RELICS = [
-  ...Outskirts.relics,
+  ...Outskirts.relics, Araya.relic,
   {id:"astrape", slot:"weapon", name:"아스트라페", origin:"번개가 흐르는 단창", kind:"spear", look:{v:0, len:0.85, metal:"#e4e7ea", glow:"#9fd8ff"}, power:27, bonusAdd:{agi:3}, hpRed:0.05, d:"자루를 쥐면 손바닥 아래로 희미한 번개가 흐른다. 던진 적이 없는데도, 늘 손으로 돌아와 있다."},
   {id:"claiomh", slot:"weapon", name:"클라우 솔리스", origin:"빛의 양손검", kind:"long", look:{v:0, len:1.1, metal:"#f4f4ff", glow:"#fff2b0"}, power:29, bonusAdd:{str:2, wil:2}, d:"칼집에서 뽑으면 어두운 골목이 한낮처럼 밝아진다."},
   {id:"gyeongui", slot:"weapon", name:"경의검", origin:"남명 조식의 패검", kind:"blade", look:{v:4, len:1.0, metal:"#5f6670", glow:null}, power:26, bonusAdd:{wil:4, tec:2}, mpRed:0.12, d:"칼등에 두 글귀가 새겨져 있다 — 안으로 밝히는 것은 경(敬)이요, 밖으로 결단하는 것은 의(義)라. 칼보다 글귀가 먼저 사람을 벤다."},
@@ -15722,6 +15771,12 @@ function relicItem(R, f, seal){
   if(seal){ if(it.power) it.power = sealScale(it.power, seal); if(it.bonus) Object.keys(it.bonus).forEach(k=>{ it.bonus[k] = R.bonusSeal ? R.bonusSeal[seal] : sealScale(it.bonus[k], seal); });
     if(it.hpRed) it.hpRed = sealPct(it.hpRed, seal); if(it.mpRed) it.mpRed = sealPct(it.mpRed, seal); }
   const tid = "r_" + R.id; it.special = TECHS[tid] ? `${TECHS[tid].n} — ${TECHS[tid].d}` : R.effect || RELIC_PASSIVE[R.id] || ""; if(Outskirts.newWeapon(it.id))it.effect=R.effect;
+  if(R.id==="araya"){
+    it.sealFree=true;
+    if(seal){it.attack=16;it.power=16;it.bonus=profBonus("long",16);}
+    it.effect=seal?"검집 봉인 · 대태도 · 무아와 출혈 없음":"검집 해방 · 지참/인참/천참 사용 시 무아 +3/4/5, 명중 시 출혈 +2/4/6. 무아 10마다 피해 +5. 최대 40.";
+    it.special=seal?"":"천지인살(天地人殺) · 무아 40과 기본 능력치 하나를 5 소모해 대상을 제거한다.";
+  }
   return it; }
 const relicLocked = (f, slot) => !!(f && f.gear[slot] && f.gear[slot].relic);
 function ownedRelicSlots(state,f){
@@ -15753,7 +15808,7 @@ async function relicTry(team,{outskirts=false}={}){
   if(!team.length) return false;
   const office=S;
   const eligible=(f,R)=>relicEligible(office,f,R.slot);
-  const pool = RELICS.filter(R=>Boolean(R.outskirts)===outskirts && team.some(f=>eligible(f,R)));
+  const pool = RELICS.filter(R=>R.id!=="araya"&&Boolean(R.outskirts)===outskirts && team.some(f=>eligible(f,R)));
   if(!pool.length)return false;
   const R=pick(pool), cands=team.filter(f=>eligible(f,R)).map(m=>({f:m,fit:relicFit(m)})).sort((a,b)=>b.fit.v-a.fit.v);
   const {f,fit}=cands[0], ok=fit.v>(R.minFit??RELIC_FIT_MIN);
@@ -21440,7 +21495,7 @@ function buildShell(){
      <div class="panel"><h2>의뢰 게시판 <small>해결사 1명은 하루 1건 · 강행군으로 1건 더</small></h2><div class="req-filters" id="reqfilters"></div><div class="req-sorts" id="reqsorts"></div><div class="reqs" id="reqs"></div></div>
      <div class="panel"><h2>해결사 <small>★ 대표</small></h2><div class="fixers" id="fxs"></div></div>
    </div>
-   <div class="nav"><button data-nav="recruit">영입</button><button data-nav="manage">관리</button><button data-nav="officeexpansion">사무소 운영</button><button data-nav="shop">공방</button><button data-nav="records">기록</button><button data-nav="ach">업적</button><button data-nav="repay">상환</button><button data-nav="cloud">기기 간 저장</button><button data-nav="settings" aria-haspopup="dialog">설정</button><button id="endday" class="primary">하루 끝내기</button></div>
+   <div class="nav"><button data-nav="recruit">영입</button><button data-nav="manage">관리</button><button data-nav="officeexpansion">사무소 운영</button><button data-nav="taboo">도시의 금기</button><button data-nav="shop">공방</button><button data-nav="records">기록</button><button data-nav="ach">업적</button><button data-nav="repay">상환</button><button data-nav="cloud">기기 간 저장</button><button data-nav="settings" aria-haspopup="dialog">설정</button><button id="endday" class="primary">하루 끝내기</button></div>
    <div id="save-warning" class="warn" hidden></div><div class="panel log" id="log"></div>`;
   initStage();
   if(shellBound) return; shellBound=true;
@@ -21467,7 +21522,7 @@ function buildShell(){
     if(d.rewind){ if(scene || document.querySelector(".modal-bg")) return; const f = S.fixers.find(x=>x.id===+d.rewind); if(f) useRewind(f); return; }
     if(d.color){ if(scene || document.querySelector(".modal-bg")) return; const f = S.fixers.find(x=>x.id===+d.color); if(f) (async()=>{ await colorAttend(f, !!d.retry); save(); render(); })(); return; }
     if(d.go){ if(scene || document.querySelector(".modal-bg")) return; const sel = teamSel[d.go]||[], req = S.requests.find(x=>x.id===+d.go); if(sel.length && req && req.accepted) dispatch(+d.go, sel.slice(), directOnly(req) ? "play" : (gamesFor(req).length ? modePref() : null)); }
-    if(d.nav==="recruit") openRecruit(); if(d.nav==="manage") openManage(); if(d.nav==="officeexpansion") previewExpansion.open(); if(d.nav==="shop") openShop(); if(d.nav==="records") openRecords(); if(d.nav==="ach") openAchievements(); if(d.nav==="repay") openRepay(); if(d.nav==="settings") openSettings(); if(d.nav==="cloud" && !scene && !S.ending) cloudSave.open();
+    if(d.nav==="recruit") openRecruit(); if(d.nav==="manage") openManage(); if(d.nav==="taboo")Araya.menu(); if(d.nav==="officeexpansion") previewExpansion.open(); if(d.nav==="shop") openShop(); if(d.nav==="records") openRecords(); if(d.nav==="ach") openAchievements(); if(d.nav==="repay") openRepay(); if(d.nav==="settings") openSettings(); if(d.nav==="cloud" && !scene && !S.ending) cloudSave.open();
     if(e.target.id==="endday"){ (async()=>{ if(S.requests.length && S.fixers.some(canGo)){ if(!await confirmBox("하루 끝내기","아직 처리하지 않은 의뢰가 있고, 나갈 수 있는 해결사도 남아 있다. 오늘은 여기까지 할까?")) return; } await endDay("하루를 마쳤다."); })(); }
   });
 }
@@ -21996,7 +22051,7 @@ function renderStart(){
     if(t==="settings") return openSettings();
     if(t==="cloud") return cloudSave.open();
     if(t==="backup"){ts.querySelector("#title-savefile").click();return;}
-    if(t==="cont"){ S = load(); if(!S)return; if(!await ensureOfficeKeywords())return; leaveTitle(); render(); achCheck(); spawnRumors(); playFx("아침", `${S.day}일차`, `${districtOf().name} — 사무소에 돌아왔다.`, true); return; }
+    if(t==="cont"){ S = load(); if(!S)return; if(!await ensureOfficeKeywords())return; leaveTitle(); render(); achCheck(); spawnRumors(); playFx("아침", `${S.day}일차`, `${districtOf().name} — 사무소에 돌아왔다.`, true); if(S.littleFinger)await Araya.dawn(); return; }
     if(t==="new"){ ts.querySelector("#tui").classList.add("hide"); ts.querySelector("#np").hidden=false; Title.focus(1); return; }
     if(t==="back"){ ts.querySelector("#tui").classList.remove("hide"); ts.querySelector("#np").hidden=true; Title.focus(0); return; }
     if(t==="go"){
@@ -22801,6 +22856,10 @@ function drawWeaponSpec(c, s, u, dark, opt){
     const q = s.relic==="gungnir" ? 1 : ((WEAPON_REACH[s.kind]||0.6) + 0.3)/(bb3[1] - bb3[0]), z0 = bb3[0]*q, z1 = bb3[1]*q, rd = bb3[2]*q;   // 그림 길이를 같은 종류의 무기와 맞춘다
     RTW.item(c, s, (z0 + z1)/2*u, 0, (z1 - z0)*u/0.92, Math.max(rd*2*u/0.92*1.6, 8), {t: opt && opt.t});
     edges.length = 0; edges.push([[z0*0.5, 0],[z1, 0]]); G = {x:t=>z0 + (z1-z0)*t, top:()=>-rd, bot:()=>rd}; gEnd = z0; }
+  else if(s.relic==="araya"&&Araya.images[s.seal||0].naturalWidth){
+    c.drawImage(Araya.images[s.seal||0],-.28*u,-.114*u,1.03*u,.347*u);
+    edges.push([[-.15,0],[.7,.10]]);gEnd=-.23;
+  }
   else if(s.form==="whip"){
     grip(.23,.065,"ito");
     const curve=Array.from({length:15},(_,i)=>{const t=i/14; return [.04+.85*t,.22*Math.sin(Math.PI*t)];});
@@ -24117,7 +24176,7 @@ const RTW = (()=>{
       .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
       .then(j=>{
         if(!j?.styles || !j.mesh)throw Error("Invalid sprite index");
-        for(const supplemental of [typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
+        for(const supplemental of [ARAYA_MESH,typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
           typeof MJOLNIR_MESH==="undefined"?null:MJOLNIR_MESH,
           typeof DAINSLEIF_MESH==="undefined"?null:DAINSLEIF_MESH,
           typeof MAGICBULLET_MESH==="undefined"?null:MAGICBULLET_MESH,
@@ -25981,6 +26040,9 @@ function fxTestPanel(){
   el.innerHTML=`<h4>새 시스템 미리보기</h4><div class="muted" style="margin-bottom:6px">인원 <select id="fxn">${[1,2,3,4,5].map(n=>`<option ${n===2?"selected":""}>${n}</option>`).join("")}</select> · 연출 중 화면 클릭 시 건너뛰기</div>
    <b>대표 장비</b><div class="g"><select id="fxw"><option value="">무기 없음</option><option value="blade">한손검</option><option value="long">양손검</option><option value="twin">쌍검</option><option value="great">대검</option><option value="blunt">둔기</option><option value="staff">봉</option><option value="fist">건틀릿</option><option value="tool">공구</option><option value="spear">창</option><option value="lance">랜스</option><option value="rapier">레이피어</option><option value="gun">총</option></select><label><input type="checkbox" id="fxa"> 방어구</label><label><input type="checkbox" id="fxc"> 장신구</label></div>
    <b>사건 · 특수 의뢰 전용 미니게임</b><div class="g"><select id="fxstory">${Object.entries(STORY_MG).map(([k,v])=>`<option value="${k}">${k} — ${v.t}</option>`).join("")}</select><button data-story="1">시험</button><button data-story="post">뒷이야기(성공)</button><button data-story="postfail">뒷이야기(실패)</button></div>
+   <b>소지와 도시의 금기</b><div class="g">
+     <button data-araya="letter">입단 편지</button><button data-araya="boss">흉살성</button><button data-araya="hunt">금기 4연전</button>
+     <button data-araya="sealed">검집 봉인</button><button data-araya="open">검집 해방</button><button data-araya="erase">천지인살 시험</button></div>
    <b>손가락 의뢰</b><div class="g"><select id="fx-finger-job">${Object.entries(previewExpansion.fingerJobs).map(([key,jobs])=>jobs.map(j=>`<option value="${key}|${j.id}">${previewExpansion.factions[key].name} · ${esc(j.title)}</option>`).join("")).join("")}</select><button data-finger-test="offer">의뢰 제안 시험</button><button data-finger-test="defense">습격·보복 전투 시험</button></div>
    <b>혈귀 관련 의뢰</b><div class="g">
      <button data-blood-test="5|bag">피주머니 의뢰 추가</button>
@@ -26384,6 +26446,15 @@ function fxTestPanel(){
       for(const f of team.slice()){ if(!S || S.over) return; if(S.fixers.includes(f)) await checkCollapse(f); } }
     else S.requests = S.requests.filter(x=>x.id!==q.id);
     save(); render(); });
+  el.addEventListener("click",async e=>{
+    const k=e.target.dataset.araya;if(!k||!FXTEST||scene||document.querySelector(".mg-bg"))return;
+    const f=S.fixers[0];closeAll();
+    if(k==="letter"){S.fixers.forEach(p=>delete p.littleFinger);return Araya.letter();}
+    if(k==="boss"){if(!Araya.member())f.littleFinger=true;return Araya.fight(true);}
+    if(k==="hunt"){Araya.state().rule=0;return Araya.fight(false);}
+    f.gear.weapon=relicItem(Araya.relic,f,k==="sealed"?1:0);render();
+    await mgCombat({q:{...Araya.encounter(true,0),arayaTest:k==="erase"},team:[f],idx:1,total:1,bloodPrepared:true});
+  });
   el.onclick=e=>{ const v=e.target.dataset.fx; if(!v||scene) return; const [k,a,ok]=v.split("|"); const n=+el.querySelector("#fxn").value;
     const wv=el.querySelector("#fxw").value, f0=S.fixers[0], lead = f0.gear.weapon && f0.gear.weapon.unique ? leadGear(f0) : {wtype:wv||null, spec: wv?defaultSpec(wv):null, weaponName: wv?el.querySelector("#fxw").selectedOptions[0].text:null, armor:el.querySelector("#fxa").checked, acc:el.querySelector("#fxc").checked, accColor:"150,230,255"};
     window.scrollTo(0,0); playScene(k,{attr:a,success:ok==="1",team:["대표","동료","세 번째","네 번째","다섯 번째"].slice(0,n),lead,client:"테스트 의뢰인"}); };
