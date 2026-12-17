@@ -3069,6 +3069,9 @@ function founderStats(values){
   return Object.fromEntries(ATTRS.map(attr=>[attr,remaining.splice(rnd(0,remaining.length-1),1)[0]]));
 }
 function bloodOriginTag(f){
+  const rank=f.bloodData?.rank;
+  if(f.bloodkin && f.bloodKnown && (!f.isLeader || f.bloodTurnedDay!=null) && Number.isInteger(rank) && rank>0)
+    return ' <span class="blood-origin-tag">['+rank+'번째 권속]</span>';
   return f.isLeader && f.bloodOrigin==="가문없는 떠돌이 혈귀" ? ' <span class="blood-origin-tag">가문없는 혈귀</span>' : "";
 }
 
@@ -11446,8 +11449,8 @@ async function dispatch(qid, fids, modeArg){
     if(A.catDebt){ f.mp = Math.max(0, f.mp - A.catDebt); lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 출동한 길목에서 고양이와 눈이 마주쳤다 — 정신력 -${A.catDebt}</span>`); delete A.catDebt; } });
   // 목소리의 틈: 의뢰를 다녀올 때마다 1씩 벌어진다(보이지 않음)
   team.forEach(f=>{ f.rift = (f.rift||0) + 1; });
-  // 내키지 않는 의뢰: 신뢰 -5
-  team.forEach(f=>{ const why = dislikeOf(f, q); if(!why) return; const t = why.replace("{N}", jo(f.name,"은")); const d = changeFixerTrust(f, -5, "내키지 않는 의뢰였다"); if(d) lines.push(`<span style="color:#e7a07c">${esc(t)} (신뢰 ${d})</span>`); });
+  // 성격 불일치는 동료별 하루 한 번만 반영
+  team.forEach(f=>{ const why = dislikeOf(f, q, S.day); if(!why) return; const t = why.replace("{N}", jo(f.name,"은")); f.lastDislikeDay=S.day; const d = changeFixerTrust(f, -2, "내키지 않는 의뢰였다"); if(d) lines.push(`<span style="color:#e7a07c">${esc(t)} (신뢰 ${d})</span>`); });
   // 무기 내구도: 실제로 전투를 치른 무기만 1씩 닳는다(E.G.O.·고유 무기·수리가 필요한 무기는 빼고)
   team.forEach(f=>{ const g = f.gear.weapon; if(!isWornable(g) || !g.durMax || needsRepair(g) || wGear(f)!==g) return;
     const fb = combat && combat.battle && combat.battle.find(x=>x.f===f), autoFight = !combat && mode!=="play" && !!(q.goal || q.kind==="호위");   // 자동 진행은 전투 의뢰(제압·사살·호위)만 싸운 것으로 본다
@@ -18883,24 +18886,36 @@ function hanaStarAfter(q, success, lines){ if(!q.hanaStar) return;
     try{ rememberCityRumor("office", `${jo(S.officeName,"이")} 하나 협회 지정 의뢰 ${jo(`「${q.foe}」`,"을")} 처리했다고 한다.`); }catch(_){} }
   else S.records.push({day:S.day, name:S.officeName, what:"지정 도시의 별", note:`${q.foe} — 실패`}); }
 function fixerTrust(f){if(!f||f.isLeader)return 0;return Math.max(0,Math.min(100,Number.isFinite(f.trust)?f.trust:f.founder?65:50))}
-/* 해결사마다 내키지 않는 의뢰가 있다(성격 · 능력치). 맡겨서 다녀오면 결과와 상관없이 신뢰 -5 */
-function dislikeOf(f, q){ if(!f || f.isLeader || !q) return null; const P = f.personality, th = threatOf(q), st = f.stats||{};
-  const low = ATTRS.reduce((b,a)=>(st[a]||0) < (st[b]||0) ? a : b, "str"), base = (REQ_BASE[q.grade]||[0])[0];
-  if(["다정함","헌신"].includes(P) && q.goal==="사살") return "{N} 돌아오는 내내 말이 없었다. 사람 목숨을 끊는 일은 아직도 손에 익지 않는다";
-  if(P==="정의감" && (q.goal==="사살" && !q.foe || /빚|수금|철거|쫓아내/.test(q.text||""))) return "{N} \"이번엔 우리가 약한 쪽을 누른 것 같네요\" 하고 중얼거렸다";
-  if(["소심함","비관적"].includes(P) && (["도시 악몽","도시의 별"].includes(th) || (q.grade!=null && q.grade < f.grade - 1))) return "{N} 아직 손이 떨린다. 자기 몫이 아닌 일에 끌려갔다고 생각하는 눈치다";
-  if(P==="오만함" && q.grade!=null && q.grade >= f.grade + 2) return "{N} \"이런 일에 절 부르셨어요?\" 하며 대놓고 불쾌한 티를 냈다";
-  if(P==="탐욕" && base && q.reward < base*0.9) return "{N} 보수 봉투를 흔들어 보더니 \"이걸로 목숨 걸라고요?\" 하고 투덜댔다";
-  if(["공격적","충동적"].includes(P) && ["호위","수색"].includes(q.kind)) return "{N} 하품을 참으며 돌아왔다. 칼 한 번 못 뽑은 일이 영 시시했던 모양이다";
-  if(["신중함","침착함"].includes(P) && q.hazard) return "{N} \"다음엔 준비할 시간을 좀 주세요\" 하고 굳은 얼굴로 말했다";
-  if(P==="냉소" && /협회/.test(q.client||"")) return "{N} \"협회 심부름은 이번이 마지막이었으면 좋겠네요\" 하며 코웃음을 쳤다";
-  if(P==="무심함" && q.kind==="호위") return "{N} 남 뒤치다꺼리는 귀찮다며 의자에 털썩 주저앉았다";
-  if(P==="낙천적" && q.distorted) return "{N} 웃지 않았다. 아는 얼굴을 벤 날엔 웃을 수 없었다";
-  if(P==="광기" && q.goal==="제압") return "{N} \"끝까지 가면 안 되는 일은 재미없어요\" 하고 입을 삐죽였다";
-  if(P==="집요함" && q.deadline!=null && q.deadline<=1 && !q.accepted) return "{N} 끝까지 파고들지 못하고 서둘러 마친 게 마음에 걸리는 모양이다";
-  if(low==="wil" && q.kind==="환상체" && (st.wil||0) < 15) return "{N} 관자놀이를 짚은 채 한참을 앉아 있었다. 환상체 앞에만 서면 머리가 울린다고 했다";
-  if(low==="str" && q.goal==="사살" && (st.str||0) < 15) return "{N} 욱신거리는 어깨를 주무르며 \"몸으로 부딪치는 일은 아직 버거워요\" 했다";
-  return null; }
+function dislikeOf(f,q,day){
+  if(!f || f.isLeader || !q || (day!=null && f.lastDislikeDay===day))return null;
+  if(q.assoc || q.promoExam || q.hanaStar || q.forced || q.mandatory || q.distorted ||
+     q.fingerDefense || q.special || q.boss || q.arc || q.prescript || q.officeStoryId!=null ||
+     /협회|강제 배정/.test(q.client||"") || !["일반","수색","호위","환상체"].includes(q.kind))return null;
+  const gap=Number.isInteger(q.grade)&&Number.isInteger(f.grade)?q.grade-f.grade:0;
+  const routine=!q.hazard&&!q.goal&&!q.foe&&!q.abno;
+  const precision=routine&&q.kind==="일반"&&q.attrs?.length===1&&q.attrs[0]==="tec";
+  const kill=q.kind==="일반"&&q.goal==="사살";
+  const high=q.hazard||["도시 악몽","도시의 별"].includes(threatOf(q));
+  switch(f.personality){
+    case "냉소": if(precision)return "{N} 정밀 작업을 마치고 코웃음을 쳤다. 하루 종일 작은 부품만 들여다보니 따분했던 모양이다"; break;
+    case "다정함": if(kill&&!q.distFoe&&!q.bloodRank)return "{N} 사람의 목숨을 끊는 일이 마음에 걸리는 듯했다"; break;
+    case "헌신": if(kill&&/배신|동료를 처단/.test(q.text||""))return "{N} 동료를 등지게 만드는 일은 맡고 싶지 않다고 했다"; break;
+    case "정의감": if(/빚을 받아|강제 철거|세입자를 쫓아|강제로 수금/.test(q.text||""))return "{N} 약한 사람을 몰아세운 것 같다며 고개를 숙였다"; break;
+    case "소심함": if(high&&gap<=-2)return "{N} 등급에 비해 너무 위험한 일이었다며 손을 떨었다"; break;
+    case "비관적": if(q.hazard&&gap<0)return "{N} 다음에도 무사히 돌아올 수 있을지 걱정했다"; break;
+    case "오만함": if(routine&&gap>=3)return "{N} 이런 간단한 일에 자신까지 필요했냐며 투덜댔다"; break;
+    case "탐욕": if(high&&q.reward>0&&q.reward<REQ_BASE[q.grade]?.[0]*.85)return "{N} 위험에 비해 보수가 너무 적다고 했다"; break;
+    case "공격적": if(routine&&q.kind==="수색"&&gap>=1)return "{N} 쉬운 수색만 하다 돌아와 몸이 근질거린다고 했다"; break;
+    case "충동적": if(precision&&gap>=1)return "{N} 가만히 앉아 정밀 작업을 하는 동안 좀이 쑤셨다고 했다"; break;
+    case "신중함": if(q.hazard&&gap<0)return "{N} 고위험 작업에 앞서 준비가 더 필요했다고 말했다"; break;
+    case "침착함": if(q.hazard&&q.deadline<=1&&q.deadline!=null&&gap<=0)return "{N} 위험한 일을 서두르는 것이 마음에 걸렸다고 했다"; break;
+    case "무심함": if(routine&&q.kind==="호위"&&gap>=2)return "{N} 사소한 심부름까지 해 주는 호위는 사양하고 싶다고 했다"; break;
+    case "낙천적": if(kill&&/생존자 없음|전원 사망/.test(q.text||""))return "{N} 아무도 구할 수 없었다는 말에 웃음을 잃었다"; break;
+    case "광기": if(q.goal==="제압"&&gap>=2)return "{N} 싱겁게 끝난 제압이 아쉬운 듯했다"; break;
+    case "집요함": if(q.kind==="수색"&&q.deadline===1&&gap<0)return "{N} 어려운 수색을 하루 만에 끝내야 하는 것이 아쉬웠다고 했다"; break;
+  }
+  return null;
+}
 function changeFixerTrust(f,n,why){if(!f||f.isLeader||!n)return 0;const a=fixerTrust(f);f.trust=Math.max(0,Math.min(100,a+n));const delta=f.trust-a;if(delta){addLog(`${f.name}: 신뢰 ${delta>0?"+":""}${delta} · ${why}`);if(delta>0&&f.trust>=90)ac("trust90");if(delta<0&&f.trust<=20)ac("trust20")}return delta}
 function initSurroundings(){
   if(!S)return null;if(S.surroundings&&Array.isArray(S.surroundings.offices))return S.surroundings;
