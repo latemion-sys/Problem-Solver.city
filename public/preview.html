@@ -1700,7 +1700,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
-<script src="/ego-forms-preview.js?rev=1"></script>
+<script src="/ego-forms-preview.js?rev=2"></script>
 <script src="/ego-motifs-preview.js?rev=1"></script>
 <script src="/ego-memory-preview.js?rev=3"></script>
 <script src="/weapon-arts-preview.js?rev=9"></script>
@@ -23936,8 +23936,42 @@ const RTW = (()=>{
       if(t<pos.y){ float f=(t-pos.x)/(pos.y-pos.x); f=f*f*(3.0-2.0*f); return mix(a,b,f); }
       float f=(t-pos.y)/(pos.z-pos.y); f=f*f*(3.0-2.0*f); return mix(b,c,f); }
     vec3 srgb(vec3 x){ x=clamp(x,0.0,1.0); return mix(12.92*x, 1.055*pow(x,vec3(1.0/2.4))-0.055, step(0.0031308,x)); }
+    // Analytic studio reflections. Blur light panels by surface roughness and pixel footprint.
+    vec3 burnish(vec3 alloy, float rough, vec3 normal, vec3 q){
+      vec3 V=normalize(eye);
+      float grain=vnoise(q*vec3(340.,340.,17.))-.5;
+      float patina=vnoise(q*vec3(72.,72.,33.))-.5;
+      float brush=dot(q,vec3(1240.,870.,47.))+grain*8.;
+      float score=sin(brush)*exp(-.39*fwidth(brush));
+      float cut=dot(q,vec3(81.,105.,53.))+patina*.35;
+      float scratch=pow(max(0.,cos(cut)),105.)*smoothstep(.07,.38,grain)*exp(-3.*fwidth(cut));
+      float r=clamp(rough+.08*patina+.055*grain+.035*score,.12,.86);
+      vec3 N=normalize(normal+vec3(.018*grain,.024*score,.032*patina));
+      float nv=clamp(abs(dot(N,V)),.001,1.);
+      vec3 R=reflect(-V,N);
+      // Near rectangular lights and dark flags reflected along the length of the object.
+      float x=dot(R,vec3(.31,.57,.45))+dot(wpos,vec3(.84,.44,.26));
+      x=abs(fract(x*.5+.25)*2.-1.)-.23;
+      float blur=.026+.42*r*r+.45*min(.13,fwidth(x));
+      float panel=1.-smoothstep(.065,.065+blur,abs(x-.46));
+      float strip=1.-smoothstep(.009,.009+blur,abs(x-.625));
+      float side=1.-smoothstep(.024,.024+blur,abs(x+.16));
+      float sky=smoothstep(-.24,.55,R.y);
+      vec3 env=mix(vec3(.057,.051,.061),vec3(.54,.65,.82),sky)
+             +vec3(.115,.135,.18)*max(dot(N,normalize(sun)),0.);
+      env+=((panel*.97+strip*1.8)*vec3(1.,.93,.79)+side*vec3(1.25,1.59,2.1))*(1.-r*.85);
+      vec3 H=normalize(V+normalize(sun));
+      float nh=max(dot(N,H),0.),a2=r*r*r*r;
+      float d=nh*nh*(a2-1.)+1.;
+      float spec=min(2.8,.064*a2/max(.00001,d*d));
+      vec3 F=mix(alloy,vec3(1.-r*.5),pow(1.-nv,5.));
+      float strata=(q.x+.61*q.y)*370.+patina*4.+grain*1.8+2.*sin(q.z*27.+q.x*88.);
+      float etch=sin(strata)*exp(-.33*fwidth(strata));
+      vec3 c=F*(env+spec)*(1.+grain*.21+patina*.25+score*.063+etch*.13)+vec3(.23*scratch);
+      return c*(1.+c*.24)/(1.+c*.88);
+    }
     // Object-space surface patterns stay attached as the weapon turns in the hand.
-    vec3 relicSurface(int m, vec3 N, vec3 q){
+    vec3 surfaceFinish(int m, vec3 N, vec3 q, bool detailed){
       bool wood = m==45 || m==47 || m==49 || m==51;
       bool leather = m==46 || m==59;
       float light = max(dot(N,sun),0.0);
@@ -23946,15 +23980,15 @@ const RTW = (()=>{
           m==49 ? vec3(.053,.031,.018) :
           m==51 ? vec3(.107,.035,.021) : m==59 ? vec3(.22,.028,.018) :
           leather ? vec3(.086,.047,.026) : vec3(.24,.119,.051);
-        float angular = atan(q.y,q.x);
+        float angular = atan(q.y,q.x+(detailed?.000001:0.));
         vec3 fibre = vec3(q.x*130.0,q.y*130.0,q.z*7.0);
         float longGrain = vnoise(fibre);
         float grainPhase = angular*16.0 + q.z*5.0 + 5.0*vnoise(q*vec3(32.0,32.0,6.0));
         float grain = .5 + .5*sin(grainPhase)*exp(-.4*fwidth(grainPhase));
         float pores = vnoise(q*vec3(220.0,220.0,195.0));
-        float detail = leather ? mix(vnoise(q*95.0),pores,.67) : mix(longGrain,grain,.52);
+        float detail = leather ? mix(vnoise(q*95.0),pores,.67) : mix(longGrain,grain,detailed?.33:.52);
         float sheen = pow(max(dot(reflect(-sun,N),eye),0.0),leather?19.0:35.0);
-        return tint*(.52+.78*light)*(.56+.80*detail)
+        return tint*(.52+.78*light)*(detailed?.35+.94*detail:.56+.80*detail)
           + sheen*(leather?.012:.028)*vec3(.9,.74,.56);
       }
 
@@ -23976,6 +24010,11 @@ const RTW = (()=>{
         m==48 ? vec3(.077,.085,.096) :
         m==42 ? vec3(.78,.81,.85) : vec3(.49,.53,.57);
       float polish = m==42 || m==44 || m==62 ? 1.0 : m==43 ? .72 : .42;
+      if(detailed){
+        vec3 c=burnish(tint,.54-.34*polish,N,q);
+        if(m==62 || m==44)c+=tint*vec3(.136,.089,.043);
+        return c;
+      }
       float scratches = vnoise(q*vec3(290.0,290.0,18.0));
       float pass = q.z*230.0 + q.x*1120.0 + 9.0*scratches;
       float brush = .5+.5*cos(pass)*exp(-.26*fwidth(pass));
@@ -24000,6 +24039,7 @@ const RTW = (()=>{
       }
       return tint*(reflected+vec3(light*.19))*finish;
     }
+    vec3 relicSurface(int m, vec3 N, vec3 q){return surfaceFinish(m,N,q,true);}
     // Animated layers are tied to the few inlaid surfaces that emit light.
     vec3 flameInBlade(vec3 p){
       vec3 q = vec3(p.x*68.0,p.y*43.0,p.z*9.0-tm*2.8);
@@ -24041,7 +24081,7 @@ const RTW = (()=>{
         vec3 steel=relicSurface(42,N,opos);
         float brush=sin(opos.x*3620.+sin(opos.z*21.)*.8);
         float sheen=pow(max(0.,cos(opos.z*13.+dot(N,eye)*5.8+opos.x*38.)),12.);
-        vec3 silver=m==63 ? vec3(.17,.19,.23)+steel*.25 : m==64 ? vec3(.78,.82,.89)+steel*.15 : vec3(.99);
+        vec3 silver=m==63 ? vec3(.065,.075,.091)+steel*.65 : m==64 ? vec3(.37,.41,.48)+steel*.53 : vec3(.77)+steel*.3;
         o=vec4(srgb(silver+vec3(sheen*.35+brush*.018)),1.);return;
       }
       if(m==76 || m==77){
@@ -24049,26 +24089,24 @@ const RTW = (()=>{
         o=vec4(srgb(metal*soft*(m==77?.57:1.)),1.);return;
       }
       if(m>=71 && m<=75){
-        vec3 R=reflect(-normalize(eye),N);
-        float light=.28+.72*max(dot(N,normalize(sun)),0.);
-        float rim=pow(1.-clamp(abs(dot(N,eye)),0.,1.),3.);
-        float strip=pow(max(0.,cos(6.*R.x+3.*R.z+opos.z*8.)),12.);
         float grain=vnoise(opos*vec3(120.,120.,9.));
         vec3 base;
         if(m==73){
-          float wood=sin(opos.x*520.+opos.y*250.+grain*13.);
-          base=mix(vec3(.058,.019,.009),vec3(.46,.19,.063),.47+.30*wood+.18*grain)*light;
+          vec3 p=opos*vec3(1.,1.,.55);
+          float rings=length(p.xy+vec2(.018,.013))*610.+grain*6.+vnoise(p*17.)*8.;
+          float wood=.5+.5*sin(rings)*exp(-.45*fwidth(rings));
+          base=relicSurface(49,N,p)*(.66+.68*wood)+vec3(.028,.009,.002)*grain;
         }else if(m==75){
-          base=mix(vec3(.55,.30,.18),vec3(.99,.90,.69),grain)*light+rim*.16;
+          base=relicSurface(55,N,opos);
         }else{
-          float rough=m==74?.14:m==72?.85:.56;
-          vec3 alloy=m==74?vec3(.065,.072,.095):m==72?vec3(.93,.96,1.):metal;
-          base=alloy*(.28+.5*light+.12*R.y)+rough*(strip+.5*rim+.08*grain);
+          vec3 alloy=m==74?vec3(.061,.074,.103):m==72?vec3(.91,.95,.99):mix(vec3(.305,.363,.442),metal,.31);
+          base=burnish(alloy,m==74?.51:m==72?.16:.32,N,opos);
+          if(m==72)base+=vec3(.16,.18,.21);
           if(egoFinish>0 && m==71){
             float p=opos.x+opos.y;
             float wave=egoFinish==1?sin(opos.z*31.+grain):egoFinish==2?cos(82.*opos.z):egoFinish==3?abs(sin(56.*opos.z)):sin(22.*opos.z);
             float vein=abs(p-.007*wave);
-            base=mix(base,egoTint*1.32,.72*(1.-smoothstep(.001,.002+fwidth(vein),vein)));
+            base=mix(base,egoTint*.86,.53*(1.-smoothstep(.001,.002+fwidth(vein),vein)));
           }
         }
         if(glowOn==1 && m==72)base+=glow*.62;
@@ -24076,12 +24114,12 @@ const RTW = (()=>{
       }
       if(m==70){
         float pulse=.86+.14*sin(tm*2.6+opos.z*4.);
-        o=vec4(srgb(egoTint*pulse*1.6+vec3(.13)*abs(dot(N,eye))),1.);return;
+        o=vec4(srgb(egoTint*pulse*(.22+.65*abs(dot(N,eye)))+burnish(vec3(.21),.14,N,opos)),1.);return;
       }
       if(relicFinish==1 && m==25){
         float channel=1.-smoothstep(.004,.009,abs(opos.x));
         float ray=pow(.5+.5*cos(opos.z*25.-tm*3.),5.);
-        vec3 sunsteel=mix(vec3(.65,.31,.065),vec3(1.,.82,.49),abs(dot(N,eye)));
+        vec3 sunsteel=relicSurface(62,N,opos)+vec3(.23,.12,.048);
         o=vec4(srgb(mix(sunsteel,vec3(.26,.10,.022)+ray*vec3(.7,.45,.12),channel)),1.);return;
       }
       if(relicFinish==2 && m==36 && opos.z>.06){
@@ -24120,7 +24158,14 @@ const RTW = (()=>{
         float mask = m==58 ? 1.0-smoothstep(.012,.028,abs(opos.x)) : 1.0;
         o=vec4(srgb(base + ink*mask*(.13+.61*flow)),1.0); return;
       }
-      if((m>=41 && m<=60) || m==62){ o=vec4(srgb(relicSurface(m,N,opos)),1.0); return; }
+      if((m>=41 && m<=60) || m==62){ o=vec4(srgb(surfaceFinish(m,N,opos,relicFinish!=0 || egoFinish!=0)),1.0); return; }
+      // Legacy sealed relics use shared material numbers. Keep workshop items isolated.
+      if(relicFinish!=0 || egoFinish!=0){
+        int finish=m==10 || m==37 || m==31 ? 44 : m==17 || m==19 || m==1 ? 48 :
+          m==20 || m==0 ? 42 : m==36 || m==33 ? 41 : m==30 || m==4 ? 49 :
+          m==2 ? 46 : m==28 ? 55 : 0;
+        if(finish>0){o=vec4(srgb(relicSurface(finish,N,opos)),1.);return;}
+      }
       if(m==3 || (m==8 && glowOn==1)){ o = vec4(srgb(glow*1.6),1.0); return; }
       if(m==18){ o = vec4(srgb(energy(N)),1.0); return; }
       if(m==40){ vec3 b = mangCol(opos); float f = pow(abs(dot(N, eye)), 0.7);
@@ -24497,19 +24542,20 @@ const RTW = (()=>{
     if(!ornament)return null;
     const bloom=m.H.relic?.startsWith("bloom_");
     const p=m.H.relic==="bloom_fan"?{a:2,b:0,c:1,len:.65}:m.prof;
-    const size=bloom?Math.min(.085,p.len*(.056+.012*(art.depth||0))):Math.max(.074,Math.min(.15,p.len*(.091+.022*(art.depth||0))));
+    const size=bloom?Math.min(.049,p.len*(.039+.006*(art.depth||0))):Math.max(.074,Math.min(.15,p.len*(.091+.022*(art.depth||0))));
     const T=new Array(12).fill(0);
     const scale=WeaponArts.profileMatrix(art);
     const axis=i=>size/(scale?.[5*i]||1);
     T[p.a*4+2]=axis(p.a);T[p.b*4]=axis(p.b);T[p.c*4+1]=axis(p.c);
-    T[p.a*4+3]=bloom?Math.min(.18,p.len*.15):p.lo+p.len*.34;
+    if(bloom)T[p.c*4+1]=Math.max(T[p.c*4+1],.076);
+    T[p.a*4+3]=bloom?({bloom_double:.12,bloom_hwando:.115,bloom_katana:.118,bloom_dagger:.116,bloom_rapier:.111,bloom_whip:.181,bloom_chain:.18,bloom_lance:.061}[m.H.relic]??Math.min(.18,p.len*.15)):p.lo+p.len*.34;
     if(m.H.relic==="bloom_tonfa")T[3]=-.118;
     if(m.H.relic==="bloom_fan")T[11]=.081;
     if(["bloom_pistol","bloom_bolt","bloom_rifle"].includes(m.H.relic))T[3]=.036;
     return [ornament,T];
   }
   function setRelicFinish(s){
-    gl.uniform1i(ULm.relicFinish, s && !s.seal ? ({claiomh:1,gyeongui:2,ruyi:3}[s.relic]||0) : 0);
+    gl.uniform1i(ULm.relicFinish, s?.relic ? (s.seal ? 4 : ({claiomh:1,gyeongui:2,ruyi:3}[s.relic]||4)) : 0);
   }
   function setEgoFinish(art){
     const finish=art && ({vein:1,scale:2,weave:3,tide:4})[art.finish];
@@ -24845,7 +24891,9 @@ const RTW = (()=>{
     if(profile){Lm[3]*=profile[10];Lm[7]*=profile[10];}
     const M = mul(cam,profile?mul(Lm,profile):Lm);
     const tf = c.getTransform ? c.getTransform() : {a:1}, dpr = Math.hypot(tf.a, tf.b) || 1;
-    const W = Math.max(8, Math.round(w*dpr)), H = Math.max(8, Math.round(h*dpr));
+    // Limit supersampling to close inspection. Combat retains its native pixel budget.
+    const density=(s.egoArt || s.relic) && w>=260 && h>=80 && w*h<=180000 ? Math.max(dpr,1.6):dpr;
+    const W = Math.max(8, Math.round(w*density)), H = Math.max(8, Math.round(h*density));
     let ey0 = rad, mid = 0;
     if(o.tight){ ey0 = Math.max(mx[0]-mn[0], mx[1]-mn[1])/2*1.08; let lo = 1e9, hi = -1e9;
       for(const xx of [mn[0], mx[0]]) for(const yy of [mn[1], mx[1]]){ const v = xx*ca - yy*sa; lo = Math.min(lo, v); hi = Math.max(hi, v); } mid = (lo + hi)/2; }
@@ -24870,7 +24918,7 @@ const RTW = (()=>{
     gl.bindVertexArray(m.vao);
     gl.disable(gl.CULL_FACE); gl.uniform1i(ULm.outline, 0); gl.uniform1f(ULm.ext, 0); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1i(ULm.outline, 1); gl.uniform3fv(ULm.lineCol, [0.03,0.035,0.04]);
-    gl.uniform1f(ULm.ext, (o.line || 1.6)*dpr/sc); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+    gl.uniform1f(ULm.ext, (o.line || (s.egoArt || s.relic ? 1.1 : 1.6))*density/sc); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
     gl.disable(gl.CULL_FACE);
     if(ornament){
       gl.uniformMatrix4fv(ULm.M,false,m4(mul(M,ornament[1])));
@@ -24883,7 +24931,7 @@ const RTW = (()=>{
     c.save(); put();
     if(s.relic || glow){ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.uniform1i(ULm.outline, 2);
       gl.colorMask(false,false,false,false); gl.uniform1i(ULm.outline, 0); gl.uniform1f(ULm.ext, 0); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); gl.colorMask(true,true,true,true); gl.uniform1i(ULm.outline, 2);
-      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(ULm.ext, 4*dpr/sc); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); gl.disable(gl.CULL_FACE);
+      gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(ULm.ext, 4*density/sc); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); gl.disable(gl.CULL_FACE);
       c.globalCompositeOperation = "lighter"; c.globalAlpha *= s.relic==="claiomh" && !s.seal ? .26:.8; try{ c.filter = `blur(${Math.max(2, 4*dpr)}px)`; }catch(_){ } put(); }
     gl.bindVertexArray(null); c.restore();
     return true;
