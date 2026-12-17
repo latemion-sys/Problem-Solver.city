@@ -5,7 +5,7 @@ from math import sin,cos,pi,ceil,hypot
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH, Image
 from sculta_mesh import part
 
-pack='pursuit-v2'
+pack='pursuit-v3'
 idx={'mesh':{},'relics':{},'packs':{}}
 raw=bytearray()
 m=Mesh()
@@ -53,17 +53,28 @@ def serum(x,y,d,a,mat):
     for v in [14,40]:line(WHITE,d+11,1.5,[p(-4,v),p(-4,v+13)])
 
 def boot(x,side,arb=False):
-    body(BLACK,[(487,x,29,29,0),(638,x,24,23,0),(707,x,20,23,0),(748,x,21,23,0)])
-    bottom=768 if arb else 787
-    body(LEATHER,[(656,x,23,25,1),(725,x,19,24,2),(bottom-27,x,22,30,6),
-                  (bottom-11,x+side*14,38,44,15),(bottom,x+side*14,39,44,15)])
-    body(BLACK,[(bottom-7,x+side*14,39,45,15),(bottom,x+side*14,39,45,15)])
+    # Weight on the back leg. The front knee bends out over a forward, turned boot.
+    lead=side<0
+    spread=12 if arb else 22
+    foot=x+side*spread
+    knee=x+(-15 if lead else 4)
+    depth=18 if lead else -16
+    floor=(762 if arb else 777)+(7 if lead else -6)
+    toe=-27 if lead else 8
+    body(BLACK,[(480,x-side*12,30,30,0),(582,knee,26,25,depth*.48),
+                (627,knee,24,24,depth*.77),(683,(foot+knee)*.5,21,22,depth),
+                (floor-24,foot,18,20,depth)])
+    body(LEATHER,[(652,knee,24,26,depth),(689,(foot+knee)*.5,22,24,depth),
+                  (floor-44,foot,18,22,depth),(floor-27,foot,22,30,depth+6),
+                  (floor-19,foot+toe*.5,31,37,depth+14),
+                  (floor-10,foot+toe,41,43,depth+21),(floor,foot+toe,42,44,depth+21)])
+    body(BLACK,[(floor-7,foot+toe,42,45,depth+21),(floor,foot+toe,42,45,depth+21)])
     if arb:
-        for y in [653,685]:
-            body(TRIM,[(y,x,25,27,1),(y+5,x,25,27,1)])
-            box(x,y+2,28,10,7,2,BRASS)
+        for y,u in [(653,knee),(686,(foot+knee)*.5)]:
+            body(TRIM,[(y,u,25,27,depth),(y+5,u,25,27,depth)])
+            box(u,y+2,depth+28,10,7,2,BRASS)
     else:
-        plate(WOOL,27,[(x-19,675),(x+17,669),(x+16,737),(x-17,741)])
+        plate(WOOL,depth+26,[(knee-19,659),(knee+18,656),(foot+16,floor-45),(foot-17,floor-42)])
 
 for side in [-1,1]:boot(97+side*45,side)
 store('claw_legs')

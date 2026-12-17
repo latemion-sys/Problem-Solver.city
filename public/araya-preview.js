@@ -141,8 +141,8 @@ const Araya=(()=>{
     return {headUnit:unit,kind:"일반",attrs:["str"],client:"머리",goal:"사살",grade:0,req:150,noRelic:true,foe:unit==="claw"?"발톱":"조율자"};
   }
   const profiles={
-    claw:{hp:430,power:36,armor:6,base:2,coin:1,names:["혈청 R · 돌파","혈청 W · 도약","삼중 주입"]},
-    arbiter:{hp:1030,power:49,armor:9,base:4,coin:1,names:["사슬 · 봉쇄","기둥 · 낙하","요정 · 해체"]}
+    claw:{unit:"claw",hp:430,power:37,armor:6,base:3,coin:0},
+    arbiter:{unit:"arbiter",hp:1030,power:54,armor:9,base:4,coin:0}
   };
   function defenders(){
     return S.fixers.filter(f=>f.hp>0 && (f.unavailUntil||0)<S.day && (typeof bodyServiceReady!=="function"||bodyServiceReady(f)))

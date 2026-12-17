@@ -1705,8 +1705,9 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/ego-memory-preview.js?rev=3"></script>
 <script src="/weapon-arts-preview.js?rev=9"></script>
 <script src="/surt-preview.js?rev=2"></script>
-<script src="/pursuit-mesh.js?v=2"></script>
-<script src="/araya-preview.js?v=6"></script>
+<script src="/pursuit-mesh.js?v=3"></script>
+<script src="/pursuit-skills.js?v=1"></script>
+<script src="/araya-preview.js?v=7"></script>
 <script src="/araya-mesh.js?v=4"></script>
 <script src="/laevateinn-preview-mesh.js?rev=9"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
@@ -8536,7 +8537,7 @@ function mgCombat(ctx){
       foe.baseDamage=headProfile.power;foe.defense=headProfile.armor;
       foe.keywordPower=0;foe.keywordId=null;
       foe.spec={...defaultSpec("fist"),headUnit:q.headUnit};
-      foe.skills.filter(k=>!k.def).forEach((k,i)=>{k.n=headProfile.names[i%3];k.base+=headProfile.base;k.cp+=headProfile.coin;});
+      foe.ready={};
     }
     // 유한한 기준 체력은 기존 피해 계산에만 사용하고 모든 체력 감소를 무효화한다.
     if(trainingDummy){
@@ -8635,6 +8636,7 @@ function mgCombat(ctx){
     const suppressGrade=q.hanaStar||q.kind==="특색 심사"?1:g0;
     const suppressInterval=g=>g>=8?0:g===7?3:g>=4?2:1;
     function plannedSuppress(){
+      if(headProfile&&foeSkill?.id==="shock")return [];
       if(suppressPlan&&suppressPlan.turn===turn)return suppressPlan.targets.filter(p=>p.hp>0&&p!==party[act]);
       const n=suppressInterval(suppressGrade),pool=support();
       const targets=headProfile ? pool.filter((_,i)=>(i+turn)%3===0) : !n||turn%n||!pool.length?[]:suppressGrade<=1?pool.slice():[pool[(Math.floor(turn/n)-1)%pool.length]];
@@ -8740,7 +8742,8 @@ function mgCombat(ctx){
     }
     const techCD=T=>specialInterval(T.id);
     const techWait=(me,T)=>Math.max(0,techCD(T)-(turn-(me.techTurns?.[T.id]??-Infinity)));
-    const techReady=(me,T=techOf(me))=>T!==null&&techWait(me,T)===0&&!(T.id==="r_magicbullet"&&(me.magicBulletRound||0)>=7);
+    const lockedTurns=(me,T)=>!T.def&&(T.relic||T.keyword||T.bloodUltimate||T.signature)?PursuitSkills.lockTurns(me,turn):0;
+    const techReady=(me,T=techOf(me))=>T!==null&&!lockedTurns(me,T)&&techWait(me,T)===0&&!(T.id==="r_magicbullet"&&(me.magicBulletRound||0)>=7);
     function techSkill(me,T=techOf(me)){
       if(!T) return null;
       const shaped=weaponTechniqueShape(T.kind||me.wt,T,me),sk=shaped.sk,progress=me.f.hanaTraining?.tech||0;
@@ -8752,7 +8755,7 @@ function mgCombat(ctx){
       return {T,sk,card:{...shaped.card,n:T.n,def:!!T.def}};
     }
     const MOVES = ["기본 공격","방어","기술"];
-    const lateFoe=LATE_COMBAT_THREATS.has(threatOf(q))&&!AB?.kill;
+    const lateFoe=!headProfile && LATE_COMBAT_THREATS.has(threatOf(q))&&!AB?.kill;
     const foeGrade=foeBalanceGrade(q,AB,DF,g0);
     const neutralClashRates=new Map();
     function lateFoeHeadAdjustment(skill){
@@ -8768,7 +8771,7 @@ function mgCombat(ctx){
       return neutralClashRates.get(key);
     }
     const dummySkill = ()=>({n:"허수아비 공격",base:1,cp:0,coins:3,def:false,headAdj:0});
-    const foeSk = () => trainingDummy ? dummySkill() : Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp:foe.currentTurn===turn?0: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
+    const foeSk = () => trainingDummy ? dummySkill() : foeSkill.id==="shock" ? {...foeSkill} : Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp:foe.currentTurn===turn?0: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
     // 정신력 → 코인 앞면 확률: 0 이하는 50+정신력%, +15에서 65%, 그 위로는 완만하게 올라 +45에서 90%
     const spHead = sp => sp < 0 ? 50 + Math.max(-45,sp)*0.5 : sp <= 15 ? 50 + sp*0.8 : 62 + (Math.min(sp,45)-15)*23/30;
     const headP = (sp,extra=0) => clamp(spHead(sp)+extra,5,95)/100;
@@ -8831,6 +8834,13 @@ function mgCombat(ctx){
     }
     let foeOddsReference;
     function pickFoeSkill(){
+      if(headProfile){
+        foeSkill=PursuitSkills.plan(headProfile,turn,foe.ready);
+        foeOddsReference=foeSkill;
+        const ready={...foe.ready,[foeSkill.id]:turn+4};
+        foe.nextPlan={skill:PursuitSkills.plan(headProfile,turn+1,ready)};
+        return;
+      }
       if(trainingDummy){foeSkill=dummySkill();foeOddsReference=foeSkill;return;}
       if(AB?.movement){foe.allow=orchestraStage(turn);foe.nextAllow=orchestraStage(turn+1);}
       if(BOSS){
@@ -8952,6 +8962,7 @@ function mgCombat(ctx){
     }
     const coinStr = sk => "●".repeat(sk.coins);
     function statusLine(){ const me = party[act], a = [], b = [];if(foe.bloodFeast)a.push(foe.bloodFeastReady?"혈찬 · 다음 공격 피해 1.25배":"혈찬 · 출혈 피해·최대치 1.5배");if(foe.defense)a.push(`방어력 ${foe.defense}`);if(foe.keywordId)a.push(`적중 ${KEYWORD_NAMES[foe.keywordId]} +${foe.keywordPower}`);
+      if(me.lockUntil>=turn)b.push("고유 기술 잠금 "+PursuitSkills.lockTurns(me,turn)+"턴");
       if(me.cutCoin)b.push("다음 공격 코인 −1 (최소 1)");
       if(Araya.open(wGear(me.f)))b.push("무아 "+(me.mua||0)+"/40 · 피해 +"+Araya.damage(me));
       if(foe.clock != null) a.push(`징벌 새의 시간 ${Math.max(0, foe.clock - turn + 1)}턴`);
@@ -9016,6 +9027,8 @@ function mgCombat(ctx){
         ${far?`<small>두 턴 뒤 위험 · ${esc(far)}</small>`:""}
         ${currentHazard?`<small>이번 턴 · ${esc(currentHazard)}</small>`:""}
         ${dangerousFoeSkill(foeSkill) && abPressure?`<small>강공 피해를 입으면 체력과 정신력이 함께 깎인다.</small>`:""}
+        ${headProfile?`<small>${foeSkill.hint}</small>`:""}
+        ${q.headUnit==="claw"?`<small>혈청 · ${PursuitSkills.status(foe,turn)} · 사용 후 3턴 대기</small>`:""}
         ${response?`<small><b>${esc(response)}</b></small>`:""}`;
     }
     function abnoCombatDanger(){
@@ -9058,12 +9071,16 @@ function mgCombat(ctx){
       const ammunition=magicBullet?`<br><span style="color:#f2d27a">마탄 · 잔탄 ${7-(me.magicBulletRound||0)}/7발${me.magicBulletRound===6?" · 다음 탄은 적과 사용자 모두에게 최대 체력 피해":""} · 고유 기술로만 소모</span>`:ammoGun?`<br><span style="color:#f2d27a">탄창 ${ammoGun.mag}/${ammoCap(ammoGun)} · ${esc(listedRound.name)} · 공격력 ${ammoAttack(ammoGun,listedRound)}</span>`:"";
       const attackStat=ammoGun?ammoAttack(ammoGun,listedRound):weaponAttack(wGear(me.f));
       const attackLabel=`${wGear(me.f)?.bloodMimic?"혈류 모방 무기":ammoGun?"탄환":"무기"} 공격력 ${attackStat}`;
-      const previewFirst=!(foeSkill.def&&!AB&&!DF), tsk=tk?mySkill(tk.sk,previewFirst||!!tk.T.signature,!!tk.T.signature):null;
+      const previewSkill=(...args)=>{
+        const sk=mySkill(...args);
+        return headProfile&&foeSkill.id==="pillar"&&(sk.def||!(me.signatureMarks?.flash>=3))?{...sk,coins:PursuitSkills.pillar(sk.coins)}:sk;
+      };
+      const previewFirst=!(foeSkill.def&&!AB&&!DF), tsk=tk?previewSkill(tk.sk,previewFirst||!!tk.T.signature,!!tk.T.signature):null;
       const defenseButton=()=>{
         if(!defense) return '<button data-sk="1"><b>가드</b><small>매 턴 사용 가능 · 보호막 +8 (최대 30) · 정신력 +3, 공격을 막으면 +7 · 합 없음</small></button>';
         if(AB?.enrage && !foe.enraged)
           return `<button data-sk="8"><b>방어 기술 · ${esc(defense.n)}</b><small>징벌 새가 알로 돌아갈 때까지 반격 없이 방어</small></button>`;
-        const sk=mySkill(techSkill(me,defense).sk,previewFirst);
+        const sk=previewSkill(techSkill(me,defense).sk,previewFirst);
         return `<button data-sk="8"><b>방어 기술 · ${esc(defense.n)}</b><small>매 턴 사용 가능 · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 생존 시 정신력 +5${defense.counterFactor!=null?` · 반격 피해 상한 ${counterLimit(me)}`:""} · ${esc(defense.d)}</small></button>`;
       };
       const resourceHints=[
@@ -9071,13 +9088,14 @@ function mgCombat(ctx){
         (me.poise||0)>=10?"유효 적중 → 내 호흡 10 소모 · 피해 +5":""
       ].filter(Boolean);
       const resourceHint=resourceHints.length?" · "+resourceHints.join(" · "):"";
-      const attackButton=(c,i,card)=>{const v=mySkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?" · 합 패배 시 직접 피해 -10%":""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
+      const attackButton=(c,i,card)=>{const v=previewSkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?" · 합 패배 시 직접 피해 -10%":""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
       const attackTechniqueButton=(T,sk,attrs,label)=>{
         const linked=T.signature&&!T.bloodUltimate?signatureLink(T,me,foe,foeSkill):0;
         const stacks=T.signature&&!T.bloodUltimate?(selfKeyword(T.keyword)?me:foe)[T.keyword]||0:0;
         const synergy=T.signature&&!T.bloodUltimate?` · ${selfKeyword(T.keyword)?"내":"적"} ${KEYWORD_NAMES[T.keyword]} ${stacks} · ${linked?"연계 가능":"연계 준비 중"}`:"";
+        const locked=lockedTurns(me,T);
         const wait=techWait(me,T), cannotPay=(T.signature||T.relic)&&me.sp-techCost(T)<-45, emptyMagic=T.id==="r_magicbullet"&&(me.magicBulletRound||0)>=7;
-        return `<button ${attrs} class="pk-tech" ${(!hasBullet&&!T.bloodUltimate)||wait||cannotPay||emptyMagic?"disabled":""}><b>${label} · ${esc(T.n)}</b><small>${emptyMagic?"마탄 소진 · 이번 전투에서 사용 불가<br>":wait?`<span style="color:#ffb35a">재사용까지 ${wait}턴</span><br>`:cannotPay?'정신력 소모 불가<br>':""}기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 피해 계수 ${techDamage(T).toFixed(2)}배 · ${T.bloodUltimate?"혈류 모방 무기 공격력 23":attackLabel} · 평균 합 ${clashMean(sk).toFixed(1)}${T.signature?resourceHint:""}${synergy} · ${esc(T.bloodUltimate?T.d:signatureDetails(T))} · 정신력 -${techCost(T)} · 사용 간격 ${techCD(T)}턴</small></button>`;
+        return `<button ${attrs} class="pk-tech" ${(!hasBullet&&!T.bloodUltimate)||locked||wait||cannotPay||emptyMagic?"disabled":""}><b>${label} · ${esc(T.n)}</b><small>${locked?`자물쇠 · 고유 기술 ${locked}턴 잠금<br>`:emptyMagic?"마탄 소진 · 이번 전투에서 사용 불가<br>":wait?`<span style="color:#ffb35a">재사용까지 ${wait}턴</span><br>`:cannotPay?'정신력 소모 불가<br>':""}기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 피해 계수 ${techDamage(T).toFixed(2)}배 · ${T.bloodUltimate?"혈류 모방 무기 공격력 23":attackLabel} · 평균 합 ${clashMean(sk).toFixed(1)}${T.signature?resourceHint:""}${synergy} · ${esc(T.bloodUltimate?T.d:signatureDetails(T))} · 정신력 -${techCost(T)} · 사용 간격 ${techCD(T)}턴</small></button>`;
       };
       m.ctrl.innerHTML = `<div class="pk-moves" data-combat-hand>${deck.hand.map(card=>{
         const i=card.sk===0?0:card.sk===6?1:2;
@@ -9088,7 +9106,7 @@ function mgCombat(ctx){
       }).join("")}</div>
       <div class="pk-moves" data-combat-defense style="border-top:1px solid var(--line);padding-top:6px">
         ${defenseButton()}
-        ${Araya.open(wGear(me.f))?`<button data-erase class="pk-tech" ${me.mua===40?"":"disabled"}><b>천지인살(天地人殺)</b><small>무아 ${me.mua||0}/40 · 선택 능력치 −${Araya.cost(me.f)} · 대상 제거</small></button>`:attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword||tk.T.bloodUltimate?"고유 기술":"공격 기술")}
+        ${Araya.open(wGear(me.f))?`<button data-erase class="pk-tech" ${me.mua===40&&!(me.lockUntil>=turn)?"":"disabled"}><b>천지인살(天地人殺)</b><small>무아 ${me.mua||0}/40 · 선택 능력치 −${Araya.cost(me.f)} · 대상 제거</small></button>`:attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword||tk.T.bloodUltimate?"고유 기술":"공격 기술")}
       </div>`;
 
       if(sup.length || cover){
@@ -9158,9 +9176,18 @@ function mgCombat(ctx){
       const primer=beginSignatureMark(T,me,foe,charged,tNote);
       if(foe.hp<=0){tick=tNote.join(" · ");return next();}
       let fk = foeSk();
+      if(headProfile){
+        PursuitSkills.use(foe,fk,turn,tNote);
+        foe.spec.dose=({K:79,R:80,W:81})[fk.id]||0;
+        foe.spec.doseAt=performance.now();
+        if(fk.id==="pillar"&&!guarding&&!flash){
+          sk.coins=PursuitSkills.pillar(sk.coins);
+          tNote.push("기둥 · 합 코인 "+sk.coins+"개(최소 1)");
+        }
+      }
       if(BOSS && fk.bossSig){ bossFx.sig(fk.n); await wait(350); if(done)return; } const slpNow = !guarding && relicFx(me.f,"sleipnir") && !me.slpUsed;
       if(slpNow){ me.slpUsed = true; rNote.push("슬레이프니르 — 여덟 다리가 한 박자 먼저 내달렸다(앞면 확률 +15%)"); }
-      if(!guarding && relicFx(me.f,"aegis") && !me.aegUsed){ me.aegUsed = true; fk = Object.assign({}, fk, {base: Math.max(1, fk.base - 3)}); rNote.push(`아이기스 — 눈이 뜨였다, ${josa(foe.name,"이","가")} 굳었다(기본 위력 -3)`); }
+      if(fk.id!=="shock" && !guarding && relicFx(me.f,"aegis") && !me.aegUsed){ me.aegUsed = true; fk = Object.assign({}, fk, {base: Math.max(1, fk.base - 3)}); rNote.push(`아이기스 — 눈이 뜨였다, ${josa(foe.name,"이","가")} 굳었다(기본 위력 -3)`); }
       const foeGuarding = fk.def && !guarding && !AB && !DF && !T?.signature && !flash;
       if(!guarding&&!foeGuarding&&!flash&&AB){const reduced=previewAbnoClashSkill(fk,si,requiredCard(me));if(reduced!==fk){fk=reduced;tNote.push("징후 대응 — 이번 합의 상대 기본 위력 -3");}} // preview-ruins-hook
       if(!guarding && !foeGuarding && !flash){
@@ -9230,7 +9257,7 @@ function mgCombat(ctx){
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       // 피해: 남은 코인 재굴림의 잔존율과 앞면 비율을 무기 피해 기준에 곱한다. 합 위력과 피해는 별개다.
       const heads = flip(R.left, won ? (ignoreResolve?Math.max(0,me.sp):me.sp) : 0, won ? 0 : (wSk.headAdj||0)); const clashPower=powOf(wSk, heads);
-      const P=won?coinDamage(equipDamage(me.f,firedRound,bloodStrike),R.left,wSk.coins,heads,1):coinDamage(foe.baseDamage,R.left,wSk.coins,heads,1);
+      const P=!won&&headProfile&&fk.id==="shock"?0:won?coinDamage(equipDamage(me.f,firedRound,bloodStrike),R.left,wSk.coins,heads,1):coinDamage(foe.baseDamage,R.left,wSk.coins,heads,fk.mul??1);
       const appliedAttack=weaponAttack(wGear(me.f),firedRound);
       let crit=0;
 
@@ -9372,6 +9399,18 @@ function mgCombat(ctx){
         if(AB && AB.enrage && !foe.enraged && foe.hp > 0 && dmg > 0){ foe.enraged = true; const add = 0;
           foe.cards = [{n:"큰 부리로 물기",a:6,b:14},{n:"집어삼키기",a:7,b:12},{n:"붉은 깃 세우기",a:5,b:9,def:true}]; foe.skills = foe.cards.map(c=>abnormalityClashSkill(skillOf(c),c,AB?.risk));
           abNote.push(`<b style="color:#ff8a7a">맞은 새가 붉게 변했다. 가슴의 커다란 부리가 열렸다. 이제 물리면 쓰러진다</b>`); } }
+      else if(headProfile&&fk.id==="shock"){
+        total=0;
+        const evaded=me.sp2==="evade"&&Math.random()<.25;
+        if(!evaded){
+          const before=woundOf(me.hp,me.max);
+          PursuitSkills.shock(me,before);
+          me.woundUp=before<woundOf(me.hp,me.max);
+          hvNote.push("충격파 · "+WOUND[before]+" → "+WOUND[woundOf(me.hp,me.max)]);
+          st.crit=false;attack("foe",0,fk);
+        }else egoNote.push("충격파 회피");
+        if(si===1){recoverCombatSpirit(me,7);gainResolve(me,10);}
+      }
       else if(reloading && fk.def){
         // 서로 공격하지 않는다. 최소 피해 보정, 출혈·화상·피격 효과, 공격 연출도 발생하지 않는다.
         total = 0;
@@ -9379,7 +9418,12 @@ function mgCombat(ctx){
       else if(T?.signature && fk.def){
         tNote.push("적의 방어에 합에서 밀려 공격이 막혔다.");
       }
-      else { let dmg = (armorExtra(me.f)?Math.floor:Math.round)(P*(relicFx(me.f,"tyr") ? 1 : clamp(Math.pow(reqC/Math.max(1,power(me.f,["str"])),0.22),0.85,1))*(1-redHP(me.f))*(wSk.def ? 0.6 : 1)*longK()*(me.f.tired && !accFx(me.f,"calm") ? TIRED_DMG : 1));
+      else {
+        const extra=headProfile?PursuitSkills.bonus(fk.id,R.ex.length>0,R.left,me,turn,hvNote):0;
+        const fairy=headProfile&&fk.id==="fairy"&&si===1;
+        if(fairy)hvNote.push("요정 · 가드 피해 2배");
+        let dmg = (armorExtra(me.f)?Math.floor:Math.round)(P*(fairy?2:1)*(relicFx(me.f,"tyr") ? 1 : clamp(Math.pow(reqC/Math.max(1,power(me.f,["str"])),0.22),0.85,1))*(1-redHP(me.f))*(wSk.def ? 0.6 : 1)*longK()*(me.f.tired && !accFx(me.f,"calm") ? TIRED_DMG : 1));
+        dmg+=extra;
         const evadeOK=guarding&&!reloading&&mode==="evade"&&!(AB&&AB.enrage&&foe.enraged)&&Math.random()<clamp(0.35+(Number(me.f.stats.agi)||0)*0.005+me.sp*0.002,0.25,0.75);
         const parryOK=guarding&&!reloading&&mode==="parry"&&Math.random()<clamp(0.45+(Number(me.f.stats.tec)||0)*0.004,0.45,0.8);
         if(sk.def&&!guarding) dmg = Math.round(dmg*0.5); dmg = Math.max(1, dmg);
@@ -9437,6 +9481,10 @@ function mgCombat(ctx){
           }
         }
         dmg=battleHealthDamage(me,dmg);
+        if(headProfile&&landed){
+          const direct=PursuitSkills.pierce(fk.id,R.ex.length>0,R.left,redHP(me.f));
+          if(direct){dmg+=direct;hvNote.push(fk.n+" · 방어 무시 피해 +"+direct);}
+        }
         if(dmg > 0 && relicFx(me.f,"kavacha") && !me.kavUsed){ me.kavUsed = true; dmg = 0; rNote.push("카바차 — 금 비늘이 칼날을 그대로 튕겨 냈다"); }
         if(dmg >= me.hp && me.hp > 0 && relicFx(me.f,"scarab") && me.f.scarabDay !== S.day){ me.f.scarabDay = S.day; dmg = Math.max(0, me.hp - 1); me.scarabNow = true; }
         if(me.sp2==="endure" && !me.endured && dmg >= me.hp){ dmg = Math.max(0, me.hp - 1); me.endured = true; egoNote.push("인내 — 쓰러질 공격을 버텼다"); }
@@ -9458,7 +9506,7 @@ function mgCombat(ctx){
        if(surtEvent)while(!done && m.bg.isConnected && clock-surtEvent.t0<SurtPreview.lifetime(surtEvent))await wait(40);
       if(done)return;
       clash = null;
-      lines.push(reloading && fk.def ? "재장전 완료 — 피해 0, 체력 변화 없음." : won ? `코인 보정 후 피해 ${P} (기준에 ${firedRound?"탄환":"무기"} 공격력 ${appliedAttack} 포함) — ${foe.name}에게 ${total}의 피해.` : total<=0 ? `${jo(esc(me.name),"은")} 상처 없이 버텼다.` : guarding ? `${jo(esc(me.name),"이")} ${guardModes[mode]}로 대응했다(피해 ${total}) — ${me.hp<=0 ? "쓰러졌다" : WOUND[woundOf(me.hp,me.max)]}` : `${jo(esc(me.name),"이")} 맞았다${sk.def?"(막아서 절반)":""} — ${me.hp<=0 ? "쓰러졌다" : WOUND[woundOf(me.hp,me.max)]}`);
+      lines.push(!won&&headProfile&&fk.id==="shock"?"충격파 · 직접 피해 0":reloading && fk.def ? "재장전 완료 — 피해 0, 체력 변화 없음." : won ? `코인 보정 후 피해 ${P} (기준에 ${firedRound?"탄환":"무기"} 공격력 ${appliedAttack} 포함) — ${foe.name}에게 ${total}의 피해.` : total<=0 ? `${jo(esc(me.name),"은")} 상처 없이 버텼다.` : guarding ? `${jo(esc(me.name),"이")} ${guardModes[mode]}로 대응했다(피해 ${total}) — ${me.hp<=0 ? "쓰러졌다" : WOUND[woundOf(me.hp,me.max)]}` : `${jo(esc(me.name),"이")} 맞았다${sk.def?"(막아서 절반)":""} — ${me.hp<=0 ? "쓰러졌다" : WOUND[woundOf(me.hp,me.max)]}`);
       if(hvNote.length) lines.push(`<span style="color:#ff9a6a">적 기술</span> ${hvNote.join(" · ")}`);
 
       if(egoNote.length) lines.push(`<span style="color:#c9b0ff">E.G.O.</span> ${egoNote.join(" · ")}`);
@@ -9620,6 +9668,7 @@ function mgCombat(ctx){
     let confirmingAbnoTurn=false;
     m.ctrl.onclick = async e=>{ const b=e.target.closest("button"); if(!b||done||b.disabled||confirmingAbnoTurn) return;
       if(b.hasAttribute("data-erase")&&phase==="skill"){
+        if(party[act].lockUntil>=turn)return;
         confirmingAbnoTurn=true;
         try{
           if(!await Araya.pay(party[act]))return;
@@ -23925,7 +23974,7 @@ const RTW = (()=>{
   const FS = `#version 300 es
     precision highp float;
     in vec3 wpos; in vec3 wn; in float vm; in vec3 opos; out vec4 o;
-    uniform int relicFinish; uniform int egoFinish; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
+    uniform int serumOn; uniform int relicFinish; uniform int egoFinish; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
     float hsh(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
     float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
       return mix(mix(mix(hsh(i), hsh(i+vec3(1,0,0)), f.x), mix(hsh(i+vec3(0,1,0)), hsh(i+vec3(1,1,0)), f.x), f.y),
@@ -24106,7 +24155,9 @@ const RTW = (()=>{
         float grain=vnoise(opos*vec3(197.,63.,128.));
         if(m>=79 && m<=81){
           vec3 serum=m==79?vec3(.018,.59,.017):m==80?vec3(.88,.24,.008):vec3(.013,.14,.72);
-          o=vec4(srgb(serum*(.54+.35*l+.2*sin(74.*opos.y-tm*3.))+rim*.32),1.);
+          float activeDose=serumOn==m ? 1. : 0.;
+          float pulse=.5+.5*sin(78.*opos.y-tm*14.);
+          o=vec4(srgb(serum*(.44+.32*l+activeDose*(1.8+pulse))+rim*.32+activeDose*pulse*.28),1.);
         }else if(m==83 || m==84 || m==86 || m==89 || m==90){
           vec3 alloy=m==83?vec3(.55,.35,.18):m==84?vec3(.20,.145,.115):
             m==86?vec3(.95,.68,.23):m==89?vec3(.19,.008,.004):vec3(.8,.82,.85);
@@ -24339,7 +24390,7 @@ const RTW = (()=>{
       gl = cv.getContext("webgl2", {antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true, alpha:true});
       if(!gl) return ok = false;
       PM = prog(VS, FS); PB = prog(VSB, FSB);
-      ["relicFinish","egoFinish","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
+      ["serumOn","relicFinish","egoFinish","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
       ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region","acting","cut","stance","stanceDepth","stanceRange","bodyPart"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
       quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 1,1]), gl.STATIC_DRAW);
@@ -24723,13 +24774,24 @@ const RTW = (()=>{
         x=(x-(claw?96:160))*.00195;y=((claw?790:770)-y)*.00195;
         return [cs,-sn,0,x-cs*x+sn*y,sn,cs,0,y-sn*x-cs*y,0,0,1,d];
       };
+      // In camera space +Z points at the viewer, +Y is up. Turn into the
+      // diagonal between combatants and nod around the neck, not the hips.
+      const yaw=(angle,y=0)=>{
+        const c=Math.cos(angle),s=Math.sin(angle);
+        return [c,0,-s,0,0,1,0,y,s,0,c,0];
+      };
       const view=mul(R.cam,[1,0,0,-ox,0,1,0,-oy,0,0,1,-8.8]);
-      const torso=mul(view,pivot(claw?91:157,435,.078*strike-.035*load+breath));
+      const legs=mul(view,yaw(claw?.34:.24));
+      const torso=mul(view,mul(yaw((claw?.42:.32)-.14*strike,breath*.72),
+        pivot(claw?91:157,450,(claw?.045:.021)+.078*strike-.035*load+breath)));
+      const neck=(claw?638:667)*.00195,nod=(claw?.29:.255)+.065*strike+breath;
+      const c=Math.cos(nod),sn=Math.sin(nod);
+      const helm=mul(torso,mul(yaw(.23),[1,0,0,0,0,c,-sn,neck*(1-c),0,sn,c,-neck*sn]));
       const upper=mul(torso,claw?pivot(170,196,.49*load-1.26*strike,.142*strike):pivot(96,198,.27*strike));
       const sleeve=claw?null:mul(torso,pivot(225,198,.46*load-1.31*strike,.044*strike));
       const hand=claw?mul(upper,pivot(181,309,-.79*load-.49*strike)):
         mul(sleeve,pivot(225,242,-.18*load+1.06*strike));
-      for(const [key,M] of Object.entries({legs:view,body:torso,helm:torso,upper,hand,sleeve})){
+      for(const [key,M] of Object.entries({legs,body:torso,helm,upper,hand,sleeve})){
         if(!M)continue;
         const name="pursuit_"+pursuit+"_"+key;
         if(!mesh(name))return false;
@@ -24807,6 +24869,7 @@ const RTW = (()=>{
       gl.uniform1f(ULm.tm, (o.t!=null ? o.t : performance.now()/1000) % 1000); gl.uniform1f(ULm.act, act);
       gl.uniform3fv(ULm.ecol, lin(GM.length && GM[0][0].H.ecol || (s && s.relic && s.glow) || "#3a66ff")); gl.uniform1i(ULm.haloSet, s && s.relic ? 1 : 0);
       gl.uniform3fv(ULm.cloth, lin(glow && !A ? glow : "#b0403a"));
+      gl.uniform1i(ULm.serumOn,pursuit && performance.now()-s.doseAt<1700?s.dose:0);
       const lc = [0.03,0.035,0.04];
       for(const [m, M, lwv, met] of GM){
         setRelicFinish(m===mainM?s:null);
