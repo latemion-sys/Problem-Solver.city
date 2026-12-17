@@ -5,7 +5,7 @@ from build_laevateinn_mesh import Mesh, PUBLIC, Image, WIDTH
 from sculta_mesh import part
 
 STEEL,EDGE,WOOD,ONYX,IVORY,GEM,GOLD=71,72,73,74,75,70,62
-pack='ego-forms-v2'
+pack='ego-forms-v3'
 index={'relics':{},'mesh':{},'packs':{}}
 data=bytearray()
 
@@ -37,9 +37,9 @@ def rod(a,b,r=.018,mat=WOOD):
 
 def ribbon(rows,mat=STEEL,edge=EDGE,depth=.014):
     # Raised ridges either side of a recessed, dark central channel.
-    section=[(-1,0),(-.86,.56),(-.34,.95),(-.23,1),(-.155,.63),
-             (.155,.63),(.23,1),(.34,.95),(.86,.56),(1,0)]
-    finish=[edge,mat,41,50,74,50,41,mat,edge]
+    section=[(-1,0),(-.89,.46),(-.81,.58),(-.73,.62),(-.34,.95),(-.23,1),(-.155,.63),
+             (.155,.63),(.23,1),(.34,.95),(.73,.62),(.81,.58),(.89,.46),(1,0)]
+    finish=[edge,42,43,mat,41,50,74,50,41,mat,43,42,edge]
     for side in [-1,1]:
         prev=None
         for z,x,w in rows:
@@ -59,10 +59,19 @@ def stem(a,b,r,mat,y=0):
     dx,dz=(v-z)*r/h,(x-u)*r/h
     m.plate([(x-dx,z-dz),(x+dx,z+dz),(u+dx,v+dz),(u-dx,v-dz)],r*1.65,mat,y)
 
-def jewel(x,z,r):
+def jewel(x,z,r,seat=.024):
     for side in (-1,1):
-        part(m,'seed = cyl(1,.8,segs=6) | bevel("all",.25)',GEM,
-             lambda a,b,c:(x+r*a,side*(.021+r*c),z+r*b))
+        # Stepped socket and a high crown with alternating kite facets.
+        part(m,'bezel = cyl(1,.34,segs=12) | bevel("all",.07)',GOLD,
+             lambda a,b,c:(x+r*a,side*(seat+r*c),z+r*b))
+        def facet(k,rad,h):
+            angle=k*pi/4
+            return (x+r*rad*cos(angle),side*(seat+r*h),z+r*rad*sin(angle))
+        for j in range(8):
+            k=j*side
+            m.quad(facet(k,.88,.16),facet(k+.5*side,.49,.62),
+                   facet(k+1.5*side,.49,.62),facet(k+side,.88,.16),GEM)
+            m.face(facet(k+.5*side,.49,.62),facet(k,0,.73),facet(k+1.5*side,.49,.62),GEM)
 
 for i,name in enumerate(['double','hwando','katana','dagger','rapier']):
     m=Mesh()
@@ -99,6 +108,7 @@ for i,name in enumerate(['double','hwando','katana','dagger','rapier']):
         for side in (-1,1):
             m.plate([(-width*.7,.09),(0,.077),(width*.7,.09),(0,.19)],.004,50,side*.015)
             m.plate([(-width*.41,.096),(0,.084),(width*.41,.096),(0,.16)],.004,74,side*.018)
+        jewel(0,.109,width*.39)
     store(name)
 
 def crescent(x,z,r,side):
@@ -129,7 +139,7 @@ for i,name in enumerate(['labrys','axe','poleaxe']):
                 stem((d*.075,z),(d*.11,z+.055*tip),.004,GOLD,side*.024)
     if i:m.plate([(0,z-.037),(-.073,z-.013),(-.139,z+.052),(-.063,z+.028),(0,z+.046)],.04,43)
     if i==2:ribbon([(z,0,.036),(z+.13,0,.049),(z+.28,0,0)])
-    collar(z,.048,.109,ONYX);jewel(0,z,.036)
+    collar(z,.048,.109,ONYX);jewel(0,z,.036,.048)
     for dz in (-.052,.052):collar(z+dz,.05,.009,50)
     store(name)
 
@@ -217,7 +227,7 @@ for i,name in enumerate(['club','cane','mace','tonfa']):
             ribbon([(.434,d*.038,0),(.55,d*.114,.049),(.68,d*.04,0)])
         collar(.468,.108,.017)
         collar(.649,.108,.017)
-        jewel(0,.56,.04)
+        jewel(0,.56,.04,.085)
     if i==3:
         m.band(-.24,.48,.035,.035,WOOD,-.118,0,12)
         m.band(-.221,.452,.008,.008,GOLD,-.119,.033,8)
@@ -252,6 +262,24 @@ for name,v in [('pistol',3),('rifle',2),('bolt',2)]:
         stem((.26,.078),(.26,.036),.017,GOLD)
     m.vertices=[(z,-y,x) for x,y,z in m.vertices]
     m.normals=[(z,-y,x) for x,y,z in m.normals]
+    # Turned muzzle ferrules, dark aperture and paired gold sight-lines.
+    small=name=='pistol'
+    end,axis,r=(.149,.058,.009) if small else (.78*(1.26 if name=='bolt' else 1),.068,.019)
+    m.loft([(end+t*r,axis,0,r*w,r*w) for t,w in [(-3,.73),(-2,1),(-.3,1),(.2,.81)]],ONYX,12)
+    for t in [-2,-.35]:
+        m.band(end+t*r,end+(t+.24)*r,r*1.06,r*1.06,GOLD,axis,0,12)
+    m.band(end+.2*r,end+.23*r,r*.56,r*.56,43,axis,0,12)
+    if not small:
+        for z in [-.275,-.153]:
+            m.band(z,z+.009,.049,.026,50,.002,0,12)
+        for side in (-1,1):
+            stem((.022,-.273),(.011,-.15),.003,GOLD,.022*side)
+            stem((-.016,-.273),(.011,-.15),.003,50,.022*side)
+        if name=='bolt':
+            m.loft([(z,.109,0,w,w) for z,w in [(.11,.032),(.155,.032),(.19,.022),(.31,.022),(.34,.038),(.396,.038)]],ONYX,16)
+            for z,w in [(.11,.033),(.151,.033),(.341,.039),(.393,.039)]:
+                m.band(z,z+.008,w,w,50,.109,0)
+            m.band(.401,.403,.029,.029,GEM,.109,0)
     store(name)
 
 for name in ['fan' ,'branch','lantern']:

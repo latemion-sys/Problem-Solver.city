@@ -1700,7 +1700,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
-<script src="/ego-forms-preview.js?rev=2"></script>
+<script src="/ego-forms-preview.js?rev=3"></script>
 <script src="/ego-motifs-preview.js?rev=1"></script>
 <script src="/ego-memory-preview.js?rev=3"></script>
 <script src="/weapon-arts-preview.js?rev=9"></script>
@@ -23974,6 +23974,22 @@ const RTW = (()=>{
   const FS = `#version 300 es
     precision highp float;
     in vec3 wpos; in vec3 wn; in float vm; in vec3 opos; out vec4 o;
+    uniform highp sampler2DArray forge;
+    uniform mat4 M;
+    float relief=0.;
+    bool forged=false;
+    // Project along the weapon's local shaft. Mip levels filter out subpixel grooves.
+    vec3 forgedNormal(vec3 n,int m){
+      bool wood=m==73||m==45||m==47||m==49||m==51||m==4||m==30;
+      bool hide=m==46||m==59||m==2;
+      bool pearl=m==55||m==60||m==75||m==28;
+      vec2 uv=vec2(opos.x+.72*opos.y,opos.z-.31*opos.y);
+      uv*=wood?vec2(4.,1.7):hide?vec2(6.,6.):pearl?vec2(3.,3.):vec2(3.6,2.3);
+      vec3 data=texture(forge,vec3(uv,wood?1.:hide?2.:pearl?3.:0.)).rgb-.50196;
+      relief=data.b;
+      vec3 bump=mat3(M)*vec3(data.x,.72*data.x-.31*data.y,data.y);
+      return normalize(n+(bump-n*dot(n,bump))*(hide?.54:wood?.34:m==72?.038:.137));
+    }
     uniform int serumOn; uniform int relicFinish; uniform int egoFinish; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
     float hsh(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
     float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
@@ -24011,7 +24027,7 @@ const RTW = (()=>{
       float score=sin(brush)*exp(-.39*fwidth(brush));
       float cut=dot(q,vec3(81.,105.,53.))+patina*.35;
       float scratch=pow(max(0.,cos(cut)),105.)*smoothstep(.07,.38,grain)*exp(-3.*fwidth(cut));
-      float r=clamp(rough+.08*patina+.055*grain+.035*score,.12,.86);
+      float r=clamp(rough-.19*relief+.08*patina+.055*grain+.035*score,.12,.86);
       vec3 N=normalize(normal+vec3(.018*grain,.024*score,.032*patina));
       float nv=clamp(abs(dot(N,V)),.001,1.);
       vec3 R=reflect(-V,N);
@@ -24034,6 +24050,12 @@ const RTW = (()=>{
       float strata=(q.x+.61*q.y)*370.+patina*4.+grain*1.8+2.*sin(q.z*27.+q.x*88.);
       float etch=sin(strata)*exp(-.33*fwidth(strata));
       vec3 c=F*(env+spec)*(1.+grain*.21+patina*.25+score*.063+etch*.13)+vec3(.23*scratch);
+      // Alternating dark and bright reflection bands reveal the grind on flat faces.
+      float sweep=dot(R,vec3(.28,.79,-.32))+.8*wpos.x+.33*wpos.y;
+      float key=1.-smoothstep(.015,.05+.43*r,abs(sweep-.24));
+      float flag=1.-smoothstep(.03,.29,abs(sweep+.13));
+      c*=1.+relief*.88;
+      if(forged)c=c*(1.-.34*flag)+F*key*(.77-r*.68);
       return c*(1.+c*.24)/(1.+c*.88);
     }
     // Object-space surface patterns stay attached as the weapon turns in the hand.
@@ -24054,7 +24076,7 @@ const RTW = (()=>{
         float pores = vnoise(q*vec3(220.0,220.0,195.0));
         float detail = leather ? mix(vnoise(q*95.0),pores,.67) : mix(longGrain,grain,detailed?.33:.52);
         float sheen = pow(max(dot(reflect(-sun,N),eye),0.0),leather?19.0:35.0);
-        return tint*(.52+.78*light)*(detailed?.35+.94*detail:.56+.80*detail)
+        return tint*(1.+relief*1.26)*(.52+.78*light)*(detailed?.35+.94*detail:.56+.80*detail)
           + sheen*(leather?.012:.028)*vec3(.9,.74,.56);
       }
 
@@ -24065,7 +24087,7 @@ const RTW = (()=>{
         float rim = pow(1.0-abs(dot(N,eye)),2.0);
         vec3 body = m==55 ? mix(vec3(.31,.22,.12),vec3(.86,.74,.50),.63+.24*bands) :
           mix(vec3(.049,.19,.11),vec3(.30,.61,.32),veins*.74+.12);
-        return body*(.47+.67*light) + rim*body*.28
+        return body*(1.+relief*.67)*(.47+.67*light) + rim*body*.28
           + pow(max(dot(reflect(-sun,N),eye),0.0),m==55?15.0:45.0)*.18;
       }
 
@@ -24136,6 +24158,8 @@ const RTW = (()=>{
       int mm = int(vm+0.5); if(outline==2){ if(haloSet==1 ? (mm!=18 && (mm<22 || mm>26) && mm!=32 && !relicEmission(mm)) : (mm!=0 && mm!=3 && mm!=8)) discard; o = vec4(srgb(haloSet==1 ? ecol : glow),1.0); return; }
       vec3 N = normalize(wn); if(!gl_FrontFacing) N = -N;
       int m = int(vm+0.5);
+      forged=egoFinish!=0 || (relicFinish>0 && relicFinish!=5);
+      if(forged)N=forgedNormal(N,m);
       if(m==66){
         float weave=sin(opos.z*2240.)*sin((opos.x+opos.y)*1860.);
         float fold=.28+.72*abs(dot(N,normalize(sun)));
@@ -24206,7 +24230,7 @@ const RTW = (()=>{
       }
       if(m==70){
         float pulse=.86+.14*sin(tm*2.6+opos.z*4.);
-        o=vec4(srgb(egoTint*pulse*(.22+.65*abs(dot(N,eye)))+burnish(vec3(.21),.14,N,opos)),1.);return;
+        o=vec4(srgb(egoTint*pulse*(.08+.91*pow(abs(dot(N,eye)),5.)+.52*pow(1.-min(1.,abs(dot(N,eye))),2.))+burnish(vec3(.21),.14,N,opos)),1.);return;
       }
       if(relicFinish==1 && m==25){
         float channel=1.-smoothstep(.004,.009,abs(opos.x));
@@ -24390,6 +24414,30 @@ const RTW = (()=>{
       gl = cv.getContext("webgl2", {antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true, alpha:true});
       if(!gl) return ok = false;
       PM = prog(VS, FS); PB = prog(VSB, FSB);
+      // Independent layers avoid cross-material bleed even on the smallest mip.
+      const program=PM, texture=gl.createTexture(), target=gl.TEXTURE_2D_ARRAY;
+      gl.useProgram(PM);
+      gl.uniform1i(gl.getUniformLocation(PM,"forge"),4);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(target,texture);
+      gl.texImage3D(target,0,gl.RGBA8,1,1,4,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(16).fill(128));
+      gl.activeTexture(gl.TEXTURE0);
+      const atlas=new Image();
+      atlas.onload=()=>{
+        if(PM!==program || gl.isContextLost() || atlas.height!==4*atlas.width)return;
+        const size=atlas.width, buffer=document.createElement("canvas");
+        buffer.width=size;buffer.height=size*4;
+        const ctx=buffer.getContext("2d");
+        ctx.drawImage(atlas,0,0);
+        const bytes=ctx.getImageData(0,0,size,size*4).data;
+        const unit=gl.getParameter(gl.ACTIVE_TEXTURE);
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(target,texture);
+        gl.texImage3D(target,0,gl.RGBA8,size,size,4,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(bytes.buffer));
+        gl.generateMipmap(target);
+        gl.activeTexture(unit);
+      };
+      atlas.src="/spr/m/forge-v1.png";
       ["serumOn","relicFinish","egoFinish","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
       ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region","acting","cut","stance","stanceDepth","stanceRange","bodyPart"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
       quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
@@ -24648,7 +24696,7 @@ const RTW = (()=>{
     return [ornament,T];
   }
   function setRelicFinish(s){
-    gl.uniform1i(ULm.relicFinish, s?.relic ? (s.seal ? 4 : ({claiomh:1,gyeongui:2,ruyi:3}[s.relic]||4)) : 0);
+    gl.uniform1i(ULm.relicFinish, s?.relic ? (["gjallarhorn","ikutama","odinseye"].includes(s.relic)?5:s.seal ? 4 : ({claiomh:1,gyeongui:2,ruyi:3}[s.relic]||4)) : 0);
   }
   function setEgoFinish(art){
     const finish=art && ({vein:1,scale:2,weave:3,tide:4})[art.finish];
