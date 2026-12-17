@@ -106,3 +106,14 @@ for(const [kills,ending] of [[0,"도시의 무력에게 꺾인 사무소"],[2,"�
     assert.equal(ends.length,1);assert.equal(ends[0][0],ending);assert.equal(ends[0][4],true);
   });
 }
+test("추격전 일곱 번째 혈귀도 혈류 모방 무기 준비와 해제를 거친다",async()=>{
+  const {a,f,ctx}=run();
+  const team=Array.from({length:7},(_,i)=>({...f,id:i+1,bloodkin:i===6}));
+  const activeBloodWeapons=new WeakMap();
+  Object.assign(ctx,{activeBloodWeapons,rollBloodWeapon:()=>({dur:1}),mgCombat:async opts=>{
+    assert.equal(opts.bloodPrepared,true);
+    assert.equal(activeBloodWeapons.get(team[6]).dur,1);
+  }});
+  await a.prepareDefenders({team,q:a.headRequest("arbiter")});
+  assert.equal(activeBloodWeapons.has(team[6]),false);
+});

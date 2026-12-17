@@ -105,6 +105,38 @@ const Araya=(()=>{
     arbiter:["머리의 최고 무력이 나선 사무소","세 벌의 외투가 바닥에 남아 있었다. 조율자는 금빛 소매를 걷고 그 곁을 지나왔다.<br><br>“이만하면 충분히 들었습니다.”<br><br>그 말이 끝나자, 사무소가 있던 층의 창문이 일제히 검게 물들었다. 도시의 장부에서 주소 한 줄이 지워졌다.","#dcb265"],
     exile:["외곽으로 축출된 사무소","조율자가 무릎을 꿇었다. 날이 밝도록 다음 집행관은 오지 않았다. 대신 창밖에서 도시가 멀어지고 있었다.<br><br>수화기엔 신호가 없었다. 현관을 열자 잿빛 모래가 밀려들었다. 살아남은 이들은 기울어진 간판을 다시 세웠다.<br><br>그날, 도시 밖에서 첫 의뢰를 기다렸다.","#b8cfcb"]
   };
+  // Seven defenders share one weapon prompt in the preview pursuit.
+  async function prepareDefenders(ctx){
+    const participants=ctx.team.slice(0,7).filter(f=>f.bloodkin);
+    const choices=participants.filter(f=>f.bloodKnown && wGear(f));
+    const mimic=new Set(participants.filter(f=>!wGear(f)));
+    if(choices.length){
+      const rows=choices.map((f,i)=>`<label for="blood-weapon-${i}">${esc(f.name)}</label>
+        <select id="blood-weapon-${i}" data-blood-weapon="${i}">
+          <option value="equipped">장착 무기 · ${esc(wGear(f).name)}</option>
+          <option value="mimic">혈류 모방 무기</option>
+        </select>`).join("");
+      await modal("전투 무기 선택",`<p>이번 전투에서 사용할 무기를 고르세요.</p><div class="kv">${rows}</div>`,
+        [{t:"전투 시작",primary:true}],false,root=>{
+          root.addEventListener("change",event=>{
+            const i=event.target.dataset.bloodWeapon;
+            if(i===undefined)return;
+            const f=choices[Number(i)];
+            if(event.target.value==="mimic")mimic.add(f);
+            else mimic.delete(f);
+          });
+        });
+    }
+    const temporary=new Map([...mimic].map(f=>[f,rollBloodWeapon(f.grade,f)]));
+    for(const [f,weapon] of temporary)activeBloodWeapons.set(f,weapon);
+    try{return await mgCombat({...ctx,bloodPrepared:true});}
+    finally{
+      for(const [f,weapon] of temporary){
+        weapon.dur=0;
+        if(activeBloodWeapons.get(f)===weapon)activeBloodWeapons.delete(f);
+      }
+    }
+  }
   function headRequest(unit){
     return {headUnit:unit,kind:"일반",attrs:["str"],client:"머리",goal:"사살",grade:0,req:150,noRelic:true,foe:unit==="claw"?"발톱":"조율자"};
   }
@@ -236,5 +268,5 @@ const Araya=(()=>{
       c.shadowColor="#d7edff";c.shadowBlur=8;c.fillRect(-r,0,2*r*Math.min(1,a*3),h*(i%4===0?.029:.009));c.restore();
     }
   }
-  return {night,profiles,headRequest,state,member,refuse,letter,incident,cost,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
+  return {prepareDefenders,night,profiles,headRequest,state,member,refuse,letter,incident,cost,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
 })();
