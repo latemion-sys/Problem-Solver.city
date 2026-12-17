@@ -1,0 +1,1 @@
+const PURSUIT_MESH={"mesh":{"pursuit_claw_coat":["pursuit-v1",0,114196],"pursuit_helm":["pursuit-v1",114196,91540],"pursuit_claw_hand":["pursuit-v1",205736,48092],"pursuit_arbiter_coat":["pursuit-v1",253828,183420],"pursuit_arbiter_hand":["pursuit-v1",437248,48752]},"relics":{},"packs":{"pursuit-v1":[512,317]}};

@@ -77,11 +77,11 @@ const Araya=(()=>{
     if(q.tabooChecked||q.boss||q.fingerDefense||q.outskirts||q.prescript||q.officeExpansion||q.bloodfiend||!["일반","수색","호위"].includes(q.kind))return;
     const x=state();
     q.tabooChecked=true;
-    if(x.due!=null||x.battle||Math.random()>=.03)return;
+    if(x.pursuit||x.due!=null||x.battle||Math.random()>=.03)return;
     const pool=incidents.map((_,i)=>i).filter(i=>i!==x.lastIncident);
     const i=pool[rnd(0,pool.length-1)], [title,intro,line,yes,no]=incidents[i];
     x.lastIncident=i;
-    const choice=await modal(title,`<p>${esc(intro)}</p><p class="ledger-q" style="white-space:pre-line">${esc(line)}</p><p style="color:#ff998a">도시의 금기 · ${rules[i]}<br>위반 시 3일 안에 금기 사냥꾼과 4연전이 시작됩니다.</p>`,[
+    const choice=await modal(title,`<p>${esc(intro)}</p><p class="ledger-q" style="white-space:pre-line">${esc(line)}</p><p style="color:#ff998a">도시의 금기 · ${rules[i]}<br>위반 시 3일 안에 금기 사냥꾼과 4연전이 시작됩니다. 승리하면 발톱과 조율자가 추격하며 전용 엔딩으로 이어집니다.</p>`,[
       {t:yes+" [금기 위반]",v:true,danger:true},{t:no+" [위반 없음]",v:false}]);
     if(choice===true){
       x.rule=i;x.due=S.day+rnd(1,3);
@@ -100,8 +100,59 @@ const Araya=(()=>{
     if(!f.gear.weapon&&!egoOccupies(f,"weapon"))equipStoredEquipment(S,f,S.inventory.length-1);
     addLog(f.name+" · "+it.name+" 획득 ("+forms[seal]+")");
   }
+  const endings={
+    claw:["도시의 무력에게 꺾인 사무소","책상 아래로 녹색 약액 한 방울이 떨어졌다. 금속 발톱이 마지막으로 움직이자 사무소의 불이 꺼졌다.<br><br>다음 날 아침, 이웃들은 부서진 문 앞에 놓인 납부 고지서를 보았다. 이젠 그걸 받아 줄 사람이 없었다.","#c08369"],
+    arbiter:["머리의 최고 무력이 나선 사무소","세 벌의 외투가 바닥에 남아 있었다. 조율자는 금빛 소매를 걷고 그 곁을 지나왔다.<br><br>“이만하면 충분히 들었습니다.”<br><br>그 말이 끝나자, 사무소가 있던 층의 창문이 일제히 검게 물들었다. 도시의 장부에서 주소 한 줄이 지워졌다.","#dcb265"],
+    exile:["외곽으로 축출된 사무소","조율자가 무릎을 꿇었다. 날이 밝도록 다음 집행관은 오지 않았다. 대신 창밖에서 도시가 멀어지고 있었다.<br><br>수화기엔 신호가 없었다. 현관을 열자 잿빛 모래가 밀려들었다. 살아남은 이들은 기울어진 간판을 다시 세웠다.<br><br>그날, 도시 밖에서 첫 의뢰를 기다렸다.","#b8cfcb"]
+  };
+  function headRequest(unit){
+    return {headUnit:unit,kind:"일반",attrs:["str"],client:"머리",goal:"사살",grade:0,req:150,noRelic:true,foe:unit==="claw"?"발톱":"조율자"};
+  }
+  const profiles={
+    claw:{hp:430,power:36,armor:6,base:2,coin:1,names:["혈청 R · 돌파","혈청 W · 도약","삼중 주입"]},
+    arbiter:{hp:1030,power:49,armor:9,base:4,coin:1,names:["사슬 · 봉쇄","기둥 · 낙하","요정 · 해체"]}
+  };
+  function defenders(){
+    return S.fixers.filter(f=>f.hp>0 && (f.unavailUntil||0)<S.day && (typeof bodyServiceReady!=="function"||bodyServiceReady(f)))
+      .sort((a,b)=>a.grade-b.grade || Number(b.isLeader)-Number(a.isLeader) || b.hp-a.hp).slice(0,7);
+  }
+  async function pursuit(){
+    const h=state().pursuit;
+    while(h.active){
+      if(h.end){
+        const [title,story,color]=endings[h.end];
+        await endingClose(title,story,color,null,true);
+        return;
+      }
+      const arb=h.kills===3,unit=arb?"arbiter":"claw",q=headRequest(unit);
+      const team=defenders();
+      const intro=arb?"세 번째 투구가 바닥에 구른다. 문턱을 넘은 검은 망토의 금실이 벌집처럼 빛났다.<br>“이곳을 도시에 남겨 둘 이유가 있습니까?”":
+        ["마지막 사냥꾼이 물러나자 문틀에 쇠갈퀴가 박혔다. 투구 뒤에서 세 가지 빛이 차례로 켜졌다.",
+         "불을 끌 무렵, 어제 부서진 문을 누군가 두드렸다. 문틈으로 푸른 약액이 흘렀다.",
+         "이번에는 노크가 없었다. 천장을 뚫고 내려온 금속 손이 사무소 간판을 움켜쥐었다."][h.kills];
+      await modal(arb?"머리의 조율자":"발톱 · "+(h.kills+1)+"/3",intro+"<br><br>권장 전력 · "+(arb?"특색 3명과 1급 4명":"특색 1명과 1급 1명")+"<br>방어 인원 · "+(team.map(f=>esc(f.name)).join(", ")||"없음")+"<br>퇴각할 수 없습니다. 전멸하면 사무소의 이야기가 끝납니다.",[{t:team.length?"맞선다":"문이 열린다"}]);
+      const result=team.length?await mgCombat({q,team,idx:1,total:1}):{win:false};
+      if(!result.win || arb)h.end=result.win?"exile":unit;
+      else{
+        h.kills++;
+        if(h.kills<3){
+          h.active=false;h.night=S.day+1;
+          addLog("발톱 "+h.kills+"/3 격퇴 · "+h.night+"일차 밤에 다음 발톱이 온다.");
+        }else addLog("발톱 3/3 격퇴 · 조율자가 문 앞에 섰다.");
+      }
+      save();render();
+    }
+    await modal("발톱 "+h.kills+"/3 격퇴",h.night+"일차 밤, 하루를 마치기 전에 다음 발톱이 찾아옵니다."+(h.kills===2?" 세 번째 발톱을 쓰러뜨리면 곧바로 조율자가 나섭니다.":""),[{t:"확인"}]);
+  }
+  async function night(){
+    const h=S?.littleFinger?.pursuit;
+    if(!h||h.active||!(h.night<=S.day))return;
+    delete h.night;h.active=true;save();
+    await pursuit();
+  }
   async function fight(boss){
     const x=state(),owner=member(),last=boss?1:4;
+    if(!boss&&x.pursuit)return;
     if(boss&&!owner)return;
     if(!x.battle){
       const order=[...S.fixers].sort((a,b)=>Number(b.isLeader)-Number(a.isLeader));
@@ -132,6 +183,7 @@ const Araya=(()=>{
     if(boss&&won)x.returnDay=S.day+30;
     const line=(boss?"흉살성":"금기 사냥꾼 "+b.n+"/4")+" · "+(won?"격퇴":"패배");
     addLog(line);
+    if(!boss&&won){x.pursuit={kills:0,active:true};save();render();return pursuit();}
     const seal=boss&&won&&member()===owner&&Math.random()<.2?rnd(0,1):null;
     if(seal!=null)grant(owner,seal);
     save();render();
@@ -143,10 +195,11 @@ const Araya=(()=>{
     busy=true;
     try{
       const x=state();
+      if(x.pursuit?.active)return await pursuit();
       if(x.battle){await fight(x.battle.boss);return;}
       if(x.day===S.day)return;
       x.day=S.day;
-      if(x.due<=S.day)await fight(false);
+      if(x.due<=S.day){await fight(false);if(!S||S.over||x.pursuit)return;}
       if(x.letter&&!member())await letter();
       if(member()&&(x.returnDay?S.day>=x.returnDay:Math.random()<.05)){
         delete x.returnDay;await fight(true);
@@ -183,5 +236,5 @@ const Araya=(()=>{
       c.shadowColor="#d7edff";c.shadowBlur=8;c.fillRect(-r,0,2*r*Math.min(1,a*3),h*(i%4===0?.029:.009));c.restore();
     }
   }
-  return {state,member,refuse,letter,incident,cost,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
+  return {night,profiles,headRequest,state,member,refuse,letter,incident,cost,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
 })();
