@@ -20,8 +20,8 @@ function bloodWeaponUse(f,w){
   const use=f.bloodWeaponUse||={};
   use[w.wtype]=(Number(use[w.wtype])||0)+1;
 }
-function bloodUltimate(f){
-  if(!f.bloodkin||f.grade!==0)return null;
+function bloodUltimate(f,eligible=f.grade===0){
+  if(!f.bloodkin||!eligible)return null;
   const preferred=bloodPreference(f), use=f.bloodWeaponUse||{};
   const kind=Object.keys(WEAPON_KINDS).filter(bloodWeaponKind).reduce((best,k)=>(use[k]||0)>(use[best]||0)?k:best,preferred);
   return {id:"bloodUltimate",n:"라 샹그레 "+f.name,signature:[17,3,7],damage:1.9,bloodUltimate:true,kind,

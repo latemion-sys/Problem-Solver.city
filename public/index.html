@@ -1723,7 +1723,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/story-preview/companions.js?rev=blood-founder-2"></script>
 <script src="/story-preview/office-expansion.js?v=11"></script>
 <script src="/bloodfiend-preview/preview-contracts.js?rev=outskirts"></script>
-<script src="/bloodfiend-preview/preview-rules.js?rev=2"></script>
+<script src="/bloodfiend-preview/preview-rules.js?rev=3"></script>
 <script src="/bloodfiend-preview/effects.js?rev=6"></script>
 <script src="/abnormality-management-preview/data.js?rev=erl-rescue-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
@@ -7087,14 +7087,14 @@ function knownSignatureTechs(d){
   return new Set([...history,...(d?.fixers||[]).map(knownSignature)].filter(id=>Object.hasOwn(SIGNATURE_TECHS,id)));
 }
 function signatureStudents(d){
-  return (d?.fixers||[]).filter(f=>f.hp>0&&!bloodUltimate(f)&&!knownSignature(f));
+  return (d?.fixers||[]).filter(f=>f.hp>0&&!knownSignature(f));
 }
 function signatureCandidates(f){
   const active=KEYWORD_SLOTS.map((_,slot)=>keywordFor(f,slot)?.id).filter(Boolean);
   return Object.keys(SIGNATURE_TECHS).filter(id=>active.includes(SIGNATURE_TECHS[id].keyword));
 }
 function signatureCanRelearn(f){
-  if(bloodUltimate(f))return false;
+
   const id=knownSignature(f), candidates=signatureCandidates(f);
   return Boolean(id && !f.signatureRelearned && candidates.length && !candidates.includes(id));
 }
@@ -7207,6 +7207,31 @@ function relicAttackOf(f){
   if(!w?.relic || w.seal) return null;
   const id="r_"+w.id.slice(6);
   return TECHS[id] ? {id,...TECHS[id]} : null;
+}
+// Keep learned keywords intact. A choice belongs to this set of available alternatives.
+function signatureOptions(f){
+  const rank=f.bloodData?.rank;
+  const blood=bloodUltimate(f,!!f.bloodKnown&&(rank===1||rank===2));
+  return [blood,relicAttackOf(f)].filter(Boolean);
+}
+function signatureKey(options){return options.map(t=>t.id).join("|");}
+function selectedOverride(f,options=signatureOptions(f)){
+  return options.find(t=>t.id===f.signatureChoices?.[signatureKey(options)])||null;
+}
+async function pickSignatureSource(f,options=signatureOptions(f)){
+  const key=signatureKey(options);
+  const base=TECHS[knownSignature(f)]?.n||"전력 공격";
+  const id=await modal("고유 기술 선택 · "+esc(f.name),
+    "기존 키워드와 습득한 기술은 유지됩니다. 해결사 상세에서 다시 변경할 수 있습니다."+
+    options.map(t=>"<p><b>"+esc(t.n)+"</b><br>"+esc(t.d)+"</p>").join(""),
+    [{t:"기존 유지 · "+base,v:"base",primary:true},...options.map(t=>({t:"변경 · "+t.n,v:t.id}))]);
+  if(id && key===signatureKey(signatureOptions(f))) (f.signatureChoices??={})[key]=id;
+}
+function signaturePanel(f){
+  const options=signatureOptions(f),active=selectedOverride(f,options),base=TECHS[knownSignature(f)];
+  const text=active?esc(active.n)+"<br>"+esc(active.d):base?esc(base.n)+"<br>"+esc(signatureDetails(base)):"미습득 · 전력 공격 사용";
+  return text+(options.length?'<br><button data-signature-source>사용할 고유 기술 선택</button>':"")+
+    (!active&&signatureCanRelearn(f)?'<br><button data-signature-relearn>고유 기술 다시 고르기</button>':"");
 }
 function trainingRoll(f,roll=Math.random(),rng=Math.random){
   const v=f.hanaTraining||(f.hanaTraining={base:0,cp:0,tech:0});
@@ -7507,6 +7532,17 @@ function dangerousFoeSkill(skill){
 function mgCombat(ctx){
   const trainingDummy = FXTEST && ctx.q.previewDummy===true;
   if(ctx.q.abnoFoe?.noFight || (ctx.q.abnoFoe && abnoOf(ctx.q)?.noFight))return mgAbno(ctx);
+  if(!trainingDummy && !ctx.signatureChecked){
+    const pending=ctx.team.filter(f=>{
+      if(!S.fixers.includes(f))return false;
+      const key=signatureKey(signatureOptions(f));
+      return key&&!f.signatureChoices?.[key];
+    });
+    if(pending.length)return (async()=>{
+      for(const f of pending)await pickSignatureSource(f);
+      return mgCombat({...ctx,signatureChecked:true});
+    })();
+  }
   if(!trainingDummy && !ctx.bloodPrepared && (bloodEncounterType(ctx.q) || ctx.team.some(f=>f.bloodkin)))return bloodCombat(ctx); // bloodfiend-preview
   return new Promise(resolve=>{
     const q = ctx.q, goal = q.goal || "제압";
@@ -7744,8 +7780,7 @@ function mgCombat(ctx){
     }
     function techOf(me, defense=false){
       if(!defense){
-        const blood=bloodUltimate(me.f);if(blood)return blood;
-        const relic=relicAttackOf(me.f);
+        const relic=selectedOverride(me.f);
         if(relic)return relic.id==="r_magicbullet"?{...relic,spCost:(me.magicBulletRound||0)<3?0:TECH_SP_COST}:relic;
       }
       const id = equippedTechId(me.f,me.wt,defense) || (defense?null:"allout");
@@ -13615,7 +13650,7 @@ async function openManage(){
     const gearRow = (slot,label) => {
       if(egoOccupies(f,slot)) return `<span class="gear-k">${label}</span><b class="gear-v">${esc(egoLabel(f.ego))} · 장착 중<br><small class="muted">${esc(egoGearSummary(f.ego,slot))}</small></b>`;
       const g=f.gear[slot], nf = slot==="weapon" && needsRepair(g); return `<span class="gear-k${nf?" need-fix":""}">${label}</span><b class="gear-v${nf?" need-fix":""}">${g?(g.relic ? `<span class="relic-name">${esc(g.name)}</span> <span class="badge" style="color:#d8b45a;border-color:currentColor">유물 · 귀속</span>${g.seal!=null ? (g.sealFree ? ` <span class="fg-seg" style="display:inline-flex;margin-left:4px">${[0,1,2].map(k=>`<button data-seal="${k}" data-sslot="${slot}" class="${(g.seal||0)===k?"on":""}" style="padding:2px 8px">${SEAL_NAME[k]}</button>`).join("")}</span>` : ` <span class="badge">${SEAL_NAME[g.seal]}</span>`) : ""}` : esc(g.name))+" <span class='muted' style='"+(needsRepair(g)?"color:#e7a07c":"")+"'>"+gearDesc(g)+"</span>"+(slot==="weapon" ? " "+repairBtn(g, 'data-repair="1"')+(g.unique ? ` <button data-retouch="1" style="padding:2px 8px">손질</button>` : "") : "")+(canUnequipEquipment(f,slot)?` <button data-unequip="${slot}" style="padding:2px 8px">장착 해제</button>`:""):"<span class='muted'>없음</span>"}</b>`; };
-    const hc = healCost(f), relicTechnique = relicAttackOf(f);
+    const hc = healCost(f);
     return `<div class="tabs">${S.fixers.map(x=>`<button data-sel="${x.id}" class="${x.id===f.id?"on":""}${x.gear && needsRepair(x.gear.weapon) ? " need-fix" : ""}">${esc(x.name)}${x.gear && needsRepair(x.gear.weapon) ? " ⚠" : ""}</button>`).join("")}</div>
     <div class="item" style="margin:8px 0;align-items:center;flex-wrap:wrap"><div><b>상담 휴식</b> <span class="muted" style="font-size:12px">무료 · 3일에 1회</span><div class="d">선택 대상: ${esc(f.name)}${f.isLeader?" (대표 제외)":""} · 체력 ${f.hp}/${f.hpMax} · 정신력 ${f.mp}/${f.mpMax}</div><div class="d">최대 체력 및 정신력 각각 10% 회복 · 사무소 전체 1명${counselRestRemaining(S)>0?" · "+counselRestRemaining(S)+"일 후 사용 가능":""}</div></div>
     <button class="primary" data-counselrest="1" ${counselRestRemaining(S)>0||!counselRestTargets(S).includes(f)?"disabled":""}>${f.isLeader?"대표 이용 불가":counselRestRemaining(S)>0?"상담 휴식 · 대기 중":!counselRestTargets(S).includes(f)?"회복할 수치 없음":"상담 휴식 · "+esc(f.name)}</button></div>
@@ -13650,7 +13685,7 @@ async function openManage(){
         ${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
       <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
       ${f.bloodkin&&f.bloodKnown?`<span>혈류 모방 무기</span><b>선호 · ${esc(WEAPON_KINDS[bloodPreference(f)].n)}${bloodProtection(f).hp?`<br>혈류 보호 · 출혈 피해 −${bloodProtection(f).bleed} · 체력 피해 −${Math.round(bloodProtection(f).hp*100)}%`:""}</b>`:""}
-      <span>고유 기술</span><b>${bloodUltimate(f)?`${esc(bloodUltimate(f).n)} · 변경 불가<br><span class="muted">${esc(bloodUltimate(f).d)}</span>`:relicTechnique?`${esc(relicTechnique.n)} <span class="muted">· 유물 원본 장착</span><br><span class="muted">${esc(relicTechnique.d)}</span>`:knownSignature(f)?`${esc(TECHS[f.tech].n)}<br><span class="muted">${esc(signatureDetails(TECHS[f.tech]))}</span>`:"미습득 · 전력 공격 사용"}${!bloodUltimate(f) && !relicTechnique && signatureCanRelearn(f)?'<br><button data-signature-relearn>고유 기술 다시 고르기</button>':""}</b>
+      <span>고유 기술</span><b>${signaturePanel(f)}</b>
       ${(()=>{
         const wt=weaponTypeOf(wGear(f))||"none", selected=equippedTechId(f,wt,true);
         return `<span>방어 기술</span><b><select data-tech="guard">
@@ -13689,7 +13724,10 @@ async function openManage(){
         if(!visitPromotionTargets().length)return;
         closeAll();await review(true);save();render();return;
       }
-      if(d.signatureRelearn!==undefined && f && !bloodUltimate(f) && signatureCanRelearn(f)){
+      if(d.signatureSource!==undefined && f){
+        await pickSignatureSource(f);save();box.innerHTML=draw();prev();return;
+      }
+      if(d.signatureRelearn!==undefined && f && signatureCanRelearn(f)){
         const office=S;
         const plan=await chooseOfficeSignatures([f],true);
         if(S!==office || !plan.length || !signatureCanRelearn(f)) return;
