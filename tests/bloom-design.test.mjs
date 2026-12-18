@@ -59,3 +59,22 @@ test("검 5종 × 5개 행적별 전용 메시와 독립 로딩",()=>{
  assert.equal(intervals.size,25);
  assert.ok(!source("index.html").includes("regalia-preview"));
 });
+test("수호형 양날검의 원본 좌표는 변형 후에도 베이크 UV로 남는다",()=>{
+ const data=runInNewContext(source("regalia-preview.js")+";REGALIA");
+ const [pack]=data.mesh.regalia_double_3;
+ assert.equal(pack,'regalia-double-2');
+ const raw=readFileSync(new URL('../public/spr/m/guardian-1.png',import.meta.url));
+ assert.equal(raw.readUInt32BE(16),1024);
+ assert.equal(raw.readUInt32BE(20),2048);
+ function mesh(relic){
+   return {H:{bb:[[-.1,0,0],[.1,1,1]],relic},p0:new Float32Array([.04,0,.11,.02,0,1]),dl:new Float32Array(6)};
+ }
+ const g=mesh("regalia_double_3"),p=g.p0.slice();
+ B.sword(g,"double","3-12-4-9-0-131");
+ assert.deepEqual(g.dl,p);
+ assert.notDeepEqual(g.p0,p);
+ const other=mesh("regalia_double_1");
+ B.sword(other,"double","1-12-4-9-0-131");
+ assert.ok(other.dl.every(v=>v===0));
+ assert.ok(!source("index.html").includes("guardian-1.png"));
+});

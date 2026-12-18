@@ -273,7 +273,10 @@ def bend(x,y,z):
     offset=[0,.171*t**2.18,.091*t*t,(.018*t*t if style==2 else .114*t*t-.043*t),0][kind]
     return (x*s+offset,y*s,z)
 
-with tempfile.TemporaryDirectory() as tmp:
+if __name__=="__main__":
+    # Run guardian.py after regenerating this base pack to bake the dedicated double sword.
+    tmpdir=tempfile.TemporaryDirectory()
+    tmp=tmpdir.name
     root=Path(tmp)
     for kind,name in enumerate(['double','hwando','katana','dagger','rapier']):
         for style in range(5):
