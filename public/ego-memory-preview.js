@@ -102,11 +102,16 @@ const EgoMemory=(()=>{
       e.memory.practice=Math.max(0,Math.floor(Number(f.wuse?.[e.memory.kind])||0));
       e.memory.affinity=f.personality===bodies[e.memory.body][4]?f.personality:"";
     }
+    if(typeof ChainLife!=="undefined")ChainLife.finish(f,e.memory);
     return e.memory;
   }
   function automatic(f){
     const m=ensure(f);
     if(!m)return null;
+    if(m.chain && (f.ego.look?.bloom||m.body)==="chain"){
+      const [,pigment,main,sub]=ChainLife.motifs[m.chain.type];
+      return {motif:m.id,profile:"none",finish:"vein",pigment,main,sub};
+    }
     const [,profile,finish,pigment,main,sub]=forms[m.id];
     const accent=Object.hasOwn(forms,m.echo)?forms[m.echo]:forms[m.id];
     return {motif:m.id,profile,finish:accent[2]||finish,pigment,main,sub:accent[5]||sub};
@@ -115,7 +120,7 @@ const EgoMemory=(()=>{
     const m=ensure(f);
     if(!m)return null;
     const a=f.ego.art||automatic(f);
-    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth};
+    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,chainKey:m.chain?.key};
   }
   function describe(f){
     const m=ensure(f);if(!m)return "";
@@ -126,6 +131,8 @@ const EgoMemory=(()=>{
         details.push(WEAPON_KINDS[m.kind].n+" 사용 "+m.practice+"회");
       if(m.affinity)details.push("성격 · "+m.affinity);
     }
+    if(m.chain && (f.ego.look?.bloom||m.body)==="chain")
+      return "사슬낫 · "+ChainLife.explain(m.chain)+" · "+details.join(" · ");
     return (name?name+" ":"")+"「"+forms[m.id][0]+"」 "+forms[m.id][6]+" · "+details.join(" · ");
   }
   return {ensure,automatic,art,describe,forms,bodies,look,spec};
