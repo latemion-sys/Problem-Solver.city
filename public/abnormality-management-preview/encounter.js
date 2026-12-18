@@ -93,7 +93,7 @@ function observeAbnormality(ctx){
     }
     raf = requestAnimationFrame(draw);
     const say = s => { G.log.unshift(abHigh(a)?String(s).replace(/(카운터|실수 허용) -1/g,'$1 -0.7').replace(/카운터가 감소했다\(-1\)/g,'카운터가 감소했다(-0.7)').replace(/카운터가 1 더 감소했다/g,'카운터가 0.7 더 감소했다'):s); G.log = G.log.slice(0,4); m.info.innerHTML = `<div class="pk-text">${G.log.join("<br>")}</div>`; };
-    const end = (res, text) => { if(G.done) return; G.done = true; m.ctrl.innerHTML = ""; res = Object.assign({}, res, {fxOut:G.out}); setTimeout(()=>{ cancelAnimationFrame(raf); mgResult(m, res.score, text, res.win).then(()=>resolve(res)); }, 900); };
+    const end = (res, text) => { if(G.done) return; G.done = true; m.ctrl.innerHTML = ""; res = Object.assign({}, res, {fxOut:G.out, maimed: Object.keys(G.hurt).map(Number)}); setTimeout(()=>{ cancelAnimationFrame(raf); mgResult(m, res.score, text, res.win).then(()=>resolve(res)); }, 900); };
     const maimOf = f => { G.hurt[f.id] = true; f.hp = abCap(a,f.hp,Math.max(1, Math.floor(f.hpMax*0.08))); };
     // 현장에서 잃는 사람(죽음·실종): 정산은 의뢰가 끝난 뒤 한다. 아무도 남지 않으면 의뢰 실패
     const killWorker = (f, why, kind="사망") => { if(kind==="사망"&&blessedF(f))knightDespair(f); G.dead.push({id:f.id, why, kind}); const i = ctx.team.indexOf(f); if(i>=0) ctx.team.splice(i,1); if(G.pick===f.id) G.pick = null; G.shake = 16; G.flash = 1;
@@ -209,7 +209,12 @@ function observeAbnormality(ctx){
       const mb = a.fx==="bullet" && !G.bullet ? `<button data-mb="1"><b>마탄을 의뢰한다</b><small>자금의 10%(${won(bulletCost())}) · 다음 전투가 시작될 때 적을 꿰뚫는다<br>지금까지 의뢰한 마탄: ${abRec().frei}발</small></button>` : "";
       if(a.rule==="watch"){ const f = workerFor("wil"), warning=workWarning("wil",f); m.ctrl.innerHTML = chips + `<div class="pk-moves"><button data-watch="1"><b>손대지 않고 지켜본다</b><small>버튼에 손대지 않고 지켜보는 것만 가능하다. 의지가 부족하면 버튼을 누르고 싶은 충동을 억누르기 어렵다<br>${esc(f.name)} · 의지 ${power(f,["wil"])}${tagOf(f)}${warning?abnoFatalWarning(esc(warning)):""}</small></button></div>`; return; }
       const ntc = a.fx==="nails" && G.nail!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">솟은 못 — <b style="color:#ffb35a">${NAILS[G.nail]}</b> · ${["가장 높은 등급이 먼저 나서야 한다","지령: <b>"+(G.order ? ATTR_NAME[G.order] : "")+" 행동</b>","의지 행동으로 버틴다","최고가 아니면 졸작이다","재주 행동을 삼간다"][G.nail]}</div>` : a.fx==="tower" && G.babel!=null ? `<div class="muted" style="font-size:12px;margin:4px 0">말이 갈라졌다 — 고른 사람 대신 <b>${esc((ctx.team.find(f=>f.id===G.babel)||{}).name||"")}</b>${jo((ctx.team.find(f=>f.id===G.babel)||{}).name||"","이").slice(-1)} 나선다</div>` : "";
-      m.ctrl.innerHTML = chips + ntc + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
+      const hazardNote = a.id==="porccubus"
+        ? `최고 결과를 낸 해결사의 재주가 ${q.req} 미만이면 가시에 찔려 중상을 입을 수 있습니다.`
+        : a.id==="lantern"
+          ? "폭주 시 총기를 장착한 해결사가 없으면 제압할 수 없으며, 일행 한 명이 중상을 입습니다."
+          : a.fx==="bari" ? "마지막 꽃을 꺾는 해결사는 성공 후 사흘간 서천 꽃밭에 머뭅니다." : "";
+      m.ctrl.innerHTML = chips + ntc + (hazardNote ? `<p class="muted">${hazardNote}</p>` : "") + `<div class="pk-moves">${WORKS.map(w=>{ const f = workerFor(w.k), lv = know(3) ? a.pref[w.k] : "?";
         const lc=WORK_COLOR[lv]||"#8a8490";
         const warning=workWarning(w.k,f);
         const work=workContext(w.k,f);
@@ -264,7 +269,8 @@ function observeAbnormality(ctx){
       menu();
     }
     function doom(f, why, D){ D = D || a.doom; G.state = "out"; G.shake = 18; G.flash = 1; m.ctrl.innerHTML = "";
-      if(D && D.maim && f) maimOf(f);
+      // 고기 초롱의 중상은 의뢰 정산에서 한 번 적용한다.
+      if(D?.maim && f && a.id!=="lantern")maimOf(f);
       say(`<b style="color:#ff8a7a">${why ? esc(why)+" — " : ""}${esc(D ? D.t : "재앙이 일어났다")}</b><br><span class="muted">${a.noFight ? "이 환상체와는 싸울 수 없다 — 의뢰 실패" : "의뢰 실패"}</span>`);
       end({win:false, score:0, doom:D, victim: f ? f.id : null, mpLoss:G.mpLoss, erased:G.erased, dead:G.dead, skin:G.skin}, "통제 실패"); }
     function previewWork(k){

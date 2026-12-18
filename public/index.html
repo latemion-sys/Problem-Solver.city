@@ -1728,7 +1728,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/data.js?rev=erl-rescue-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=timed-debuff"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/guardian-dialogue.js?rev=2"></script>
 <script src="/guardian-questions.js?rev=expert3"></script>
 <script src="/outskirts-preview.js?rev=guardian-dialogue2"></script>
@@ -3067,6 +3067,10 @@ function formerCandidate(officeGrade, leaderGrade){
 function founderStats(values){
   const remaining=values.slice();
   return Object.fromEntries(ATTRS.map(attr=>[attr,remaining.splice(rnd(0,remaining.length-1),1)[0]]));
+}
+function flowerDutyTag(f){
+  if((f.bariDutyUntil||0)<S.day)return "";
+  return ` <small class="muted">[서천 꽃밭 · ${f.bariDutyUntil+1}일차 복귀]</small>`;
 }
 function bloodOriginTag(f){
   const rank=f.bloodData?.rank;
@@ -10829,7 +10833,7 @@ function abnoApply(q, team, R, lines){
   (X.seed||[]).slice(0,1).forEach(id=>{ const f = mark(id, "seed", {n:3}); if(f) lines.push(`<span style="color:#ff8a7a">${esc(f.name)}: 삼킨 씨앗이 몸속에서 뿌리를 내린다 — 사흘 밤 동안 체력을 빨아 먹고 자란다</span>`); });
   (X.frozen||[]).forEach(id=>{ const f = who(id); if(f){ f.unavailUntil = Math.max(f.unavailUntil||0, day + abPenalty(A,1)); const v = abDamage(A, Math.floor(f.hpMax*0.06)); f.hp = Math.max(1, f.hp - v); lines.push(`<span style="color:#9ad0ff">${esc(f.name)}: 얼어붙었던 몸을 녹이느라 내일은 출동하지 못한다 — 동상, 체력 -${v}</span>`); } });
   if(X.bari!=null){ team.forEach(f=>{ if(S.fixers.includes(f)){ const v = f.hpMax - f.hp; f.hp = f.hpMax; if(v) lines.push(`${esc(f.name)}: 세 꽃으로 뼈를 잇고 살을 붙이고 피를 돌렸다 — 체력 +${v}`); } });
-    const f = who(X.bari); if(f){ f.unavailUntil = Math.max(f.unavailUntil||0, day + abPenalty(A,3)); lines.push(`<span style="color:#ffd0e0">${esc(f.name)}: 꽃값을 치르러 서천 꽃밭에 남았다 — 사흘 동안 물 긷고 불 땐다(출동 불가)</span>`); } }
+    const f = who(X.bari); if(f){ f.bariDutyUntil = day + abPenalty(A,3); f.unavailUntil = Math.max(f.unavailUntil||0, f.bariDutyUntil); lines.push(`<span style="color:#ffd0e0">${esc(f.name)}: 꽃값을 치르러 서천 꽃밭에 남았다 — ${f.bariDutyUntil+1}일차 복귀 예정</span>`); } }
   if(X.erl!=null){ const f = mark(X.erl, "erl", day + abPenalty(A,2)); if(f) lines.push(`<span style="color:#b9c4d8">${esc(f.name)}: 귓가에 아직 다정한 목소리가 남았다 — 이틀 밤 동안 정신력이 깎인다</span>`); }
   if(X.dreamers) X.dreamers.forEach(id=>{ const f = who(id); if(f){ f.unavailUntil = Math.max(f.unavailUntil||0, day + abPenalty(A,1)); const v = Math.floor(f.mpMax*0.15); f.mp = Math.min(f.mpMax, f.mp + v); lines.push(`<span style="color:#9ad0ff">${esc(f.name)}: 붉은 누각의 꿈에서 깨어나지 못했다 — 내일 하루를 자며 보낸다(정신력 +${v})</span>`); } });
   if(X.bearer!=null){ const f = who(X.bearer); if(f){ const v = abDamage(A, Math.floor(f.hpMax*0.1)); f.hp = Math.max(1, f.hp - v); lines.push(`${esc(f.name)}: 탑을 내려놓았다. 어깨가 한동안 펴지지 않는다 — 체력 -${v}`); } }
@@ -11451,6 +11455,15 @@ async function dispatch(qid, fids, modeArg){
     if(!realBattle && !march && shinOn(f)){ dH=Math.max(0,dH-SHIN_CUT); dM=Math.max(0,dM-SHIN_CUT); }
     if(dH > 0 && f.hp <= f.hpMax*0.2 && accFx(f,"bandage")){ dH = 0; f.gear.acc = null; lines.push(`<span style="color:#9fe8b0">${esc(f.name)}: 간이 보존 붕대가 상처를 붙잡았다 — 체력이 깎이지 않았다(붕대는 삭아 없어졌다)</span>`); }
     if(b?.magicRecoil)dH=Math.max(dH,f.hp-(b.combatHp===1?1:Math.ceil(f.hpMax*b.combatHp/b.combatMax)));
+    const flowerAbno = abnoR && abnoOf(q);
+    const nonlethalFlowerInjury = !realBattle && (
+      flowerAbno?.id==="porccubus" && abnoR.maimed?.includes(f.id) ||
+      flowerAbno?.id==="lantern" && abnoR.doom?.maim && abnoR.victim===f.id
+    );
+    if(nonlethalFlowerInjury && f.hp>0){
+      dH=Math.min(dH,Math.max(0,f.hp-1));
+      if(f.mp>0)dM=Math.min(dM,Math.max(0,f.mp-1));
+    }
     f.hp = clamp(f.hp-dH, 0, f.hpMax); f.mp = clamp(f.mp-dM, (b?.shinUsed || shinOn(f)) ? Math.min(SHIN_SP_MIN,f.mp) : 0, f.mpMax); f._w = w;
     if(w>=3)f.lastCriticalWoundDay=S.day;
     lines.push(`${esc(f.name)}: ${march ? `<b style="color:#e8b07a">강행군</b> — ` : ""}${W_NAME[w]} — ${mental?"정신력":"체력"} -${pct}%(${main})${spPct?` · 정신력 -${spPct}%`:""} → 체력 -${dH}, 정신력 -${dM}${bl ? " (기사의 축복 — 절반)" : ""}${b && (realBattle ? b.frontline : b.fought) ? " (직접 싸움)" : combat ? " (거듦)" : ""}`);
@@ -13662,7 +13675,7 @@ async function openManage(){
     <div class="item" style="margin:12px 0;display:block"><b>외형</b><p class="d" style="line-height:1.6">${esc(previewExpansion.appearance(f))}</p>${f.grade===0&&!egoOccupies(f,"armor")?`<button style="margin-top:8px" data-forgego="1">고유 방어구 제작</button>`:""}</div>
     <div class="kv">
       <span>성별</span><b>${esc(f.isLeader?genderText(f):genderOf(f))}</b>${!f.isLeader&&f.originBody?`<span>신체 특성</span><b>전신 의체 출신 · 정신력 피해 -1 · 체력 피해 +1</b>`:""}
-      <span>이름</span><b>${esc(f.name)}${bloodOriginTag(f)} ${f.isLeader?"(대표)":""} ${f.renamed ? `<small class="muted">(이름은 정해졌다)</small>` : `<button data-rename="1" style="padding:2px 8px" title="이름은 한 번만 바꿀 수 있다">이름 정하기 (1회)</button>`}</b>
+      <span>이름</span><b>${esc(f.name)}${bloodOriginTag(f)}${flowerDutyTag(f)} ${f.isLeader?"(대표)":""} ${f.renamed ? `<small class="muted">(이름은 정해졌다)</small>` : `<button data-rename="1" style="padding:2px 8px" title="이름은 한 번만 바꿀 수 있다">이름 정하기 (1회)</button>`}</b>
       <span>등급</span><b>${gName(f.grade)}${f.title?" · "+esc(f.title):""}</b>
       <span>성격</span><b>${f.personality}</b>
       ${(()=>{const p=previewExpansion.profile(f);return `<span>나이(설정)</span><b>${p.age}세</b><span>강점</span><b>${esc(p.talent)}</b>${!f.isLeader?`<span>이전 생활</span><b>${esc(p.past)}</b><span>개인 목표</span><b>${esc(p.goal)}</b>`:""}`;})()}
@@ -20406,7 +20419,7 @@ function render(){
     const statSummary = f.isLeader ? "" : `<span class="fx-stat-summary">${stats.map(([label,value])=>`<span>${label} <strong>${value}</strong></span>`).join("")}</span>`;
     const headerTag = f.isLeader ? "div" : "summary";
     const cardStart = f.isLeader ? '<div class="fx">' : `<details class="fx fx-companion" data-fixer="${esc(String(f.id))}"${openedFixers.has(String(f.id)) ? " open" : ""}>`;
-    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${bloodOriginTag(f)}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}${abnoTags(f)}${fixerGrowthHtml(f)}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
+    return `${cardStart}<${headerTag} class="n"><b${nc ? ` style="color:${nc};text-shadow:0 0 10px ${nc}55"` : ""}>${esc(f.name)}${f.isLeader?" ★":""}${bloodOriginTag(f)}${flowerDutyTag(f)}${f.title ? ` <span class="ctitle" style="color:${nc||"inherit"}">[${esc(f.title)}]</span>` : ""}</b><span>${gName(f.grade)} · ${f.personality}</span>${statSummary}${abnoTags(f)}${fixerGrowthHtml(f)}</${headerTag}>${f.isLeader ? "" : '<div class="fx-companion-body">'}
       ${f.gear && needsRepair(f.gear.weapon) ? `<div class="title need-fix-tag" title="${esc(f.gear.weapon.name)} — 내구도 ${f.gear.weapon.dur}/${f.gear.weapon.durMax}. [관리]에서 고칠 수 있다">${f.gear.weapon.durMax<=1 ? "무기 부서짐" : "무기 수리 필요"}</div>` : ""}${colorBtn(f)}${omenTag(f)}${f.ego?`<div class="title">${esc(egoLabel(f.ego))}</div>`:""}${f.shin?`<div class="title">${esc(shinLabel(f.shin.name ? f.shin : {name:givenName(f.name)}))}</div>`:""}${f.distEye?`<div class="title" style="color:#c9b0ff" title="${esc(distEyeText)}">뒤틀림을 보는 눈</div>`:""}${distExp(f)?`<div class="title muted">뒤틀림 경험 — ${distExp(f).n}(처치 ${f.dk})</div>`:""}${needsRepair(f.gear.weapon)?`<div class="title" style="color:#e7a07c">무기 수리 필요 — 맨손으로 나선다</div>`:""}${f.addict?`<div class="title" style="color:#ff8a7a">엔케팔린 중독 — 회복량 절반</div>`:""}${accFx(f,"rewind")?`<button class="hana-btn" data-rewind="${f.id}" ${f.rw && f.rw.length ? "" : "disabled"}>시간 되돌림 장치 사용</button>`:""}
       <div style="font-size:12px">체력 ${f.hp}/${f.hpMax}<span class="lv ${lh[1]}">${lh[0]}</span></div>${bar(f.hp,f.hpMax,hc[lh[1]]==="#8a8a8a"?"#7fb069":hc[lh[1]])}
       <div style="font-size:12px">정신력 ${f.mp}/${f.mpMax}<span class="lv ${lm[1]}">${lm[0]}</span></div>${bar(f.mp,f.mpMax,hc[lm[1]]==="#8a8a8a"?"#6aa0c9":hc[lm[1]])}
