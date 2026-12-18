@@ -1,33 +1,46 @@
 """Preview E.G.O silhouettes. Local axes follow the existing character rigs."""
 from math import pi, sin, cos, ceil, hypot
-import json, os, subprocess, tempfile
+import struct, json, os, subprocess, tempfile
 from pathlib import Path
 from build_laevateinn_mesh import Mesh, PUBLIC, Image, WIDTH
 from sculta_mesh import part
 
 STEEL,EDGE,WOOD,ONYX,IVORY,GEM,GOLD=71,72,73,74,75,70,62
-pack='ego-forms-v4'
+pack='ego-forms-v5'
 index={'relics':{},'mesh':{},'packs':{}}
 data=bytearray()
 
 models={}
-redesigned=set("moon dagger pike short chain cane mace tonfa pistol rifle bolt lantern".split())
 
+def indexed(blob):
+    """Weld matching attributes only, preserving hard edges and material seams."""
+    start=(struct.unpack_from('<I',blob)[0]+7)&~3
+    header=json.loads(blob[4:start].rstrip(b'\0'))
+    arrays=[]
+    for step in [6,6,6,3,3,1]:
+        arrays.append([blob[start+i*step:start+(i+1)*step] for i in range(header['nv'])])
+        start=(start+step*header['nv']+3)&~3
+    table={}
+    indices=[table.setdefault(row,len(table)) for row in zip(*arrays)]
+    header['nv']=len(table)
+    pad=lambda x:x+bytes(-len(x)%4)
+    h=json.dumps(header,separators=(',',':')).encode()
+    return (pad(struct.pack('<I',len(h))+h)+b''.join(pad(b''.join(col)) for col in zip(*table))+
+            struct.pack(f'<{len(indices)}H',*indices))
 def store(name,morph=None):
     models[name]=(m,morph)
 
 def finish_models(folder):
-    for name in redesigned:
+    for name in models:
         mesh=models[name][0]
         (folder/(name+'.json')).write_text(json.dumps([mesh.vertices,mesh.materials[::3]]))
     subprocess.run([os.getenv("BLENDER_MCP_RUN","/workspace/blender-link/run"),
                     str(Path(__file__).with_name("finish_bloom.py").resolve())],
                    env=dict(os.environ,BLOOM_DIR=str(folder)),check=True)
     for name,(mesh,morph) in models.items():
-        if name in redesigned:
-            mesh.vertices,mesh.normals,mesh.materials=json.loads((folder/(name+'.finished')).read_text())
+        mesh.vertices,mesh.normals,mesh.materials=json.loads((folder/(name+'.finished')).read_text())
         key='bloom_'+name
-        blob=mesh.data(key,'#ffd590',morph=morph)
+        blob=indexed(mesh.data(key,'#ffd590',morph=morph))
         index['mesh'][key]=[pack,len(data),len(blob)]
         data.extend(blob)
 
