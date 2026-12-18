@@ -1,9 +1,10 @@
 """Preview E.G.O silhouettes. Local axes follow the existing character rigs."""
 from math import pi, sin, cos, ceil, hypot
-import struct, json, os, subprocess, tempfile
+import json, os, subprocess, tempfile
 from pathlib import Path
 from build_laevateinn_mesh import Mesh, PUBLIC, Image, WIDTH
 from sculta_mesh import part
+from indexed_rtw import indexed
 
 STEEL,EDGE,WOOD,ONYX,IVORY,GEM,GOLD=71,72,73,74,75,70,62
 pack='ego-forms-v5'
@@ -12,21 +13,7 @@ data=bytearray()
 
 models={}
 
-def indexed(blob):
-    """Weld matching attributes only, preserving hard edges and material seams."""
-    start=(struct.unpack_from('<I',blob)[0]+7)&~3
-    header=json.loads(blob[4:start].rstrip(b'\0'))
-    arrays=[]
-    for step in [6,6,6,3,3,1]:
-        arrays.append([blob[start+i*step:start+(i+1)*step] for i in range(header['nv'])])
-        start=(start+step*header['nv']+3)&~3
-    table={}
-    indices=[table.setdefault(row,len(table)) for row in zip(*arrays)]
-    header['nv']=len(table)
-    pad=lambda x:x+bytes(-len(x)%4)
-    h=json.dumps(header,separators=(',',':')).encode()
-    return (pad(struct.pack('<I',len(h))+h)+b''.join(pad(b''.join(col)) for col in zip(*table))+
-            struct.pack(f'<{len(indices)}H',*indices))
+
 def store(name,morph=None):
     models[name]=(m,morph)
 

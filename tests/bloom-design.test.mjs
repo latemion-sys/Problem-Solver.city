@@ -41,3 +41,21 @@ test("이전 사슬낫 설계의 키와 플레이어가 정한 꾸밈을 보존�
  const art=E.art(f);
  assert.equal(art.chainKey,"1-3-2-5-1-28");assert.equal(art.main,"flare");assert.equal(art.pigment,"amber");
 });
+test("검 5종 × 5개 행적별 전용 메시와 독립 로딩",()=>{
+ const data=runInNewContext(source("regalia-preview.js")+";REGALIA");
+ assert.equal(Object.keys(data.packs).length,5);
+ const intervals=new Set();
+ for(const body of ["double","hwando","katana","dagger","rapier"]){
+   for(let i=0;i<5;i++){
+     const [pack,start,len]=data.mesh["regalia_"+body+"_"+i];
+     const [width,height]=data.packs[pack];
+     assert.ok(len>0&&start+len<=width*height*3);
+     intervals.add(pack+":"+start);
+     const png=readFileSync(new URL("../public/spr/m/"+pack+".png",import.meta.url));
+     assert.equal(png.readUInt32BE(16),width);
+     assert.equal(png.readUInt32BE(20),height);
+   }
+ }
+ assert.equal(intervals.size,25);
+ assert.ok(!source("index.html").includes("regalia-preview"));
+});

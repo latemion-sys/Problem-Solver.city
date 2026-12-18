@@ -1700,12 +1700,13 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
+<script src="/regalia-preview.js?v=1"></script>
 <script src="/ego-forms-preview.js?rev=5"></script>
 <script src="/ego-motifs-preview.js?rev=1"></script>
 <script src="/chain-life-preview.js?v=2"></script>
 <script src="/chain-mesh-preview.js?v=1"></script>
 <script src="/wing-shop-preview.js?v=1"></script>
-<script src="/bloom-sculpt-preview.js?v=1"></script>
+<script src="/bloom-sculpt-preview.js?v=2"></script>
 <script src="/ego-memory-preview.js?rev=5"></script>
 <script src="/weapon-arts-preview.js?rev=9"></script>
 <script src="/surt-preview.js?rev=2"></script>
@@ -24293,6 +24294,26 @@ const RTW = (()=>{
         float soft=.55+.41*max(0.,dot(N,normalize(sun)))+.10*abs(dot(N,eye));
         o=vec4(srgb(metal*soft*(m==77?.57:1.)),1.);return;
       }
+      if(m>=101 && m<=109){
+        vec3 alloy=m==101?vec3(.51,.64,.77):m==102?vec3(.86,.924,.99):
+          m==103?vec3(.062,.087,.12):m==104?vec3(.86,.521,.21):
+          m==105?vec3(.36,.024,.019):m==106?vec3(.052,.024,.031):
+          m==107?vec3(.64,.031,.006):m==108?vec3(.034,.022,.026):vec3(.9,.784,.60);
+        float grain=vnoise(opos*vec3(342.,302.,22.));
+        float pitting=vnoise(opos*vec3(136.,189.,153.));
+        float r=m==108?.78:m==106?.57:m==105?.39:m==102?.13:.275;
+        vec3 c=burnish(alloy,r,N,opos);
+        if(m==108)c=alloy*(.53+grain*.63+pitting*.34)+c*.28;
+        if(m==104||m==109)c=c*.81+alloy*(.18+grain*.1);
+        if(m==105)c=c*.68+alloy*(.31+.19*grain);
+        if(m==106)c*=.56+.85*pitting;
+        if(m==107)c=vec3(1.,.043,.008)*(.48+.66*pitting)+vec3(.35,.06,.014)*grain;
+        if(m==101||m==102){
+          float glint=smoothstep(.45,.94,abs(dot(N,normalize(eye))));
+          c=c*.68+alloy*(.12+.2*glint+(m==102?.23:0.));
+        }
+        o=vec4(srgb(c),1.);return;
+      }
       if(m>=97 && m<=100){
         float g=vnoise(opos*vec3(85.,80.,31.));
         vec3 albedo=m==98?vec3(.072,.105,.15):m==99?vec3(.33,.105,.027):egoTint;
@@ -24569,7 +24590,7 @@ const RTW = (()=>{
       .then(r=>{ if(!r.ok) throw Error(r.status); return r.json(); })
       .then(j=>{
         if(!j?.styles || !j.mesh)throw Error("Invalid sprite index");
-        for(const supplemental of [PURSUIT_MESH,ARAYA_MESH,GUARD_MESH,EGO_MOTIFS,EGO_FORMS,ChainMesh.index,typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
+        for(const supplemental of [PURSUIT_MESH,ARAYA_MESH,GUARD_MESH,EGO_MOTIFS,EGO_FORMS,REGALIA,ChainMesh.index,typeof LAEVATEINN_MESH==="undefined"?null:LAEVATEINN_MESH,
           typeof MJOLNIR_MESH==="undefined"?null:MJOLNIR_MESH,
           typeof DAINSLEIF_MESH==="undefined"?null:DAINSLEIF_MESH,
           typeof MAGICBULLET_MESH==="undefined"?null:MAGICBULLET_MESH,
@@ -24712,12 +24733,13 @@ const RTW = (()=>{
     }
     if(key.startsWith("woven_")){
       const [body,shape]=key.slice(6).split(":");
-      const R=IDX.mesh[body==="chain"?"chain_source":"bloom_"+body];
+      const custom=IDX.mesh["regalia_"+body+"_"+shape.split("-")[0]];
+      const R=custom||IDX.mesh[body==="chain"?"chain_source":"bloom_"+body];
       const P=pack(R[0]);
       if(P===null)return null;
       if(!P)return mesh("bloom_"+body);
       const source=decodeMesh(P.slice(R[1],R[1]+R[2]).buffer);
-      const D=body==="chain"?ChainMesh.build(source,shape):BloomSculpt.build(source,body,shape);
+      const D=custom?BloomSculpt.sword(source,body,shape):body==="chain"?ChainMesh.build(source,shape):BloomSculpt.build(source,body,shape);
       const m=upload(D);
       m.prof=profOf(D);
       const keys=Object.keys(meshes).filter(k=>k.startsWith("woven_"));

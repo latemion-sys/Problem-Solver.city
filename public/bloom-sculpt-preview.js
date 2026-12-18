@@ -269,5 +269,22 @@ const BloomSculpt=(()=>{
   function ranged(body,tier){
     return build({p0:[],nn:[],ix:[],mt:[],dl:[],dw:[],tier},body,"0-0-0-0-0-0");
   }
-  return {build,sockets,ranged};
+  // Transform whole assemblies to keep inlays seated across every saved history.
+  function sword(src,body,key){
+    const [,reach,force,detail,loss,seed]=key.split("-").map(Number);
+    const bb=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
+    const max=src.H.bb[1][2],length=.94+.011*reach;
+    for(let i=0;i<src.p0.length;i+=3){
+      const z=src.p0[i+2],t=Math.max(0,(z-.11)/(max-.11));
+      const h=Math.max(0,1-Math.abs(z-.1)*5);
+      src.p0[i]*=1+(.014*force-.07)*t+h*(detail*.013-.08+loss*.01);
+      if(["hwando","katana","dagger"].includes(body))src.p0[i]+=(seed%37-18)*.00095*t*t;
+      if(z>.11)src.p0[i+2]=.11+(z-.11)*length;
+      for(let j=0;j<3;j++){
+        const v=src.p0[i+j];bb[0][j]=Math.min(bb[0][j],v);bb[1][j]=Math.max(bb[1][j],v);
+      }
+    }
+    return {...src,H:{...src.H,personal:true,bb}};
+  }
+  return {build,sockets,ranged,sword};
 })();
