@@ -311,7 +311,7 @@ const Outskirts = (() => {
   }
   const foreground=root=>root.classList.add("outskirts-modal");
   let surveying=false;
-  async function survey(game,q,team) {
+  async function survey(game,q,team,reward) {
     if(surveying)return;
     surveying=true;
     try {
@@ -320,15 +320,18 @@ const Outskirts = (() => {
       if(!entered||S!==game)return;
       const result=mode==="quiz"?await guardianQuiz(game):await guardianRiddle(game);
       if(!result||S!==game)return;
+      const helmet=reward?.(game,team);
       state(game).visits++;
       team.forEach(f=>{f.lastDispatch=game.day;});
       game.requests=game.requests.filter(x=>x!==q);
       delete teamSel[q.id];
       openQ=null;
       save();render();
+      if(helmet)await modal("특수 유물 · 맘브리노의 투구","혈귀의 손끝에 낡은 투구가 걸렸다. 제2권속의 계승 결투에 한 번 사용할 수 있다.",[{t:"챙긴다"}],false,foreground);
+      if(S!==game||game.over)return;
       const chance=result.chance;
       const found=Math.random()<chance && await relicTry(team,{outskirts:true});
-      if(!found)await modal("외곽 탐사 종료",`<p>수호자는 다시 자리에 앉았다. “오늘 너희가 가져갈 물건은 없다.”</p><p>유적 입구를 표시하고 마을로 돌아왔다.</p><small>${esc(result.summary)} · 발견 확률 ${Math.round(chance*100)}%</small>`,[{t:"확인",primary:true}],false,foreground);
+      if(!found&&!helmet)await modal("외곽 탐사 종료",`<p>수호자는 다시 자리에 앉았다. “오늘 너희가 가져갈 물건은 없다.”</p><p>유적 입구를 표시하고 마을로 돌아왔다.</p><small>${esc(result.summary)} · 발견 확률 ${Math.round(chance*100)}%</small>`,[{t:"확인",primary:true}],false,foreground);
       if(S===game&&!S.over)await maybeEndDay();
     } finally { surveying=false; }
   }

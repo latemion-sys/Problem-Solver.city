@@ -1731,7 +1731,8 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/guardian-dialogue.js?rev=2"></script>
 <script src="/guardian-questions.js?rev=expert3"></script>
-<script src="/outskirts-preview.js?rev=guardian-dialogue2"></script>
+<script src="/blood-succession.js?v=1"></script>
+<script src="/outskirts-preview.js?rev=succession1"></script>
 <script src="/relic-attack-fx.js?rev=8"></script>
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=5"></script>
@@ -7554,6 +7555,7 @@ function mgCombat(ctx){
     const m = mgOpen(trainingDummy ? "허수아비 전투 시험" : `정면 돌파 · ${goal} 의뢰`, trainingDummy ? "허수아비: 합 코인 3개 · 합 위력 1 고정 · 체력 무한. 기존 장비와 기술을 시험할 수 있으며, 시험 종료로 돌아갑니다." : `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
     if(trainingDummy)m.quit.textContent="시험 종료";
     const party = ctx.team.slice(0,5).map(f=>({f, usedEquippedWeapon:!!f.gear.weapon&&wGear(f)===f.gear.weapon, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && (!wGear(f)?.bloodMimic || EGO_SPECIAL.armor.some(x=>x.id===f.ego.special)) ? f.ego.special || null : null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
+    if(q.succession==="ambush")party[0].hp=party[0].shownHp=Math.floor(party[0].max*.45);
     const laevateinnOwners=party.filter(p=>p.usedEquippedWeapon&&p.f.gear.weapon?.id==="relic-laevateinn").map(p=>p.f);
     for(const f of laevateinnOwners){
       const source=f.gear.weapon;
@@ -7590,6 +7592,7 @@ function mgCombat(ctx){
     if(q.boss && BOSS_DEF[q.boss]) foe.max = Math.round(foe.max*(BOSS_DEF[q.boss].hpK||1.3));
     const fb=foeBalance(q,AB,DF,g0);foe.max+=fb.hp;foe.defense=fb.def;foe.keywordPower=fb.kw;foe.keywordId=fb.kw?pick(["bleed","burn","sink","tremor"]):null;
     if(AB?.ruinsWork?.enemyHp)foe.max=Math.round(foe.max*(100+AB.ruinsWork.enemyHp)/100);
+    if(q.succession==="helm")foe.defense=0;
     foe.hp = foe.max; foe.shownHp = foe.max; foe.coinDown = 0; foe.frost = 0;   // 적에게는 정신력이 없다. 코인 앞면은 50% 고정이며 정신력 감소 기술은 다음 합의 코인 위력을 낮춘다.
     // 사건 전용 미니게임을 잘 해냈으면 상대가 지친 채로 싸움이 시작된다(최대 25%)
     const storyEdge = q.__edge ? Math.round(foe.max*0.25*clamp(q.__edge,0,1)) : 0; if(storyEdge){ foe.hp = Math.max(1, foe.hp - storyEdge); foe.shownHp = foe.hp; } delete q.__edge;
@@ -7731,7 +7734,7 @@ function mgCombat(ctx){
     const wMod = (me, sk) => { const o = {base:0, cp:0}; { const ad = antiDist(me); if(ad){ o.base += ad.base; o.cp += ad.cp; } }
       if(me.wsp==="cloud" || me.wsp==="yuria") o.base += 1; if(me.wsp==="ye" && sk.def) o.base -= 1; if(me.wsp==="meztil") o.cp += 1;  return o; };
     const livePow = me => (me.shinLive ? SHIN_POW : 0) + mangEffects(me.mangLive).base;
-    const mySkill = (sk,withFirst=true,charge=false) => { const me = party[act], w = wMod(me, sk); return clashStatSkill(capAttackCoins(sk), me.f, w.base + weaponClashBonus(wGear(me.f)) + shinAwakeClash(me.f) + livePow(me) + (!sk.def?(me.resolveBoost||0):0) - (me.bDown||0) - (me.stagger?.clash?STAGGER_CLASH_CUT:0), (withFirst?firstSupport():0) + w.cp + mangEffects(me.mangLive).cp - (me.cpDown||0) + (charge&&(me.charge||0)>=10?1:0)); };
+    const mySkill = (sk,withFirst=true,charge=false) => { const me = party[act], w = wMod(me, sk); return clashStatSkill(capAttackCoins(sk), me.f, w.base - (q.succession==="ambush"&&!sk.def?2:0) + weaponClashBonus(wGear(me.f)) + shinAwakeClash(me.f) + livePow(me) + (!sk.def?(me.resolveBoost||0):0) - (me.bDown||0) - (me.stagger?.clash?STAGGER_CLASH_CUT:0), (withFirst?firstSupport():0) + w.cp + mangEffects(me.mangLive).cp - (me.cpDown||0) + (charge&&(me.charge||0)>=10?1:0)); };
     const mySp = me => me.sp + (me.wsp==="allas" ? 12 : 0);
     const defCard = wt => weaponGuardCard(wt);
     const basicAtkCards=me=>{const w=wGear(me.f);return egoAttackCards(w?.bloodMimic?null:me.f.ego,normalAttackCards(me.wt,w));};
@@ -8518,6 +8521,10 @@ function mgCombat(ctx){
     function finishMenu(){
       phase = "finish"; downed = true; m.quit.disabled=true; if(BOSS && !BOSS.killed){ BOSS.killed = true; bossFx.kill(BOSS.B); }
       m.info.innerHTML = `<div class="pk-text">${tick ? `<span style="color:#ffb35a">${tick}</span><br>` : ""}${jo(foe.name,"이")} 쓰러졌다. 의뢰 목표는 <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>이다. 어떻게 마무리할까?</div>`;
+      if(q.succession){
+        m.ctrl.innerHTML='<div class="pk-moves"><button data-fin="'+goal+'">'+goal+' · 계승을 마친다</button></div>';
+        return;
+      }
       m.ctrl.innerHTML = AB && AB.kill ? `<div class="pk-moves"><button data-fin="사살"><b>사살</b><small>알로 되돌릴 수 없는 죄종을 사살한다</small></button></div>` : AB && AB.possessed ? `<div class="pk-moves"><button data-fin="제압"><b>구두를 벗겨 낸다</b><small>발목을 잘라 구두를 벗기고 생존자를 구출한다</small></button></div>` : AB ? `<div class="pk-moves"><button data-fin="제압"><b>제압</b><small>환상체를 제압하여 알로 되돌린다</small></button></div>` : `<div class="pk-moves"><button data-fin="제압"><b>제압</b><small>상대를 생포한다</small></button><button data-fin="사살"><b>사살</b><small>상대를 사살한다</small></button></div>`;
       if(!AB&&!BOSS&&bfHuman(q)){for(const member of party.filter(x=>x.hp>0&&bfCanBag(x.f,q,S.day))){const btn=document.createElement("button");btn.dataset.fin="피주머니";btn.dataset.bloodOwner=String(member.f.id);btn.textContent=member.f.name+" · 피주머니로 만든다 (의뢰 실패)";m.ctrl.firstElementChild?.appendChild(btn);}}
     }
@@ -11348,7 +11355,7 @@ async function dispatch(qid, fids, modeArg){
   }
   if(q.boss && q.boss!=="forgotten" && team.length < 2){ toast("보스 의뢰는 2명 이상 출동해야 한다"); return; }
   if(!q.accepted){ toast('계약을 수락한 뒤 출동할 수 있습니다.'); return; }
-  if(q.outskirts==="survey")return Outskirts.survey(S,q,team);
+  if(q.outskirts==="survey")return Outskirts.survey(S,q,team,BloodSuccession.surveyReward);
   let mental = isMental(q);
   const marching = team.filter(f=>!canGo(f) && canMarch(f));
   if(marching.length){ const nm = mental ? "정신력" : "체력";
@@ -13229,6 +13236,7 @@ async function endDayInner(reason){
   await scarJobCheck(); if(!S||S.over) return;
   const bloodNotes=await bloodDay(Outskirts.life); if(!S || S.over) return;
   if(bloodNotes.length)await modal("일일 의료비 정산",bloodNotes.map(esc).join("<br>"),[{t:"확인",primary:true}]);
+  await BloodSuccession.night(); if(!S||S.over)return;
   S.day++;
   for(const f of S.fixers)if(expireAbnoDebuffs(f,S.day))addLog(f.name+" · 환상체가 남긴 이상이 사라졌다.");
   S.weather = rollWeather();
@@ -13691,7 +13699,7 @@ async function openManage(){
       ${fixerGrowthHtml(f)}
       <span>능력치 효과</span><b>근력: 기본 위력 +${statClashBasePlus(f)} · 최대 체력 +${statHpPlus(f)} · 민첩: 방어 고정 피해 -${statGuardMinus(f)} · 재주: 코인 위력 +${statClashCoinPlus(f)} · 합 코인 앞면 +${statClashHeadPlus(f).toFixed(2)}%p · 의지: 최대 정신력 +${statMpPlus(f)}</b>
       ${bloodCondition(f)?`<span>상태</span><b>${esc(bloodCondition(f))}</b>`:""}
-      ${bfManage(f)}
+      ${bfManage(f)}${BloodSuccession.panel(f)}
       <span>체력</span><b>${f.hp}/${f.hpMax} <span class="lv ${level(f.hp,f.hpMax)[1]}">${level(f.hp,f.hpMax)[0]}</span></b>
       <span>정신력</span><b>${f.mp}/${f.mpMax} <span class="lv ${level(f.mp,f.mpMax)[1]}">${level(f.mp,f.mpMax)[0]}</span></b>
       ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} ${egoHasWeapon(f.ego)?'<button data-egoart="1" style="padding:2px 8px">무기·명중 효과 꾸미기</button>':""} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
@@ -13751,6 +13759,7 @@ async function openManage(){
         save(); box.innerHTML=draw(); prev(); render();
         return;
       }
+      if(d.succession!==undefined && f)return BloodSuccession.challenge(f);
       if(d.bloodkinmake && f){if(f.bloodBusy)return;f.bloodBusy=true;try{await bfMakeChild(f);}finally{delete f.bloodBusy;}save();box.innerHTML=draw();prev();render();return;}
       if(d.forgego && f){ await openForge(f, "armor"); }
       else if(d.repair && f){ if(!repairWeapon(f.gear.weapon, f)) return; }

@@ -1,19 +1,35 @@
 """Preview E.G.O silhouettes. Local axes follow the existing character rigs."""
 from math import pi, sin, cos, ceil, hypot
-import json,struct
+import json, os, subprocess, tempfile
+from pathlib import Path
 from build_laevateinn_mesh import Mesh, PUBLIC, Image, WIDTH
 from sculta_mesh import part
 
 STEEL,EDGE,WOOD,ONYX,IVORY,GEM,GOLD=71,72,73,74,75,70,62
-pack='ego-forms-v3'
+pack='ego-forms-v4'
 index={'relics':{},'mesh':{},'packs':{}}
 data=bytearray()
 
+models={}
+redesigned=set("moon dagger pike short chain cane mace tonfa pistol rifle bolt lantern".split())
+
 def store(name,morph=None):
-    key='bloom_'+name
-    blob=m.data(key,'#ffd590',morph=morph)
-    index['mesh'][key]=[pack,len(data),len(blob)]
-    data.extend(blob)
+    models[name]=(m,morph)
+
+def finish_models(folder):
+    for name in redesigned:
+        mesh=models[name][0]
+        (folder/(name+'.json')).write_text(json.dumps([mesh.vertices,mesh.materials[::3]]))
+    subprocess.run([os.getenv("BLENDER_MCP_RUN","/workspace/blender-link/run"),
+                    str(Path(__file__).with_name("finish_bloom.py").resolve())],
+                   env=dict(os.environ,BLOOM_DIR=str(folder)),check=True)
+    for name,(mesh,morph) in models.items():
+        if name in redesigned:
+            mesh.vertices,mesh.normals,mesh.materials=json.loads((folder/(name+'.finished')).read_text())
+        key='bloom_'+name
+        blob=mesh.data(key,'#ffd590',morph=morph)
+        index['mesh'][key]=[pack,len(data),len(blob)]
+        data.extend(blob)
 
 def collar(z,r=.034,h=.02,mat=GOLD):
     part(m,'rim = cyl(1,1,segs=16) | bevel("all",.12)',mat,
@@ -73,8 +89,242 @@ def jewel(x,z,r,seat=.024):
                    facet(k+1.5*side,.49,.62),facet(k+side,.88,.16),GEM)
             m.face(facet(k+.5*side,.49,.62),facet(k,0,.73),facet(k+1.5*side,.49,.62),GEM)
 
+def stripe(points,material,depth=.012):
+    """Bevelled ribbon along a curved centre line in the weapon plane."""
+    # Round the spine without rounding off either tip.
+    for _ in range(2):
+        smooth=[points[0]]
+        for left,right in zip(points,points[1:]):
+            for t in (.25,.75):
+                smooth.append(tuple(a+(b-a)*t for a,b in zip(left,right)))
+        points=smooth+[points[-1]]
+    for side in (-1,1):
+        prev=None
+        for i,(x,z,r) in enumerate(points):
+            a,b=points[max(0,i-1)],points[min(i+1,len(points)-1)]
+            dx,dz=b[0]-a[0],b[1]-a[1]
+            length=hypot(dx,dz)
+            section=[(x+dz*u*r/length,side*min(depth,r)*h,z-dx*u*r/length)
+                     for u,h in [(-1,0),(-.75,.68),(-.13,1),(.12,1),(.84,.49),(1,0)]]
+            if prev:
+                for j,mat in enumerate([EDGE,material,50,material,42]):
+                    face=(prev[j],prev[j+1],section[j+1],section[j])
+                    m.quad(*(face if side<0 else face[::-1]),mat)
+            prev=section
+
+def line(points,r,mat,y=0):
+    for a,b in zip(points,points[1:]):
+        stem(a,b,r,mat,y)
+
+def hoop(x,z,rx,rz,r,mat,angle=0):
+    last=None
+    for i in range(13):
+        a=pi*i/6
+        ring=[]
+        for j in range(5):
+            t=j*2*pi/5
+            u=(rx+r*cos(t))*cos(a)
+            v=r*sin(t)
+            ring.append((x+u*cos(angle)-v*sin(angle),u*sin(angle)+v*cos(angle),z+(rz+r*cos(t))*sin(a)))
+        if last:
+            for j in range(5):m.quad(last[j-1],last[j],ring[j],ring[j-1],mat)
+        last=ring
+
+def spear(name):
+    z={'short':.38,'pike':1.12,'moon':1.03}[name]
+    tail={'short':-.31,'pike':-.61,'moon':-.5}[name]
+    rod(tail,z,.021,45)
+    for j in range(7):
+        collar(tail+.017+j*.019,.024,.016,46)
+    if name=='pike':
+        m.loft([(tail-.163,0,0,.001,.001),(tail-.047,0,0,.036,.036),(tail,0,0,.026,.026)],42,8)
+        ribbon([(z,0,.018),(z+.04,0,.027),(z+.071,0,.051),(z+.395,0,.0005)])
+        for side in [-1,1]:
+            m.plate([(0,z+.036),(side*.035,z-.015),(side*.035,z-.069),(0,z-.028)],.024,43)
+    elif name=='short':
+        collar(z,.059,.018,42)
+        ribbon([(z,0,.031),(z+.051,0,.042),(z+.086,0,.034),(z+.108,0,.058),(z+.19,0,.052),(z+.35,0,.024),(z+.427,0,.001)])
+        line([(0,tail-.04),(.032,tail-.067),(.042,tail-.15)],.004,46)
+        m.band(tail-.205,tail-.14,.01,.01,74,.042)
+    else:
+        stripe([(0,z,.026),(.006,z+.07,.04),(.017,z+.21,.043),(.037,z+.32,.042),(.067,z+.407,.03),(.104,z+.455,.001)],43)
+        stripe([(-.006,z+.148,.021),(-.021,z+.196,.015),(-.059,z+.21,.001)],74)
+        collar(z,.062,.018,50)
+    for j in range(5):
+        collar(z-.023-j*.024,.028,.021,47 if name=='pike' else 46)
+        collar(z-.031-j*.024,.03,.006,42 if name=='pike' else 50)
+
+def dagger():
+    m.loft([(z,x,0,w,w*.8) for x,z,w in [(-.041,-.16,.021),(-.01,-.107,.031),(.006,-.043,.024),(0,.027,.028),(-.02,.091,.034)]],50,10)
+    jewel(-.041,-.155,.032)
+    for side in (-1,1):
+        line([(-.034,-.142),(.007,-.083),(-.01,-.041),(.012,-.012),(-.02,.065)],.004,74,.022*side)
+    stripe([(-.02,.05,.02),(-.038,.098,.053),(-.071,.169,.049),(-.091,.25,.044),(-.095,.324,.034),(-.079,.421,.02),(-.051,.488,.001)],STEEL)
+    for j in range(3):
+        z=.085+j*.047
+        x=.014-j*.015
+        stripe([(x-.028,z,.019),(x+.007,z+.014,.012),(x+.013,z+.048,.001)],42)
+    stripe([(-.035,.069,.015),(-.087,.068,.013),(-.112,.04,.001)],43)
+
+def sickle():
+    rod(-.142,.37,.024,45)
+    m.band(.16,.338,.026,.026,74)
+    for z in [.14,.17,.324,.355]:collar(z,.037,.016,50)
+    stripe([(0,.383,.046),(.099,.38,.055),(.202,.353,.043),(.29,.304,.028),(.369,.216,.001)],43)
+    stripe([(0,.376,.021),(-.06,.41,.012),(-.092,.46,.001)],44)
+    jewel(0,.376,.039)
+    for sign in [-1,1]:
+        line([(.024,.385),(.111,.386),(.16,.362),(.209,.357),(.283,.313)],.005,54,sign*.013)
+    for j in range(33):
+        t=j/32
+        x=.277*t-.024*sin(t*2*pi)
+        z=-.16-.281*sin(pi*t)+.146*t
+        hoop(x,z,.011,.019,.0036,43 if j%5 else 50,j%2*1.05)
+    m.loft([(z,.277,0,w,w) for z,w in [(-.043,.015),(-.015,.045),(.019,.05),(.054,.031),(.065,.003)]],50,12)
+    m.band(.002,.015,.052,.052,74,.277)
+
+def staff():
+    rod(-.49,.66,.024,74)
+    for z in [-.45,-.28,.11,.48,.623]:collar(z,.032,.018,50)
+    m.loft([(z,0,0,r,r) for z,r in [(-.62,.001),(-.57,.05),(-.53,.05),(-.49,.023)]],43,10)
+    points=[(.124*cos(a),.83+.151*sin(a),.001+.043*sin(i*pi/24)) for i in range(25) for a in [-2.6+i*.194]]
+    stripe(points,74,.024)
+    for side in (-1,1):
+        stripe([(0,.59,.012),(.042*side,.68,.016),(-.03*side,.756,.022),(-.042*side,.817,.012),(-.018*side,.892,.001)],95)
+    for j in range(3):
+        stripe([(.067,.68+j*.054,.017),(.148,.73+j*.054,.012),(.171,.775+j*.054,.001)],43)
+
+def flanged():
+    m.band(-.20,.68,.024,.024,STEEL,sides=8)
+    for z in [-.19,.02,.095,.51,.538,.74]:collar(z,.036,.014,42)
+    m.band(.536,.763,.023,.023,43)
+    for j in range(6):
+        a=j*pi/3
+        prev=None
+        for z,r in [(.536,.038),(.59,.058),(.705,.117),(.724,.057),(.743,.027)]:
+            ring=[(x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),z) for x,y in [(.012,-.006),(r*.9,-.008),(r,0),(r*.9,.008),(.012,.006)]]
+            if prev:
+                for k in range(4):m.quad(prev[k],prev[k+1],ring[k+1],ring[k],42 if k in [1,2] else STEEL)
+            prev=ring
+    collar(.766,.027,.019,50)
+
+def baton():
+    x=-.115
+    m.band(-.137,.544,.024,.024,74,x)
+    m.loft([(.542,x,0,.024,.024),(.558,x,0,.019,.019),(.565,x,0,.002,.002)],74)
+    for j in range(10):
+        m.band(-.139+.013*j,-.131+.013*j,.027,.027,46,x)
+    for y in [-.022,.022]:stem((x,.039),(x,.53),.003,42,y)
+    for x0 in [-.136,.043]:
+        stem((x0-.006,0),(x0+.006,0),.034,43)
+    stem((-.115,0),(.048,0),.022,74)
+    for j in range(10):
+        x0=-.082+.012*j
+        stem((x0,0),(x0+.004,0),.023,46)
+
+def gun(name):
+    # Local +X is the top of the receiver, +Z follows the barrel.
+    def barrel(z,end,x,r,mat):
+        m.band(z,end,r,r,mat,x,0,16)
+    def receiver(rows,mat):
+        m.loft([(z,x,0,r,w) for z,x,r,w in rows],mat,8)
+    def guard(z,x,scale):
+        hoop(x,z,.035*scale,.047*scale,.005*scale,43)
+        line([(x+.031*scale,z),(x,z-.012*scale),(x-.016*scale,z)],.004*scale,50)
+    if name=='pistol':
+        receiver([(-.057,-.056,.031,.016),(-.031,-.019,.059,.018),(-.01,.018,.042,.017),(.031,.041,.024,.018)],50)
+        for side in (-1,1):
+            m.plate([(-.09,-.061),(-.038,-.055),(.016,-.026),(-.006,.004),(-.055,-.018),(-.09,-.025)],.012,45,side*.014)
+            for j in range(6):
+                stem((-.079+j*.007,-.049+j*.003),(-.063+j*.007,-.027+j*.004),.0013,49,.021*side)
+        barrel(.018,.083,.049,.032,43)
+        for z in [.019,.032,.078]:barrel(z,z+.005,.049,.033,50)
+        for j in range(6):
+            t=j*pi/3
+            m.band(.036,.073,.006,.006,74,.077-.028*(1-cos(t)),.028*sin(t),8)
+        stem((.084,.002),(.084,.099),.007,50)
+        stem((.014,.008),(.014,.103),.009,50)
+        stem((.015,.101),(.068,.098),.012,43)
+        barrel(.084,.234,.068,.014,74)
+        barrel(.223,.236,.068,.016,50)
+        guard(.044,-.013,.72)
+        m.plate([(.079,.2),(.094,.214),(.094,.223),(.079,.228)],.01,43)
+        return
+    if name=='rifle':
+        receiver([(-.33,.01,.064,.024),(-.30,.012,.063,.03),(-.21,.027,.038,.021),(-.07,.04,.025,.022)],74)
+        receiver([(-.087,.041,.031,.027),(-.018,.051,.064,.035),(.143,.05,.049,.031),(.172,.049,.038,.031)],STEEL)
+        stem((.016,0),(-.093,-.067),.026,74)
+        guard(.052,-.014,.79)
+        m.plate([(0,.089),(-.068,.093),(-.154,.119),(-.139,.189),(-.063,.159),(.014,.153)],.043,43)
+        for y in [-.022,.022]:
+            for j in range(3):
+                z=.102+.018*j
+                line([(0,z),(-.076,z+.009),(-.146,z+.032)],.003,STEEL,y)
+        for side in [-1,1]:
+            stem((.056,-.063),(.056,.14),.008,74,side*.033)
+            stem((.064,.039),(.064,.157),.005,42,side*.038)
+            for z in [-.043,.013,.102]:
+                m.band(z,z+.01,.006,.006,50,.021,side*.032,8)
+            for j in range(6):
+                x=-.036-j*.01
+                stem((x,x*.6-.018),(x,x*.6+.019),.002,43,side*.021)
+        barrel(.135,.423,.071,.036,74)
+        for j in range(12):
+            a=j*pi/6
+            m.band(.191,.38,.004,.004,STEEL,.071+.035*cos(a),.035*sin(a),6)
+        barrel(.41,.731,.052,.011,43)
+        barrel(.41,.541,.087,.009,STEEL)
+        barrel(.674,.74,.052,.017,74)
+        stem((.048,.543),(.108,.543),.011,43)
+        hoop(.111,.543,.022,.018,.006,43)
+        barrel(.384,.394,.071,.038,50)
+    else:
+        receiver([(-.39,-.033,.081,.031),(-.35,-.024,.082,.036),(-.19,-.007,.048,.028),(-.135,-.019,.045,.023),(-.082,.008,.021,.022),(-.03,.023,.033,.027),(.19,.026,.03,.026),(.46,.037,.026,.023),(.75,.04,.023,.018)],45)
+        barrel(-.096,.94,.067,.014,43)
+        barrel(-.083,.242,.067,.021,STEEL)
+        barrel(.24,.707,.062,.02,45)
+        for z in [.246,.516,.733]:
+            barrel(z,z+.019,.047,.037,74)
+        stem((.073,-.056),(.005,-.05),.009,42,.032)
+        m.band(-.065,-.037,.014,.014,43,.004,.032)
+        guard(.025,-.014,.8)
+        stem((-.11,-.392),(.048,-.392),.009,43)
+        stem((.068,.9),(.101,.9),.008,74)
+        barrel(.91,.945,.067,.017,50)
+        stem((.08,.186),(.099,.269),.006,43)
+        for side in (-1,1):
+            line([(.016,-.368),(.031,-.295),(.019,-.195)],.003,50,.028*side)
+            stem((.041,.26),(.049,.712),.003,49,.022*side)
+        for z in [-.254,.139,.47]:
+            jewel(.018,z,.009,.025)
+
+def lantern():
+    m.loft([(z,.117*z-.215*z*z,0,r,r) for z,r in [(-.11,.013),(0,.014),(.21,.014),(.416,.012),(.612,.012),(.75,.017)]],45,12)
+    for i in range(9):hoop(-.048-.019*i,.75,.013,.008,.003,43,i%2*.81)
+    # Transverse lantern axis from the suspension eye down to the foot.
+    def panel(top,bottom,width,height,mat):
+        part(m,'panel = box(1,1,1) | bevel("all",.035)',mat,
+             lambda a,b,c:((top+bottom)*.5+(top-bottom)*a,b*width,.75+c*height))
+    panel(-.244,-.583,.245,.245,96)
+    for x in [-.249,-.273,-.572,-.595]:panel(x+.008,x-.008,.275,.275,49)
+    for side in [-1,1]:
+        m.band(.621,.879,.008,.008,49,-.285,.125*side)
+        for other in [-1,1]:
+            stem((-.246,.75+.123*other),(-.6,.75+.123*other),.01,45,.123*side)
+            for x,sign in [(-.29,-1),(-.561,1)]:
+                z=.75+.084*other
+                line([(x,.75+.124*other),(x,z),(x+.039*sign,z),(x+.039*sign,.75+.12*other)],.004,49,.125*side)
+                stem((x+.022*sign,z+.02*other),(x+.115*sign,z+.02*other),.004,50,.126*side)
+    m.plate([(-.213,.75),(-.249,.605),(-.249,.895)],.245,74)
+    for side in [-1,1]:
+        stem((-.301,.75),(-.561,.75),.006,70,.124*side)
+
 for i,name in enumerate(['double','hwando','katana','dagger','rapier']):
     m=Mesh()
+    if name=="dagger":
+        dagger()
+        store(name)
+        continue
     length=[.81,.79,1.03,.47,.98][i]
     width=[.052,.042,.034,.051,.015][i]
     rod(-.22 if i==2 else -.105,.09,.018,ONYX)
@@ -144,7 +394,12 @@ for i,name in enumerate(['labrys','axe','poleaxe']):
     store(name)
 
 for i,name in enumerate(['short','pike','lance','moon']):
-    m=Mesh();z=[.53,1.12,.21,.96][i]
+    m=Mesh()
+    if name!="lance":
+        spear(name)
+        store(name)
+        continue
+    z=[.53,1.12,.21,.96][i]
     rod([-.21,-.56,-.29,-.48][i],z,.023)
     if i==2:
         m.loft([(.07,0,0,.155,.155),(.16,0,0,.121,.121),(.24,0,0,.105,.105),(1.28,0,0,.002,.002)],STEEL,12)
@@ -157,42 +412,23 @@ for i,name in enumerate(['short','pike','lance','moon']):
             for k in range(20):
                 t=k/20
                 m.quad(flute(t,0),flute(t,.11),flute(t+.05,.11),flute(t+.05,0),43 if j%2 else 50)
-    elif i==3:
-        ribbon([(z-.06,0,.026),(z+.065,.02,.081),(z+.21,.074,.092),(z+.34,.113,.05),(z+.45,.098,0)])
-        crescent(.022,z+.065,.116,-1)
-    else:
-        w=.079 if not i else .055
-        ribbon([(z-.03,0,.019),(z+.09,0,w),(z+.21,0,w*.58),(z+.44,0,0)])
-        for side in [-1,1]:
-            pts=[(0,z-.041),(side*w*.93,z+.038),(side*w*1.22,z+.155),(side*w*.65,z+.078),(0,z+.038)]
-            m.plate(pts,.028,43)
-            for face in [-1,1]:
-                stem(pts[1],pts[2],.003,44,face*.015)
-        collar(z-.042,.032,.042,43)
-        for k in range(3):collar(z-.074+k*.018,.034,.005,50)
     store(name)
 
 for i,name in enumerate(['whip','chain']):
-    m=Mesh();rod(-.111,.203,.024,ONYX)
+    m=Mesh()
+    if name=="chain":
+        sickle()
+        store(name)
+        continue
+    rod(-.111,.203,.024,ONYX)
     def path(j):
         t=j/36
         return (.158*sin(t*6.1)*t,.2+t)
     for j in range(36):
         x,z=path(j);u,v=path(j+1)
-        if i:
-            for side in [-1,1]:
-                stem((x,z-.005),((x+u)/2+side*.013,(z+v)/2),.004,STEEL)
-                stem(((x+u)/2+side*.013,(z+v)/2),(u,v+.005),.004,GOLD if j%4==0 else STEEL)
-        else:
-            stem((x,z),(u,v),.018-j*.00033,46)
-            if j%5==0:stem((x,z),((x+u)*.5,(z+v)*.5),.020-j*.00033,50)
-    if i:
-        stem((-.078,1.17),(.105,1.243),.016,ONYX)
-        stem((-.04,1.175),(.11,1.232),.006,GOLD,.016)
-        ribbon([(1.225,.10,.023),(1.30,.126,.041),(1.37,.114,.038),
-                (1.44,.071,.028),(1.50,-.013,.018),(1.525,-.121,0)])
-        jewel(.091,1.23,.026)
-    else:ribbon([(1.19,-.032,.02),(1.26,-.016,.032),(1.33,.018,0)])
+        stem((x,z),(u,v),.018-j*.00033,46)
+        if j%5==0:stem((x,z),((x+u)*.5,(z+v)*.5),.020-j*.00033,50)
+    ribbon([(1.19,-.032,.02),(1.26,-.016,.032),(1.33,.018,0)])
     store(name,lambda v:(-.08*sin((v[2]-.2)*6.1)*max(0,min(1,v[2]-.2)),0,.14*max(0,v[2]-.2)))
 
 for i,name in enumerate(['club','cane','mace','tonfa']):
@@ -207,79 +443,14 @@ for i,name in enumerate(['club','cane','mace','tonfa']):
             a=j*pi/5
             m.loft([(z,r*cos(a),r*sin(a),w,w) for z,r,w in
                     [(.25,.043,.001),(.47,.071,.009),(.58,.074,.009),(.634,.045,.002)]],43,6)
-    if i==1:
-        rod(-.55,.66,.022)
-        for j in range(21):
-            def p(t):return (.102*(cos(.24*t)-1),.65+.102*sin(.24*t))
-            stem(p(j),p(j+1),.021,IVORY)
-        for j in range(12):
-            a=j*pi/6
-            stem((-.102+.043*cos(a),.65+.043*sin(a)),(-.102+.094*cos(a+.32),.65+.094*sin(a+.32)),.0045,50)
-        jewel(-.102,.65,.046)
-    if i==2:
-        rod(-.11,.63,.025)
-        for j in range(6):
-            a=j*pi/3
-            part(m,'fin = box(1,1,1) | bevel("all",.16)',STEEL,
-                 lambda x,y,t:((.054+x*.092)*cos(a)-y*.021*sin(a),(.054+x*.092)*sin(a)+y*.021*cos(a),.56+t*.198))
-        collar(.681,.046,.031)
-        for d in [-1,1]:
-            ribbon([(.434,d*.038,0),(.55,d*.114,.049),(.68,d*.04,0)])
-        collar(.468,.108,.017)
-        collar(.649,.108,.017)
-        jewel(0,.56,.04,.085)
-    if i==3:
-        m.band(-.24,.48,.035,.035,WOOD,-.118,0,12)
-        m.band(-.221,.452,.008,.008,GOLD,-.119,.033,8)
-        stem((-.118,0),(.049,0),.026,ONYX)
-        for z in (-.23,-.04,.04,.42,.47):
-            m.band(z-.012,z+.012,.04,.04,43,-.118,0,16)
-            m.band(z-.003,z+.003,.041,.041,50,-.118,0,16)
-        for side in (-1,1):
-            for j in range(8):
-                stem((-.078+.014*j,-.024),(-.065+.014*j,.024),.005,46,side*.023)
+    elif i==1:staff()
+    elif i==2:flanged()
+    else:baton()
     store(name)
 
-# Reuse game's fictional gun silhouettes and rig axes, with independent spirit inlays.
-rt=json.loads((PUBLIC/'spr/rt.json').read_text())
-for name,v in [('pistol',3),('rifle',2),('bolt',2)]:
-    m=Mesh();g,pos,n=rt['mesh']['gun_v'+str(v)]
-    d=Image.open(PUBLIC/'spr/m'/f'{g}.png').tobytes()[pos:pos+n]
-    l=int.from_bytes(d[:4],'little');h=json.loads(d[4:4+l]);nv=h['nv'];b=4+(l+3)//4*4
-    off=b+3*((nv*6+3)//4*4)+2*((nv*3+3)//4*4)
-    pts=[]
-    for j in range(nv):
-        x,y,z=[lo+(w+32767)*(hi-lo)/65534 for w,lo,hi in zip(struct.unpack_from('<hhh',d,b+j*6),*h['bb'])]
-        pts.append((x*(1.26 if name=='bolt' and x>0 else 1),y,z))
-    for tri in struct.iter_unpack('<3H',d[(off+nv+3)//4*4:][:6*h['nt']]):
-        m.face(*(pts[j] for j in tri),{0:STEEL,1:ONYX,2:WOOD,8:GOLD}.get(d[off+tri[0]],43))
-    if name=='bolt':
-        for j in range(3):
-            x=.17+j*.078
-            part(m,'halo = cyl(1,.17,segs=24) | cut(cyl(.79,1,segs=24))',GOLD,
-                 lambda a,b,c:(x+c*.063,a*.052,b*.052+.109))
-        stem((.13,.086),(.385,.086),.018,ONYX)
-        stem((.26,.078),(.26,.036),.017,GOLD)
-    m.vertices=[(z,-y,x) for x,y,z in m.vertices]
-    m.normals=[(z,-y,x) for x,y,z in m.normals]
-    # Turned muzzle ferrules, dark aperture and paired gold sight-lines.
-    small=name=='pistol'
-    end,axis,r=(.149,.058,.009) if small else (.78*(1.26 if name=='bolt' else 1),.068,.019)
-    m.loft([(end+t*r,axis,0,r*w,r*w) for t,w in [(-3,.73),(-2,1),(-.3,1),(.2,.81)]],ONYX,12)
-    for t in [-2,-.35]:
-        m.band(end+t*r,end+(t+.24)*r,r*1.06,r*1.06,GOLD,axis,0,12)
-    m.band(end+.2*r,end+.23*r,r*.56,r*.56,43,axis,0,12)
-    if not small:
-        for z in [-.275,-.153]:
-            m.band(z,z+.009,.049,.026,50,.002,0,12)
-        for side in (-1,1):
-            stem((.022,-.273),(.011,-.15),.003,GOLD,.022*side)
-            stem((-.016,-.273),(.011,-.15),.003,50,.022*side)
-        if name=='bolt':
-            m.loft([(z,.109,0,w,w) for z,w in [(.11,.032),(.155,.032),(.19,.022),(.31,.022),(.34,.038),(.396,.038)]],ONYX,16)
-            for z,w in [(.11,.033),(.151,.033),(.341,.039),(.393,.039)]:
-                m.band(z,z+.008,w,w,50,.109,0)
-            m.band(.401,.403,.029,.029,GEM,.109,0)
+for name in ('pistol','rifle','bolt'):
+    m=Mesh()
+    gun(name)
     store(name)
 
 for name in ['fan' ,'branch','lantern']:
@@ -313,16 +484,12 @@ for name in ['fan' ,'branch','lantern']:
                     stem((x,z+.035),(u,z+.1),.003,50)
             jewel(u,z+.115,.024)
     if name=='lantern':
-        rod(-.29,.58)
-        for j in range(8):
-            a=j*pi/4
-            for z,sign in [(.59,-1),(.88,1)]:
-                m.loft([(z+sign*t,r*cos(a),r*sin(a),w,w) for t,r,w in [(0,.12,.012),(.053,.08,.009),(.082,.016,.007)]],50,6)
-        for z in (.59,.88):collar(z,.137,.04,ONYX);collar(z+.021,.142,.009)
-        for i in range(6):
-            a=i*pi/3;m.band(.59,.88,.009,.009,GOLD,.123*cos(a),.123*sin(a),8)
-        m.loft([(.605,0,0,.01,.01),(.72,0,0,.086,.086),(.865,0,0,.01,.01)],GEM,7)
+        m=Mesh()
+        lantern()
     store(name)
+
+with tempfile.TemporaryDirectory() as folder:
+    finish_models(Path(folder))
 height=ceil(len(data)/(WIDTH*3))
 data.extend(bytes(WIDTH*height*3-len(data)))
 index['packs'][pack]=[WIDTH,height]
