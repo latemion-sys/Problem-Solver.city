@@ -1,94 +1,108 @@
-"""Single-edged Korean sabres. The openwork is completed by the in-game smith."""
+"""Preview Joseon sabres. Express the awakening in the load-bearing sections.
+Local z follows the grip. x is the spine side. Units are scene metres.
+"""
 from math import sin,cos,pi,tau
 import atelier as a
-from atelier import g,q,path,bud,S,E,D,G,R,B,I,L
+from scipy.interpolate import PchipInterpolator
+from atelier import g,q,S,E,D,G,R,B,I,L
 
 def forge(k):
     m=a.m
-    # Rounded back, recessed blood groove, long single bevel and swept point.
-    sweep=[.179,.115,.205,.105,.145][k]
-    def centre(t):return sweep*t*t-.013*t
-    def width(t):return [.050,.042,.046,.055,.037][k]*(1-.28*t+.12*sin(t*7))*(min(1,(1-t)*7)**.8)
-    rings=[]
-    for j in range(97):
-        t=j/96;w=width(t)
-        rings.append((.108+t*1.02,centre(t)+.027*max(0,7*t-6),0,w,.012*min(1,10*(1-t))))
-    side=[(-1,0),(-.37,.8),(.19,1),(.27,.74),(.53,.74),(.62,1),(.92,.96),(1,.65)]
-    g.section(rings,side+[(1,-.65)]+[(u,-v) for u,v in side[-2:0:-1]],
-      [E,S,G,B,G,S,E,S,E,S,G,B,G,S,E])
-    # Inlaid chase running along the steel.
-    def line(t):
-        u=.036+.81*t
-        x=centre(u)+width(u)*(-.13+.22*sin((k+2)*tau*t))
-        return (x,.011,.108+1.02*u,.00165*sin(pi*t)**.45)
-    path(line,116,G)
-    for j in range(5+k*2):
-        t=(j+.5)/(5+k*2)*.8
-        x,y,z,r=line(t)
-        for h in (-1,1):
-            g.leaf((x,z),(x+.011*h,z+.024),.0028,.0015,G,h*y,.002*h)
-    # Lacquer, braided silk and pierced bronze collars.
-    m.band(-.164,.105,.026,.022,[B,L,R,B,B][k],sides=16)
-    for j in range(12):
-        for h in (-1,1):
-            path(lambda t:(.026*cos(pi*t),.023*sin(pi*t),-.149+.019*j+h*.014*(t-.5),.0032),12,L if k in (0,2) else B)
-    for z in [-.164,.073,.109,.145]:
-        g.ferrule(z,.036 if z<.09 else .05,.021,D)
-        for h in (-1,1):g.ferrule(z+h*.01,.037 if z<.09 else .051,.004,G)
-    g.hoop(0,-.204,.034,.008,.012,G)
-    g.hoop(0,-.204,.025,.002,.01,D)
-    # Lobed disc guard. Five different open silhouettes.
-    for h in (-1,1):
-        n=[3,5,4,7,2][k]
-        for j in range(n):
-            u=(j+.5)/n
-            x=h*(.016+.088*u)
-            z=.091+.018*sin(pi*u)
-            g.hoop(x,z,.057/n+.007,.005,.017,G,16)
-        g.leaf((0,.083),(.113*h,.092),.019,.034,D,0,.011*h)
-        bud(.109*h,.003,.091,.012,G)
-    # Five different blade roots: falcon, plum, cresting surf, bamboo, compass.
-    if k==0:
-        for j in range(7):
-            z=.123+j*.023
-            g.leaf((.006,z),(.135-.012*j,z+.091),.019,.017,D,0,-.018)
-            path(lambda t:(.008+t*(.127-.012*j)-.013*sin(t*pi),.015,z+.091*t,.003*sin(pi*t)),14,G)
-        for j in range(4):
-            g.leaf((0,.132+j*.024),(-.081+j*.009,.17+j*.024),.012,.016,R,0,.01)
+    # Oval tang, compression sleeves and a thin disc seen nearly edge-on.
+    leather=[B,I,R,L,B][k]
+    heel=[-.164,-.187,-.143,-.154,-.148][k]
+    def axis(t):return [.017,-.009,.008,.023,0][k]*(1-t)**2
+    def hilt(t):return heel+(.088-heel)*t
+    def girth(t):return .024+.004*cos(t*tau)+(.001 if k==2 else 0)
+    m.loft([(hilt(t),axis(t),0,girth(t),girth(t)*.77) for t in [i/20 for i in range(21)]],leather,16)
+    # Wrapped cloth is a continuous lap with a raised edge, not a crisscross decal.
+    turns=[13,8,5,12,17][k]
+    if k!=2:
+        for j in range(turns):
+            rows=[]
+            for i in range(33 if a.fine else 17):
+                u=i/(32 if a.fine else 16)
+                t=(j+u)/turns
+                r=girth(t)+.0016
+                rows.append([(axis(t)+r*cos(tau*u),r*.77*sin(tau*u),hilt(t)+d) for d in [-.005,.004]])
+            for p,n in zip(rows,rows[1:]):m.quad(p[0],n[0],n[1],p[1],leather if k!=1 else I)
+    else:
+        for t in [.18,.79]:g.pin(axis(t),hilt(t),.006,.053,B)
+    for z,t,w in [(heel,0,.027),(.078,1,.02)]:
+        r=girth(t)+.004
+        q.part(m,'cap = cyl(1,1,segs=16) | bevel("all",.12)',D if k in [1,4] else B,
+               lambda x,y,v:(axis(t)+r*x,.79*r*y,z+w*v))
+    r=[.061,.052,.059,.079,.055][k]
+    m.loft([(.098+z,0,0,r*s,r*s*.8) for z,s in [(-.009,.75),(-.005,1),(.005,1),(.01,.86)]],B,24)
+    # Actual collar, also covers the blade's insertion point.
+    g.bar([(.104,0,0,.034,.017),(.12,0,0,.034,.016),(.148,0,0,.032,.015)],D if k!=1 else S)
+    # Distinct envelopes. Edge and back are interpolated separately.
+    profiles=[
+      # Mass migrates into a broken, heat-fractured striking tip.
+      [(0,-.029,.029),(.28,-.028,.023),(.59,-.035,.045),(.75,-.041,.07),(.85,-.035,.092),(.93,-.011,.096),(1,.093,.094)],
+      # The absent spine opens into a long negative space.
+      [(0,-.029,.028),(.18,-.033,.038),(.46,-.036,.036),(.79,-.014,.05),(.935,.01,.069),(1,.075,.076)],
+      # Rescue: the last centimetres of the cutting line roll up into
+      # a blunt shoe. A bandage can be lifted without piercing the skin.
+      [(0,-.031,.030),(.14,-.026,.025),(.48,-.034,.032),(.72,-.018,.053),(.88,.004,.074),(.94,.014,.081),(.97,.012,.082),(.99,.019,.072),(1,.041,.042)],
+      # A thick scabbard back returns over the fingers as the guard.
+      [(0,-.034,.037),(.12,-.041,.046),(.46,-.046,.036),(.74,-.03,.046),(.935,.006,.066),(1,.059,.06)],
+      # A shallow arch, stiff triangular back and a fine, offset probe point.
+      [(0,-.027,.027),(.19,-.028,.024),(.55,-.016,.032),(.82,.004,.048),(.945,.024,.058),(1,.063,.064)]]
+    # Monotone cubic rails avoid the facet breaks of a piecewise linear blade.
+    stations,cutting,back=zip(*profiles[k])
+    rails=PchipInterpolator(stations,list(zip(cutting,back)))
+    def envelope(t):
+        l,r=rails(t)
+        return float(l),float(max(l+.0003,r))
+    length=[.91,.98,.82,.865,1.09][k]
+    def z(t):return .118+t*length
+    def depth(t):return [.014,.009,.018,.016,.011][k]*(1-.45*t)*max(.015,min(1,(1-t)*14))
+    def strip(low,high,section,mats,steps=100):
+        rows=[]
+        for j in range(steps+1):
+            t=j/steps
+            x,y=envelope(t)
+            l=x+(y-x)*low(t);r=x+(y-x)*high(t)
+            rows.append((z(t),(r+l)*.5,0,(r-l)*.5,depth(t)))
+        g.section(rows,section,mats)
+    # Polished single cutting bevel, forged flats and a short secondary bevel.
+    side=[(-1,0),(-.42,.77),(.36,1),(.89,.93),(1,.62)]
+    face=side+[(1,-.62)]+[(x,-y) for x,y in side[-2:0:-1]]
+    def gap(t):return max(0,min(1,(t-.05)*6,(.86-t)*5))
+    base=[B,S,S,B,S][k]
+    strip(lambda t:0,lambda t:1-.52*gap(t) if k==1 else 1,face,[E,S,base,S,base,S,base,S,E])
     if k==1:
-        path(lambda t:(.012+.048*sin(9*t),.016,.11+.36*t,.006*(1-t)),42,D)
-        for x,z,r in [(.045,.169,.047),(-.032,.293,.037),(.041,.409,.024),(-.057,.221,.017)]:
-            for j in range(5):
-                u=j*tau/5
-                for h in [-1,1]:
-                    g.leaf((x,z),(x+r*cos(u),z+r*sin(u)),r*.38,r*.17,I,h*.018,.004)
-            bud(x,.023,z,r*.24,G)
-    if k==2:
-        for j in range(4):
-            r=.064-j*.009;z=.17+j*.079
-            for w,y,mat in [(.011,.012,R),(.003,.022,I)]:
-                path(lambda t:(.031+(r*(1-.9*t))*cos(8*t-2),y,z+r*(1-.9*t)*sin(8*t-2),w*(1-t*.75)),48,mat)
-            g.leaf((-.042,z-.055),(.032,z+.009),.023,.019,R,0,.021)
+        strip(lambda t:1-.19*gap(t),lambda t:1,g.flat,[I,S,S,S])
     if k==3:
-        for j in range(4):
-            z=.165+j*.076
-            g.bar([(z-.045,.021,0,.014,.016),(z,.023,0,.011,.015),(z+.032,.023,0,.015,.016)],R,G)
-            g.bar([(z+.029,.023,0,.017,.017),(z+.034,.023,0,.017,.017)],G)
-            for h in (-1,1):
-                g.leaf((.022,z),(.022+h*(.082-j*.012),z+.089),.013,.012,D,0,h*.016)
-                g.leaf((.022,z),(.022+h*(.082-j*.012),z+.089),.003,.003,G,.012,h*.016)
+        strip(lambda t:.51,lambda t:1.015,g.flat,[B,D,B,B])
+        # A single continuous knuckle bow anchored at both ends.
+        g.bar([(heel,-.009,0,.02,.019),(-.137,-.047,0,.021,.019),(-.092,-.075,0,.013,.015),(.05,-.085,0,.011,.014),(.095,-.068,0,.015,.018),(.118,-.017,0,.018,.017)],B,S)
+    if k==2:
+        # Single smooth folded lip where the cutting bevel ends.
+        rows=[]
+        for j in range(25):
+            t=.922+j*.078/24
+            x,y=envelope(t)
+            w=.0065*sin(pi*j/24)**.55+.0003
+            rows.append((z(t),x+w*.42,0,w,w*.88))
+        m.loft(rows,S,10)
+    if k==0:
+        # One branching fault in the blackened back, thinning toward the edge.
+        for h in [-1,1]:
+            for fault in [
+              [(.39,.99),(.46,.72),(.51,.77),(.54,.63),(.59,.68),(.65,.48),(.68,.5),(.702,.37),(.737,.42),(.76,.28),(.795,.23),(.8,.09)],
+              [(.59,.68),(.6,.79),(.636,.85),(.65,1)],
+              [(.702,.37),(.74,.61),(.78,.68),(.81,.82),(.86,.77),(.895,.99)],
+              [(.78,.68),(.80,.55),(.844,.46)]]:
+                line=[]
+                for t,u in fault:
+                    x,y=envelope(t)
+                    d=depth(t)*min(1,.79+u*.42)
+                    line.append((x+(y-x)*u,d,z(t),.0005+.002*sin(pi*(t-.39)/.51)))
+                q.stroke(line,R,h)
     if k==4:
-        for x,z,r in [(0,.171,.069),(.054,.248,.023),(.024,.315,.014)]:
-            for size,w,mat in [(1,.006,G),(.82,.008,B),(.62,.003,G)]:g.hoop(x,z,r*size,w,.018,mat,36)
-            for j in range(8):
-                u=tau*j/8
-                d=r*(1 if j%2==0 else .53)
-                for h in (-1,1):g.leaf((x,z),(x+d*sin(u),z+d*cos(u)),.12*r,.006,I,h*.02)
-            bud(x,.021,z,r*.18,R)
-        for j in range(26):
-            t=.25+.55*j/26
-            x=centre(t);z=.108+t*1.02
-            g.relief([(x+.021,z),(x+(.005 if j%5==0 else .013),z)],.0016,.012,G)
-
-if __name__=="__main__":
+        # The sight is a machined channel recessed into the flat.
+        strip(lambda t:.61,lambda t:.67,g.flat,[R,B,B,B])
+if __name__=='__main__':
     for k in range(5):a.run(k,forge)

@@ -102,13 +102,14 @@ const EgoAtelier=(()=>{
   }
   function describe(code,body){
     if(!/^[0-3]{3}[0-9]$/.test(code))return "";
+    if(body==="hwando")return [["고른 날폭","끝에 실린 무게","가늘고 긴 칼끝","배가 둥근 날"][+code[0]],["좁은 날밑","앞으로 기운 날밑","넓은 날밑","손쪽으로 기운 날밑"][+code[1]]].join(" · ");
     if(!["double","hwando","katana","dagger","rapier"].includes(body)){
       return ["기본 길이","강조된 기복","길게 뻗은 끝","굽은 윤곽"][+code[0]]+" · "+["좁은 폭","앞쪽 굴곡","넓은 폭","뒤쪽 굴곡"][+code[1]];
     }
     return names.map((n,i)=>n[+code[i]]).join(" · ");
   }
   // The dedicated Sculta process only receives dimensioned modelling commands.
-  // The base mesh stays drawable while the pierced fitting is milled.
+  // The base mesh stays drawable while the structural blade collar is milled.
   const fittings=new Map();
   let worker,idle;
   function mill(seal,ready){
@@ -131,9 +132,11 @@ const EgoAtelier=(()=>{
       }
       clearTimeout(idle);
       idle=setTimeout(()=>{worker?.terminate();worker=null},45000);
-      const facets=6+family+Math.floor(grade/12);
-      const hole=(.24+.06*stage+.001*sight).toFixed(3);
-      const code="seal = cyl(1,"+(.3+reach*.002).toFixed(3)+",segs="+facets+') | bevel("all",.06) | cut(cyl('+hole+',2,segs='+(aim+3)+'))';
+      // Generate a fitted compression sleeve around the tang, never a pendant.
+      const facets=12+2*(family%4);
+      const height=(.45+grade*.003+reach*.001).toFixed(3);
+      const bevel=(.055+.012*stage+.0002*sight).toFixed(3);
+      const code="sleeve = cyl(1,"+height+",segs="+facets+') | bevel("all",'+bevel+') | cut(cyl(.73,2,segs=12))';
       worker.postMessage({id,code});
     }catch(e){console.warn("Sculta",e)}
     return null;
@@ -157,13 +160,25 @@ const EgoAtelier=(()=>{
       const front=Math.max(0,Math.min(1,(t-.42)/.58));
       const taper=[0,.17*Math.sin(front*PI*11)**6,-.26*front,.23*sin(front*PI*2)][cut];
       const gain=.58+.42*n;
-      // Only scallop the edge, never the entire centreline of a curved blade.
-      const spine=sabre?Math.max(0,z-.11)**2*.14:0;
-      V[i]=x+gain*((x-spine)*taper*(sabre?.46:1)+x*([-.15,.02,.18,-.04][guard]*g*outer));
+      if(sabre){
+        // Bend around the tang. A continuous outline preserves the empty slit
+        // and the rounded rescue tip, even at maximum experience.
+        const u=Math.min(1,Math.max(0,(z-.12)/(span-.12)));
+        const hand=Math.exp(-(((z-.098)/.054)**2));
+        const belly=Math.sin(u*PI);
+        const swell=[0,.18*u*u,-.16*u,.19*belly][cut];
+        const width=1+gain*swell+hand*outer*[-.16,0,.16,-.04][guard];
+        V[i]=x*width+u*u*([-.009,.007,.022,-.017][aim]+reach*.00025-sight*.00021);
+        V[i+1]*=1+.04*stage+family*.005;
+        V[i+2]=z+u*(grade*.00032+[0,-.033,.053,0][cut])+hand*outer*[0,.012,0,-.012][guard];
+        if(z<0)V[i+2]*=1+[0,.035,.065,-.025][end];
+        continue;
+      }
+      V[i]=x+gain*x*(taper+[-.15,.02,.18,-.04][guard]*g*outer);
       V[i+2]=z+gain*(g*outer*outer*[0,.062,0,-.066][guard]+(cut===2?.105:cut===1?-.045:0)*front*span);
       if(dimensions){
         const lateral=[-.014,.014,.032,-.027][aim];
-        const flex=sabre?.72:.19;
+        const flex=.19;
         V[i]+=flex*(lateral+.00062*reach-.00053*sight)*t*t;
         V[i]*=1+(stage*.035+grade*.00045)*outer*g;
         V[i+2]+=span*(grade*.00045+family*.0015)*front;
@@ -194,35 +209,19 @@ const EgoAtelier=(()=>{
       if(bytes){
         const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
         const size=view.getUint32(80,true);
-        // Strike an individual openwork seal directly into the pommel ring.
-        const radius=.029+grade*.000054;
-        const z=-.204*(1+.204/Math.max(.21,-lo[2])*[0,.035,.084,-.027][end]);
+        const rx=.04+.00003*grade, ry=.023+.00002*sight;
         for(let i=0;i<size;i++){
           const f=j=>view.getFloat32(84+i*50+j*4,true);
+          const normal=[f(0)/rx,f(1)/ry,f(2)/.044],len=Math.hypot(...normal)||1;
           for(let j=3;j<12;j+=3){
-            I.push(M.length);M.push(104);
-            V.push(f(j)*radius,f(j+2)*.071,z-f(j+1)*radius);
-            N.push(f(0),f(2),-f(1));
+            I.push(M.length);M.push(103);
+            V.push(f(j)*rx,f(j+1)*ry,.125+f(j+2)*.044);
+            N.push(...normal.map(v=>v/len));
           }
-        }
-      }
-      // A trace of measured intervals follows the back of the blade.
-      if(sight+reach>0){
-        const count=3+Math.floor((sight+reach)/9);
-        for(let j=0;j<count;j++){
-          const row=Math.round(96*(.39+.42*j/count));
-          const start=.108+row*1.02/96;
-          let x=-Infinity,z=0;
-          for(let k=0;k<D.dl.length;k+=3){
-            if(Math.abs(D.dl[k+2]-start)<.0005&&V[k]>x){x=V[k];z=V[k+2]}
-          }
-          if(!Number.isFinite(x))continue;
-          const width=.006+.00008*sight+(j%4===0?.008:0);
-          for(const side of [-1,1])strand([[x-width,side*.012,z-.003,.001],[x,side*.009,z,.0025],[x+.002,0,z,.001]],104,5);
         }
       }
     }
-    if(sword&&end){
+    if(sword&&!sabre&&end){
       let z=Infinity;
       for(let i=2;i<V.length;i+=3)z=Math.min(z,V[i]);
       const scale=body==="dagger"?.64:body==="rapier"?.76:1;

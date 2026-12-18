@@ -53,6 +53,7 @@ const ChainLife=(()=>{
     const mix=Math.min(.46,recent.reduce((a,b)=>a+b,0)*.11);
     const scores=predict(feature(input)).map((v,i)=>v*(1-mix)+short[i]*mix);
     const rank=[0,1,2,3].sort((a,b)=>scores[b]-scores[a]);
+    const will=typeof EgoAtelier==="undefined"?null:EgoAtelier.purpose(f);
     const theme=f.previousSoleSurvivor===true?1:input.some(Boolean)?[0,2,3,4][rank[0]]:3;
     // Keep the original three physical assemblies for the chain sickle.
     const type=theme===1?1:scores[1]>scores[0]?2:0;
@@ -64,7 +65,7 @@ const ChainLife=(()=>{
     const bend=Math.min(15,Math.round(Math.log2(1+kill+heavy+fail)*2));
     const detail=Math.min(12,Math.round(Math.log2(1+escort+abno+spare+crew+search+v[12]+v[13])*2));
     const key=[type,length,bend,detail,Math.min(4,grief),seed>>>24].join('-');
-    return {key,type,theme,will:typeof EgoAtelier==="undefined"?null:EgoAtelier.purpose(f),resolve:typeof EgoAtelier==="undefined"?null:EgoAtelier.resolve(f,theme),atelier:typeof EgoAtelier==="undefined"?null:EgoAtelier.infer(f,d),initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
+    return {key,type,theme,will,resolve:typeof EgoAtelier==="undefined"?null:EgoAtelier.resolve(f,theme),atelier:typeof EgoAtelier==="undefined"?null:EgoAtelier.infer(f,d),initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
   }
   function update(f){
     if(f.ego || (f.omenFirst==null&&f.omenDay==null))return;
@@ -94,10 +95,10 @@ const ChainLife=(()=>{
     const timeline=p.since==null?"":p.since+"일차 징조 이후 행적 "+p.events+"건 · ";
     const start=body==="chain"?p.start:p.initialTheme,now=body==="chain"?p.type:p.theme;
     const tags=body==="chain"?motifs:styles;
-    const sabres=["매의 겹깃","빈 고리와 매화","밀려오는 물결","마디를 세운 대나무","측량 눈금과 나침반"];
+    const sabres=["끊어낼수록 칼끝에 열이 고인다. 무게가 앞에 쏠린 검은 외날.","돌아오지 못한 이들의 자리를 비워 두었다. 칼등과 날 사이로 빛이 지난다.","살에 닿는 끝은 둥글게 접었다. 옭아맨 것만 끊을 수 있도록.","놓치지 않으려 쥔 손을 칼등이 되감아 감싼다.","뒤섞인 흔적에서 한 줄만 남겼다. 칼등의 홈은 비스듬한 칼끝으로 모인다."];
     const craft=p.atelier&&typeof EgoAtelier!=="undefined"?EgoAtelier.describe(p.atelier,body):"";
     const label=body==="hwando"?sabres[now]:body==="double"?["포식 · 뿔과 짐승의 턱","추도 · 백합과 장례종","재생 · 잎맥과 심장석","수호 · 방패와 대피소 잠금쇠","관측 · 천구와 갈라진 날"][now]:tags[now][0];
-    return (p.will&&typeof EgoAtelier!=="undefined"?EgoAtelier.reasoning(p.will):p.resolve?"“"+p.resolve+"” · ":"")+previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(start!==now?(body==="hwando"?sabres[start]:tags[start][0])+" → ":"")+label+(+p.key.split("-")[4]?" · 추모 고리":"")+(craft?" · "+craft:"");
+    return (p.will&&typeof EgoAtelier!=="undefined"?EgoAtelier.reasoning(p.will):p.resolve?"“"+p.resolve+"” · ":"")+previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(start!==now&&body!=="hwando"?tags[start][0]+" → ":"")+label+(body!=="hwando"&&+p.key.split("-")[4]?" · 추모 고리":"")+(craft?" · "+craft:"");
   }
   function example(i,step,body="chain",extra=[],attachment="",weapon=""){
     const f={personality:"집요함",gear:{},life:{hunt:3,solo:3},omenFirst:50,previousSoleSurvivor:i===1};

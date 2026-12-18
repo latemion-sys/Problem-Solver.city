@@ -1535,7 +1535,7 @@ const RelicImpact=(()=>{
 })();
 ;
 // regalia-preview.js
-const REGALIA={"mesh":{"regalia_double_0":["atelier-0-1",0,318912],"regalia_double_1":["atelier-1-1",0,446096],"regalia_double_2":["atelier-2-1",0,360724],"regalia_double_3":["atelier-3-1",0,214364],"regalia_double_4":["atelier-4-1",0,298400],"regalia_hwando_0":["atelier-5-1",0,348416],"regalia_hwando_1":["atelier-6-1",0,403340],"regalia_hwando_2":["atelier-7-1",0,434896],"regalia_hwando_3":["atelier-8-1",0,403312],"regalia_hwando_4":["atelier-9-1",0,505888],"regalia_katana_0":["regalia-katana-1",0,125344],"regalia_katana_1":["regalia-katana-1",125344,103024],"regalia_katana_2":["regalia-katana-1",228368,149560],"regalia_katana_3":["regalia-katana-1",377928,208688],"regalia_katana_4":["regalia-katana-1",586616,104728],"regalia_dagger_0":["regalia-dagger-1",0,126000],"regalia_dagger_1":["regalia-dagger-1",126000,88680],"regalia_dagger_2":["regalia-dagger-1",214680,123744],"regalia_dagger_3":["regalia-dagger-1",338424,150944],"regalia_dagger_4":["regalia-dagger-1",489368,90780],"regalia_rapier_0":["regalia-rapier-1",0,127312],"regalia_rapier_1":["regalia-rapier-1",127312,103844],"regalia_rapier_2":["regalia-rapier-1",231156,152832],"regalia_rapier_3":["regalia-rapier-1",383988,209604],"regalia_rapier_4":["regalia-rapier-1",593592,105948]},"packs":{"regalia-katana-1":[512,451],"regalia-dagger-1":[512,378],"regalia-rapier-1":[512,456],"atelier-0-1":[512,208],"atelier-1-1":[512,291],"atelier-2-1":[512,235],"atelier-4-1":[512,195],"atelier-3-1":[512,140],"atelier-5-1":[512,227],"atelier-6-1":[512,263],"atelier-7-1":[512,284],"atelier-8-1":[512,263],"atelier-9-1":[512,330]}};
+const REGALIA={"mesh":{"regalia_double_0":["atelier-0-1",0,318912],"regalia_double_1":["atelier-1-1",0,446096],"regalia_double_2":["atelier-2-1",0,360724],"regalia_double_3":["atelier-3-1",0,214364],"regalia_double_4":["atelier-4-1",0,298400],"regalia_hwando_0":["atelier-5-2",0,105416],"regalia_hwando_1":["atelier-6-2",0,124052],"regalia_hwando_2":["atelier-7-2",0,91716],"regalia_hwando_3":["atelier-8-2",0,147584],"regalia_hwando_4":["atelier-9-2",0,134912],"regalia_katana_0":["regalia-katana-1",0,125344],"regalia_katana_1":["regalia-katana-1",125344,103024],"regalia_katana_2":["regalia-katana-1",228368,149560],"regalia_katana_3":["regalia-katana-1",377928,208688],"regalia_katana_4":["regalia-katana-1",586616,104728],"regalia_dagger_0":["regalia-dagger-1",0,126000],"regalia_dagger_1":["regalia-dagger-1",126000,88680],"regalia_dagger_2":["regalia-dagger-1",214680,123744],"regalia_dagger_3":["regalia-dagger-1",338424,150944],"regalia_dagger_4":["regalia-dagger-1",489368,90780],"regalia_rapier_0":["regalia-rapier-1",0,127312],"regalia_rapier_1":["regalia-rapier-1",127312,103844],"regalia_rapier_2":["regalia-rapier-1",231156,152832],"regalia_rapier_3":["regalia-rapier-1",383988,209604],"regalia_rapier_4":["regalia-rapier-1",593592,105948]},"packs":{"regalia-katana-1":[512,451],"regalia-dagger-1":[512,378],"regalia-rapier-1":[512,456],"atelier-0-1":[512,208],"atelier-1-1":[512,291],"atelier-2-1":[512,235],"atelier-4-1":[512,195],"atelier-3-1":[512,140],"atelier-5-2":[512,69],"atelier-6-2":[512,81],"atelier-7-2":[512,60],"atelier-8-2":[512,97],"atelier-9-2":[512,88]}};
 ;
 // ego-forms-preview.js
 const EGO_FORMS={"relics":{},"mesh":{"bloom_double":["ego-forms-v5",0,88560],"bloom_hwando":["ego-forms-v5",88560,99720],"bloom_katana":["ego-forms-v5",188280,99772],"bloom_dagger":["ego-forms-v5",288052,64592],"bloom_rapier":["ego-forms-v5",352644,105700],"bloom_labrys":["ego-forms-v5",458344,104924],"bloom_axe":["ego-forms-v5",563268,89776],"bloom_poleaxe":["ego-forms-v5",653044,94436],"bloom_short":["ego-forms-v5",747480,159052],"bloom_pike":["ego-forms-v5",906532,148484],"bloom_lance":["ego-forms-v5",1055016,80308],"bloom_moon":["ego-forms-v5",1135324,165268],"bloom_whip":["ego-forms-v5",1300592,81480],"bloom_chain":["ego-forms-v5",1382072,243260],"bloom_club":["ego-forms-v5",1625332,98680],"bloom_cane":["ego-forms-v5",1724012,181680],"bloom_mace":["ego-forms-v5",1905692,46744],"bloom_tonfa":["ego-forms-v5",1952436,34404],"bloom_pistol":["ego-forms-v5",1986840,39888],"bloom_rifle":["ego-forms-v5",2026728,64548],"bloom_bolt":["ego-forms-v5",2091276,65972],"bloom_fan":["ego-forms-v5",2157248,79380],"bloom_branch":["ego-forms-v5",2236628,172440],"bloom_lantern":["ego-forms-v5",2409068,78060]},"packs":{"ego-forms-v5":[512,1620]}};
@@ -1648,13 +1648,14 @@ const EgoAtelier=(()=>{
   }
   function describe(code,body){
     if(!/^[0-3]{3}[0-9]$/.test(code))return "";
+    if(body==="hwando")return [["고른 날폭","끝에 실린 무게","가늘고 긴 칼끝","배가 둥근 날"][+code[0]],["좁은 날밑","앞으로 기운 날밑","넓은 날밑","손쪽으로 기운 날밑"][+code[1]]].join(" · ");
     if(!["double","hwando","katana","dagger","rapier"].includes(body)){
       return ["기본 길이","강조된 기복","길게 뻗은 끝","굽은 윤곽"][+code[0]]+" · "+["좁은 폭","앞쪽 굴곡","넓은 폭","뒤쪽 굴곡"][+code[1]];
     }
     return names.map((n,i)=>n[+code[i]]).join(" · ");
   }
   // The dedicated Sculta process only receives dimensioned modelling commands.
-  // The base mesh stays drawable while the pierced fitting is milled.
+  // The base mesh stays drawable while the structural blade collar is milled.
   const fittings=new Map();
   let worker,idle;
   function mill(seal,ready){
@@ -1677,9 +1678,11 @@ const EgoAtelier=(()=>{
       }
       clearTimeout(idle);
       idle=setTimeout(()=>{worker?.terminate();worker=null},45000);
-      const facets=6+family+Math.floor(grade/12);
-      const hole=(.24+.06*stage+.001*sight).toFixed(3);
-      const code="seal = cyl(1,"+(.3+reach*.002).toFixed(3)+",segs="+facets+') | bevel("all",.06) | cut(cyl('+hole+',2,segs='+(aim+3)+'))';
+      // Generate a fitted compression sleeve around the tang, never a pendant.
+      const facets=12+2*(family%4);
+      const height=(.45+grade*.003+reach*.001).toFixed(3);
+      const bevel=(.055+.012*stage+.0002*sight).toFixed(3);
+      const code="sleeve = cyl(1,"+height+",segs="+facets+') | bevel("all",'+bevel+') | cut(cyl(.73,2,segs=12))';
       worker.postMessage({id,code});
     }catch(e){console.warn("Sculta",e)}
     return null;
@@ -1703,13 +1706,25 @@ const EgoAtelier=(()=>{
       const front=Math.max(0,Math.min(1,(t-.42)/.58));
       const taper=[0,.17*Math.sin(front*PI*11)**6,-.26*front,.23*sin(front*PI*2)][cut];
       const gain=.58+.42*n;
-      // Only scallop the edge, never the entire centreline of a curved blade.
-      const spine=sabre?Math.max(0,z-.11)**2*.14:0;
-      V[i]=x+gain*((x-spine)*taper*(sabre?.46:1)+x*([-.15,.02,.18,-.04][guard]*g*outer));
+      if(sabre){
+        // Bend around the tang. A continuous outline preserves the empty slit
+        // and the rounded rescue tip, even at maximum experience.
+        const u=Math.min(1,Math.max(0,(z-.12)/(span-.12)));
+        const hand=Math.exp(-(((z-.098)/.054)**2));
+        const belly=Math.sin(u*PI);
+        const swell=[0,.18*u*u,-.16*u,.19*belly][cut];
+        const width=1+gain*swell+hand*outer*[-.16,0,.16,-.04][guard];
+        V[i]=x*width+u*u*([-.009,.007,.022,-.017][aim]+reach*.00025-sight*.00021);
+        V[i+1]*=1+.04*stage+family*.005;
+        V[i+2]=z+u*(grade*.00032+[0,-.033,.053,0][cut])+hand*outer*[0,.012,0,-.012][guard];
+        if(z<0)V[i+2]*=1+[0,.035,.065,-.025][end];
+        continue;
+      }
+      V[i]=x+gain*x*(taper+[-.15,.02,.18,-.04][guard]*g*outer);
       V[i+2]=z+gain*(g*outer*outer*[0,.062,0,-.066][guard]+(cut===2?.105:cut===1?-.045:0)*front*span);
       if(dimensions){
         const lateral=[-.014,.014,.032,-.027][aim];
-        const flex=sabre?.72:.19;
+        const flex=.19;
         V[i]+=flex*(lateral+.00062*reach-.00053*sight)*t*t;
         V[i]*=1+(stage*.035+grade*.00045)*outer*g;
         V[i+2]+=span*(grade*.00045+family*.0015)*front;
@@ -1740,35 +1755,19 @@ const EgoAtelier=(()=>{
       if(bytes){
         const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
         const size=view.getUint32(80,true);
-        // Strike an individual openwork seal directly into the pommel ring.
-        const radius=.029+grade*.000054;
-        const z=-.204*(1+.204/Math.max(.21,-lo[2])*[0,.035,.084,-.027][end]);
+        const rx=.04+.00003*grade, ry=.023+.00002*sight;
         for(let i=0;i<size;i++){
           const f=j=>view.getFloat32(84+i*50+j*4,true);
+          const normal=[f(0)/rx,f(1)/ry,f(2)/.044],len=Math.hypot(...normal)||1;
           for(let j=3;j<12;j+=3){
-            I.push(M.length);M.push(104);
-            V.push(f(j)*radius,f(j+2)*.071,z-f(j+1)*radius);
-            N.push(f(0),f(2),-f(1));
+            I.push(M.length);M.push(103);
+            V.push(f(j)*rx,f(j+1)*ry,.125+f(j+2)*.044);
+            N.push(...normal.map(v=>v/len));
           }
-        }
-      }
-      // A trace of measured intervals follows the back of the blade.
-      if(sight+reach>0){
-        const count=3+Math.floor((sight+reach)/9);
-        for(let j=0;j<count;j++){
-          const row=Math.round(96*(.39+.42*j/count));
-          const start=.108+row*1.02/96;
-          let x=-Infinity,z=0;
-          for(let k=0;k<D.dl.length;k+=3){
-            if(Math.abs(D.dl[k+2]-start)<.0005&&V[k]>x){x=V[k];z=V[k+2]}
-          }
-          if(!Number.isFinite(x))continue;
-          const width=.006+.00008*sight+(j%4===0?.008:0);
-          for(const side of [-1,1])strand([[x-width,side*.012,z-.003,.001],[x,side*.009,z,.0025],[x+.002,0,z,.001]],104,5);
         }
       }
     }
-    if(sword&&end){
+    if(sword&&!sabre&&end){
       let z=Infinity;
       for(let i=2;i<V.length;i+=3)z=Math.min(z,V[i]);
       const scale=body==="dagger"?.64:body==="rapier"?.76:1;
@@ -1855,6 +1854,7 @@ const ChainLife=(()=>{
     const mix=Math.min(.46,recent.reduce((a,b)=>a+b,0)*.11);
     const scores=predict(feature(input)).map((v,i)=>v*(1-mix)+short[i]*mix);
     const rank=[0,1,2,3].sort((a,b)=>scores[b]-scores[a]);
+    const will=typeof EgoAtelier==="undefined"?null:EgoAtelier.purpose(f);
     const theme=f.previousSoleSurvivor===true?1:input.some(Boolean)?[0,2,3,4][rank[0]]:3;
     // Keep the original three physical assemblies for the chain sickle.
     const type=theme===1?1:scores[1]>scores[0]?2:0;
@@ -1866,7 +1866,7 @@ const ChainLife=(()=>{
     const bend=Math.min(15,Math.round(Math.log2(1+kill+heavy+fail)*2));
     const detail=Math.min(12,Math.round(Math.log2(1+escort+abno+spare+crew+search+v[12]+v[13])*2));
     const key=[type,length,bend,detail,Math.min(4,grief),seed>>>24].join('-');
-    return {key,type,theme,will:typeof EgoAtelier==="undefined"?null:EgoAtelier.purpose(f),resolve:typeof EgoAtelier==="undefined"?null:EgoAtelier.resolve(f,theme),atelier:typeof EgoAtelier==="undefined"?null:EgoAtelier.infer(f,d),initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
+    return {key,type,theme,will,resolve:typeof EgoAtelier==="undefined"?null:EgoAtelier.resolve(f,theme),atelier:typeof EgoAtelier==="undefined"?null:EgoAtelier.infer(f,d),initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
   }
   function update(f){
     if(f.ego || (f.omenFirst==null&&f.omenDay==null))return;
@@ -1896,10 +1896,10 @@ const ChainLife=(()=>{
     const timeline=p.since==null?"":p.since+"일차 징조 이후 행적 "+p.events+"건 · ";
     const start=body==="chain"?p.start:p.initialTheme,now=body==="chain"?p.type:p.theme;
     const tags=body==="chain"?motifs:styles;
-    const sabres=["매의 겹깃","빈 고리와 매화","밀려오는 물결","마디를 세운 대나무","측량 눈금과 나침반"];
+    const sabres=["끊어낼수록 칼끝에 열이 고인다. 무게가 앞에 쏠린 검은 외날.","돌아오지 못한 이들의 자리를 비워 두었다. 칼등과 날 사이로 빛이 지난다.","살에 닿는 끝은 둥글게 접었다. 옭아맨 것만 끊을 수 있도록.","놓치지 않으려 쥔 손을 칼등이 되감아 감싼다.","뒤섞인 흔적에서 한 줄만 남겼다. 칼등의 홈은 비스듬한 칼끝으로 모인다."];
     const craft=p.atelier&&typeof EgoAtelier!=="undefined"?EgoAtelier.describe(p.atelier,body):"";
     const label=body==="hwando"?sabres[now]:body==="double"?["포식 · 뿔과 짐승의 턱","추도 · 백합과 장례종","재생 · 잎맥과 심장석","수호 · 방패와 대피소 잠금쇠","관측 · 천구와 갈라진 날"][now]:tags[now][0];
-    return (p.will&&typeof EgoAtelier!=="undefined"?EgoAtelier.reasoning(p.will):p.resolve?"“"+p.resolve+"” · ":"")+previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(start!==now?(body==="hwando"?sabres[start]:tags[start][0])+" → ":"")+label+(+p.key.split("-")[4]?" · 추모 고리":"")+(craft?" · "+craft:"");
+    return (p.will&&typeof EgoAtelier!=="undefined"?EgoAtelier.reasoning(p.will):p.resolve?"“"+p.resolve+"” · ":"")+previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(start!==now&&body!=="hwando"?tags[start][0]+" → ":"")+label+(body!=="hwando"&&+p.key.split("-")[4]?" · 추모 고리":"")+(craft?" · "+craft:"");
   }
   function example(i,step,body="chain",extra=[],attachment="",weapon=""){
     const f={personality:"집요함",gear:{},life:{hunt:3,solo:3},omenFirst:50,previousSoleSurvivor:i===1};

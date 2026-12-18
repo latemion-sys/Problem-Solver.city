@@ -159,3 +159,23 @@ test("첫 화면의 렌더링 묶음은 원본과 일치하며 Sculta는 환도 
  assert.ok(!source("preview.html").includes("sculta.wasm"));
  assert.ok(!source("index.html").includes("preview-render.js"));
 });
+test("환도의 행적 변화는 날과 자루의 비례를 바꾸며 추가 장식을 만들지 않는다",()=>{
+ const data=runInNewContext(source("regalia-preview.js")+";REGALIA");
+ for(let theme=0;theme<5;theme++){
+   const pack=data.mesh["regalia_hwando_"+theme][0];
+   assert.equal(pack,"atelier-"+(theme+5)+"-2");
+   const f=C.example(theme,2,"hwando",[], "", "blade");
+   const art=E.art(f);
+   assert.equal(Number(art.shapeKey[0]),theme);
+   assert.doesNotMatch(E.describe(f),/매화|나침반|궤도 고리|세 갈래 촉|추모 고리/);
+   const D={H:{bb:[[-.08,-.02,-.14],[.08,.02,1]]},p0:new Float32Array([.02,0,-.14,0,0,0,.05,0,1]),nn:new Float32Array(9),dl:new Float32Array(9),dw:new Float32Array(9),mt:new Float32Array(3),ix:[0,1,2]};
+   const shapes=new Set();
+   for(const code of ["0004","1114","2224","3334"]){
+     const model=A.build(D,"hwando",code,art.seal);
+     assert.equal(model.H.nv,3);
+     assert.deepEqual(Array.from(model.p0.slice(3,6)),[0,0,0]);
+     shapes.add(model.p0.join(","));
+   }
+   assert.equal(shapes.size,4);
+ }
+});

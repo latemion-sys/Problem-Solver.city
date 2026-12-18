@@ -265,7 +265,7 @@ def run(theme,forge=None):
           str(Path(__file__).with_name('guardian_finish.py').resolve())],env=dict(os.environ,BLOOM_DIR=tmp),check=True)
         m.vertices,m.normals,m.materials=json.loads((root/'low.finished').read_text())
         blob=indexed(m.data(key,'#ffd590'))
-        pack='atelier-'+str(theme+5 if forge else theme)+'-1'
+        pack='atelier-'+str(theme+5 if forge else theme)+('-2' if forge else '-1')
         dest=PUBLIC/'spr'/'m'
         bake(root/'high.finished',dest/(pack+'-surface.png'))
         height=ceil(len(blob)/(WIDTH*3))
