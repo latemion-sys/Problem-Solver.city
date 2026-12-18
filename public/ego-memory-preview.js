@@ -1,7 +1,7 @@
 // Local weighted nearest-neighbour model. Training examples are authored play histories,
 // not player save files. Only the inferred appearance and its evidence are persisted.
 const EgoMemory=(()=>{
-  const labels={escort:"호위 성공",spare:"제압",search:"수색",abno:"환상체 의뢰",kill:"사살",hunt:"뒤틀림 토벌",solo:"단독 출동",chase:"추격",grief:"동료 상실",heavy:"중상 이상",fail:"의뢰 실패",crew:"단체 출동"};
+  const labels={escort:"호위 성공",spare:"제압",search:"수색",precision:"정밀",abno:"환상체 의뢰",kill:"사살",hunt:"뒤틀림 토벌",solo:"단독 출동",chase:"추격",grief:"동료 상실",heavy:"중상 이상",fail:"의뢰 실패",crew:"단체 출동"};
   const forms={
     shelter:["등을 맡긴 자리","broad","scale","jade","pulse","petal","서로 포개진 깃이 손등을 감싼다."],
     watch:["감기지 않는 눈","needle","tide","ice","ray","mote","고리 안쪽의 눈동자가 희미하게 빛난다."],
@@ -12,7 +12,7 @@ const EgoMemory=(()=>{
   };
   const examples={
     shelter:[{escort:8},{spare:6},{crew:10},{escort:4,crew:7,spare:5}],
-    watch:[{search:8},{abno:6},{search:8,solo:4},{abno:6,crew:7}],
+    watch:[{precision:7,search:4},{search:8},{abno:6},{search:8,solo:4},{abno:6,crew:7}],
     thorn:[{kill:9},{hunt:4},{hunt:4,kill:8,crew:9},{kill:7,solo:6}],
     wake:[{solo:8},{chase:9},{solo:5,chase:4},{chase:6,spare:4}],
     vigil:[{grief:2},{grief:1,crew:5},{grief:2,heavy:2,fail:3},{grief:1,solo:6}],
@@ -29,7 +29,7 @@ const EgoMemory=(()=>{
   // histories, with a smaller prior for accumulated weapon experience and character.
   const bodies={
     double:["양날검","blade",0,{escort:7,spare:5},"정의감"],
-    hwando:["환도","blade",4,{chase:8,spare:4},"침착함"],
+    hwando:["환도","blade",4,{chase:8,spare:4,precision:5,search:3},"침착함"],
     katana:["카타나","long",1,{solo:9,kill:7},"오만함"],
     dagger:["단검","blade",3,{solo:9,chase:6},"냉소"],
     rapier:["레이피어","rapier",0,{search:8,spare:6},"신중함"],
@@ -63,8 +63,10 @@ const EgoMemory=(()=>{
     for(const p of profiles){
       let h=17;
       for(const c of p.id+seed)h=Math.imul(h^c.charCodeAt(0),16777619);
-      const score=p.v.reduce((n,v,i)=>n+v*x[i],0)
-        +(.08+.29*peak/(peak+15))*(Number(usage[p.kind])||0)/peak + (p.kind===held ? .07:0)
+      const practice=Number(f.formUse?.[p.id])||0;
+      const familiarity=practice/(practice+6);
+      const score=.65*familiarity+p.v.reduce((n,v,i)=>n+v*x[i],0)
+        +(.1+.84*peak/(peak+12))*(Number(usage[p.kind])||0)/peak + (p.kind===held ? .07:0)
         +(p.trait===f.personality ? .085:0)+.014*((h>>>0)/4294967296);
       if(score>high){high=score;best=p.id;}
     }
@@ -120,14 +122,14 @@ const EgoMemory=(()=>{
     const m=ensure(f);
     if(!m)return null;
     const a=f.ego.art||automatic(f);
-    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,chainKey:m.chain?.key,shapeKey:m.chain?.shape,atelier:m.chain?.atelier};
+    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,chainKey:m.chain?.key,shapeKey:m.chain?.shape,seal:m.chain?.will?.seal,atelier:m.chain?.atelier};
   }
   function describe(f){
     const m=ensure(f);if(!m)return "";
     const name=f.ego.look ? f.ego.look.formName : bodies[m.body][0];
     const details=[m.evidence||"출동 기록이 없어 첫 개화의 꽃을 피웠다."];
     if(!f.ego.look || f.ego.look.bloom===m.body){
-      if(m.practice && typeof WEAPON_KINDS!=="undefined" && WEAPON_KINDS[m.kind])
+      if(m.practice && m.chain?.will?.kind!==m.kind && typeof WEAPON_KINDS!=="undefined" && WEAPON_KINDS[m.kind])
         details.push(WEAPON_KINDS[m.kind].n+" 사용 "+m.practice+"회");
       if(m.affinity)details.push("성격 · "+m.affinity);
     }

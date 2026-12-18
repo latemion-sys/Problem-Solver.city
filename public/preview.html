@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/lake-preview/voyage.css?v=panel">
+<link rel="preload" as="script" href="/preview-render.js?v=920a7bd8c6b2">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소 — 미리보기</title>
 <style>
@@ -949,7 +950,11 @@ body.on-title footer{position:fixed;left:0;right:0;bottom:6px;margin:0;z-index:5
 <a class="report-btn" href="https://docs.google.com/forms/d/e/1FAIpQLSfIf5geuiauFB4ArTdeMoJAZbp2oOnyZvX_Bm5K1Aj5K1ETUg/viewform?usp=publish-editor" target="_blank" rel="noopener" title="버그 · 오류 · 의견 제보">[제보]</a>
 <button class="report-btn" id="noticeBtn" type="button" aria-haspopup="dialog">[공지]</button>
 </div>
-<div class="wrap" id="app"></div>
+<div class="wrap" id="app"><div id="launch" role="status" style="text-align:center;margin-top:32vh;color:#c9a86a">
+  <progress style="accent-color:#c9a86a"></progress><p>사무소를 준비하고 있습니다.</p>
+  <button hidden onclick="location.reload()">연결이 느리면 다시 시도</button>
+</div></div>
+<script>setTimeout(()=>document.querySelector("#launch button")?.removeAttribute("hidden"),8000)</script>
 <footer>이 게임은 Project Moon 세계관을 바탕으로 비영리적인 목적으로 만들어진 팬게임입니다. 플레이를 제외한 일체의 수익성 행위를 금지합니다.<br>또한 모든 환상체와 번호는 팬게임을 위해 일시적으로 부여되거나 원작 번호를 바탕으로 허구로 재구성되었습니다. 그리고 모든 수치와 사건은 이 게임을 위해 만든 허구입니다.<br>모든 음원 및 저작권은 Project Moon과 음원 제작사에게 있습니다.<br>[이 팬게임 제작에는 다른 팬게임 및 여러 유명 게임에서 아이디어 및 미니게임 방식을 따왔으며, 영향을 받은 부분들이 존재합니다.]</footer>
 <div id="modal-root"></div>
 <script>
@@ -1696,33 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
-<script src="/relic-attack-fx.js?rev=8"></script>
-<script src="/impact-material-preview.js?rev=2"></script>
-<script src="/relic-motion-preview.js?rev=5"></script>
-<script src="/relic-impact-preview.js?rev=1"></script>
-<script src="/regalia-preview.js?v=3"></script>
-<script src="/ego-forms-preview.js?rev=5"></script>
-<script src="/ego-motifs-preview.js?rev=1"></script>
-<script src="/ego-atelier-preview.js?v=1"></script>
-<script src="/chain-life-preview.js?v=3"></script>
-<script src="/chain-mesh-preview.js?v=1"></script>
-<script src="/wing-shop-preview.js?v=1"></script>
-<script src="/bloom-sculpt-preview.js?v=4"></script>
-<script src="/ego-memory-preview.js?rev=6"></script>
-<script src="/weapon-arts-preview.js?rev=9"></script>
-<script src="/surt-preview.js?rev=2"></script>
-<script src="/pursuit-mesh.js?v=3"></script>
-<script src="/pursuit-skills.js?v=1"></script>
-<script src="/araya-preview.js?v=8"></script>
-<script src="/araya-mesh.js?v=4"></script>
-<script src="/laevateinn-preview-mesh.js?rev=9"></script>
-<script src="/mjolnir-mesh.js?rev=3"></script>
-<script src="/dainsleif-mesh.js?rev=3"></script>
-<script src="/magicbullet-mesh.js?rev=5"></script>
-<script src="/workshop-meshes.js?rev=2"></script>
-<script src="/guard-preview.js?rev=1"></script>
-<script src="/gungnir-preview-mesh.js?rev=7"></script>
-<script src="/relic-meshes.js?rev=2"></script>
+<script src="/preview-render.js?v=920a7bd8c6b2"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -3624,7 +3603,7 @@ const officeStoryModule = (function buildOfficeStoryModule(){
       beginStory(d);
       const f=event.actor;
       await keepsakeScene(f,event.after);
-      f.precious[event.after?"afterSeen":"beforeSeen"]=true;
+      f.precious[event.after?"afterSeen":"beforeSeen"]=true;ChainLife.update(f);
       rememberKeepsake(f,event.after);
       addStoryLog(f.precious.text,event.after?"잃은 뒤":"간직하던 날");
       save(); render(); return;
@@ -12565,7 +12544,14 @@ async function dispatch(qid, fids, modeArg){
     Object.assign(former,{bloodHuntType:"bag",bloodFormer:true,foe:victim.name+" (피주머니)",client:"인근 주민",text:"사람을 습격하는 전직 해결사의 처치를 부탁합니다.",story:["예전에 사무소에서 일하던 사람입니다.","상대는 사무소에서 보았던 무기를 쥐고 있었다."],storyAuth:true});
     S.requests.push(former);removeFixer(victim,"사망","혈귀에게 패배하여 피주머니가 되었다.");lines.push(esc(victim.name)+" · 피주머니가 되어 돌아오지 못했다.");}
   }
-  team.forEach(f=>{ const k = combat?.battle?.find(b=>b.f===f&&b.fought)?.weaponKind || weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1; });
+  team.forEach(f=>{ const k = combat?.battle?.find(b=>b.f===f&&b.fought)?.weaponKind || weaponTypeOf(wGear(f)) || "none"; f.wuse = f.wuse || {}; f.wuse[k] = (f.wuse[k]||0) + 1;
+    const gear=wGear(f);
+    if(!f.ego&&gear&&!gear.relic&&weaponTypeOf(gear)===k){
+      const spec=weaponSpecOf(gear);
+      const form=Object.keys(EgoMemory.bodies).find(b=>EgoMemory.bodies[b][1]===k&&EgoMemory.bodies[b][0]===WEAPON_KINDS[k]?.vars?.[spec.v]);
+      if(form){f.formUse??={};f.formUse[form]=(f.formUse[form]||0)+1}
+    }
+  });
   // 신(心) · 망(望)을 쓴 대가: 정신력. 신을 쓴 횟수가 쌓이면 무기에 망을 감을 수 있다
   team.forEach(f=>{ const cb = combat && combat.battle ? combat.battle.find(x=>x.f===f) : null;
     if(cb && f.shin){   // 직접 싸운 전투: 신 · 망은 전투 안에서 두르고 감았고, 정신력도 그때 썼다
@@ -12649,7 +12635,8 @@ async function dispatch(qid, fids, modeArg){
   }
   team.forEach(f=>{ const L = f.life = f.life || {}, inc = k => L[k] = (L[k]||0) + 1;
     if(success){ if(q.kind==="호위") inc("escort"); else if(q.kind==="수색") inc("search"); else if(q.kind==="환상체") inc("abno"); else if(q.kind==="뒤틀림 토벌") inc("hunt");
-      else if(q.attrs[0]==="agi") inc("chase"); else if(q.attrs[0]==="tec") inc("search"); }
+      else if(q.attrs[0]==="agi") inc("chase"); }
+    EgoAtelier.record(f,success,q.kind!=="수색"&&q.attrs[0]==="tec");
     const oc = combat && combat.outcome ? combat.outcome : success && q.attrs[0]==="str" && q.kind==="일반" ? q.goal : null;
     if(oc==="사살") inc("kill"); else if(oc==="제압") inc("spare");
     if(f===team[0] && success){ if(oc==="사살") ac("kill"); else if(oc==="제압") ac("spare"); }
@@ -22162,7 +22149,9 @@ let NEWLEAD = null;
 function renderStart(){
   const app = document.getElementById("app");
   NEWLEAD = {look: randomLook(), pers: pick(PERSONALITIES)[0], district: rollDistrict()}; NEWLEAD.look.eyeR = NEWLEAD.look.eyeL; NEWLEAD.companions=[{look:randomLook(),gender:""},{look:randomLook(),gender:""}];
-  const hasSave = !!load();
+  // Do not run save migration or reconstruct every employee before the user continues.
+  let hasSave=false;
+  try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));hasSave=!!(d&&!d.over&&Array.isArray(d.fixers)&&Array.isArray(d.requests))}catch{}
   document.body.classList.add("on-title");
   app.innerHTML = `<div class="title-screen" id="ts">
     <canvas id="tcv"></canvas>
@@ -22187,7 +22176,16 @@ function renderStart(){
     </div>
     <div class="name-panel" id="np" hidden>
       <div class="np-h">개업 신고서 <span>하나 협회 제출용</span></div>
-      <div class="np-body">
+      <div class="np-body"></div>
+    <div class="np-f"><button data-t="back">돌아가기</button><button class="primary" data-t="go">사무소 열기</button></div>
+    </div>
+    <button class="skip" id="skip" hidden>건너뛰기 ›</button>
+  </div>`;
+  Title.start(document.getElementById("tcv"));
+  const ts = document.getElementById("ts");
+  function setupOffice(){
+    if(ts.querySelector("#lkbox"))return;
+    ts.querySelector(".np-body").outerHTML=`<div class="np-body">
         <p class="muted">사무소를 세우느라 진 빚 ${won(START_DEBT)}. 8급 사무소. 대표인 당신과 9급 해결사 두 명으로 시작한다. 동료 두 명의 이름·성별·외형을 정할 수 있다. 능력치와 성격은 무작위로 정해진다.<br>매주 시작할 때 자금의 35%를 기준으로 최소 수금액이 정해진다. 흉터가 세 번 새겨지면 끝이다.</p>
         <div class="field"><label>대표 이름</label><input id="s1" maxlength="16" value="${esc(randomName())}"><button data-r="s1">랜덤</button></div>
         <div class="field"><label>대표 성별</label><select id="sg"><option value="">무작위</option><option>여성</option><option>남성</option><option value="무성">무성 (전신 의체)</option></select></div>
@@ -22200,14 +22198,9 @@ function renderStart(){
         <div class="field"><label>종류</label><select id="pk"><option value="마음">정하지 않음</option><option>사람</option><option>물건</option><option>목표</option><option>약속</option></select></div>
         <div class="field"><label>무엇을</label><input id="pt" maxlength="24" placeholder="비워 두면 &quot;소중한 것&quot;"><button data-r="pt">예시</button></div>
         ${hasSave?`<p class="warn">새로 개업하면 지금 진행 중인 사무소 기록은 사라진다.</p>`:""}
-      </div>
-      <div class="np-f"><button data-t="back">돌아가기</button><button class="primary" data-t="go">사무소 열기</button></div>
-    </div>
-    <button class="skip" id="skip" hidden>건너뛰기 ›</button>
-  </div>`;
-  Title.start(document.getElementById("tcv"));
-  const ts = document.getElementById("ts");
-  bindLook(ts.querySelector("#lkbox"), NEWLEAD.look, NEWLEAD); NEWLEAD.companions.forEach((p,i)=>bindLook(ts.querySelector("#cl"+i),p.look));
+      </div>`;
+    bindLook(ts.querySelector("#lkbox"), NEWLEAD.look, NEWLEAD); NEWLEAD.companions.forEach((p,i)=>bindLook(ts.querySelector("#cl"+i),p.look));
+  }
   ts.querySelector("#title-savefile").addEventListener("change", async e=>{
     const file=e.target.files&&e.target.files[0];if(!file)return;
     try{
@@ -22233,8 +22226,8 @@ function renderStart(){
     if(t==="settings") return openSettings();
     if(t==="cloud") return cloudSave.open();
     if(t==="backup"){ts.querySelector("#title-savefile").click();return;}
-    if(t==="cont"){ S = load(); if(!S)return; if(!await ensureOfficeKeywords())return; leaveTitle(); render(); achCheck(); spawnRumors(); playFx("아침", `${S.day}일차`, `${districtOf().name} — 사무소에 돌아왔다.`, true); if(S.littleFinger)await Araya.dawn(); return; }
-    if(t==="new"){ ts.querySelector("#tui").classList.add("hide"); ts.querySelector("#np").hidden=false; Title.focus(1); return; }
+    if(t==="cont"){ S = load(); if(!S)return alertBox("불러오기 실패","저장 기록을 읽을 수 없습니다."); if(!await ensureOfficeKeywords())return; leaveTitle(); render(); achCheck(); spawnRumors(); playFx("아침", `${S.day}일차`, `${districtOf().name} — 사무소에 돌아왔다.`, true); if(S.littleFinger)await Araya.dawn(); return; }
+    if(t==="new"){ setupOffice();ts.querySelector("#tui").classList.add("hide"); ts.querySelector("#np").hidden=false; Title.focus(1); return; }
     if(t==="back"){ ts.querySelector("#tui").classList.remove("hide"); ts.querySelector("#np").hidden=true; Title.focus(0); return; }
     if(t==="go"){
       const v = id => ts.querySelector("#"+id).value.trim();
@@ -22264,11 +22257,11 @@ const Title = {
     this.onResize=()=>{ this.resize(); this.build(); }; window.addEventListener("resize", this.onResize);
     this.onMove=e=>{ this.tx=(e.clientX/innerWidth-0.5); this.ty=(e.clientY/innerHeight-0.5); }; window.addEventListener("pointermove", this.onMove);
     this.op=null; this.t0=performance.now();
-    const f=now=>{ this.frame(now); this.raf=requestAnimationFrame(f); }; this.raf=requestAnimationFrame(f);
+    let last=-Infinity;const f=now=>{ if(this.op||now-last>=32){last=now;this.frame(now)} this.raf=requestAnimationFrame(f); }; this.raf=requestAnimationFrame(f);
   },
   stop(){ cancelAnimationFrame(this.raf); window.removeEventListener("resize", this.onResize); window.removeEventListener("pointermove", this.onMove); this.cv=null; },
   focus(v){ this.zoomT=v?0.08:0; },
-  resize(){ const r=this.cv.getBoundingClientRect(); this.dpr=Math.min(2,devicePixelRatio||1); this.W=r.width; this.H=r.height; this.cv.width=r.width*this.dpr; this.cv.height=r.height*this.dpr; },
+  resize(){ const r=this.cv.getBoundingClientRect(); this.dpr=Math.min(2,devicePixelRatio||1,Math.sqrt(1800000/Math.max(1,r.width*r.height))); this.W=r.width; this.H=r.height; this.cv.width=r.width*this.dpr; this.cv.height=r.height*this.dpr; },
   build(){
     const W=this.W,H=this.H, R=(a,b)=>a+Math.random()*(b-a);
     const ground=H*0.84; this.ground=ground;
@@ -24329,6 +24322,12 @@ const RTW = (()=>{
           if(m==113)tint=vec3(.91,.32,.038);
           if(m==117)tint=vec3(.021,.018,.017);
         }else if(atelierStyle==4 && m==114)tint=vec3(.014,.049,.32);
+        if(atelierStyle>=5){
+          if(m==114)tint=atelierStyle==5?vec3(.43,.03,.014):vec3(.009,.21,.185);
+          if(m==117)tint=vec3(.16,.021,.02);
+          if(m==110)tint=vec3(.19,.26,.32);
+          if(m==116)tint=vec3(.96,.85,.76);
+        }
         float rough=mix(m==111?.14:.29,surface.g,weight);
         vec3 c=burnish(tint,rough,N,opos);
         float lambert=max(0.,dot(N,normalize(sun)));
@@ -24578,8 +24577,19 @@ const RTW = (()=>{
       }
       o = vec4(c*b.a, b.a);
       gl_FragDepth = (b.a > 0.5 && qd < 254.5) ? (dist + 0.004)/20.0 : 1.0; }`;
-  function sh(t, s){ const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if(!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }
-  function prog(vs, fs){ const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; }
+  let pendingPrograms=null;
+  function prog(vs,fs){
+    const program=gl.createProgram();
+    for(const [type,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+      const shader=gl.createShader(type);
+      gl.shaderSource(shader,source);
+      gl.compileShader(shader);
+      gl.attachShader(program,shader);
+      gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    return program;
+  }
   function init(){
     if(ok===true && gl && !gl.isContextLost())return true;
     if(ok===true){
@@ -24589,26 +24599,36 @@ const RTW = (()=>{
     if(ok===false && performance.now()<retryContextAt)return false;
     try{
       if(!cv || ok===false){
-        meshes={}; texs={}; packs={}; RING=null;
+        meshes={}; texs={}; packs={}; RING=null;pendingPrograms=null;
         const canvas = cv = document.createElement("canvas");
         cv.width = cv.height = 4;
         canvas.addEventListener("webglcontextlost", e=>{
           e.preventDefault();
           if(cv!==canvas) return;
-          meshes={}; texs={}; packs={}; RING=null;
+          meshes={}; texs={}; packs={}; RING=null;pendingPrograms=null;
           ok=false;
           retryContextAt=performance.now()+3000;
         });
         canvas.addEventListener("webglcontextrestored", ()=>{
           if(cv!==canvas)return;
-          meshes={}; texs={}; packs={}; RING=null;
+          meshes={}; texs={}; packs={}; RING=null;pendingPrograms=null;
           ok=null;
         });
       }
       retryContextAt=performance.now()+3000;
-      gl = cv.getContext("webgl2", {antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true, alpha:true});
-      if(!gl) return ok = false;
-      PM = prog(VS, FS); PB = prog(VSB, FSB);
+      if(!pendingPrograms){
+        gl = cv.getContext("webgl2", {antialias:true, premultipliedAlpha:true, preserveDrawingBuffer:true, alpha:true});
+        if(!gl) return ok = false;
+        const ext=gl.getExtension("KHR_parallel_shader_compile");
+        PM = prog(VS, FS); PB = prog(VSB, FSB);
+        pendingPrograms={ext};
+        ok=null;
+        loadIdx();
+      }
+      const {ext}=pendingPrograms;
+      if(ext && [PM,PB].some(p=>!gl.getProgramParameter(p,ext.COMPLETION_STATUS_KHR)))return false;
+      pendingPrograms=null;
+      for(const p of [PM,PB])if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
       // Independent layers avoid cross-material bleed even on the smallest mip.
       const program=PM, texture=gl.createTexture(), target=gl.TEXTURE_2D_ARRAY;
       gl.useProgram(PM);
@@ -24703,7 +24723,7 @@ const RTW = (()=>{
           for(const group of ["relics","mesh","packs"])Object.assign(j[group],supplemental[group]);
         }
         IDX=j;idxState=2;
-        for(const key of [...Object.keys(EGO_MOTIFS.packs),...Object.keys(GUARD_MESH.packs)])pack(key);
+        // Ornament and guard packs are requested by mesh() only when equipped.
       })
       .catch(()=>{ idxState=3; retryIndexAt=performance.now()+3000; });
   }
@@ -24797,33 +24817,22 @@ const RTW = (()=>{
     if(e?.retryAt && performance.now()>=e.retryAt) e=null;
     if(!e){ e = packs[g] = {st:0}; const im = new Image();
       im.onload = ()=>{ if(packs[g]!==e || !ok || gl.isContextLost()) return;
-        let texture, framebuffer;
+        // PNGs contain packed RGB bytes. A CPU canvas avoids synchronizing the
+        // game framebuffer for every model on a cold start.
         try{
           const [W,H] = IDX.packs[g];
-          texture=gl.createTexture();
-          framebuffer=gl.createFramebuffer();
-          if(!texture || !framebuffer)throw new Error("Sprite pack allocation failed");
-          gl.bindTexture(gl.TEXTURE_2D,texture);
-          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
-          gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
-          gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
-          if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error("Sprite pack framebuffer incomplete");
-          const pixels=new Uint8Array(W*H*4);
-          gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-          if(gl.getError()!==gl.NO_ERROR || gl.isContextLost())throw new Error("Sprite pack read failed");
+          if(im.naturalWidth!==W||im.naturalHeight!==H)throw Error("Sprite dimensions");
+          const canvas=document.createElement("canvas");
+          canvas.width=W;canvas.height=H;
+          const ctx=canvas.getContext("2d",{willReadFrequently:true});
+          ctx.drawImage(im,0,0);
+          const pixels=ctx.getImageData(0,0,W,H).data;
+          canvas.width=canvas.height=0;
           const bytes=new Uint8Array(W*H*3);
           for(let i=0,j=0;i<pixels.length;i+=4){bytes[j++]=pixels[i];bytes[j++]=pixels[i+1];bytes[j++]=pixels[i+2];}
           e.b=bytes;
           e.st=2;
         }catch(err){console.warn("RTW pack",err);retrySprite(e);}
-        finally{
-          gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-          if(framebuffer)gl.deleteFramebuffer(framebuffer);
-          if(texture)gl.deleteTexture(texture);
-        }
       };
       im.onerror = ()=>retrySprite(e); im.src = BASE + "m/" + g + ".png"; }
     return e.st===2 ? e.b : e.st===3 ? false : null; }
@@ -24834,7 +24843,7 @@ const RTW = (()=>{
       m.prof=profOf(D);meshes[key]={st:2,m};return m;
     }
     if(key.startsWith("woven_")){
-      const [body,shape,recipe]=key.slice(6).split(":");
+      const [body,shape,recipe,seal]=key.slice(6).split(":");
       const custom=IDX.mesh["regalia_"+body+"_"+shape.split("-")[0]];
       const R=custom||IDX.mesh[body==="chain"?"chain_source":"bloom_"+body];
       const P=pack(R[0]);
@@ -24842,8 +24851,16 @@ const RTW = (()=>{
       if(!P)return mesh("bloom_"+body);
       const source=decodeMesh(P.slice(R[1],R[1]+R[2]).buffer);
       const raw=custom?BloomSculpt.sword(source,body,shape):body==="chain"?ChainMesh.build(source,shape):BloomSculpt.build(source,body,shape);
-      const D=EgoAtelier.build(raw,body,recipe);
-      if(custom && body==="double")D.H.atelierStyle=Number(shape[0]);
+      const D=EgoAtelier.build(raw,body,recipe,seal,id=>{
+        for(const k of Object.keys(meshes)){
+          if(!k.startsWith("woven_hwando:")||!k.endsWith(":"+id))continue;
+          const old=meshes[k].m;
+          gl.deleteVertexArray(old.vao);
+          old.buffers.forEach(b=>gl.deleteBuffer(b));
+          delete meshes[k];
+        }
+      });
+      if(custom && ["double","hwando"].includes(body))D.H.atelierStyle=Number(shape[0])+(body==="hwando"?5:0);
       const m=upload(D);
       m.prof=profOf(D);
       const keys=Object.keys(meshes).filter(k=>k.startsWith("woven_"));
@@ -24916,9 +24933,9 @@ const RTW = (()=>{
     if(s.headUnit)return "pursuit_"+s.headUnit+"_hand";
     if(s.relic && IDX.relics?.[s.relic]) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
     const recipe=/^[0-3]{3}[0-9]$/.test(s.egoArt?.atelier)?":"+s.egoArt.atelier:"";
-    if(s.bloom==="chain" && /^[012](-[0-9]{1,3}){5}$/.test(s.egoArt?.chainKey))return "woven_chain:"+s.egoArt.chainKey+recipe;
+    if(s.bloom==="chain" && /^[012](-[0-9]{1,3}){5}$/.test(s.egoArt?.chainKey))return "woven_chain:"+s.egoArt.chainKey+recipe+(recipe&&/^[0-9-]{11,16}$/.test(s.egoArt.seal)?":"+s.egoArt.seal:"");
     if(s.egoArt?.motif!=="none" && Object.hasOwn(BloomSculpt.sockets,s.bloom) && /^[0-4](-[0-9]{1,4}){5}$/.test(s.egoArt?.shapeKey))
-      return "woven_"+s.bloom+":"+s.egoArt.shapeKey+recipe;
+      return "woven_"+s.bloom+":"+s.egoArt.shapeKey+recipe+(recipe&&/^[0-9-]{11,16}$/.test(s.egoArt.seal)?":"+s.egoArt.seal:"");
     if(s.egoArt && Object.hasOwn(EgoMemory.bodies,s.bloom))return "bloom_"+s.bloom;
     if(s.workshopModel && Object.hasOwn(IDX.mesh,s.workshopModel))return s.workshopModel;
     if(s.id && IDX.basic.includes(s.id)) return s.id;
@@ -26732,11 +26749,21 @@ function fxTestPanel(){
   const weaponOptions = list=>list.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join("");
   const workshopWeapons = SHOP.filter(w=>w.slot==="weapon" && w.tier>=0 && w.tier<=2);
   el.insertAdjacentHTML("afterbegin",`<b>유물·공방 무기 공격 이펙트</b><div class="g"><select data-relic-fx-choice><optgroup label="유물">${weaponOptions(RELICS.filter(r=>r.slot==="weapon"))}</optgroup><optgroup label="양산 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===0))}</optgroup><optgroup label="정식 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===1))}</optgroup><optgroup label="상급 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===2))}</optgroup></select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
-  el.insertAdjacentHTML("afterbegin",'<div class="g"><button data-guardian-test>수호형 양날검 · 방패 결합</button><button data-bloom-test>개화 E.G.O 행적 시험 · 24종</button><button data-life-test>사슬낫 행적 시험</button></div>');
+  el.insertAdjacentHTML("afterbegin",'<div class="g"><button data-sabre-test>환도 · 수색과 정밀</button><button data-guardian-test>수호형 양날검 · 방패 결합</button><button data-bloom-test>개화 E.G.O 행적 시험 · 24종</button><button data-life-test>사슬낫 행적 시험</button></div>');
   el.querySelector("[data-life-test]").onclick=ev=>{
     ev.stopPropagation();el.querySelector("[data-bloom-test]").click();
     const sel=document.querySelector("[data-bloom-view]");
     if(sel){sel.value="chain";sel.dispatchEvent(new Event("change"));}
+  };
+  el.querySelector("[data-sabre-test]").onclick=ev=>{
+    ev.stopPropagation();
+    el.querySelector("[data-bloom-test]").click();
+    const body=document.querySelector("[data-bloom-view]");
+    body.value="hwando";
+    document.querySelector("[data-life]").selectedIndex=4;
+    document.querySelector("[data-habit]").value="blade";
+    document.querySelector("[data-atelier]").open=true;
+    document.querySelector('[data-deed="precision"]').click();
   };
   el.querySelector("[data-guardian-test]").onclick=ev=>{
     ev.stopPropagation();
@@ -26753,9 +26780,10 @@ function fxTestPanel(){
       <select data-life style="width:100%"><option>단독 토벌 · 사살</option><option>이전 사무소 동료 전원 사망 · 홀로 생존</option><option>환상체 관리 · 구조와 제압</option><option>호위 · 동료 수호</option><option>수색 · 추격</option></select>
       <div class="g"><button data-step="0">첫 징조</button><button data-step="1">행적 누적</button><button data-step="2">개화</button></div></div>
       <details data-atelier><summary>디자인 AI · 최근 행적 바꿔 보기</summary>
+        <label>주무기 <select data-habit><option value="">미지정</option>${Object.entries(WEAPON_KINDS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join("")}</select></label>
         <label>소중한 것 <select data-attachment><option value="">미지정</option><option>사람</option><option>물건</option><option>목표</option><option>약속</option><option value="상실">이미 잃은 것</option></select></label>
         <p class="muted">선택한 행적을 5회씩 추가합니다. 마지막 8묶음의 순서도 반영됩니다.</p>
-        <div class="g"><button data-deed="solo">단독 출동</button><button data-deed="kill">사살</button><button data-deed="rescue">동료 구조</button><button data-deed="search">수색</button><button data-deed="heavy">중상</button><button data-deed="escort">호위</button><button data-clear-deeds>초기화</button></div>
+        <div class="g"><button data-deed="precision">정밀</button><button data-deed="return">실패를 딛고 재도전</button><button data-deed="solo">단독 출동</button><button data-deed="kill">사살</button><button data-deed="rescue">동료 구조</button><button data-deed="search">수색</button><button data-deed="heavy">중상</button><button data-deed="escort">호위</button><button data-clear-deeds>초기화</button></div>
         <small data-deeds></small>
       </details>
       <canvas width="660" height="230" style="width:100%;background:#15131c"></canvas><p data-reason></p>
@@ -26763,6 +26791,7 @@ function fxTestPanel(){
       <small class="muted">예시 행적을 적용합니다. 세이브에는 영향을 주지 않습니다.</small>`,[{t:"닫기"}],true,root=>{
       const select=root.querySelector("[data-bloom-view]"), cv=root.querySelector("canvas"),ctx=cv.getContext("2d");
       let spec,combat=false,last=0,step=2;
+      const weapon=root.querySelector("[data-habit]");weapon.onchange=update;
       const extra=[],attachment=root.querySelector("[data-attachment]");
       attachment.onchange=update;
       root.querySelectorAll("[data-deed]").forEach(btn=>btn.onclick=()=>{
@@ -26770,7 +26799,7 @@ function fxTestPanel(){
         if(!step)step=1;
         update();
       });
-      root.querySelector("[data-clear-deeds]").onclick=()=>{extra.length=0;attachment.value="";update()};
+      root.querySelector("[data-clear-deeds]").onclick=()=>{extra.length=0;attachment.value=weapon.value="";update()};
       const historyChoice=root.querySelector("[data-life]");
       historyChoice.onchange=update;
       root.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{step=Number(b.dataset.step);update()});
@@ -26785,7 +26814,7 @@ function fxTestPanel(){
         });
         cv.height=chain||["lantern","fan"].includes(select.value)?422:268;
         root.querySelector("[data-deeds]").textContent=!step?"첫 징조 이전에는 추가 행적이 반영되지 않습니다.":extra.map(key=>root.querySelector('[data-deed="'+key+'"]').textContent).join(" → ");
-        const f=ChainLife.example(historyChoice.selectedIndex,step,select.value,extra,attachment.value);
+        const f=ChainLife.example(historyChoice.selectedIndex,step,select.value,extra,attachment.value,weapon.value);
         spec={...EgoMemory.spec(select.value),egoArt:EgoMemory.art(f)};
         root.querySelector("[data-reason]").textContent=["첫 징조 · 설계 중","행적 누적 · 설계 중","개화 · 설계 확정"][step]+" — "+EgoMemory.describe(f);
       }
@@ -27324,7 +27353,7 @@ if(typeof companionCasebook!=="undefined"&&companionCasebook.gate){
 }
 /* ================= 부팅 ================= */
 S = null;
-renderStart();
+if(!FXTEST)renderStart();
 setInterval(()=>BGM.tick(), 1500);
 ["pointerdown","keydown","touchstart"].forEach(ev=>window.addEventListener(ev, ()=>BGM.kick(), {capture:true}));
 fxTestPanel();

@@ -344,7 +344,9 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
   assert.match(preview,/src="\/outskirts-preview\.js/);
   assert.match(production,/src="\/outskirts-preview\.js/);
   assert.doesNotMatch(production,/araya-preview|araya-mesh|Araya\./);
-  assert.match(preview,/araya-preview\.js/);
+  assert.match(preview,/src="\/preview-render\.js\?v=/);
+  const renderer=readFileSync(new URL('../public/preview-render.js',import.meta.url),'utf8');
+  assert.ok(renderer.includes(readFileSync(new URL('../public/araya-preview.js',import.meta.url),'utf8').trim()));
   for(const asset of ['data','engine','battle','encounter']){
     const path='/abnormality-management-preview/'+asset+'.js';
     const script=production.match(new RegExp('<script src="('+path+'[^"]*)"></script>'));

@@ -248,15 +248,16 @@ def shelter():
         block(x,z,w,l,.041,I)
     path(lambda t:(.09-.042*t,.041,.326-.014*t,.0028),6,I)
 
-def run(theme):
+def run(theme,forge=None):
     global m,fine
-    key='regalia_double_'+str(theme)
+    key=('regalia_hwando_' if forge else 'regalia_double_')+str(theme)
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
         for fine in [False,True]:
             q.fine=fine
             m=q.m=g.m=Mesh()
-            [hunter,requiem,grove,shelter,orrery][theme]()
+            if forge:forge(theme)
+            else:[hunter,requiem,grove,shelter,orrery][theme]()
             name='high' if fine else 'low'
             print(theme,name,len(m.vertices)//3,flush=True)
             (root/(name+'.json')).write_text(json.dumps([m.vertices,m.materials[::3]]))
@@ -264,7 +265,7 @@ def run(theme):
           str(Path(__file__).with_name('guardian_finish.py').resolve())],env=dict(os.environ,BLOOM_DIR=tmp),check=True)
         m.vertices,m.normals,m.materials=json.loads((root/'low.finished').read_text())
         blob=indexed(m.data(key,'#ffd590'))
-        pack='atelier-'+str(theme)+'-1'
+        pack='atelier-'+str(theme+5 if forge else theme)+'-1'
         dest=PUBLIC/'spr'/'m'
         bake(root/'high.finished',dest/(pack+'-surface.png'))
         height=ceil(len(blob)/(WIDTH*3))

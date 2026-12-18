@@ -15,6 +15,46 @@ const EgoAtelier=(()=>{
     [{heavy:8},1,2,3],[{fail:5,heavy:5},1,0,3],[{grief:5},3,3,2],
     [{grief:6,solo:7},2,3,2],[{grief:6,kill:7},1,1,2],[{rescue:5,heavy:7},0,2,3]
   ];
+  // Count recoveries only after an actual setback, once per completed contract.
+  function record(f,success,precision){
+    if(f.ego)return;
+    const w=f.selfHistory??={returns:0,afterLoss:0};
+    if(!success){w.waiting=true;return}
+    if(precision){f.life??={};f.life.precision=(f.life.precision||0)+1}
+    if(w.waiting){w.returns++;w.waiting=false}
+    if(f.precious?.lost)w.afterLoss++;
+  }
+  function purpose(f){
+    const l=f.life||{},w=f.selfHistory||{},p=f.precious;
+    const [kind,count]=Object.entries(f.wuse||{}).filter(([k,n])=>k!=="none"&&n>0).sort(([a,x],[b,y])=>y-x||a.localeCompare(b))[0]||["",0];
+    const precision=l.precision||0, search=l.search||0;
+    const recovery=(w.returns||0)+(p?.lost?w.afterLoss||0:0);
+    const stage=p?.lost?(recovery>=3&&p.afterSeen?3:recovery?2:1):w.returns?2:p?.beforeSeen?1:0;
+    const drives=[
+      search+precision*1.4+(p?.kind==="목표"?2:0),
+      (l.escort||0)+(l.rescue||0)*2+(p?.kind==="사람"?2:0),
+      (l.solo||0)+(l.chase||0)+(p?.kind==="물건"?2:0),
+      recovery*2+(l.managed||0)+(p?.kind==="약속"?2:0)
+    ];
+    // In a tie, the attachment provides the motive. Recovery changes what
+    // the owner chooses to do with it, even when their best skill is unchanged.
+    if(stage===3)drives[3]+=Math.max(...drives)*.6;
+    const aim=drives.some(Boolean)?drives.indexOf(Math.max(...drives)):2;
+    const desire=stage===3?["놓친 단서를 다시 찾을 때까지, 나는 멈추지 않겠다.","잃은 사람의 빈자리까지 내가 지키겠다.","남겨진 내 삶은 내가 결정한다.","다시 살기로 한 건 내 선택이다."][aim]:["내가 본 진실은 내가 증명하겠다.","누구를 지킬지는 내가 정한다.","누구의 명령도 없이 내 길을 고르겠다.","내게도 다시 시작할 권리가 있다."][aim];
+    const memory=p?.lost?["","상실을 마주하는 중","상실 뒤 다시 의뢰를 완수함","상실을 돌아보고 내 길을 다시 선택함"][stage]:
+      (p?.kind?"간직한 "+p.kind+(p.beforeSeen?"에 대한 회상":""):"간직한 것 미지정")+(w.returns?" · 실패 뒤 재도전 성공 "+w.returns+"회":"");
+    // Quantized dimensions travel with the save. No free text goes to the smith.
+    const grade=Math.min(99,Math.round(20*Math.log1p(count)));
+    const sight=Math.round(99*precision/(1+precision+search));
+    const reach=Math.min(99,Math.round(17*Math.log1p(search)));
+    const family=["blade","long","twin","great","blunt","staff","fist","tool","spear","lance","rapier","gun"].indexOf(kind)+1;
+    return {kind,count,memory,desire,stage,aim,precision,search,seal:[stage,aim,family,grade,sight,reach].join("-")};
+  }
+  function reasoning(w){
+    if(!w)return "";
+    const title=typeof WEAPON_KINDS!=="undefined"&&WEAPON_KINDS[w.kind]?.n||w.kind;
+    return (w.count?"주무기 "+title+" "+w.count+"회":"주무기 미정")+" · "+w.memory+" · “"+w.desire+"” · ";
+  }
   function unit(v){
     const n=Math.hypot(...v)||1;
     return v.map(x=>x/n);
@@ -27,6 +67,7 @@ const EgoAtelier=(()=>{
   ];
   function infer(f,d){
     const past=keys.map(k=>Math.max(0,Number(f.life?.[k])||0));
+    past[6]+=f.life?.precision||0;
     const v=unit(past.map((x,i)=>Math.log1p(x)+Math.log1p(Math.max(0,x-(d.first?.[i]??x)))+1.45*Math.log1p(Math.max(0,d.recent?.[i]||0))));
     const near=training.map(([u,labels])=>({labels,w:Math.exp(10*u.reduce((a,x,i)=>a+x*v[i],0))})).sort((a,b)=>b.w-a.w).slice(0,7);
     const scores=names.map(()=>[0,0,0,0]);
@@ -40,6 +81,9 @@ const EgoAtelier=(()=>{
     else if(memory?.kind==="물건")scores[2][1]+=.76*bias;
     else if(memory?.kind==="약속")scores[2][2]+=.88*bias;
     else if(memory?.kind==="목표")scores[0][2]+=.78*bias;
+    const w=purpose(f);
+    if(w.precision)scores[0][2]+=bias*w.precision/(3+w.precision);
+    if(w.stage>=2)scores[2][w.stage===3?1:2]+=bias*1.1;
     const parts=scores.map(a=>a.indexOf(Math.max(...a)));
     if(!past.some(Boolean)&&!memory)parts.fill(0);
     const intensity=Math.min(9,Math.floor(Math.log2(1+past.reduce((a,b)=>a+b,0))));
@@ -63,7 +107,41 @@ const EgoAtelier=(()=>{
     }
     return names.map((n,i)=>n[+code[i]]).join(" · ");
   }
-  function build(D,body,code){
+  // The dedicated Sculta process only receives dimensioned modelling commands.
+  // The base mesh stays drawable while the pierced fitting is milled.
+  const fittings=new Map();
+  let worker,idle;
+  function mill(seal,ready){
+    const [stage,aim,family,grade,sight,reach]=seal;
+    const id=seal.join("-");
+    if(fittings.has(id))return fittings.get(id);
+    if(typeof Worker==="undefined")return null;
+    if(fittings.size>=32)fittings.delete(fittings.keys().next().value);
+    fittings.set(id,null);
+    try{
+      if(!worker){
+        worker=new Worker("/sculta-preview/smith.mjs",{type:"module"});
+        worker.onmessage=({data})=>{
+          if(data.error){console.warn("Sculta",data.error);return}
+          if(!fittings.has(data.id))return;
+          fittings.set(data.id,data.bytes);
+          ready(data.id);
+        };
+        worker.onerror=()=>{worker?.terminate();worker=null};
+      }
+      clearTimeout(idle);
+      idle=setTimeout(()=>{worker?.terminate();worker=null},45000);
+      const facets=6+family+Math.floor(grade/12);
+      const hole=(.24+.06*stage+.001*sight).toFixed(3);
+      const code="seal = cyl(1,"+(.3+reach*.002).toFixed(3)+",segs="+facets+') | bevel("all",.06) | cut(cyl('+hole+',2,segs='+(aim+3)+'))';
+      worker.postMessage({id,code});
+    }catch(e){console.warn("Sculta",e)}
+    return null;
+  }
+  function build(D,body,code,seal="",ready=()=>{}){
+    const dimensions=/^[0-3]-[0-3]-(?:[0-9]|1[0-2])-\d{1,2}-\d{1,2}-\d{1,2}$/.test(seal)?seal.split("-").map(Number):null;
+    const [stage,aim,family,grade,sight,reach]=dimensions||[0,0,0,0,0,0];
+    const sabre=body==="hwando";
     if(!/^[0-3]{3}[0-9]$/.test(code))return D;
     const [cut,guard,end,level]=Array.from(code,Number);
     const sword=["double","katana","hwando","dagger","rapier"].includes(body);
@@ -79,8 +157,17 @@ const EgoAtelier=(()=>{
       const front=Math.max(0,Math.min(1,(t-.42)/.58));
       const taper=[0,.17*Math.sin(front*PI*11)**6,-.26*front,.23*sin(front*PI*2)][cut];
       const gain=.58+.42*n;
-      V[i]=x*(1+gain*(taper+[-.15,.02,.18,-.04][guard]*g*outer));
+      // Only scallop the edge, never the entire centreline of a curved blade.
+      const spine=sabre?Math.max(0,z-.11)**2*.14:0;
+      V[i]=x+gain*((x-spine)*taper*(sabre?.46:1)+x*([-.15,.02,.18,-.04][guard]*g*outer));
       V[i+2]=z+gain*(g*outer*outer*[0,.062,0,-.066][guard]+(cut===2?.105:cut===1?-.045:0)*front*span);
+      if(dimensions){
+        const lateral=[-.014,.014,.032,-.027][aim];
+        const flex=sabre?.72:.19;
+        V[i]+=flex*(lateral+.00062*reach-.00053*sight)*t*t;
+        V[i]*=1+(stage*.035+grade*.00045)*outer*g;
+        V[i+2]+=span*(grade*.00045+family*.0015)*front;
+      }
       if(z<0){
         const ratio=Math.min(1,z/Math.min(-.01,lo[2]));
         V[i]*=1+ratio**3*[0,.12,-.1,.18][end];
@@ -101,6 +188,39 @@ const EgoAtelier=(()=>{
         }
         base+=rings;
       });
+    }
+    if(sabre&&dimensions){
+      const bytes=mill(dimensions,ready);
+      if(bytes){
+        const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+        const size=view.getUint32(80,true);
+        // Strike an individual openwork seal directly into the pommel ring.
+        const radius=.029+grade*.000054;
+        const z=-.204*(1+.204/Math.max(.21,-lo[2])*[0,.035,.084,-.027][end]);
+        for(let i=0;i<size;i++){
+          const f=j=>view.getFloat32(84+i*50+j*4,true);
+          for(let j=3;j<12;j+=3){
+            I.push(M.length);M.push(104);
+            V.push(f(j)*radius,f(j+2)*.071,z-f(j+1)*radius);
+            N.push(f(0),f(2),-f(1));
+          }
+        }
+      }
+      // A trace of measured intervals follows the back of the blade.
+      if(sight+reach>0){
+        const count=3+Math.floor((sight+reach)/9);
+        for(let j=0;j<count;j++){
+          const row=Math.round(96*(.39+.42*j/count));
+          const start=.108+row*1.02/96;
+          let x=-Infinity,z=0;
+          for(let k=0;k<D.dl.length;k+=3){
+            if(Math.abs(D.dl[k+2]-start)<.0005&&V[k]>x){x=V[k];z=V[k+2]}
+          }
+          if(!Number.isFinite(x))continue;
+          const width=.006+.00008*sight+(j%4===0?.008:0);
+          for(const side of [-1,1])strand([[x-width,side*.012,z-.003,.001],[x,side*.009,z,.0025],[x+.002,0,z,.001]],104,5);
+        }
+      }
     }
     if(sword&&end){
       let z=Infinity;
@@ -130,5 +250,5 @@ const EgoAtelier=(()=>{
     const nn=new Float32Array(N);
     return {H:{...D.H,bb,nv:M.length,nt:I.length/3},p0:new Float32Array(V),nn,hn:nn,mt:new Float32Array(M),ix:M.length<65536?new Uint16Array(I):new Uint32Array(I),dl:extend(D.dl),dw:extend(D.dw)};
   }
-  return {infer,resolve,describe,build};
+  return {record,purpose,reasoning,infer,resolve,describe,build};
 })();

@@ -273,7 +273,7 @@ const BloomSculpt=(()=>{
   function sword(src,body,key){
     const [,reach,force,detail,loss,seed]=key.split("-").map(Number);
     const bb=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]];
-    if(src.H.relic?.startsWith("regalia_double_"))src.dl.set(src.p0); // original coordinates for the relief bake
+    if(/^regalia_(double|hwando)_/.test(src.H.relic))src.dl.set(src.p0); // original coordinates for the relief bake
     const max=src.H.bb[1][2],length=.94+.011*reach;
     for(let i=0;i<src.p0.length;i+=3){
       const z=src.p0[i+2],t=Math.max(0,(z-.11)/(max-.11));
