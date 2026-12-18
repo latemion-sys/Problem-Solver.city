@@ -16,7 +16,7 @@ const ChainLife=(()=>{
   ];
   const styles=[
     ["포식 · 갈고리와 송곳니","ruby","fault","ember"],
-    ["추도 · 뼈마디와 장례종","iris","crescent","echo"],
+    ["추도 · 백합과 장례종","iris","crescent","echo"],
     ["재생 · 뿌리와 수정","jade","prism","petal"],
     ["수호 · 겹깃과 방패","gold","pulse","shard"],
     ["관측 · 궤도와 렌즈","ice","ray","mote"]
@@ -60,7 +60,7 @@ const ChainLife=(()=>{
     const bend=Math.min(15,Math.round(Math.log2(1+kill+heavy+fail)*2));
     const detail=Math.min(12,Math.round(Math.log2(1+escort+abno+spare+crew+search+v[12]+v[13])*2));
     const key=[type,length,bend,detail,Math.min(4,grief),seed>>>24].join('-');
-    return {key,type,theme,initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
+    return {key,type,theme,resolve:typeof EgoAtelier==="undefined"?null:EgoAtelier.resolve(f,theme),atelier:typeof EgoAtelier==="undefined"?null:EgoAtelier.infer(f,d),initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
   }
   function update(f){
     if(f.ego || (f.omenFirst==null&&f.omenDay==null))return;
@@ -90,14 +90,22 @@ const ChainLife=(()=>{
     const timeline=p.since==null?"":p.since+"일차 징조 이후 행적 "+p.events+"건 · ";
     const start=body==="chain"?p.start:p.initialTheme,now=body==="chain"?p.type:p.theme;
     const tags=body==="chain"?motifs:styles;
-    return previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(start!==now?tags[start][0]+" → ":"")+tags[now][0]+(+p.key.split("-")[4]?" · 추모 고리":"");
+    const craft=p.atelier&&typeof EgoAtelier!=="undefined"?EgoAtelier.describe(p.atelier,body):"";
+    const label=body==="double"?["포식 · 뿔과 짐승의 턱","추도 · 백합과 장례종","재생 · 잎맥과 심장석","수호 · 방패와 대피소 잠금쇠","관측 · 천구와 갈라진 날"][now]:tags[now][0];
+    return (p.resolve?"“"+p.resolve+"” · ":"")+previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(start!==now?tags[start][0]+" → ":"")+label+(+p.key.split("-")[4]?" · 추모 고리":"")+(craft?" · "+craft:"");
   }
-  function example(i,step,body="chain"){
+  function example(i,step,body="chain",extra=[],attachment=""){
     const f={personality:"집요함",gear:{},life:{hunt:3,solo:3},omenFirst:50,previousSoleSurvivor:i===1};
+    if(attachment)f.precious={kind:attachment,lost:attachment==="상실"};
     update(f);
     for(let j=0;j<step;j++){
       const delta=[{hunt:6,kill:8,solo:5},{escort:4,spare:3,search:5},{abno:4,spare:3,escort:6,rescue:2,managed:4},{crew:6,escort:9,spare:5},{search:10,chase:5}][i];
       for(const k in delta)f.life[k]=(f.life[k]||0)+delta[k];
+      update(f);
+    }
+    if(step>0)for(const key of extra){
+      if(!keys.includes(key))continue;
+      f.life[key]=(f.life[key]||0)+5;
       update(f);
     }
     // Render provisional designs on a temporary character only.

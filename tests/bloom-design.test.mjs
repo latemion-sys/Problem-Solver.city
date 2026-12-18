@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 const source=name=>readFileSync(new URL('../public/'+name,import.meta.url),'utf8');
-const {C,E,B}=runInNewContext(['chain-life-preview.js','ego-memory-preview.js','weapon-arts-preview.js','bloom-sculpt-preview.js'].map(source).join('\n')+'\n;({C:ChainLife,E:EgoMemory,B:BloomSculpt})',{defaultSpec:kind=>({kind})});
+const {C,E,B,A}=runInNewContext(["ego-atelier-preview.js",'chain-life-preview.js','ego-memory-preview.js','weapon-arts-preview.js','bloom-sculpt-preview.js'].map(source).join('\n')+'\n;({C:ChainLife,E:EgoMemory,B:BloomSculpt,A:EgoAtelier})',{defaultSpec:kind=>({kind})});
 test("사슬낫 외 23종 × 5가지 행적의 설계는 이름과 별개로 저장된다",()=>{
  assert.equal(Object.keys(B.sockets).length,23);
  for(const b of Object.keys(B.sockets)){
@@ -43,7 +43,7 @@ test("이전 사슬낫 설계의 키와 플레이어가 정한 꾸밈을 보존�
 });
 test("검 5종 × 5개 행적별 전용 메시와 독립 로딩",()=>{
  const data=runInNewContext(source("regalia-preview.js")+";REGALIA");
- assert.equal(Object.keys(data.packs).length,5);
+ assert.equal(Object.keys(data.packs).length,9);
  const intervals=new Set();
  for(const body of ["double","hwando","katana","dagger","rapier"]){
    for(let i=0;i<5;i++){
@@ -62,8 +62,8 @@ test("검 5종 × 5개 행적별 전용 메시와 독립 로딩",()=>{
 test("수호형 양날검의 원본 좌표는 변형 후에도 베이크 UV로 남는다",()=>{
  const data=runInNewContext(source("regalia-preview.js")+";REGALIA");
  const [pack]=data.mesh.regalia_double_3;
- assert.equal(pack,'regalia-double-2');
- const raw=readFileSync(new URL('../public/spr/m/guardian-1.png',import.meta.url));
+ assert.equal(pack,'atelier-3-1');
+ const raw=readFileSync(new URL('../public/spr/m/atelier-3-1-surface.png',import.meta.url));
  assert.equal(raw.readUInt32BE(16),1024);
  assert.equal(raw.readUInt32BE(20),2048);
  function mesh(relic){
@@ -73,8 +73,47 @@ test("수호형 양날검의 원본 좌표는 변형 후에도 베이크 UV로 �
  B.sword(g,"double","3-12-4-9-0-131");
  assert.deepEqual(g.dl,p);
  assert.notDeepEqual(g.p0,p);
- const other=mesh("regalia_double_1");
- B.sword(other,"double","1-12-4-9-0-131");
+ const other=mesh("regalia_katana_1");
+ B.sword(other,"katana","1-12-4-9-0-131");
  assert.ok(other.dl.every(v=>v===0));
  assert.ok(!source("index.html").includes("guardian-1.png"));
+});
+test("같은 수호형에서도 추가 행적에 따라 부품과 실루엣이 바뀐다",()=>{
+  const shapes=new Set(),parts=new Set();
+  for(const k of ["","heavy","search","rescue"]){
+    const f=C.example(3,2,"double",k?Array(3).fill(k):[]);
+    assert.equal(f.ego.memory.chain.theme,3);
+    const code=E.art(f).atelier;
+    parts.add(code.slice(0,3));
+    const D={H:{bb:[[-.1,0,-.2],[.1,.01,1]],relic:"regalia_double_3"},p0:new Float32Array([.1,0,.11,.05,0,.7,0,0,1,0,0,-.2]),nn:new Float32Array(12),dl:new Float32Array(12),dw:new Float32Array(12),mt:new Float32Array(4),ix:[0,1,2]};
+    const m=A.build(D,"double",code);
+    assert.ok(m.p0.every(Number.isFinite)&&m.ix.every(i=>i<m.H.nv));
+    shapes.add(m.p0.join(","));
+    f.ego.name="해질녘";f.life={kill:100};
+    assert.equal(E.art(JSON.parse(JSON.stringify(f))).atelier,code);
+  }
+  assert.equal(parts.size,4);
+  assert.equal(shapes.size,4);
+});
+test("24종 제작 계획은 개화 시 고정되며 기존 저장 기록을 임의로 재학습하지 않는다",()=>{
+  for(const body of Object.keys(E.bodies)){
+    const f={omenDay:7,life:{hunt:5}};
+    C.update(f);
+    f.life.managed=13; C.update(f);
+    const expected=f.chainDraft.plan.atelier;
+    f.ego={look:E.spec(body),type:"both"};
+    assert.equal(E.art(f).atelier,expected);
+    delete f.ego.memory.chain.atelier;
+    assert.equal(E.art(f).atelier,undefined);
+  }
+  assert.ok(!source("index.html").includes("ego-atelier-preview"));
+});
+test("수호형의 행적이 같아도 소중한 대상에 따라 실제 형태가 달라진다",()=>{
+  const forms=new Set();
+  for(const memory of ["","목표","약속","상실","물건"]){
+    const f=C.example(3,2,"double",[],memory);
+    assert.match(E.describe(f),/방패와 대피소 잠금쇠/);
+    forms.add(E.art(f).atelier.slice(0,3));
+  }
+  assert.equal(forms.size,5);
 });

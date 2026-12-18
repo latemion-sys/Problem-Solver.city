@@ -120,7 +120,7 @@ const EgoMemory=(()=>{
     const m=ensure(f);
     if(!m)return null;
     const a=f.ego.art||automatic(f);
-    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,chainKey:m.chain?.key,shapeKey:m.chain?.shape};
+    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,chainKey:m.chain?.key,shapeKey:m.chain?.shape,atelier:m.chain?.atelier};
   }
   function describe(f){
     const m=ensure(f);if(!m)return "";
