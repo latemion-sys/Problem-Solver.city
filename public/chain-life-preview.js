@@ -1,4 +1,4 @@
-// Preview only. Learn two prototypes and gate the survivor motif from authored examples. No names or save uploads.
+// Preview only. The original chainDraft save field now carries all weapon plans.
 const ChainLife=(()=>{
   const keys=["hunt","kill","solo","escort","abno","spare","search","heavy","crew","fail","grief","chase","rescue","managed"];
   const motifs=[
@@ -6,35 +6,71 @@ const ChainLife=(()=>{
     ["등뼈 낫날 · 상복 매듭 · 장례종","iris","crescent","echo"],
     ["수정 가지 · 덩굴 · 심장석","jade","prism","petal"]
   ];
-  const samples=[
-    [[6,6,8,3],[4,9,2,8],[7,2,7],[0,0,3,5]],
-    [[1,0,1,3,8,5,4],[0,0,0,7,5,7],[2,0,2,0,9,0,5]]
+  // Multiclass logistic regression on authored play histories. Only the tiny
+  // coefficient matrix is fitted at startup. The survivor condition is factual.
+  const histories=[
+    [{hunt:7},{kill:7},{solo:5,hunt:3},{chase:6,kill:4},{kill:6,heavy:4},{hunt:9,crew:4,kill:7},{solo:6,chase:5}],
+    [{managed:6},{rescue:3},{abno:7},{managed:4,search:3},{rescue:2,spare:4,escort:3},{managed:6,abno:4,fail:3},{abno:5,spare:2}],
+    [{crew:8},{escort:8},{spare:6},{heavy:3,fail:4},{escort:5,spare:6,crew:6},{heavy:6,grief:2},{fail:4,crew:5,escort:6}],
+    [{search:7},{search:7,solo:4},{search:6,chase:4},{chase:7},{search:7,crew:4},{search:6,abno:2},{solo:3,search:7,spare:3}]
   ];
-  const norm=v=>{const n=Math.hypot(...v)||1;return v.map(t=>t/n)};
-  const vector=v=>norm(keys.map((_,i)=>Math.log1p(v[i]||0)));
-  const prototypes=samples.map(rows=>norm(keys.map((_,i)=>rows.reduce((s,r)=>s+vector(r)[i],0))));
+  const styles=[
+    ["포식 · 갈고리와 송곳니","ruby","fault","ember"],
+    ["추도 · 뼈마디와 장례종","iris","crescent","echo"],
+    ["재생 · 뿌리와 수정","jade","prism","petal"],
+    ["수호 · 겹깃과 방패","gold","pulse","shard"],
+    ["관측 · 궤도와 렌즈","ice","ray","mote"]
+  ];
+  function feature(v){
+    const a=v.map(n=>Math.log1p(n));
+    const length=Math.hypot(...a)||1;
+    return a.map(n=>n/length);
+  }
+  const weights=histories.map(()=>keys.map(()=>0));
+  function predict(x){
+    const p=weights.map(w=>Math.exp(w.reduce((s,v,i)=>s+x[i]*v,0)));
+    const sum=p.reduce((a,b)=>a+b);
+    return p.map(v=>v/sum);
+  }
+  const training=histories.flatMap((rows,y)=>rows.map(r=>[feature(keys.map(k=>r[k]||0)),y]));
+  for(let epoch=0;epoch<80;epoch++){
+    for(const [x,y] of training){
+      const p=predict(x);
+      weights.forEach((w,i)=>{
+        for(let j=0;j<w.length;j++)w[j]+=.12*((Number(y===i)-p[i])*x[j]-.002*w[j]);
+      });
+    }
+  }
   function counts(f){return keys.map(k=>Math.min(99999,Math.max(0,f.life?.[k]|0)))}
   function design(f,d){
     const v=counts(f),changes=v.map((n,i)=>Math.max(0,n-d.first[i]));
     const input=v.map((n,i)=>n+2*changes[i]);
-    input[4]+=input[13];input[5]+=input[12]*3;
-    const x=vector(input);
-    const score=prototypes.map(p=>p.reduce((a,b,i)=>a+b*x[i],0));
-    const type=f.previousSoleSurvivor===true?1:score[1]>score[0]?2:0;
+    const recent=d.recent||[], short=predict(feature(recent.length?recent:input));
+    const mix=Math.min(.46,recent.reduce((a,b)=>a+b,0)*.11);
+    const scores=predict(feature(input)).map((v,i)=>v*(1-mix)+short[i]*mix);
+    const rank=[0,1,2,3].sort((a,b)=>scores[b]-scores[a]);
+    const theme=f.previousSoleSurvivor===true?1:input.some(Boolean)?[0,2,3,4][rank[0]]:3;
+    // Keep the original three physical assemblies for the chain sickle.
+    const type=theme===1?1:scores[1]>scores[0]?2:0;
     let seed=31;
-    for(const c of [f.personality,f.precious?.kind,...v,...changes,f.wuse?.long||0].join('|'))
+    for(const c of [f.personality,f.precious?.kind,...v,...changes,...(d.recent||[]).map(t=>Math.round(t*10)),...Object.keys(f.wuse||{}).sort().map(k=>k+f.wuse[k])].join('|'))
       seed=Math.imul(seed^c.charCodeAt(0),16777619);
     const [hunt,kill,solo,escort,abno,spare,search,heavy,crew,fail,grief,chase]=v;
     const length=Math.min(15,Math.round(Math.log2(1+hunt+chase+solo)*2));
     const bend=Math.min(15,Math.round(Math.log2(1+kill+heavy+fail)*2));
     const detail=Math.min(12,Math.round(Math.log2(1+escort+abno+spare+crew+search+v[12]+v[13])*2));
     const key=[type,length,bend,detail,Math.min(4,grief),seed>>>24].join('-');
-    return {key,type,rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
+    return {key,type,theme,initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
   }
   function update(f){
     if(f.ego || (f.omenFirst==null&&f.omenDay==null))return;
     const d=f.chainDraft??={first:counts(f),since:f.omenFirst??f.omenDay};
-    d.plan=design(f,d);d.start??=d.plan.type;
+    const v=counts(f),delta=v.map((n,i)=>Math.max(0,n-(d.last||d.first)[i]));
+    if(delta.some(Boolean))d.recent=delta.map((n,i)=>n+.78*(d.recent?.[i]||0));
+    d.last=v;
+    d.plan=design(f,d);d.start??=d.plan.type;d.initialTheme??=d.plan.theme;
+    if(typeof EgoMemory!=="undefined")d.body=EgoMemory.selectBody({...f,ego:{}});
+
   }
   function finish(f,m){
     if(!m.chain){
@@ -42,25 +78,32 @@ const ChainLife=(()=>{
       m.chain=design(f,d);
       delete f.chainDraft;
     }
+    if(!m.chain.shape){
+      // Earlier blooms have no recent trajectory. Preserve the historical snapshot.
+      m.chain.theme=m.chain.initialTheme=m.chain.type;
+      m.chain.shape=m.chain.key;
+    }
     return m.chain;
   }
-  function explain(p){
+  function explain(p,body="chain"){
     const previous=p.type===1?"이전 사무소에서 자신을 제외한 동료 전원이 사망했다. ":"";
     const timeline=p.since==null?"":p.since+"일차 징조 이후 행적 "+p.events+"건 · ";
-    return previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(p.start!==p.type?motifs[p.start][0]+" → ":"")+motifs[p.type][0]+(+p.key.split("-")[4]?" · 추모 고리":"");
+    const start=body==="chain"?p.start:p.initialTheme,now=body==="chain"?p.type:p.theme;
+    const tags=body==="chain"?motifs:styles;
+    return previous+timeline+(p.rescue?"동료 구조 "+p.rescue+"회 · ":"")+(p.managed?"관리 성공 "+p.managed+"회 · ":"")+(start!==now?tags[start][0]+" → ":"")+tags[now][0]+(+p.key.split("-")[4]?" · 추모 고리":"");
   }
-  function example(i,step){
+  function example(i,step,body="chain"){
     const f={personality:"집요함",gear:{},life:{hunt:3,solo:3},omenFirst:50,previousSoleSurvivor:i===1};
     update(f);
     for(let j=0;j<step;j++){
-      const delta=[{hunt:6,kill:8,solo:5},{escort:4,spare:3,search:5},{abno:4,spare:3,escort:6,rescue:2,managed:4}][i];
+      const delta=[{hunt:6,kill:8,solo:5},{escort:4,spare:3,search:5},{abno:4,spare:3,escort:6,rescue:2,managed:4},{crew:6,escort:9,spare:5},{search:10,chase:5}][i];
       for(const k in delta)f.life[k]=(f.life[k]||0)+delta[k];
       update(f);
     }
     // Render provisional designs on a temporary character only.
-    f.ego={type:"weapon",look:EgoMemory.spec("chain"),name:""};
+    f.ego={type:"weapon",look:EgoMemory.spec(body),name:""};
     EgoMemory.ensure(f);
     return f;
   }
-  return {update,finish,explain,motifs,example};
+  return {update,finish,explain,motifs,styles,example};
 })();

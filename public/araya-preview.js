@@ -164,6 +164,7 @@ const Araya=(()=>{
          "이번에는 노크가 없었다. 천장을 뚫고 내려온 금속 손이 사무소 간판을 움켜쥐었다."][h.kills];
       await modal(arb?"머리의 조율자":"발톱 · "+(h.kills+1)+"/3",intro+"<br><br>권장 전력 · "+(arb?"특색 3명과 1급 4명":"특색 1명과 1급 1명")+"<br>방어 인원 · "+(team.map(f=>esc(f.name)).join(", ")||"없음")+"<br>퇴각할 수 없습니다. 전멸하면 사무소의 이야기가 끝납니다.",[{t:team.length?"맞선다":"문이 열린다"}]);
       const result=team.length?await mgCombat({q,team,idx:1,total:1}):{win:false};
+      if(result.warp){h.active=false;h.night=S.day+1;save();render();return;}
       if(!result.win || arb)h.end=result.win?"exile":unit;
       else{
         h.kills++;
@@ -200,6 +201,7 @@ const Araya=(()=>{
       const prev=b.team.map(row=>({...row,f:S.fixers.find(f=>f.id===row.id)})).filter(r=>r.f&&r.hp!==0);
       if(!prev.length)break;
       const r=await mgCombat({q:encounter(boss,b.n),team:prev.map(r=>r.f),idx:b.n+1,total:last,previousBattle:b.n?prev:undefined});
+      if(r.warp){delete x.battle;if(!boss)x.due=S.day+1;save();render();return;}
       for(const p of r.battle||[]){
         const row=b.team.find(v=>v.id===p.f.id);
         Object.assign(row,{hp:p.hp,sp:p.sp});

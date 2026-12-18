@@ -1700,16 +1700,18 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/impact-material-preview.js?rev=2"></script>
 <script src="/relic-motion-preview.js?rev=5"></script>
 <script src="/relic-impact-preview.js?rev=1"></script>
-<script src="/ego-forms-preview.js?rev=4"></script>
+<script src="/ego-forms-preview.js?rev=5"></script>
 <script src="/ego-motifs-preview.js?rev=1"></script>
-<script src="/chain-life-preview.js?v=1"></script>
+<script src="/chain-life-preview.js?v=2"></script>
 <script src="/chain-mesh-preview.js?v=1"></script>
-<script src="/ego-memory-preview.js?rev=4"></script>
+<script src="/wing-shop-preview.js?v=1"></script>
+<script src="/bloom-sculpt-preview.js?v=1"></script>
+<script src="/ego-memory-preview.js?rev=5"></script>
 <script src="/weapon-arts-preview.js?rev=9"></script>
 <script src="/surt-preview.js?rev=2"></script>
 <script src="/pursuit-mesh.js?v=3"></script>
 <script src="/pursuit-skills.js?v=1"></script>
-<script src="/araya-preview.js?v=7"></script>
+<script src="/araya-preview.js?v=8"></script>
 <script src="/araya-mesh.js?v=4"></script>
 <script src="/laevateinn-preview-mesh.js?rev=9"></script>
 <script src="/mjolnir-mesh.js?rev=3"></script>
@@ -2430,6 +2432,7 @@ SHOP.filter(it=>it.slot==="weapon" && it.wtype==="gun").forEach(it=>{
   it.bonus = profBonus("gun", it.power); it.gunNote = true;
 });
 SHOP.forEach(applyTraits);
+SHOP.push(...WingShop.weapons(SHOP,W_));
 /* 화기 규격. 저격총·소총은 규격만 정의하며 상점과 전투 편성에 새 총기를 넣지 않는다. */
 const AMMO_RULES = Object.freeze({
   pistol:{name:"권총류", cap:7, priceMul:1.6, active:true},
@@ -6792,7 +6795,7 @@ function workshopBenefits(g){
   if(!factor) return g;
   const scale=(value, precision)=>value>0 ? Math.floor(value*factor*precision+1e-9)/precision : value;
   return {...g,
-    bonus:g.bonus && Object.fromEntries(Object.entries(g.bonus).map(([attr,value])=>[attr,scale(value,1)])),
+    bonus:g.bonus && Object.fromEntries(Object.entries(g.bonus).map(([attr,value])=>[attr,g.ranged&&attr==="tec"?scale(value-tier-1,1)+tier+1:scale(value,1)])),
     hpRed:scale(g.hpRed,100), mpRed:scale(g.mpRed,100)
   };
 }
@@ -7080,9 +7083,9 @@ async function runMinigames(q, team){
     else if(a==="agi"){ const tr = await mgTrack(ctx); sum += tr.score; dec.push(tr); if(!combat) combat = tr; }
     else if(a==="escort"){ const r = await mgEscort(ctx); sum += r.score; dec.push(r); if(r.combat) combat = r.combat; }
     else if(a==="search"){ const r = await mgSearch(ctx); sum += r.score; dec.push(r); }
-    else if(a==="abno"){ const r = await mgAbno(ctx); sum += r?.score||0; dec.push(r); abno = r; if(r?.fought) combat = r; }
+    else if(a==="abno"){ const r = await WingShop.observe(ctx); sum += r?.score||0; dec.push(r); abno = r; if(r?.fought) combat = r; }
     else sum += a==="shield" ? await mgShield(ctx) : await mgClues(ctx);
-    if(dec.length){ const last=dec[dec.length-1]; if(!last||typeof last.win!=="boolean"){invalid=true;break;} if(last.win===false)break; }
+    if(dec.length){ const last=dec[dec.length-1]; if(last?.warp||last?.combat?.warp)return {warp:true}; if(!last||typeof last.win!=="boolean"){invalid=true;break;} if(last.win===false)break; }
   }
   delete q.__edge;
   const decisive=invalid?null:directStageResult(dec);
@@ -8645,6 +8648,7 @@ function mgCombat(ctx){
       suppressPlan={turn,targets};return targets;
     }
     function resolveSuppress(){
+      if(stoppedTurn===turn)return [];
       if(foe.hp<=0||outcome||party.every(p=>p.hp<=0))return [];
       const lines=[];
       for(const p of plannedSuppress()){
@@ -8903,7 +8907,8 @@ function mgCombat(ctx){
       if(AB.id==="greenboots")card=6; // preview-ruins-hook
       if(sign&&card!==null&&card!==1){
         const gun=ammoMagazine(wGear(me.f));
-        if(gun&&gun.mag<=0)card=1;
+        const g=wGear(me.f);
+        if((gun&&gun.mag<=0)||(g?.projectile&&!WingShop.count(S,g.ammoKey)))card=1;
       }
       return card;
     }
@@ -9057,6 +9062,8 @@ function mgCombat(ctx){
       }
       return warnings;
     }
+    let stoppedTurn=-1;
+    const timeImmune=!!DF||WingShop.immune(q,g0);
     function skillMenu(){
       party.forEach(activateBattleShin);
       phase = "skill"; const me = party[act], sup = support(), deck=handOf(me);
@@ -9067,12 +9074,13 @@ function mgCombat(ctx){
         ${abnoCombatDanger().map(abnoFatalWarning).join("")}${statusLine()}<br><span class="muted">능력치 효과: 근력 기본 위력 +${statClashBasePlus(me.f)} · 재주 코인 위력 +${statClashCoinPlus(me.f)} · 재주 앞면 확률 +${statClashHeadPlus(me.f).toFixed(2)}%p · 민첩 방어 고정 감소 ${statGuardMinus(me.f)} · 최대 체력 +${statHpPlus(me.f)} · 최대 정신력 +${statMpPlus(me.f)}</span>${tick ? `<br><span style="color:#ffb35a">${tick}</span>` : ""}</div>`; tick = "";
       const ak = basicAtkCards(me), tk = techSkill(me), defense = techOf(me,true);
       const ammoGun = ammoMagazine(wGear(me.f));
-      const hasBullet = !ammoGun || ammoGun.mag>0;
+      const ranged=wGear(me.f),shots=ranged?.projectile?WingShop.count(S,ranged.ammoKey):null;
+      const hasBullet = (!ammoGun || ammoGun.mag>0)&&shots!==0;
       const listedRound=ammoGun?(AMMO_BY[ammoGun.ammoType]||AMMO_TYPES[0]):null;
       const magicBullet=wGear(me.f)?.id==="relic-magicbullet";
       const ammunition=magicBullet?`<br><span style="color:#f2d27a">마탄 · 잔탄 ${7-(me.magicBulletRound||0)}/7발${me.magicBulletRound===6?" · 다음 탄은 적과 사용자 모두에게 최대 체력 피해":""} · 고유 기술로만 소모</span>`:ammoGun?`<br><span style="color:#f2d27a">탄창 ${ammoGun.mag}/${ammoCap(ammoGun)} · ${esc(listedRound.name)} · 공격력 ${ammoAttack(ammoGun,listedRound)}</span>`:"";
       const attackStat=ammoGun?ammoAttack(ammoGun,listedRound):weaponAttack(wGear(me.f));
-      const attackLabel=`${wGear(me.f)?.bloodMimic?"혈류 모방 무기":ammoGun?"탄환":"무기"} 공격력 ${attackStat}`;
+      const attackLabel=`${shots==null?"":ranged.look.formName+" · "+ranged.projectile+" "+shots+"발 · "}${wGear(me.f)?.bloodMimic?"혈류 모방 무기":ammoGun?"탄환":"무기"} 공격력 ${attackStat}`;
       const previewSkill=(...args)=>{
         const sk=mySkill(...args);
         return headProfile&&foeSkill.id==="pillar"&&(sk.def||!(me.signatureMarks?.flash>=3))?{...sk,coins:PursuitSkills.pillar(sk.coins)}:sk;
@@ -9121,6 +9129,7 @@ function mgCombat(ctx){
       { const sb = shinBtn(me); if(sb) m.ctrl.querySelector("[data-combat-defense]").insertAdjacentHTML("beforeend",sb); }
       { const ob = BOSS && BOSS.offerBtn(); if(ob){ const mv = m.ctrl.querySelector(".pk-moves"); if(mv) mv.insertAdjacentHTML("beforeend", ob); } } if(BOSS) bossFx.hud(BOSS.hud(), BOSS.B);
       m.ctrl.insertAdjacentHTML("beforeend", `<div style="flex:1 1 100%;display:flex;gap:5px;flex-wrap:wrap"><span class="muted">투지 ${me.resolve}/100 · 추가 행동(턴당 1회)</span>${resolveMoves.map(([id,n,cost])=>`<button data-resolve="${id}" ${canResolveAction(me,id,cost)?"":"disabled"}>${n}${id==="steady"?" · 정신력 -8 이하에서 전투당 한 번":` (${cost})`}</button>`).join("")}</div>${ammoGun||magicBullet?`<div style="flex:1 1 100%">${ammunition}${AMMO_TYPES.filter(a=>ammoGun&&ammoStock(ammoGun,a.id)>0).map(a=>`<button data-sk="3" data-ammo-type="${a.id}">재장전 · ${a.name} (${ammoStock(ammoGun,a.id)}발)</button>`).join("")}</div>`:""}`);
+      m.ctrl.insertAdjacentHTML("beforeend",WingShop.controls(S,party,timeImmune,stoppedTurn===turn));
     }
     const wait = ms => new Promise(r=>setTimeout(r, ms));
     async function resolveClash(si,option){
@@ -9139,6 +9148,8 @@ function mgCombat(ctx){
       if(reloading && (!gun || !AMMO_BY[option] || ammoStock(gun,option)<=0))return;
       if(!reloading && gun && (isBasic(si) || (si===2 && !tk.sk.def)) && gun.mag<=0)return;
       const firedRound=gun&&!reloading&&(isBasic(si)||(si===2&&!tk.sk.def))?(AMMO_BY[gun.ammoType]||AMMO_TYPES[0]):null;
+      const launcher=wGear(me.f);
+      if(!chosen?.bloodUltimate&&launcher?.projectile&&(isBasic(si)||(si===2&&!tk.sk.def))&&!WingShop.spend(S,launcher.ammoKey))return;
       if(T) (me.techTurns ||= {})[T.id]=turn;
       if(T?.hana || T?.signature || T?.relic) me.sp=clamp(me.sp-techCost(T),-45,45);
       if(firedRound) gun.mag--;
@@ -9177,7 +9188,9 @@ function mgCombat(ctx){
       }
       const primer=beginSignatureMark(T,me,foe,charged,tNote);
       if(foe.hp<=0){tick=tNote.join(" · ");return next();}
+      const stopped=stoppedTurn===turn;
       let fk = foeSk();
+      if(stopped){fk.def=guarding;fk.coins=0;fk.cp=0;fk.base=0;}
       if(headProfile){
         PursuitSkills.use(foe,fk,turn,tNote);
         foe.spec.dose=({K:79,R:80,W:81})[fk.id]||0;
@@ -9190,7 +9203,7 @@ function mgCombat(ctx){
       if(BOSS && fk.bossSig){ bossFx.sig(fk.n); await wait(350); if(done)return; } const slpNow = !guarding && relicFx(me.f,"sleipnir") && !me.slpUsed;
       if(slpNow){ me.slpUsed = true; rNote.push("슬레이프니르 — 여덟 다리가 한 박자 먼저 내달렸다(앞면 확률 +15%)"); }
       if(fk.id!=="shock" && !guarding && relicFx(me.f,"aegis") && !me.aegUsed){ me.aegUsed = true; fk = Object.assign({}, fk, {base: Math.max(1, fk.base - 3)}); rNote.push(`아이기스 — 눈이 뜨였다, ${josa(foe.name,"이","가")} 굳었다(기본 위력 -3)`); }
-      const foeGuarding = fk.def && !guarding && !AB && !DF && !T?.signature && !flash;
+      const foeGuarding = stopped&&!guarding || fk.def && !guarding && !AB && !DF && !T?.signature && !flash;
       if(!guarding&&!foeGuarding&&!flash&&AB){const reduced=previewAbnoClashSkill(fk,si,requiredCard(me));if(reduced!==fk){fk=reduced;tNote.push("징후 대응 — 이번 합의 상대 기본 위력 -3");}} // preview-ruins-hook
       if(!guarding && !foeGuarding && !flash){
         const calibrated=lateFoeHeadAdjustment(foeOddsReference);
@@ -9255,7 +9268,7 @@ function mgCombat(ctx){
         const coins=R.ex.filter(e=>e.loser==="foe").length;
         me.sp=clamp(me.sp+4+2*coins,-45,45);
       } else if(!won && R.ex.length && !T?.def){ if(me.sp2!=="mind") me.sp = clamp(me.sp - shinDamage(me, Math.ceil((accFx(me.f,"buffer") && me.f.body && (me.f.body.nerve || me.f.body.full) ? 2 : 5)*(relicFx(me.f,"bell") ? 0.5 : 1)) - (fullBody(me.f) ? 1 : 0)), -45, 45); else me.sp = Math.max(0, me.sp);  }
-      lines.push(reloading && fk.def ? `합을 진행하지 않았다. ${foe.name}도 방어 중이라 공격하지 않는다.` : guarding ? `합을 진행하지 않았다. ${foe.name}의 공격에 ${guardModes[mode]}로 대응한다.` : foeGuarding ? `${jo(foe.name,"이")} 합 없이 방어한다. 공격 피해가 절반으로 줄어든다.` : flash ? "일섬 — 합을 건너뛰고 공격이 적중했다." : won ? `합을 이겼다(${R.count}합). 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}` : T?.signature && fk.def ? `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 공격을 막아 냈다.` : `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}`);
+      lines.push(stopped?"시간제압 · 상대 행동 생략":reloading && fk.def ? `합을 진행하지 않았다. ${foe.name}도 방어 중이라 공격하지 않는다.` : guarding ? `합을 진행하지 않았다. ${foe.name}의 공격에 ${guardModes[mode]}로 대응한다.` : foeGuarding ? `${jo(foe.name,"이")} 합 없이 방어한다. 공격 피해가 절반으로 줄어든다.` : flash ? "일섬 — 합을 건너뛰고 공격이 적중했다." : won ? `합을 이겼다(${R.count}합). 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}` : T?.signature && fk.def ? `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 공격을 막아 냈다.` : `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}`);
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       // 피해: 남은 코인 재굴림의 잔존율과 앞면 비율을 무기 피해 기준에 곱한다. 합 위력과 피해는 별개다.
       const heads = flip(R.left, won ? (ignoreResolve?Math.max(0,me.sp):me.sp) : 0, won ? 0 : (wSk.headAdj||0)); const clashPower=powOf(wSk, heads);
@@ -9413,7 +9426,7 @@ function mgCombat(ctx){
         }else egoNote.push("충격파 회피");
         if(si===1){recoverCombatSpirit(me,7);gainResolve(me,10);}
       }
-      else if(reloading && fk.def){
+      else if(stopped || reloading && fk.def){
         // 서로 공격하지 않는다. 최소 피해 보정, 출혈·화상·피격 효과, 공격 연출도 발생하지 않는다.
         total = 0;
       }
@@ -9669,6 +9682,25 @@ function mgCombat(ctx){
     m.ctrl.onchange=e=>{if(phase!=="skill")return;const me=party[act];if(e.target.dataset.basicChoice){me.basicChoice=+e.target.value;skillMenu();}else if(e.target.dataset.guardMode&&guardModes[e.target.value]){me.guardMode=e.target.value;skillMenu();}};
     let confirmingAbnoTurn=false;
     m.ctrl.onclick = async e=>{ const b=e.target.closest("button"); if(!b||done||b.disabled||confirmingAbnoTurn) return;
+      if(b.dataset.wing&&phase==="skill"){
+        const id=b.dataset.wing;
+        if(!WingShop.count(S,id))return;
+        if(id==="K"){
+          const p=party[+b.dataset.target];
+          if(!p||!WingShop.heal(S,p.f,p))return;
+          addLog(p.name+" · K사 앰플 투여 "+p.f.ampouleUses+"/3");
+        }else if(id==="T"){
+          if(timeImmune||stoppedTurn===turn||!WingShop.spend(S,id))return;
+          stoppedTurn=turn;
+          foeSkill={...foeSkill,n:"시간 정지",base:0,cp:0,coins:0,def:true,barrier:false};
+        }else if(id==="W"){
+          if(!WingShop.spend(S,id))return;
+          done=true;resetLaevateinn();m.close();
+          addLog("W사 긴급워프 · 전원 철수");save();
+          resolve({warp:true,win:false,score:0,outcome:null,battle:[]});return;
+        }else return;
+        save();skillMenu();return;
+      }
       if(b.hasAttribute("data-erase")&&phase==="skill"){
         if(party[act].lockUntil>=turn)return;
         confirmingAbnoTurn=true;
@@ -11920,7 +11952,7 @@ async function skinVisit(ended){ const V = S.skinVisit; if(!V || ended + 1 < V.d
   if(open){ const team = S.fixers.slice().sort((x,y)=>(y.hp/y.hpMax)-(x.hp/x.hpMax)).slice(0,5), A = abnoOf({abno:{id:"nothing", variant:false}}), nm = `${V.name}의 얼굴을 한 것`;
     await modal("그것은 사람이 아니었다", `들어온 것은 ${esc(V.name)}의 가죽을 쓴 무언가였다. 웃음소리와 함께 가죽이 벗겨진다. 사무소 안에서 싸울 수밖에 없다.<br><span class="muted">광폭 상태에서는 물리 공격 피해를 60%만 받는다. 개화 E.G.O. 무기형·일체형의 공격은 감소 없이 들어간다.</span>`, [{t:"맞선다", primary:true}]);
     const q = {kind:"환상체", goal:"제압", grade:1, attrs:["str"], req:(REQ_BASE[1]||[0,40])[1], client:"사무소", foe:nm, text:"사무소 습격", abnoFoe:Object.assign({}, A, {n:nm})};
-    const r = await mgCombat({q, team, idx:1, total:1}); const L = [];
+    const r = await mgCombat({q, team, idx:1, total:1}); if(r.warp)return; const L = [];
     (r.battle||[]).forEach(b=>{ const v = Math.floor(b.f.hpMax*(100-b.hp)/100*0.6); b.f.hp = Math.max(0, b.f.hp - v); if(v) L.push(`${esc(b.f.name)}: 체력 -${v}`); });
     if(r.win){ L.unshift(`<span style="color:#8fd6a0">그것을 알로 되돌려 사무소 밖으로 내던졌다.</span>`); codexNote(A.vid, "sup"); awardAbnoCompletion(A,q,team,Object.assign({},r,{how:"sup",rage:false}),msg=>L.push(msg)); }
     else { const v = pick(team.filter(f=>S.fixers.includes(f))); L.unshift(`<b style="color:#ff8a7a">그것은 ${v ? esc(jo(v.name,"을")) : "누군가를"} 끌고 어둠 속으로 사라졌다.</b>`);
@@ -12317,6 +12349,7 @@ function mgEscort(ctx){
       const fq = {kind:"일반", goal:"제압", grade:q.grade, attrs:["str"], req:q.req, client:q.client, foe: escFoe(q), text:`매복 — ${q.text}`};
       const r = await mgCombat({q:fq, team:ctx.team, idx:ctx.idx, total:ctx.total});
       m.bg.style.visibility = "";
+      if(r.warp){G.done=true;cancelAnimationFrame(raf);m.close();resolve(r);return false;}
       G.fights.push(r);
       if(!r.win){ G.log.push("매복에 밀렸다. 의뢰인을 빼앗겼다."); finish(false); return false; }
       G.al = clamp(G.al + 10, 0, 100); G.safe = clamp(G.safe - 6, 0, 100); G.log.push("매복을 물리쳤다."); ui(); return true;
@@ -12411,13 +12444,24 @@ async function dispatch(qid, fids, modeArg){
   let mode = mustPlay ? "play" : "auto";
   if(hasGame && !mustPlay){ mode = modeArg || await chooseMode(q, team); if(!mode) return; }
   const debuffsBefore=new Map(team.map(f=>[f,abnoDebuffSnapshot(f)]));
+  const departure=WingShop.count(S,"W")?JSON.parse(JSON.stringify(S)):null;
+  const warped=()=>{
+    if(departure)WingShop.restore(S,departure);
+    addLog("긴급워프 · 의뢰를 정산하지 않고 복귀했습니다.");save();render();toast("긴급워프 · 의뢰 유지, 실패 페널티 없음");
+  };
+  if(mode==="auto"&&q.attrs.includes("str")){
+    const ammo={};
+    for(const f of team){const g=wGear(f);if(g?.projectile)ammo[g.ammoKey]=(ammo[g.ammoKey]||0)+1}
+    for(const id in ammo)if(WingShop.count(S,id)<ammo[id])return toast("원거리 탄약 부족 · 공방에서 보충하세요.");
+    for(const id in ammo)for(let i=0;i<ammo[id];i++)WingShop.spend(S,id);
+  }
   const dispatchBefore=team.map(f=>({f,lastDispatch:f.lastDispatch,marchDay:f.marchDay}));
   marching.forEach(f=>{ f.marchDay = S.day; ac("march"); }); team.forEach(f=>f.lastDispatch = S.day);
   if(!isAbnoContract(q)&&!isDistContract(q))await Araya.incident(q);
   const namedSent = personalNomMatch(q,team);
   const base = rate(team,q); let pr = base, payMul = 1, mgLine = "", combat = null;
   let decisive = null, abnoR = null, mgScore = null;
-  if(mode==="play"){ const r = await runMinigames(q, team); combat = r.combat; abnoR = r.abno; if(combat && (abnoR?.fought || isDistContract(q))) mental = false;
+  if(mode==="play"){ const r = await runMinigames(q, team); if(r.warp)return warped(); combat = r.combat; abnoR = r.abno; if(combat && (abnoR?.fought || isDistContract(q))) mental = false;
     // 결과 전달 오류를 자동 판정으로 대체하지 않는다. 의뢰·보수·신뢰도 정산을 보류하고 재출동 가능하게 한다.
     if(r.invalid || (mustPlay && typeof r.decisive!=="boolean")){ for(const x of dispatchBefore){x.f.lastDispatch=x.lastDispatch;x.f.marchDay=x.marchDay;} addLog("직접 수행 결과 확인 실패 — 의뢰 정산 보류"); save();render();toast("직접 수행 결과가 누락됐습니다. 자동 판정 없이 의뢰를 유지합니다.");return; }
     if(!abnoR&&isAbnoContract(q)){
@@ -12449,7 +12493,7 @@ async function dispatch(qid, fids, modeArg){
   // 합 전투를 직접 했으면 전투 승패가 곧 의뢰 성패. 아니면 성공률로 굴린다
   let success = typeof decisive==="boolean" ? decisive : (mustPlay ? false : Math.random()*100 < pr);
   if(success && bloodHunterPossible(q,team) && Math.random()<.15){
-    combat=await bloodHunterFight(q,team,combat);
+    combat=await bloodHunterFight(q,team,combat);if(combat?.warp)return warped();
     success=!!combat?.win;
     mental=false;
     mgLine+=" · 혈귀 사냥꾼 난입 — "+(success?"격퇴":"돌파 실패");
@@ -14749,7 +14793,7 @@ async function openManage(){
       ${bfManage(f)}
       <span>체력</span><b>${f.hp}/${f.hpMax} <span class="lv ${level(f.hp,f.hpMax)[1]}">${level(f.hp,f.hpMax)[0]}</span></b>
       <span>정신력</span><b>${f.mp}/${f.mpMax} <span class="lv ${level(f.mp,f.mpMax)[1]}">${level(f.mp,f.mpMax)[0]}</span></b>
-      ${!f.ego&&f.chainDraft?.plan?`<span>징조 · 사슬낫 후보</span><b>${esc(ChainLife.explain(f.chainDraft.plan))}<br><small>개화 전까지 행적에 따라 바뀝니다.</small> <button data-draft="1">형상 보기</button></b>`:""}
+      ${!f.ego&&f.chainDraft?.plan?`<span>징조 · ${esc(EgoMemory.bodies[f.chainDraft.body]?.[0]||"사슬낫")} 후보</span><b>${esc(ChainLife.explain(f.chainDraft.plan,f.chainDraft.body))}<br><small>개화 전까지 행적에 따라 바뀝니다.</small> <button data-draft="1">형상 보기</button></b>`:""}
       ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} ${egoHasWeapon(f.ego)?'<button data-egoart="1" style="padding:2px 8px">무기·명중 효과 꾸미기</button>':""} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
         ${egoHasWeapon(f.ego)?`<br><span class="muted">${esc(EgoMemory.describe(f))}</span>`:""}${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
       <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
@@ -14817,9 +14861,10 @@ async function openManage(){
       }
       else if(d.seal!==undefined && f && f.gear[d.sslot||"weapon"] && f.gear[d.sslot||"weapon"].relic && f.gear[d.sslot||"weapon"].sealFree){ const sl = d.sslot||"weapon", g = f.gear[sl], R = RELICS.find(r=>"relic-"+r.id===g.id); if(R){ const it = relicItem(R, {id:g.bound, name:g.boundName}, +d.seal); it.sealFree = true; f.gear[sl] = it; } save(); }
       else if(d.draft && f?.chainDraft?.plan){
-        const copy={...f,chainDraft:{...f.chainDraft},ego:{type:"weapon",name:"",look:EgoMemory.spec("chain")}};
+        const body=f.chainDraft.body||"chain";
+        const copy={...f,chainDraft:{...f.chainDraft},ego:{type:"weapon",name:"",look:EgoMemory.spec(body)}};
         const spec={...copy.ego.look,egoArt:EgoMemory.art(copy)};
-        await modal("징조 · 사슬낫 후보",`<canvas width="560" height="410" style="width:100%;background:#141722"></canvas><p>${esc(EgoMemory.describe(copy))}</p>`,[{t:"닫기"}],true,root=>{
+        await modal("징조 · "+EgoMemory.bodies[body][0]+" 후보",`<canvas width="560" height="410" style="width:100%;background:#141722"></canvas><p>${esc(EgoMemory.describe(copy))}</p>`,[{t:"닫기"}],true,root=>{
           const cv=root.querySelector("canvas"),c=cv.getContext("2d");
           let last=0;
           function frame(t){
@@ -14900,6 +14945,7 @@ function gearDesc(g){
   if(g.gift && g.gift.recipientName) p.push(`획득자: ${esc(g.gift.recipientName)}`);
   if(g.selfUp && g.gift) p.push(`${g.gift.from.replace(/ \(아종:.*\)$/,"")} 관측 시 행동 성공률 +${Math.round(g.selfUp*100)}%p`);
   if(g.relic) p.push(`<span style="color:#d8b45a">유적 출토 · ${esc(g.origin)} · ${esc(g.boundName||"")}에게 귀속</span>`, g.trait ? `<span style="color:#9fe8c8">성질: ${esc(g.trait)}</span>` : "", g.special ? `<span style="color:${(g.seal||0)===0 ? "#f2d27a" : "#8f8676"}">원본 특수: ${esc(g.special)}${(g.seal||0)===0 ? "" : " (봉인 중 — 쓸 수 없다)"}</span>` : "", `<span class="muted">${esc(g.desc||"")}</span>`);
+  if(g.ranged)p.push(g.projectile?g.projectile+" · 구매 시 20발 포함 · 보유 "+WingShop.count(S,g.ammoKey)+"발 · 탄약 탭에서 보충":"투척 후 자동 회수");
   if(gunKind(g)){ const a=AMMO_BY[g.ammoType]||AMMO_TYPES[0];p.push(`<span style="color:#9ad0ff">탄창 ${g.mag||0}/${ammoCap(g)} · ${a.name} (공격력 ${ammoAttack(g,a)}, 공격마다 1발)</span>`); }
   if(g.traits) p.push(`<span style="color:#9fe8b0">이점 ${g.traits.adv.join(", ")}</span>`, `<span style="color:#ff8a7a">결점 ${g.traits.bad.join(", ")}</span>`);
   if(g.slot==="weapon" && g.unique){ p.push("고유 무기 · 닳지 않음"); const w = wspOf(g); if(w) p.push(`[${w.n}] ${w.d}`); } else if(durText(g)) p.push(durText(g));
@@ -14946,7 +14992,8 @@ async function openShop(startTab){
   const lockMsg = t => t===1 ? (tierMax<1 ? "6급 사무소부터 거래할 수 있다." : "") : t===2 ? (tierMax<2 ? "3급 사무소부터 거래할 수 있다." : "") : t===3 ? (uniqs().length ? "" : "고유 무기를 받거나 특색이 된 해결사가 생기면 열린다.") : "";
   const draw = () => {
     const f = S.fixers.find(x=>x.id===who);
-    const tabs = `<div class="tabs">${TIER_NAME.map((t,i)=>`<button data-tab="${i}" class="${i===tab?"on":""}">${t}${lockMsg(i)?" 🔒":""}</button>`).join("")}<button data-tab="4" class="${tab===4?"on":""}">의체 · 시술</button><button data-tab="5" class="${tab===5?"on":""}">탄약 · 장전</button><button data-tab="6" class="${tab===6?"on":""}">사무소 확장</button></div>`;
+    const tabs = `<div class="tabs">${TIER_NAME.map((t,i)=>`<button data-tab="${i}" class="${i===tab?"on":""}">${t}${lockMsg(i)?" 🔒":""}</button>`).join("")}<button data-tab="4" class="${tab===4?"on":""}">의체 · 시술</button><button data-tab="5" class="${tab===5?"on":""}">탄약 · 장전</button><button data-tab="6" class="${tab===6?"on":""}">사무소 확장</button><button data-tab="7" class="${tab===7?"on":""}">날개 제휴상품</button></div>`;
+    if(tab===7)return tabs+WingShop.panel(S);
     if(tab===6){
       const level=officeExpansionLevel(), next=officeExpansionNext(), hired=officeCompanionCount(), cap=officeCompanionMax();
       const rows=OFFICE_EXTENSIONS.map((step,i)=>{
@@ -14967,6 +15014,7 @@ async function openShop(startTab){
     if(tab===5){
       const fgun=f&&f.gear&&f.gear.weapon, active=gunKind(fgun), available=SHOP.filter(it=>gunKind(it) && (it.tier<=tierMax || (fgun && fgun.id===it.id)));
       return `<div class="field"><label>장전할 해결사</label><select id="who">${S.fixers.map(x=>`<option value="${x.id}" ${x.id===who?"selected":""}>${esc(x.name)} (${gName(x.grade)})</option>`).join("")}</select></div>${tabs}
+        ${WingShop.supplies(S,SHOP.filter(it=>it.tier<=tierMax||it.id===fgun?.id))}
         <p class="muted" style="font-size:12px">탄약은 10발씩 구매합니다. 탄환 공격력은 총기의 규격과 탄종에 따라 달라지며, 발사할 때 피해 기준에 들어갑니다. 탄환은 공격당 한 발씩 소비합니다. 고속분쇄탄은 1발 단위 구매, 동시 소유 최대 1발입니다. 저격총과 소총은 규격만 준비돼 있으며 판매하지 않습니다.</p>
         ${active ? `<div class="item"><div style="flex:1"><b>${esc(fgun.name)}</b><div class="d">탄창 ${fgun.mag||0}/${ammoCap(fgun)} · 현재 ${esc((AMMO_BY[fgun.ammoType]||AMMO_TYPES[0]).name)}</div></div></div>
           <div class="list">${AMMO_TYPES.map(a=>`<div class="item"><div style="flex:1">${esc(a.name)} <span class="muted">공격력 ${ammoAttack(fgun,a)} · 보유 ${ammoStock(fgun,a.id)}발</span></div><button data-ammo-load="${a.id}" ${!ammoStock(fgun,a.id)&&fgun.ammoType===a.id?"disabled":""}>장전</button></div>`).join("")}</div>` : `<p class="muted">선택한 해결사에게 구매한 총기가 없습니다. 아래에서 탄약을 미리 구매할 수 있습니다.</p>`}
@@ -14987,6 +15035,7 @@ async function openShop(startTab){
     ${tabs}
     <p class="muted" style="font-size:12px">${["보통 7급 의뢰까지 쓸 만한 양산품. 무기 내구도 3~6.","도시의 정식 공방 제품. 보통 4급 의뢰까지 쓸 만하다. 무기 내구도 7~12. 오래 손에 익히면 공방이 고유 무기로 다시 벼려 줄 때가 있다.","원작 세계관의 상급 공방·인더스트리·아틀리에 제품. 1급 의뢰까지 쓸 만하다. 무기 내구도 13~20. 오래 손에 익히면 공방이 고유 무기로 다시 벼려 줄 때가 있다."][tab]}<br>무기는 출동할 때마다 내구도가 1씩 닳고, 절반 이하가 되면 고쳐야 쓸 수 있다. 고칠 때마다 최대 내구도가 1 줄고, 다 닳으면 부서진다.</p>
     ${locked?`<p class="muted">${lockMsg(tab)}</p>`:""}
+    ${!locked?WingShop.supplies(S,items):""}
     ${makers.map(mk=>`<h4 class="sh-mk">${esc(mk)} <span class="muted">${esc(MAKERS[mk]||"")}</span></h4>
       <div class="list">${items.filter(i=>i.maker===mk).map(i=>{ const cur=f&&f.gear[i.slot], occupied=egoOccupies(f,i.slot);
         return `<div class="item sh-item">${i.slot==="weapon"?`<canvas class="wicon" data-icon="${i.id}"></canvas>`:`<div class="wicon sh-slot">${{armor:"방어구",acc:"장신구"}[i.slot]}</div>`}
@@ -15000,7 +15049,7 @@ async function openShop(startTab){
     const models = [];
     box.querySelectorAll("canvas[data-icon]").forEach(cv=>{
       const spec = weaponSpecOf(SHOP.find(i=>i.id===cv.dataset.icon));
-      if(!drawWeaponIcon(cv,spec) && spec?.workshopModel)models.push([cv,spec]);
+      if(!drawWeaponIcon(cv,spec) && (spec?.workshopModel||spec?.range))models.push([cv,spec]);
     });
     if(!models.length)return;
     const limit = performance.now()+8000;
@@ -15019,6 +15068,18 @@ async function openShop(startTab){
     root.addEventListener("click", async e=>{
       const d = e.target.closest("button")?.dataset || {};
       if(d.tab!==undefined){ tab=+d.tab; }
+      else if(d.wingBuy){
+        if(!WingShop.buy(S,d.wingBuy))return;
+        addLog(WingShop.products[d.wingBuy][0]+" 구매 · "+won(WingShop.cost));
+      }else if(d.ampoule){
+        const f=S.fixers.find(x=>String(x.id)===d.ampoule);
+        if(!f||f.hp>=f.hpMax||!WingShop.heal(S,f))return;
+        addLog(f.name+" · K사 앰플 투여 "+f.ampouleUses+"/3");
+      }else if(d.refill){
+        const it=SHOP.find(x=>x.id===d.refill);
+        if(!it?.projectile||(it.tier>tierMax&&S.fixers.find(f=>f.id===who)?.gear.weapon?.id!==it.id)||!WingShop.buy(S,it.id,it))return;
+        addLog(it.projectile+" 10발 구매");
+      }
       else if(d.officeExpand){
         if(expansionBusy) return;
         let step=officeExpansionNext();
@@ -15038,10 +15099,10 @@ async function openShop(startTab){
       }
       else if(d.ammoBuy){const [id,t]=d.ammoBuy.split("|"),g=SHOP.find(x=>x.id===id);if(!g||!purchaseAmmo(g,t))return;}
        else if(d.ammoLoad){const f=S.fixers.find(x=>x.id===who),g=f&&f.gear.weapon;if(!g||!gunKind(g))return;const n=loadAmmo(g,d.ammoLoad);addLog(`${f.name}: ${g.name}에 ${(AMMO_BY[d.ammoLoad]||AMMO_TYPES[0]).name} 장전(+${n}발)`);}
-       else if(d.buy){ const it=SHOP.find(i=>i.id===d.buy), f=S.fixers.find(x=>x.id===who); if(!it||!f||S.money<it.price) return;
+       else if(d.buy){ const it=SHOP.find(i=>i.id===d.buy), f=S.fixers.find(x=>x.id===who); if(!it||!f||S.money<it.price||it.tier>tierMax) return;
         if(egoOccupies(f,it.slot)){toast("E.G.O. 장착 중인 칸입니다.");return;}
         if(relicLocked(f, it.slot)){ toast("착용 중인 유물을 먼저 해제해 주세요."); return; }
-        S.money-=it.price; ac("buy"); storeEquipment(S,f,it.slot); f.gear[it.slot]=initDur(JSON.parse(JSON.stringify(it))); if(gunKind(f.gear[it.slot]))ammoMagazine(f.gear[it.slot]); addLog(`${f.name}: ${it.name} 장착${it.slot==="weapon" ? ` (내구도 ${f.gear[it.slot].durMax})` : ""}`); }
+        S.money-=it.price; if(it.projectile)WingShop.grant(S,it.ammoKey,20); ac("buy"); storeEquipment(S,f,it.slot); f.gear[it.slot]=initDur(JSON.parse(JSON.stringify(it))); if(gunKind(f.gear[it.slot]))ammoMagazine(f.gear[it.slot]); addLog(`${f.name}: ${it.name} 장착${it.slot==="weapon" ? ` (내구도 ${f.gear[it.slot].durMax})` : ""}`); }
       else if(d.forge){ const f = S.fixers.find(x=>x.id===+d.forge); if(f) await openForge(f, d.slot, d.mode); }
       else if(d.part || d.full || d.aug || d.service){ const f = S.fixers.find(x=>x.id===who); if(f) await bodyAction(f, d); }
       else return;
@@ -15391,7 +15452,7 @@ async function openForge(f, slot0, mode){
       const lead = ego ? `<p class="muted">${esc(f.name)}의 <b>${esc(egoLabel(f.ego))}</b> — 어떤 ${({weapon:"무기", armor:"옷", both:"무기와 의복"})[f.ego.type]||"무기"}의 모습으로 드러날까?</p>` : "";
       if(ego && st.slot==="weapon"){
         const rec=EgoMemory.ensure(f).body;
-        return head+lead+`<p>행적에 따른 추천 · <b>${esc(EgoMemory.describe(f))}</b></p><p class="muted">아래는 형상 예시입니다. 선택하면 내 행적에 맞는 장식으로 미리 볼 수 있습니다.</p><p>사슬낫 · ${esc(ChainLife.explain(f.ego.memory.chain))}</p>
+        return head+lead+`<p>행적에 따른 추천 · <b>${esc(EgoMemory.describe(f))}</b></p><p class="muted">아래는 형상 예시입니다. 선택하면 내 행적에 맞는 장식으로 미리 볼 수 있습니다.</p>
           <div class="fg-kinds">${Object.entries(EgoMemory.bodies).map(([id,[name,k]],i)=>`<button data-bloom="${id}" class="${id===st.w?.bloom?"on":""}"><span aria-hidden="true" style="display:block;width:100%;aspect-ratio:400/118;background:url('/spr/preview/ego-forms-v1.png') ${(i%3)*50}% ${Math.floor(i/3)*14400/1034}% / 300% auto no-repeat;border-radius:5px"></span><b>${name}</b><small>${id===rec?"★ 추천 · ":""}${WEAPON_KINDS[k].n} 동작</small></button>`).join("")}</div>
           <details><summary>기존 공방형으로 직접 만들기</summary><div class="fg-kinds">${Object.entries(WEAPON_KINDS).map(([k,K])=>`<button data-kind="${k}">${K.n}</button>`).join("")}</div></details>`;
       }
@@ -20156,6 +20217,7 @@ async function ruinsAbnormality(foe,team,giftRequest=foe){
   const missingRisk=state?.blocked?.length&&["ruin-badwolf","ruin-meltinglove"].includes(a.id);
   await alertBox(work?"격리 실패":"조우",`<b>${esc(combatFoe.foe)}</b> 제압에 돌입한다.${missingRisk?abnoFatalWarning("제압에 실패하면 현장에 남은 해결사가 실종됩니다."):""}`);
   const r=await runPreviewAbnormalityCombat({kind:"ruins",q:combatFoe,team:active,idx:1,total:1});
+  if(r.warp)return r;
   if(state){
     if(a.id==="ruin-meltinglove")r.battle=(r.battle||[]).filter(b=>!state.blocked.includes(b.f.id));
     if(a.id==="ruin-queenbee")for(const b of r.battle||[]){
@@ -20361,6 +20423,7 @@ async function mgRuins(ctx){
        await alertBox("조우",`${esc(room.sub)}<br><b>${esc(foe.foe)}</b>와 전투에 돌입한다.`);
        r=await mgCombat({q:foe,team,idx:1,total:1});
      }
+     if(r.warp)return r;
      run.won+=r.win&&!r.bypassed?1:0;
      if(!r.worked)ruinsInjury(team,r.battle,floor,r.win?0:7);
      if(!r.win&&!r.bypassed){await alertBox("탐사 실패","일행은 탐사를 중단하고 시설 밖으로 철수했다. 미처 챙기지 못한 회수품은 시설에 남았다.");return done(false);}
@@ -24643,12 +24706,19 @@ const RTW = (()=>{
     return e.st===2 ? e.b : e.st===3 ? false : null; }
   function mesh(key){ let e = meshes[key];
     if(e && e.st===2) return e.m; if(e && e.st===3) return false;
+    if(key.startsWith("field_")){
+      const [,body,tier]=key.split("_"),D=BloomSculpt.ranged(body,+tier),m=upload(D);
+      m.prof=profOf(D);meshes[key]={st:2,m};return m;
+    }
     if(key.startsWith("woven_")){
-      const P=pack("chain-life1");
+      const [body,shape]=key.slice(6).split(":");
+      const R=IDX.mesh[body==="chain"?"chain_source":"bloom_"+body];
+      const P=pack(R[0]);
       if(P===null)return null;
-      if(!P)return mesh("bloom_chain");
-      const source=meshes.chainBase??=decodeMesh(P.slice(0,409116).buffer);
-      const D=ChainMesh.build(source,key.slice(6)), m=upload(D);
+      if(!P)return mesh("bloom_"+body);
+      const source=decodeMesh(P.slice(R[1],R[1]+R[2]).buffer);
+      const D=body==="chain"?ChainMesh.build(source,shape):BloomSculpt.build(source,body,shape);
+      const m=upload(D);
       m.prof=profOf(D);
       const keys=Object.keys(meshes).filter(k=>k.startsWith("woven_"));
       if(keys.length>=12){
@@ -24716,9 +24786,12 @@ const RTW = (()=>{
   function kindKey(s){ if(!s) return "fist"; if(s.kind==="tool") return s.v===1 ? "saw" : "tool"; if(s.kind==="gun") return poseV(s)>0 ? "rifle" : "gun"; return IDX && IDX.styles[s.kind] ? s.kind : null; }
   function modelKey(s){
     if(!s || !IDX) return null;
+    if(s.range&&s.id?.startsWith("range-"))return "field_"+s.range+"_"+s.quality;
     if(s.headUnit)return "pursuit_"+s.headUnit+"_hand";
     if(s.relic && IDX.relics?.[s.relic]) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
-    if(s.bloom==="chain" && /^[012](-[0-9]{1,3}){5}$/.test(s.egoArt?.chainKey))return "woven_"+s.egoArt.chainKey;
+    if(s.bloom==="chain" && /^[012](-[0-9]{1,3}){5}$/.test(s.egoArt?.chainKey))return "woven_chain:"+s.egoArt.chainKey;
+    if(s.egoArt?.motif!=="none" && Object.hasOwn(BloomSculpt.sockets,s.bloom) && /^[0-4](-[0-9]{1,4}){5}$/.test(s.egoArt?.shapeKey))
+      return "woven_"+s.bloom+":"+s.egoArt.shapeKey;
     if(s.egoArt && Object.hasOwn(EgoMemory.bodies,s.bloom))return "bloom_"+s.bloom;
     if(s.workshopModel && Object.hasOwn(IDX.mesh,s.workshopModel))return s.workshopModel;
     if(s.id && IDX.basic.includes(s.id)) return s.id;
@@ -24740,7 +24813,7 @@ const RTW = (()=>{
     return M;
   }
   function motifFor(m,art){
-    if(m.H.relic==="bloom_chain"&&art?.chainKey)return null;
+    if(m.H.personal || (m.H.relic==="bloom_chain"&&art?.chainKey))return null;
     if(!art || !Object.hasOwn(EgoMemory.forms,art.motif))return null;
     const ornament=mesh("memory_"+art.motif);
     if(!ornament)return null;
@@ -25489,7 +25562,7 @@ function drawWeaponIcon(cv, spec, meshOnly=false){
   const c = cv.getContext("2d"), d = devicePixelRatio||1, W = cv.clientWidth||cv.width, H = cv.clientHeight||cv.height;
   cv.width = W*d; cv.height = H*d; c.setTransform(d,0,0,d,0,0); c.clearRect(0,0,W,H);
   if(!spec) return;
-  if(spec.workshopModel && RTW.item(c,spec,W*.5,H*.5,W,H,{spin:.32,tilt:-.54,tight:true}))return true;
+  if((spec.workshopModel||spec.range) && RTW.item(c,spec,W*.5,H*.5,W,H,{spin:.32,tilt:-.54,tight:true}))return true;
   if(meshOnly)return false;
   const u = spec.kind==="spear" ? W*0.62 : spec.kind==="great" ? W*0.68 : spec.kind==="fist" ? W*1.6 : W*0.95;
   if(spec.kind==="fist"){ drawGauntlet(c, spec, [W*0.45, H*0.55], -0.5, W*1.2, "#2a2d33"); return; }
@@ -26531,7 +26604,7 @@ function fxTestPanel(){
   const weaponOptions = list=>list.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join("");
   const workshopWeapons = SHOP.filter(w=>w.slot==="weapon" && w.tier>=0 && w.tier<=2);
   el.insertAdjacentHTML("afterbegin",`<b>유물·공방 무기 공격 이펙트</b><div class="g"><select data-relic-fx-choice><optgroup label="유물">${weaponOptions(RELICS.filter(r=>r.slot==="weapon"))}</optgroup><optgroup label="양산 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===0))}</optgroup><optgroup label="정식 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===1))}</optgroup><optgroup label="상급 공방">${weaponOptions(workshopWeapons.filter(w=>w.tier===2))}</optgroup></select><button type="button" data-relic-fx-play>연출 보기</button></div>`);
-  el.insertAdjacentHTML("afterbegin",'<div class="g"><button data-life-test>사슬낫 행적 시험</button><button data-bloom-test>개화 E.G.O 형상 시험</button></div>');
+  el.insertAdjacentHTML("afterbegin",'<div class="g"><button data-bloom-test>개화 E.G.O 행적 시험 · 24종</button><button data-life-test>사슬낫 행적 시험</button></div>');
   el.querySelector("[data-life-test]").onclick=ev=>{
     ev.stopPropagation();el.querySelector("[data-bloom-test]").click();
     const sel=document.querySelector("[data-bloom-view]");
@@ -26539,9 +26612,9 @@ function fxTestPanel(){
   };
   el.querySelector("[data-bloom-test]").onclick=ev=>{
     ev.stopPropagation();
-    modal("개화 E.G.O 형상 시험",`<select data-bloom-view style="width:100%">${Object.entries(EgoMemory.bodies).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select>
-      <div data-trace hidden><p>같은 사슬낫을 선택하고 과거와 징조 이후의 행적을 비교합니다.</p>
-      <select data-life style="width:100%"><option>단독 토벌 · 사살</option><option>이전 사무소 동료 전원 사망 · 홀로 생존</option><option>환상체 관리 · 구조와 제압</option></select>
+    modal("개화 E.G.O 행적 시험",`<select data-bloom-view style="width:100%">${Object.entries(EgoMemory.bodies).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select>
+      <div data-trace hidden><p>무기와 행적을 선택해 징조부터 개화까지의 변화를 확인하세요.</p>
+      <select data-life style="width:100%"><option>단독 토벌 · 사살</option><option>이전 사무소 동료 전원 사망 · 홀로 생존</option><option>환상체 관리 · 구조와 제압</option><option>호위 · 동료 수호</option><option>수색 · 추격</option></select>
       <div class="g"><button data-step="0">첫 징조</button><button data-step="1">행적 누적</button><button data-step="2">개화</button></div></div>
       <canvas width="660" height="230" style="width:100%;background:#15131c"></canvas><p data-reason></p>
       <div style="display:flex;gap:8px"><button data-prev>이전</button><button data-next>다음</button><button data-mode>전투 동작</button></div>
@@ -26553,18 +26626,17 @@ function fxTestPanel(){
       root.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{step=Number(b.dataset.step);update()});
       function update(){
         const chain=select.value==="chain";
-        root.querySelector("[data-trace]").hidden=!chain;
-        cv.height=chain?455:230;
-        if(chain){
-          const f=ChainLife.example(historyChoice.selectedIndex,step);
-          spec={...EgoMemory.spec("chain"),egoArt:EgoMemory.art(f)};
-          root.querySelector("[data-reason]").textContent=["첫 징조 · 설계 중","행적 누적 · 설계 중","개화 · 설계 확정"][step]+" — "+EgoMemory.describe(f);
-          return;
-        }
-        const [,,,life,personality]=EgoMemory.bodies[select.value];
-        const f={ego:{type:"weapon"},gear:{},life,personality};
+        root.querySelector("[data-trace]").hidden=false;
+        for(const opt of historyChoice.options)opt.hidden=chain && opt.index>2;
+        if(chain&&historyChoice.selectedIndex>2)historyChoice.selectedIndex=0;
+        root.querySelectorAll("[data-step]").forEach(b=>{
+          b.setAttribute("aria-pressed",String(+b.dataset.step===step));
+          b.style.borderColor=+b.dataset.step===step?"#f3be66":"";
+        });
+        cv.height=chain||["lantern","fan"].includes(select.value)?422:268;
+        const f=ChainLife.example(historyChoice.selectedIndex,step,select.value);
         spec={...EgoMemory.spec(select.value),egoArt:EgoMemory.art(f)};
-        root.querySelector("[data-reason]").textContent=EgoMemory.describe(f);
+        root.querySelector("[data-reason]").textContent=["첫 징조 · 설계 중","행적 누적 · 설계 중","개화 · 설계 확정"][step]+" — "+EgoMemory.describe(f);
       }
       select.onchange=update;
       for(const [key,d] of [["prev",-1],["next",1]])root.querySelector("[data-"+key+"]").onclick=()=>{
