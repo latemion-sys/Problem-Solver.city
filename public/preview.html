@@ -22628,7 +22628,7 @@ function loop(now){
   if(PERF.last){ const dt = now - PERF.last; if(dt < 250){ PERF.ft = PERF.ft*0.95 + dt*0.05; PERF.low = PERF.ft > 26; } } PERF.last = now;
   if(window.__hvBusy){ requestAnimationFrame(loop); return; }   // 개화·뒤틀림 화면이 떠 있는 동안 뒤 화면은 쉰다
   if(scene && drawScene(now)){ requestAnimationFrame(loop); return; }
-  if(document.querySelector(".mg-bg")){ requestAnimationFrame(loop); return; }
+  if(document.querySelector(".mg-bg, [data-bloom-view]")){ requestAnimationFrame(loop); return; }
   const W=cv.width,H=cv.height; const age=(now-fx.t)/1000;
   drawWeather(now, W, H, "sky");
   const bday = drawWeather(now, W, H, "building"), NIGHT = !bday;
@@ -25354,7 +25354,7 @@ const RTW = (()=>{
     const M = mul(cam,profile?mul(Lm,profile):Lm);
     const tf = c.getTransform ? c.getTransform() : {a:1}, dpr = Math.hypot(tf.a, tf.b) || 1;
     // Limit supersampling to close inspection. Combat retains its native pixel budget.
-    const density=(s.egoArt || s.relic) && w>=260 && h>=80 && w*h<=180000 ? Math.max(dpr,1.6):dpr;
+    const density=!o.economy && (s.egoArt || s.relic) && w>=260 && h>=80 && w*h<=180000 ? Math.max(dpr,1.6):dpr;
     const W = Math.max(8, Math.round(w*density)), H = Math.max(8, Math.round(h*density));
     let ey0 = rad, mid = 0;
     if(o.tight){ ey0 = Math.max(mx[0]-mn[0], mx[1]-mn[1])/2*1.08; let lo = 1e9, hi = -1e9;
@@ -26786,11 +26786,55 @@ function fxTestPanel(){
         <div class="g"><button data-deed="precision">정밀</button><button data-deed="return">실패를 딛고 재도전</button><button data-deed="solo">단독 출동</button><button data-deed="kill">사살</button><button data-deed="rescue">동료 구조</button><button data-deed="search">수색</button><button data-deed="heavy">중상</button><button data-deed="escort">호위</button><button data-clear-deeds>초기화</button></div>
         <small data-deeds></small>
       </details>
-      <canvas width="660" height="230" style="width:100%;background:#15131c"></canvas><p data-reason></p>
+      <canvas width="660" height="230" style="width:100%;background:#15131c"></canvas><small role="status" data-model-status></small> <button data-retry-model hidden>3D 다시 시도</button><p data-reason></p>
       <div style="display:flex;gap:8px"><button data-prev>이전</button><button data-next>다음</button><button data-mode>전투 동작</button></div>
       <small class="muted">예시 행적을 적용합니다. 세이브에는 영향을 주지 않습니다.</small>`,[{t:"닫기"}],true,root=>{
       const select=root.querySelector("[data-bloom-view]"), cv=root.querySelector("canvas"),ctx=cv.getContext("2d");
-      let spec,combat=false,last=0,step=2;
+      let spec,combat=false,last=0,step=2,revision=0,shown=false,checkAt=0,slow=false;
+      const status=root.querySelector("[data-model-status]");
+      const buffer=document.createElement("canvas");
+      buffer.width=cv.width;
+      const paint=buffer.getContext("2d");
+      // Show a reference from the matching history until a nonempty frame exists.
+      // Each sheet has its own grid. The chain sickle only has three columns.
+      function reference(){
+        const body=spec.bloom,art=spec.egoArt;
+        const row=Object.keys(EgoMemory.bodies).indexOf(body);
+        const theme=Number((body==="chain"?art.chainKey:art.shapeKey)[0]);
+        if(body==="hwando"&&theme===1)return ["hwando-plum.jpg",0,0,1,1];
+        if(row<2)return [row===0?"atelier.jpg":"hwando.jpg",0,theme,1,5];
+        if(row<5)return ["regalia.jpg",theme,row,5,5];
+        return ["ego-history.jpg",theme,row,5,24];
+      }
+      function prepare(){
+        const id=++revision;
+        shown=false;
+        last=performance.now()+100;
+        checkAt=0;
+        buffer.height=cv.height;
+        ctx.clearRect(0,0,cv.width,cv.height);
+        status.textContent="무기 형상을 불러오는 중…";
+        const [file,col,row,cols,rows]=reference();
+        const image=new Image();
+        image.onload=()=>{
+          if(id!==revision||shown||!cv.isConnected)return;
+          const w=image.naturalWidth/cols,h=image.naturalHeight/rows;
+          const scale=Math.min(cv.width/w,cv.height/h);
+          ctx.drawImage(image,col*w,row*h,w,h,(cv.width-w*scale)/2,(cv.height-h*scale)/2,w*scale,h*scale);
+          status.textContent="기본 형상 · 개인별 3D 모델 준비 중";
+          cv.dataset.render="reference";
+        };
+        image.onerror=()=>{if(id===revision&&!shown)status.textContent="형상을 불러오지 못했습니다. 다시 시도해 주세요."};
+        cv.dataset.render="loading";
+        image.src="/spr/preview/"+file;
+        setTimeout(()=>{
+          if(id!==revision||shown||!cv.isConnected)return;
+          if(cv.dataset.render==="reference")status.textContent="기본 형상 표시 중 · 3D 지연 또는 미지원";
+          root.querySelector("[data-retry-model]").hidden=false;
+        },5500);
+        root.querySelector("[data-retry-model]").hidden=true;
+      }
+      root.querySelector("[data-retry-model]").onclick=prepare;
       const weapon=root.querySelector("[data-habit]");weapon.onchange=update;
       const extra=[],attachment=root.querySelector("[data-attachment]");
       attachment.onchange=update;
@@ -26816,22 +26860,48 @@ function fxTestPanel(){
         root.querySelector("[data-deeds]").textContent=!step?"첫 징조 이전에는 추가 행적이 반영되지 않습니다.":extra.map(key=>root.querySelector('[data-deed="'+key+'"]').textContent).join(" → ");
         const f=ChainLife.example(historyChoice.selectedIndex,step,select.value,extra,attachment.value,weapon.value);
         spec={...EgoMemory.spec(select.value),egoArt:EgoMemory.art(f)};
+        prepare();
         root.querySelector("[data-reason]").textContent=["첫 징조 · 설계 중","행적 누적 · 설계 중","개화 · 설계 확정"][step]+" — "+EgoMemory.describe(f);
       }
       select.onchange=update;
       for(const [key,d] of [["prev",-1],["next",1]])root.querySelector("[data-"+key+"]").onclick=()=>{
         select.selectedIndex=(select.selectedIndex+d+select.length)%select.length;update();
       };
-      root.querySelector("[data-mode]").onclick=ev=>{combat=!combat;ev.target.textContent=combat?"형상 보기":"전투 동작";};
+      root.querySelector("[data-mode]").onclick=ev=>{combat=!combat;ev.target.textContent=combat?"형상 보기":"전투 동작";prepare()};
       update();
       function tick(now){
         if(!cv.isConnected)return;
-        requestAnimationFrame(tick);if(now-last<40)return;last=now;
-        ctx.clearRect(0,0,660,cv.height);
+        requestAnimationFrame(tick);
+        if(now-last<(shown?(slow?900:50):180)||document.hidden)return;
+        last=now;
         const t=now/1000,kind=spec.kind;
-        if(combat)RTW.draw(ctx,242,cv.height-17,cv.height*.65,{face:1,state:"combat",col:"#528a80",weapon:spec,
-          atk:{style:kind==="gun"?"aim":kind==="staff"?"spin":WEAPON_KINDS[kind].cat==="pierce"?"thrust":"down",ph:(t*1.65)%3}});
-        else RTW.item(ctx,spec,330,cv.height/2,640,cv.height-12,{spin:.36*Math.sin(t),t,tight:true,line:.52});
+        try{
+          paint.clearRect(0,0,buffer.width,buffer.height);
+          const drawn=combat?RTW.draw(paint,242,cv.height-17,cv.height*.65,{face:1,state:"combat",col:"#528a80",weapon:spec,
+            atk:{style:kind==="gun"?"aim":kind==="staff"?"spin":WEAPON_KINDS[kind].cat==="pierce"?"thrust":"down",ph:(t*1.65)%3}})
+            :RTW.item(paint,spec,330,cv.height/2,640,cv.height-12,{spin:.36*Math.sin(t),t,tight:true,line:.52,economy:slow});
+          if(!drawn)return;
+          if(!shown){
+            // Context loss and shader failures can still return a transparent buffer.
+            if(now<checkAt)return;
+            checkAt=now+450;
+            const pixels=paint.getImageData(0,0,buffer.width,buffer.height).data;
+            let hits=0;
+            for(let i=3;i<pixels.length&&hits<32;i+=16)if(pixels[i]>60)hits++;
+            if(hits<32)return;
+            if(performance.now()-now>240)slow=true;
+            shown=true;
+            status.textContent="";
+            root.querySelector("[data-retry-model]").hidden=true;
+            cv.dataset.render="live";
+          }
+          ctx.globalCompositeOperation="copy";
+          ctx.drawImage(buffer,0,0);
+          ctx.globalCompositeOperation="source-over";
+        }catch(error){
+          if(!shown)status.textContent="3D 표시 오류 · 기본 형상으로 확인해 주세요.";
+          last=now+1800;
+        }
       }
       requestAnimationFrame(tick);
     });
