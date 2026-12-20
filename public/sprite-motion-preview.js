@@ -354,7 +354,7 @@ const StandingHair=(()=>{
   if(!L)return;const i=HAIR_STYLES.indexOf(L.style);if(i<0||i===2)return;
   const color=colHex(HAIR_COLORS,L.hair),key=i+color+back+Math.round(turn*10);
   if(!cache.has(key)){if(cache.size>=48)cache.delete(cache.keys().next().value);cache.set(key,paint(i,color,back,turn))}
-  c.save();c.translate(x-turn*r*.16,y);c.rotate(angle);c.scale(.70*r/49,.70*r/49);c.drawImage(cache.get(key),-108,-84);c.restore();
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(.77*r/49,.77*r/49);c.drawImage(cache.get(key),-108,-84);c.restore();
  }
  return {weight,pickStyle,draw};
 })();
