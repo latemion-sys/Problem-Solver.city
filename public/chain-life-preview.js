@@ -65,7 +65,9 @@ const ChainLife=(()=>{
     const bend=Math.min(15,Math.round(Math.log2(1+kill+heavy+fail)*2));
     const detail=Math.min(12,Math.round(Math.log2(1+escort+abno+spare+crew+search+v[12]+v[13])*2));
     const key=[type,length,bend,detail,Math.min(4,grief),seed>>>24].join('-');
-    return {key,type,theme,will,resolve:typeof EgoAtelier==="undefined"?null:EgoAtelier.resolve(f,theme),atelier:typeof EgoAtelier==="undefined"?null:EgoAtelier.infer(f,d),initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
+    const intent=typeof BloomIntent==="undefined"?null:BloomIntent.plan(f,d,will);
+    const base=typeof EgoAtelier==="undefined"?null:EgoAtelier.infer(f,d);
+    return {key,type,theme,will,intent,resolve:typeof EgoAtelier==="undefined"?null:EgoAtelier.resolve(f,theme),atelier:intent?BloomIntent.recipe(intent,base):base,initialTheme:d.initialTheme??theme,shape:[theme,length,bend,detail,Math.min(4,grief),seed>>>20].join("-"),rescue:v[12],managed:v[13],since:d.since,events:changes.reduce((n,a)=>n+a,0),start:d.start??type};
   }
   function update(f){
     if(f.ego || (f.omenFirst==null&&f.omenDay==null))return;
@@ -91,6 +93,7 @@ const ChainLife=(()=>{
     return m.chain;
   }
   function explain(p,body="chain"){
+    if(p.intent&&BloomIntent.supported.includes(body))return BloomIntent.prompt(p,body);
     const previous=p.type===1?"이전 사무소에서 자신을 제외한 동료 전원이 사망했다. ":"";
     const timeline=p.since==null?"":p.since+"일차 징조 이후 행적 "+p.events+"건 · ";
     const start=body==="chain"?p.start:p.initialTheme,now=body==="chain"?p.type:p.theme;

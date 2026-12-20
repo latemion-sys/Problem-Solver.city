@@ -10,6 +10,8 @@ regalia-preview.js
 ego-forms-preview.js
 ego-motifs-preview.js
 ego-atelier-preview.js
+bloom-intent-preview.js
+sprite-motion-preview.js
 chain-life-preview.js
 chain-mesh-preview.js
 wing-shop-preview.js

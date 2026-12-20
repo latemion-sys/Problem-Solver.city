@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=cc351d294c0f">
+<link rel="preload" as="script" href="/preview-render.js?v=fffae7653dc1">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소 — 미리보기</title>
@@ -1701,7 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
-<script src="/preview-render.js?v=cc351d294c0f"></script>
+<script src="/preview-render.js?v=fffae7653dc1"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -1709,6 +1709,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 /* ================= 데이터 ================= */
 const VERSION = "v.a6.10.4";
 const CHANGELOG = [
+  ["미리보기 · 개화와 전투 자세",["개화 E.G.O 행적 시험에 구조·정밀 수색·재도전·호위 설계를 추가했습니다.","관리 → 외형에서 머리 모양과 평상·전투 자세를 확인할 수 있습니다. 약공·보통 공격·강공을 구분했습니다."]],
   ["미리보기 · 홍원 [H사] 환", ["공방의 날개 제휴상품에 하급 환(150만 안, 체력 10), 중급 환(250만 안, 중상 회복), 상급 환(350만 안, 경상 회복)을 추가했습니다.", "치명상인 해결사가 적의 공격으로 피해를 받으면 상급부터 한 알을 자동으로 사용합니다. 동료 견제도 포함됩니다."]],
   ["미리보기 · 동료 설정", ["개업 신고서와 관리에서 동료의 성별·머리·눈을 정할 수 있습니다.", "영입 명단에 성별과 외형을 다시 표시하며 혈귀의 눈은 영입 후 선홍빛으로 나타납니다."]],
   ["v.a6.10.4", ["망 사용 및 획득 조건을 일정 수준까지에 한해 완화했습니다.", "유물 획득 제한을 해결사별로 변경하고 장착 해제 중에도 귀속을 유지합니다.", "영입 후보의 외형 설명 대신 자기소개를 표시하고 혈귀 영입 확률을 0.1%로 조정했습니다.", "전투 중 신을 강제로 발동할 수 있습니다."]],
@@ -1890,8 +1891,8 @@ const HAIR_COLORS = [["흑발","#17151a"],["흑갈색","#2e2119"],["갈색","#5b
 const EYE_COLORS = [["흑안","#141216"],["흑갈색","#33241a"],["갈색","#6b4428"],["호박색","#c4822a"],["금안","#e0b84a"],["노란 눈","#e8d64a"],["붉은 눈","#c0282d"],["주홍 눈","#e06a3a"],
   ["분홍 눈","#e07fa6"],["보랏빛","#8a5bc4"],["남색","#2a3a8a"],["푸른 눈","#3f7ed8"],["하늘색","#8cc8f0"],["청록","#2aa39a"],["초록 눈","#3f9a4f"],["회색 눈","#8a8f96"]];
 const HAIR_STYLES = ["짧게 친 머리","스포츠머리","삭발","투블럭","넘긴 머리(올백)","가르마 머리","숏컷","단발","보브컷","풀어 내린 장발","반묶음","포니테일","낮게 묶은 머리","땋은 머리","양갈래","틀어 올린 머리","곱슬머리","헝클어진 머리","한쪽 눈을 가린 앞머리","울프컷"];
-function randomLook(){ const e = pick(EYE_COLORS)[0], odd = Math.random() < 0.06;
-  return {hair: pick(HAIR_COLORS)[0], style: pick(HAIR_STYLES), eyeL: e, eyeR: odd ? pick(EYE_COLORS.filter(x=>x[0]!==e))[0] : e}; }
+function randomLook(gender){ const e = pick(EYE_COLORS)[0], odd = Math.random() < 0.06;
+  return {hair: pick(HAIR_COLORS)[0], style: StandingHair.pickStyle(gender,HAIR_STYLES), eyeL: e, eyeR: odd ? pick(EYE_COLORS.filter(x=>x[0]!==e))[0] : e}; }
 const colHex = (arr, n) => n==="선홍빛"?"#bb1008":(arr.find(x=>x[0]===n) || arr[0])[1];
 function hairText(L){ return L.style==="삭발"?"삭발":`${L.hair} · ${L.style}`; }
 function eyeText(L){ return L.eyeL===L.eyeR ? L.eyeL : `오드아이(왼쪽 ${L.eyeL} · 오른쪽 ${L.eyeR})`; }
@@ -1916,7 +1917,7 @@ function bindLook(box, L, st, lockEyes=false){
     else if(k==="pers"){ if(st) st.pers = e.target.value; }
     else L[k] = e.target.value;
     redraw(); });
-  box.addEventListener("click", e=>{ if(!e.target.dataset.lkrand) return; Object.assign(L, randomLook()); if(lockEyes)L.eyeL=L.eyeR="선홍빛"; redraw(); });
+  box.addEventListener("click", e=>{ if(!e.target.dataset.lkrand) return; Object.assign(L, randomLook(document.getElementById(box.id==="lkbox"?"sg":box.id==="rl"?"comp-gender":"cg"+box.id.slice(2))?.value||st?.gender||st?.initialGender)); if(lockEyes)L.eyeL=L.eyeR="선홍빛"; redraw(); });
 }
 /* 개화 E.G.O — 원작처럼 정해진 명칭이 없다. 대표든 동료든 이름은 플레이어가 직접 지어 준다. 짓지 않으면 "개화 E.G.O::" 로만 남는다. */
 const EGO_FORM_NAME = {weapon:"무기", armor:"의복", both:"일체형"};
@@ -2821,8 +2822,9 @@ function newFixer(name, grade, stats, opts={}, bloodChance=0.01){
     gear:{weapon:null,armor:null,acc:null}, ego:null, title:null, cap:70,
     lastDispatch:0, unavailUntil:0, starCleared:false, isLeader:false, hiredDay:S?S.day:1, done:0, tech:null, techs:[], wuse:{}
   }, opts);
-  if(!f.isLeader && Math.random()<bloodChance){f.bloodkin=true;bloodPreference(f);f.recruitEyeMask={eyeL:f.look.eyeL,eyeR:f.look.eyeR};f.look={...f.look,eyeL:"선홍빛",eyeR:"선홍빛"};f.stats=Object.fromEntries(Object.entries(f.stats).map(([a,v])=>[a,Math.round(v*1.2)]));}
   if(f.isLeader){if(!GENDERS.includes(f.gender)) f.gender=rollGender();}else{if(typeof f.originBody!=="boolean")f.originBody=Math.random()<0.10;if(!GENDERS.includes(f.gender))f.gender=f.originBody?"무성":(Math.random()<0.5?"여성":"남성");}
+  if(!opts.look)f.look.style=StandingHair.pickStyle(f.gender,HAIR_STYLES);
+  if(!f.isLeader && Math.random()<bloodChance){f.bloodkin=true;bloodPreference(f);f.recruitEyeMask={eyeL:f.look.eyeL,eyeR:f.look.eyeR};f.look={...f.look,eyeL:"선홍빛",eyeR:"선홍빛"};f.stats=Object.fromEntries(Object.entries(f.stats).map(([a,v])=>[a,Math.round(v*1.2)]));}
   return f;
 }
 // 네 능력치의 10 단위 고유 효과. 보너스를 저장해 여러 차례 로드해도 중복 적용하지 않는다.
@@ -2966,7 +2968,7 @@ function formerCandidate(officeGrade, leaderGrade){
     pool.push({...p, officeName:office.name});
   }
   if(!pool.length) return null;
-  const p=pick(pool), f=newFixer(p.name,p.grade,{...p.stats},{look:p.look?{...p.look}:randomLook(),personality:p.personality,alumniKey:p.key,fromOffice:p.officeName,gender:p.gender,originBody:p.originBody}, RECRUIT_BLOOD_CHANCE);
+  const p=pick(pool), f=newFixer(p.name,p.grade,{...p.stats},{look:p.look?{...p.look}:randomLook(p.gender),personality:p.personality,alumniKey:p.key,fromOffice:p.officeName,gender:p.gender,originBody:p.originBody}, RECRUIT_BLOOD_CHANCE);
   f.hpMax=f.mpMax=100+(9-p.grade)*10; f.hp=f.hpMax; f.mp=f.mpMax; syncStatVitals(f);
   f.precious=p.precious?{...p.precious}:rollPrecious(f);
   if(p.hanaTraining) f.hanaTraining={...p.hanaTraining};
@@ -7009,7 +7011,7 @@ function aGear(f){
 function leadGear(f){
   if(!f) return null; const w = wGear(f), acc = (f.gear.acc?.relic ? null : f.gear.acc)||equippedGifts(f)[0], ar = aGear(f);
   const sp0 = weaponSpecOf(w), sp = sp0 && mangN(f) ? Object.assign({}, sp0, {mang: mangN(f)}) : sp0;
-  return { wtype: weaponTypeOf(w), weaponName: w ? w.name : null, spec: sp, armorSpec: armorSpecOf(ar), armor: !!ar, acc: !!acc,
+  return { hairLook:f.look, wtype: weaponTypeOf(w), weaponName: w ? w.name : null, spec: sp, armorSpec: armorSpecOf(ar), armor: !!ar, acc: !!acc,
            accColor: acc && acc.mpRed ? "180,150,255" : "150,230,255", ego: !!f.ego };
 }
 
@@ -9391,7 +9393,7 @@ function mgCombat(ctx){
           if(ownDamage>0){me.peakAttackDamage=Math.max(me.peakAttackDamage||0,ownDamage);if(me.f.bloodkin){const extra=bfSupport(me.f,S.day);if(extra){dmg+=extra;tNote.push("피주머니의 지원 공격 +"+extra);}}}
         }
         if(me.drepHeal){me.drepHeal=false;const h=Math.round(Math.min(foe.hp,Math.max(0,dmg))*.3);me.hp=Math.min(me.max,me.hp+h);if(h)tNote.push(`거둔 만큼 되찾았다(체력 +${h})`);}
-        foe.hp = Math.max(0, foe.hp - dmg); total = dmg; st.crit = foe.hp<=0 || crit>0; attack("me", dmg, c);
+        foe.hp = Math.max(0, foe.hp - dmg); total = dmg; st.crit = foe.hp<=0 || crit>0; attack("me", dmg, c,isBasic(si)?keywordSlot(si):null);
         if(AB && AB.fx==="pair" && !foe.mate && foe.hp > 0 && foe.hp < foe.max*0.5){ foe.mate = true; const h = abPenalty(AB,Math.round(foe.max*0.25)); foe.hp = Math.min(foe.max, foe.hp + h); abNote.push(`<b style="color:#ff8a7a">반쪽이 다치자 다른 반쪽이 날아와 상처를 메웠다(+${h})</b>`); }
         if(AB && AB.enrage && !foe.enraged && foe.hp > 0 && dmg > 0){ foe.enraged = true; const add = 0;
           foe.cards = [{n:"큰 부리로 물기",a:6,b:14},{n:"집어삼키기",a:7,b:12},{n:"붉은 깃 세우기",a:5,b:9,def:true}]; foe.skills = foe.cards.map(c=>abnormalityClashSkill(skillOf(c),c,AB?.risk));
@@ -9818,7 +9820,7 @@ function mgCombat(ctx){
       if(card && card.n) setTimeout(()=>{ st.pop.push({x: POS.foe.x - 120, y: POS.foe.gy - POS.foe.h - 6, t0: clock, txt: card.n, col: RISK_COL[AB.risk] || "#ffd6c8"}); }, Math.max(0, imp-160));
     }
     // by: 공격하는 쪽("me" 우리, "foe" 적, "tie" 맞부딪침)
-    function attack(by, dmg, card){
+    function attack(by, dmg, card,tier=null){
       const myWeapon=party[act].bloodStrike||party[act].spec, myKind=myWeapon?.kind||party[act].wt;
       const special=by!=="foe" && !!myWeapon?.relic && !!card && card.n===TECHS["r_"+myWeapon.relic]?.n;
       const gungnirMove=myWeapon?.relic==="gungnir" && by!=="foe" ? (special?"signature":card?.n==="금봉 관통"?"throw":card?.n==="작살 심기"?"plant":"pierce") : null;
@@ -9827,7 +9829,7 @@ function mgCombat(ctx){
       const magicMotion = myWeapon?.relic==="magicbullet" && by!=="foe" ? (special && by==="me" ? "shot" : "stock") : null;
       const attackStyle = magicMotion==="stock" ? "swing" : magicMotion==="shot" ? "aim" : atkStyle(party[act].wt, by==="foe" ? null : card&&card.origName?{...card,n:card.origName}:card), foS = atkStyle(foe.wt, by==="tie" ? foeSkill : card);
       const myS = myWeapon?.relic==="gungnir" && by!=="foe" ? "thrust" : myWeapon?.relic==="laevateinn" && by==="me" && !special ? (["down","smash","diag","up"].includes(attackStyle)?"down":"horiz") : attackStyle;
-      const event = {by, t0, timing:tmA, special, gungnirMove, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, actor:act, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
+      const event = {by,tier:tier??(by==="foe"?(card?.heavy?2:card?.weak?0:1):null), t0, timing:tmA, special, gungnirMove, crit: st.crit, style: by==="me" ? myS : foS, styleMe: myS, styleFoe: foS, magicMotion, actor:act, multi: card && /삼연|연속 찌르기/.test(card.origName||card.n) ? 3 : 1};
       st.ev.push(event);
       if(by==="tie" && SFX){ const x = 360, y = 230; SFX.slash(VFX_TYPE[myS]||"diag", x, y, 70, {face:1, delay:0.18}); SFX.slash(VFX_TYPE[foS]||"diag", x, y, 70, {face:-1, col:[1,0.6,0.5], delay:0.18});
         SFX.hit(x, y, {dir:-Math.PI/2, sparkDir:-Math.PI/2, pow:1.1, R:80, delay:0.29, spread:3.2}); setTimeout(()=>{ st.waves.push({x, y, t0:clock, k:0.6}); st.shake = 6; }, imp); return; }
@@ -9886,7 +9888,7 @@ function mgCombat(ctx){
           sw = k<200 ? -ease(k/200) : k<380 ? -1 + 2*ease(Math.min(1,(k-200)/90)) : 1 - ease((k-380)/360);
           // 공격 동작 단계: 젖힘(0~200ms) → 휘두름(200~290) → 멈춤 → 대기로(380~740). 연속 찌르기는 200~380 사이에 세 번
           const style = e.by==="tie" ? (who==="me" ? e.styleMe : e.styleFoe) : e.style, multi = e.by==="tie" ? 1 : (e.multi||1);
-          atk = {style, special:who==="me" && e.special && e.by!=="tie", gungnirMove:who==="me"?e.gungnirMove:null, clash:e.by==="tie", ph: atkPhase(k/1000, multi, tm)};
+          atk = {style,tier:e.tier, special:who==="me" && e.special && e.by!=="tie", gungnirMove:who==="me"?e.gungnirMove:null, clash:e.by==="tie", ph: atkPhase(k/1000, multi, tm)};
           if(who==="me" && e.actor===act && ["laevateinn","gungnir"].includes(myActiveRelic)){
             atk.target=e.by==="tie"?[360,230]:chestOf("foe");
             atk.visual=e.relicVisual;atk.age=k-impK;
@@ -9957,7 +9959,7 @@ function mgCombat(ctx){
       if(me.hp<=0){ st.downAt = st.downAt || clock; mrot = -1.25*ease(clamp((clock-st.downAt)/500,0,1)); mdim = 0.45; } else st.downAt = 0;
       const mcol = hexMix(hexMix(SIDE_COL.ally.fill, "#000000", mdim), "#fff4e8", mp.flash);
       const mhp = me.shownHp==null ? me.hp : me.shownHp;
-      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D, col:mcol, state:"combat", onHeat:G ? segment=>{st.heat=segment;} : null, weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
+      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D,hairLook:me.f.look, col:mcol, state:"combat", onHeat:G ? segment=>{st.heat=segment;} : null, weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
         acc: me.lg && me.lg.acc ? me.lg.accColor : null});
     }
     function overlay(now, keep){
@@ -14764,7 +14766,7 @@ async function openManage(){
       <button data-heal="hpall" ${f.hp>=f.hpMax?"disabled":""}>체력 전부 (${won(Math.ceil((f.hpMax-f.hp)/10)*hc)})</button>
       <button data-heal="mpall" ${f.mp>=f.mpMax?"disabled":""}>정신력 전부 (${won(Math.ceil((f.mpMax-f.mp)/10)*hc)})</button>
     </div>
-    <div class="item" style="margin:12px 0;display:block"><b>외형</b><p class="d" style="line-height:1.6">${esc(previewExpansion.appearance(f))}</p>${f.grade===0&&!egoOccupies(f,"armor")?`<button style="margin-top:8px" data-forgego="1">고유 방어구 제작</button>`:""}</div>
+    <div class="item" style="margin:12px 0;display:block"><b>외형</b><canvas data-standing style="display:block;width:100%;height:230px;border-radius:8px"></canvas><div class="g">${["평상","약공","보통 공격","강공"].map((name,i)=>`<button data-stance="${i}">${name}</button>`).join("")}</div><p class="d" style="line-height:1.6">${esc(previewExpansion.appearance(f))}</p>${f.grade===0&&!egoOccupies(f,"armor")?`<button style="margin-top:8px" data-forgego="1">고유 방어구 제작</button>`:""}</div>
     <div class="kv">
       <span>성별</span><b>${esc(genderText(f))}</b>${!f.isLeader&&f.originBody?`<span>신체 특성</span><b>전신 의체 출신 · 정신력 피해 -1 · 체력 피해 +1</b>`:""}
       <span>이름</span><b>${esc(f.name)}${bloodOriginTag(f)} ${f.isLeader?"(대표)":""} ${f.renamed ? `<small class="muted">(이름은 정해졌다)</small>` : `<button data-rename="1" style="padding:2px 8px" title="이름은 한 번만 바꿀 수 있다">이름 정하기 (1회)</button>`}</b>
@@ -14813,7 +14815,16 @@ async function openManage(){
   await modal("관리", `<div id="mg">${draw()}</div>`, [{t:"닫기"}], false, root=>{
     const box = root.querySelector("#mg");
     box.addEventListener("toggle", e=>{ if(e.target.matches("[data-gift-storage]") && box.contains(e.target)) giftOpen = e.target.open; }, true);
-    const prev = ()=>{};
+    const prev = ()=>{
+      const cv=box.querySelector("[data-standing]"),f=S.fixers.find(x=>x.id===sel);
+      if(!cv||!f)return;
+      const opts=fixerLook(f);opts.state="idle";
+      for(const b of box.querySelectorAll("[data-stance]"))b.onclick=e=>{
+        e.stopPropagation();opts.tier=+b.dataset.stance-1;opts.state=opts.tier<0?"idle":"combat";
+        for(const x of box.querySelectorAll("[data-stance]"))x.classList.toggle("on",x===b);
+      };
+      animPreview(cv,()=>opts);
+    };
     prev();
     root.addEventListener("change", e=>{
       if(e.target.dataset?.tech!=="guard") return;
@@ -14890,7 +14901,7 @@ async function openManage(){
       else if(d.rename && f && !f.renamed){ const nm = await promptBox("이름 정하기", "새 이름 — 한 번 정하면 다시 바꿀 수 없다", f.name, true); if(nm && nm !== f.name){ f.name = nm; f.renamed = true; } }
       else if(d.relook && f){ const L = Object.assign({}, f.look), office=S;let gender=genderOf(f);
         const lockEyes=!!f.bloodkin;if(lockEyes)L.eyeL=L.eyeR="선홍빛";
-        const ok = await modal(esc(f.name)+" · 외형 변경", `${!f.isLeader?`<div class="field"><label>성별</label><select id="comp-gender">${companionGenderOptions(gender)}</select></div><p class="muted">성별 변경은 능력치나 전신 의체 출신 여부에 영향을 주지 않습니다.</p>`:""}${lockEyes?'<p class="muted">혈귀의 눈 색은 선홍빛으로 유지됩니다.</p>':""}<div id="rl">${lookFields(L,undefined,lockEyes)}</div>`, [{t:"취소",v:false},{t:"바꾸기",v:true,primary:true}], true, r=>{bindLook(r.querySelector("#rl"), L,undefined,lockEyes);const select=r.querySelector("#comp-gender");if(select)select.onchange=()=>{gender=select.value;};});
+        const ok = await modal(esc(f.name)+" · 외형 변경", `${!f.isLeader?`<div class="field"><label>성별</label><select id="comp-gender">${companionGenderOptions(gender)}</select></div><p class="muted">성별 변경은 능력치나 전신 의체 출신 여부에 영향을 주지 않습니다.</p>`:""}${lockEyes?'<p class="muted">혈귀의 눈 색은 선홍빛으로 유지됩니다.</p>':""}<div id="rl">${lookFields(L,undefined,lockEyes)}</div>`, [{t:"취소",v:false},{t:"바꾸기",v:true,primary:true}], true, r=>{bindLook(r.querySelector("#rl"), L,{gender},lockEyes);const select=r.querySelector("#comp-gender");if(select)select.onchange=()=>{gender=select.value;};});
         if(ok&&S===office&&S.fixers.includes(f)){ f.look = L;if(!f.isLeader&&GENDERS.includes(gender))f.gender=gender;if(f.isLeader)ac("relook"); } }
       else if(d.mangtog && f){ f.mangOff = !f.mangOff; }
       else if(d.mangwind && f && mangReady(f)){ const w = wGear(f) || f.gear.weapon;
@@ -14949,12 +14960,12 @@ function gearDesc(g){
 // 관리·공방의 작은 미리보기에는 초당 최대 30회만 그린다.
 function animPreview(cv, getOpts){
   const c = cv.getContext("2d"), modal = cv.closest(".modal-bg");
-  const frameInterval = 1000/30;
+  let frameInterval = 1000/30;
   let nextDrawAt = 0;
   const loop = now=>{
     if(!cv.isConnected) return;
     requestAnimationFrame(loop);
-    if(now+1<nextDrawAt || modal?.nextElementSibling) return;
+    if(now+1<nextDrawAt || modal?.nextElementSibling || document.hidden || cv.getBoundingClientRect().bottom<0 || cv.getBoundingClientRect().top>innerHeight) return;
     nextDrawAt = Math.max(nextDrawAt+frameInterval, now+frameInterval-1);
     const d = Math.min(2, devicePixelRatio||1), W = cv.clientWidth, H = cv.clientHeight;
     if(!W || !H) return;
@@ -14963,18 +14974,19 @@ function animPreview(cv, getOpts){
     c.setTransform(d,0,0,d,0,0);
     const g = c.createLinearGradient(0,0,0,H); g.addColorStop(0,"#15131c"); g.addColorStop(1,"#0a090d"); c.fillStyle = g; c.fillRect(0,0,W,H);
     const o = getOpts(), t = now/1000, gy = H*0.9;
+    frameInterval=o.state==="idle"?1000/12:1000/30;
     c.fillStyle = "rgba(255,255,255,0.05)"; c.beginPath(); c.ellipse(W/2, gy, W*0.3, H*0.05, 0, 0, 7); c.fill();
     let atk = null;
     if(o.state==="combat"){ const kd = o.weapon ? o.weapon.kind : "none", cat = (WEAPON_KINDS[kd]||{}).cat;
       const pool = kd==="gun" ? ["aim"] : kd==="staff" ? ["spin","smash"] : kd==="fist" || kd==="none" ? ["jab","upper"] : cat==="pierce" ? ["thrust"] : cat==="impact" ? ["smash","swing","upper"] : ["down","up","horiz","diag"];
-      const cyc = Math.floor(t/1.8); atk = {style: pool[cyc % pool.length], ph: Math.min(3, atkPhase((t % 1.8) - 0.3, kd==="rapier" ? 3 : 1, timingOf(kd)))}; }
-    drawFixer(c, W/2 - (o.state==="combat" ? H*0.08 : 0), gy, H*0.82, {face:1, spr:true, col:SIDE_COL.ally.fill, state:o.state, weapon:o.weapon, armor:o.armor, atk, acc:o.acc});
+      const cyc = Math.floor(t/1.8); atk = {tier:o.tier??cyc%3,style: pool[cyc % pool.length], ph: Math.min(3, atkPhase((t % 1.8) - 0.3, kd==="rapier" ? 3 : 1, timingOf(kd)))}; }
+    drawFixer(c, W/2 - (o.state==="combat" ? H*0.08 : 0), gy, H*(["spear","staff","lance"].includes(o.weapon?.kind)?.62:.77), {face:1, spr:true, col:SIDE_COL.ally.fill, state:o.state,hairLook:o.hairLook, weapon:o.weapon, armor:o.armor, atk, acc:o.acc});
   };
   requestAnimationFrame(loop);
 }
 const STATE_TABS = [["idle","평상"],["combat","전투"]];
 const stateOpts = k => ({state:k});
-function fixerLook(f){ const lg = leadGear(f); return {weapon: lg.spec, armor: lg.armorSpec, acc: lg.acc ? lg.accColor : null}; }
+function fixerLook(f){ const lg = leadGear(f); return {hairLook:f.look,weapon: lg.spec, armor: lg.armorSpec, acc: lg.acc ? lg.accColor : null}; }
 
 async function openShop(startTab){
   const tierMax = S.officeGrade<=3?2 : S.officeGrade<=6?1 : 0;
@@ -15805,7 +15817,7 @@ function prepareSavedGame(d){
   abRecMigrate(d);
   d.fixers.forEach(f=>stowEgoEquipment(f,d));
   for(const f of d.fixers.concat(d.recruitPool)){
-    if(!f.look) f.look = randomLook();
+    if(!f.look) f.look = randomLook(genderOf(f));
     if(!f.precious) f.precious = f.isLeader ? {kind:"마음", text:"소중한 것"} : {kind:pick(["사람","물건","목표"]), text:""};
     if(!f.precious.text) f.precious.text = pick(PRECIOUS_POOL[f.precious.kind]);
     if(f.gear){
@@ -22203,7 +22215,19 @@ function renderStart(){
         <div class="field"><label>무엇을</label><input id="pt" maxlength="24" placeholder="비워 두면 &quot;소중한 것&quot;"><button data-r="pt">예시</button></div>
         ${hasSave?`<p class="warn">새로 개업하면 지금 진행 중인 사무소 기록은 사라진다.</p>`:""}
       </div>`;
-    bindLook(ts.querySelector("#lkbox"), NEWLEAD.look, NEWLEAD); NEWLEAD.companions.forEach((p,i)=>bindLook(ts.querySelector("#cl"+i),p.look));
+    // Sample the initial look conditionally, but never replace a custom haircut.
+    for(const [i,p] of [NEWLEAD,...NEWLEAD.companions].entries()){
+      const field=ts.querySelector(i?"#cg"+(i-1):"#sg"),box=ts.querySelector(i?"#cl"+(i-1):"#lkbox");
+      let custom=false;
+      const setInitial=g=>{if(!custom){p.look.style=StandingHair.pickStyle(g,HAIR_STYLES);box.querySelector('[data-lk="style"]').value=p.look.style}};
+      p.initialGender=i?(Math.random()<.1?"무성":Math.random()<.5?"남성":"여성"):rollGender();
+      setInitial(p.initialGender);
+      box.addEventListener("change",e=>{if(e.target.dataset.lk==="style")custom=true});
+      field.addEventListener("change",()=>{
+        setInitial(field.value||p.initialGender);
+      });
+    }
+    bindLook(ts.querySelector("#lkbox"), NEWLEAD.look, NEWLEAD); NEWLEAD.companions.forEach((p,i)=>bindLook(ts.querySelector("#cl"+i),p.look,p));
   }
   ts.querySelector("#title-savefile").addEventListener("change", async e=>{
     const file=e.target.files&&e.target.files[0];if(!file)return;
@@ -22242,8 +22266,8 @@ function renderStart(){
       await Title.opening(b, a, c, skip);
       const pk = ts.querySelector("#pk").value, pt = ts.querySelector("#pt").value.trim();
       NEWLEAD.precious = pt ? {kind: pk==="마음" ? "마음" : pk, text: pt} : null;
-      { const gv = ts.querySelector("#sg") && ts.querySelector("#sg").value; NEWLEAD.gender = GENDERS.includes(gv) ? gv : rollGender(); }
-      NEWLEAD.companions.forEach((p,i)=>{p.gender=ts.querySelector("#cg"+i).value;}); NEWLEAD.companions[1].name=v("s5");
+      { const gv = ts.querySelector("#sg") && ts.querySelector("#sg").value; NEWLEAD.gender = GENDERS.includes(gv) ? gv : NEWLEAD.initialGender||rollGender(); }
+      NEWLEAD.companions.forEach((p,i)=>{p.gender=ts.querySelector("#cg"+i).value||p.initialGender;}); NEWLEAD.companions[1].name=v("s5");
       NEWLEAD.keywordPlans=[0,1,2].map(i=>readKeywordPlan(ts,"start"+i));
        newGame(a, b, c, NEWLEAD);
       leaveTitle(); render();
@@ -22746,7 +22770,7 @@ function fig(c, x, gy, h, o={}){
   if(!spec && o.weapon) spec = defaultSpec(o.ewt || (side==="foe" ? "blunt" : "blade"));
   if(spec && side==="foe") spec = Object.assign({}, spec, {metal:"#b9aca9"});
   if(gr && gr.ego){ c.save(); c.globalCompositeOperation="lighter"; const ag=c.createRadialGradient(x,gy-h*0.5,0,x,gy-h*0.5,h*0.9); ag.addColorStop(0,"rgba(255,225,150,0.2)"); ag.addColorStop(1,"rgba(0,0,0,0)"); c.fillStyle=ag; c.fillRect(x-h,gy-h*1.5,h*2,h*1.6); c.restore(); }
-  drawFixer(c, x, gy, h*1.15, {spr: !!o.spr, face:o.face||1, col: o.tint || o.color || sc.fill, state: o.state || (o.weapon ? "combat" : "idle"), weapon:spec,
+  drawFixer(c, x, gy, h*1.15, {hairLook:gr?.hairLook,spr: !!o.spr, face:o.face||1, col: o.tint || o.color || sc.fill, state: o.state || (o.weapon ? "combat" : "idle"), weapon:spec,
     armor: (gr && gr.armorSpec) || null, rot:o.rot, alpha:o.alpha, sw:o.sw||0, rim: o.tint ? null : (o.rim || sc.rim), acc: gr && gr.acc ? gr.accColor : null});
 }
 /* ================= 인물 · 무기 실루엣 =================
@@ -23677,7 +23701,7 @@ function drawFixerSD(c, x, gy, h, o){
     // 공격 동작은 이 겨눔에서 출발해 이 겨눔으로 돌아온다
     const Gs = Object.assign({}, G, {g:[C.near[0]/0.85, C.near[1]/0.94], a:C.a});
     K = {lean:C.lean, crouch:0.015, step:0, near:C.near, nearA:C.a, far:C.far || [-0.13,-0.5], farA:C.farA, two:C.two, tilt: C.box ? 0.12 : 0.05, hemF:0.13, hemB:-0.13, flare:0, overBack: back && C.overBack && !o.atk, wBehind: !back && C.overBack && !o.atk};
-    if(o.atk){ const A = atkOf(kind==="tool" && ws.v===1 ? "tool" : kind, o.atk.style), ph = clamp(o.atk.ph, 0, 3), ap = atkPose(Gs, A, ph);
+    if(o.atk){ const A = atkOf(kind==="tool" && ws.v===1 ? "tool" : kind, SpriteMotion.pose(ws,kind,o.atk).style), ph = clamp(o.atk.ph, 0, 3), ap = atkPose(Gs, A, ph);
       const sk = ph<=1 ? 0 : ph<=2 ? ease(ph-1) : 1-ease(Math.min(1,ph-2));
       K.near = SD_MAP(ap.p); K.nearA = ap.ang; K.ls = ap.ls; K.lean = C.lean + ap.lean*0.9; K.step = (A.step||0.05)*sk*0.8; K.flare = -sk*0.05;
       if(o.atk.magicMotion==="stock"){ K.nearA+=Math.PI; K.two=-0.18; }
@@ -23699,6 +23723,10 @@ function drawFixerSD(c, x, gy, h, o){
     }
   } else { const I = IDLE_SD[ik_] || IDLE_SD.none;
     K = {lean:0.0, crouch:0, step:0, near:I.near || [0.1,-0.6], nearA:I.a, far:I.far || [-0.15,-0.44], farA:I.farA, two:I.two, wBehind:!!I.behind, shoulder:!!I.shoulder, sling:I.sling, tilt:0.0, hemF:0.1, hemB:-0.11, flare:0}; }
+  if(state==="combat"&&o.atk?.tier!=null){
+    const pose=SpriteMotion.pose(ws,kind,o.atk);
+    K.lean+=pose.lean;K.step+=pose.shift*.48;K.crouch+=pose.drop*.45;K.nearA+=pose.lean;
+  }
   const twoH = !!ws && K.two!=null;
   if(back && !twoH && kind!=="twin" && !boxer && state!=="combat" && (!o.atk || o.atk.ph<1)) K.far = state==="hurt" ? (K.lean>0 ? [-0.085,-0.4] : K.far) : (kind==="rapier" && state==="idle" ? K.far : state==="idle" ? [-0.1, -0.4] : [-0.13, -0.5]);   // 부상: 숙이면 팔이 힘없이 늘어지고, 젖혀지면 균형을 잡으려 벌어진다      // 뒷모습: 빈손을 몸 앞으로 두면 등에 가려지므로 옆으로 살짝 벌려 균형을 잡는다
   const wsh = state==="idle" ? Math.sin(t*0.55 + seed) : 0;
@@ -23969,6 +23997,7 @@ function drawFixerSD(c, x, gy, h, o){
     const rx = SD.head[0]*h, ry = SD.head[1]*h; c.strokeStyle = "rgba(0,0,0,0.3)"; c.lineWidth = Math.max(1, h*0.004); c.beginPath(); c.ellipse(hc[0] + rx*0.55, hc[1] + ry*0.25, rx*0.42, ry*0.62, ha, 0.2, 2.2); c.stroke(); c.restore(); }
   else { c.save(); c.clip(Hp); const hg = c.createRadialGradient(hc[0]+0.03*h, hc[1]-0.04*h, 0, hc[0]+0.03*h, hc[1]-0.04*h, 0.06*h); hg.addColorStop(0, "rgba(255,255,255,0.16)"); hg.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = hg; c.fill(Hp); c.restore();   } // 이마 쪽 부드러운 반사광
   c.save(); c.clip(Hp); c.fillStyle = "rgba(0,0,0,0.16)"; c.beginPath(); c.ellipse(hc[0] - 0.012*h, hc[1] + 0.07*h, 0.06*h, 0.03*h, ha, 0, 7); c.fill(); c.restore();   // 턱 아래 그늘
+  StandingHair.draw(c,o.hairLook,hc[0],hc[1],SD.head[0]*h,back,ha);
   if(!back&&o.bloodfiendGlow){c.save();c.scale(-1,1);BloodfiendEffects.eyes(c,-hc[0],hc[1]-.012*h,h,-ha,o.bloodfiendGlow);c.restore();}
   if(o.rim){ c.strokeStyle = o.rim; c.lineWidth = Math.max(1, h*0.008); c.beginPath(); c.ellipse(hc[0], hc[1], SD.head[0]*h, SD.head[1]*h, ha, -2.2, -0.6); c.stroke(); }
   // 뒷모습 깃: 목을 감싸며 세운 높은 깃(뒤에서 보면 뒤통수 아래를 가린다). 세움 = 귀 높이까지, 낮게 = 목덜미까지
@@ -24059,7 +24088,7 @@ const RTW = (()=>{
       if(mi==27){ float w = dl.y*dl.y; p += vec3(sin(tm*1.7 + dl.x*20.0), cos(tm*1.3 + dl.x*13.0)*0.6, sin(tm*2.1 + dl.x*7.0)*0.4) * 0.005 * w; }   // 새싹: 바람에 흔들림
       if(mi==32){ p += dw * (0.25 + 0.75*act) * (0.5 - 0.5*cos(tm*1.4 + dl.x*20.0)); }   // 떠도는 획: 날에서 떨어졌다 돌아온다
       if(sr.z > 0.0){ p.z += sr.z * clamp((p0.z - sr.x)/(sr.y - sr.x), 0.0, 1.0); }    // 늘어남: 앞쪽이 길게 밀려 나간다
-      if(mi>=110 && mi<=117)p=p0+hn*ext;
+      if(mi>=110 && mi<=117)p=p0+hn*ext;else if(mi>=71&&mi<=75&&LW.x< -4.)p=p0+hn*ext+dw*act;
       opos = mi>=110 && mi<=117 ? dl : p; vec4 w = M*vec4(p,1.0); wpos = w.xyz; wn = mat3(M)*nn; vm = mt; gl_Position = P*(V*w); }`;
   const FS = `#version 300 es
     precision highp float;
@@ -24081,7 +24110,7 @@ const RTW = (()=>{
       vec3 bump=mat3(M)*vec3(data.x,.72*data.x-.31*data.y,data.y);
       return normalize(n+(bump-n*dot(n,bump))*(hide?.54:wood?.34:m==72?.038:.137));
     }
-    uniform int serumOn; uniform int relicFinish; uniform int egoFinish; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
+    uniform float act; uniform int serumOn; uniform int relicFinish; uniform int egoFinish; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
     float hsh(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
     float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
       return mix(mix(mix(hsh(i), hsh(i+vec3(1,0,0)), f.x), mix(hsh(i+vec3(0,1,0)), hsh(i+vec3(1,1,0)), f.x), f.y),
@@ -24400,6 +24429,10 @@ const RTW = (()=>{
         if(m==97||m==100)light+=egoTint*(.41+.19*sin(3.*tm+opos.z*12.));
         o=vec4(srgb(light),1.);return;
       }
+      if(m>=120&&m<=123){
+        vec3 core=m==120?vec3(.045,.72,.61):m==121?vec3(.09,.5,1.):m==122?vec3(1.,.11,.025):vec3(1.,.59,.086);
+        o=vec4(srgb(core*(.75+.65*abs(dot(N,eye))+.4*act)+vec3(.11)*vnoise(opos*53.)),1.);return;
+      }
       if(m>=71 && m<=75){
         float grain=vnoise(opos*vec3(120.,120.,9.));
         vec3 base;
@@ -24542,12 +24575,16 @@ const RTW = (()=>{
   // 몸: 자른 사각형 위의 네모 하나. 깊이 그림: R = 깊이 위 8비트, G = 깊이 아래 4비트 · 앞섶 표시, B = 코트 높이(시트 px)
   const VSB = `#version 300 es
     in vec2 q;uniform vec4 rc;
-    uniform vec4 cut;uniform vec4 acting;uniform highp int bodyPart;out vec2 uv;
+    uniform vec4 cut;uniform vec4 grip;uniform vec4 acting;uniform highp int bodyPart;out vec2 uv;
     void main(){
       uv=q;vec2 sheet=q;
       if(acting.w!=0.){
         float side=acting.w,tilt=acting.x,drop=acting.y,hip=acting.z;
         vec2 p=vec2((q.x*cut.z-cut.x)*side,cut.y-q.y*cut.w);
+        if(bodyPart==4){
+          float w=1.-smoothstep(.09,.46,length(p-grip.xy));
+          p+=grip.zw*w;
+        }
         float v=p.y-.81;
         vec2 torso=vec2(hip+cos(tilt)*p.x+sin(tilt)*v,.81-drop-sin(tilt)*p.x+cos(tilt)*v);
         // Below the waist the source sheet is sampled at its original position.
@@ -24586,6 +24623,27 @@ const RTW = (()=>{
       }
       o = vec4(c*b.a, b.a);
       gl_FragDepth = (b.a > 0.5 && qd < 254.5) ? (dist + 0.004)/20.0 : 1.0; }`;
+  // Small sprites on software WebGL do not need the inspection material library.
+  let smallProgram=null;
+  const smallLoc={};
+  const smallFS=`#version 300 es
+    precision highp float;
+    in vec3 wn; in float vm; in vec3 opos;out vec4 o;
+    uniform int outline;uniform vec3 metal,eye,sun,cloth,ecol;
+    void main(){
+      int m=int(vm+.5);
+      vec3 n=normalize(wn);
+      float facing=abs(dot(n,eye));
+      float f=.47+.46*abs(dot(n,sun));
+      vec3 c=m==72?vec3(.93,.96,1.):m==74?vec3(.18,.21,.26):m==73?vec3(.44,.26,.16):m==75||m==35||m==40?vec3(.99,.75,.41):m==7?cloth:m==2||m==99?vec3(.2,.17,.19):sqrt(metal);
+      c=c*f+vec3(.16,.18,.23)*pow(1.-facing,2.)+vec3(.27)*pow(facing,18.);
+      if(m==120)c=vec3(.24,.95,.88);
+      if(m==121)c=vec3(.35,.73,1.);
+      if(m==122)c=vec3(1.,.28,.07);
+      if(m==123)c=vec3(1.,.81,.28);
+      if(m==3||m==26||m==32)c=sqrt(ecol);
+      o=vec4(outline==1?vec3(.09,.1,.14):c,1.);
+    }`;
   let pendingPrograms=null;
   function prog(vs,fs){
     const program=gl.createProgram();
@@ -24596,6 +24654,7 @@ const RTW = (()=>{
       gl.attachShader(program,shader);
       gl.deleteShader(shader);
     }
+    if(vs===VS)["p0","dl","dw","nn","hn","mt"].forEach((name,i)=>gl.bindAttribLocation(program,i,name));
     gl.linkProgram(program);
     return program;
   }
@@ -24630,6 +24689,8 @@ const RTW = (()=>{
         if(!gl) return ok = false;
         const ext=gl.getExtension("KHR_parallel_shader_compile");
         PM = prog(VS, FS); PB = prog(VSB, FSB);
+        const info=gl.getExtension("WEBGL_debug_renderer_info");
+        smallProgram=info&&/swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))?prog(VS,smallFS):null;
         pendingPrograms={ext};
         ok=null;
         loadIdx();
@@ -24697,7 +24758,11 @@ const RTW = (()=>{
       };
       atlas.src="/spr/m/forge-v1.png";
       ["serumOn","relicFinish","egoFinish","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
-      ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region","acting","cut","stance","stanceDepth","stanceRange","bodyPart"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
+      if(smallProgram){
+        if(gl.getProgramParameter(smallProgram,gl.LINK_STATUS))for(const key of Object.keys(ULm))smallLoc[key]=gl.getUniformLocation(smallProgram,key);
+        else smallProgram=null;
+      }
+      ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region","acting","grip","cut","stance","stanceDepth","stanceRange","bodyPart"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
       quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 1,1]), gl.STATIC_DRAW);
       const ql = gl.getAttribLocation(PB, "q"); gl.enableVertexAttribArray(ql); gl.vertexAttribPointer(ql, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
@@ -24852,6 +24917,14 @@ const RTW = (()=>{
       m.prof=profOf(D);meshes[key]={st:2,m};return m;
     }
     if(key.startsWith("woven_")){
+      if(key.startsWith("woven_intent:")){
+        const [,body,profile]=key.split(":");
+        const D=BloomIntent.build(body,profile),m=upload(D);
+        m.prof=profOf(D);
+        const keys=Object.keys(meshes).filter(k=>k.startsWith("woven_intent:"));
+        if(keys.length>=12){const old=meshes[keys[0]].m;gl.deleteVertexArray(old.vao);old.buffers.forEach(b=>gl.deleteBuffer(b));delete meshes[keys[0]]}
+        meshes[key]={st:2,m};return m;
+      }
       const [body,shape,recipe,seal]=key.slice(6).split(":");
       const custom=IDX.mesh["regalia_"+body+"_"+shape.split("-")[0]];
       const R=custom||IDX.mesh[body==="chain"?"chain_source":"bloom_"+body];
@@ -24941,6 +25014,7 @@ const RTW = (()=>{
     if(s.range&&s.id?.startsWith("range-"))return "field_"+s.range+"_"+s.quality;
     if(s.headUnit)return "pursuit_"+s.headUnit+"_hand";
     if(s.relic && IDX.relics?.[s.relic]) return `relic_${s.relic}_s${s.seal!=null ? s.seal : 0}`;
+    if(BloomIntent.supported.includes(s.bloom)&&/^[0-3][0-9]{4}$/.test(s.egoArt?.intent)&&s.egoArt.motif!=="none")return "woven_intent:"+s.bloom+":"+s.egoArt.intent;
     const recipe=/^[0-3]{3}[0-9]$/.test(s.egoArt?.atelier)?":"+s.egoArt.atelier:"";
     if(s.bloom==="chain" && /^[012](-[0-9]{1,3}){5}$/.test(s.egoArt?.chainKey))return "woven_chain:"+s.egoArt.chainKey+recipe+(recipe&&/^[0-9-]{11,16}$/.test(s.egoArt.seal)?":"+s.egoArt.seal:"");
     if(s.egoArt?.motif!=="none" && Object.hasOwn(BloomSculpt.sockets,s.bloom) && /^[0-4](-[0-9]{1,4}){5}$/.test(s.egoArt?.shapeKey))
@@ -25008,17 +25082,31 @@ const RTW = (()=>{
       ? {rig:"long",style:"down",phase:1,lean:.32,drop:.021,shift:.014,angle:-2.94,roll:.05}
       : {rig:"blade",style:"up",phase:0,lean:0,drop:0,shift:0,angle:-2.22,roll:.065})
       : st==="combat" && SurtPreview.pose(s?.relic,s?.relic==="laevateinn" && o.atk?{...o.atk,seal:s.seal}:o.atk,o.t??performance.now()/1000);
-    const kk=stockSwing ? "blunt" : signature?.rig || kindKey(s)||"fist";
+    const rig=SpriteMotion.rigs;
+    const kk=stockSwing ? "blunt" : signature?.rig || rig[s?.range||s?.bloom] || kindKey(s)||"fist";
+    const motion=st==="combat"&&!signature&&!s?.headUnit?SpriteMotion.pose(s,kk,o.atk):null;
+    if(signature && !guard && o.atk?.tier!=null && !o.atk.special){
+      const pulse=Math.sin(Math.PI*o.atk.ph/3)*(o.atk.tier-1);
+      signature.lean+=pulse*.065;signature.drop+=pulse*.036;signature.angle+=pulse*.13;
+    }
+    const torso=signature||motion;
+    let grip=null;
     let role, R, bodyP, depP, fi = 0, nf = 8, mats = [], bones = null, acc = [];
     const mk = s && s.kind!=="none" ? modelKey(s) : null;
 
     if(st==="combat"){
       role = foe ? "foe" : "ally"; R = IDX.roles[role];
-      const sts = IDX.styles[kk]; const style = signature?.style || (o.atk && sts.includes(o.atk.style) ? o.atk.style : sts[0]);
-      fi = signature ? frameOf(signature.phase) : o.atk ? frameOf(o.atk.ph) : 0; const key = `${kk}_${style}_${role}`;
+      const sts = IDX.styles[kk]; const desired=motion?.style||o.atk?.style;const style = signature?.style || (sts.includes(desired)?desired:sts[0]);
+      const phase=motion?.phase??o.atk?.ph;fi = signature ? frameOf(signature.phase) : o.atk ? frameOf(phase) : 0; const key = `${kk}_${style}_${role}`;
       bodyP = `b/${key}.webp`; depP = `d/${key}.webp`;
       const F = IDX.frames[key]; if(!F) return false;
-      if(mk) mats = F[fi]; bones = IDX.bones[key] ? IDX.bones[key][fi] : null;
+      if(mk) mats = F[fi];
+      if(mk&&motion&&o.atk?.ph&&mats.length){
+        const from=mats[0];mats=SpriteMotion.sample(F,phase,IDX.phs);
+        const invCam=inv(R.cam),a=mul(invCam,from),b=mul(invCam,mats[0]);
+        grip=[a[3],a[7],b[3]-a[3],b[7]-a[7]];
+      }
+      bones = IDX.bones[key] ? IDX.bones[key][fi] : null;
     } else if(st==="idle"){
       role = "idle"; R = IDX.roles.idle; nf = 1; const I = IDX.idle[kk]; if(!I) return false;
       bodyP = `b/idle_${kk}.webp`; depP = `d/idle_${kk}.webp`; bones = I.bones;
@@ -25026,13 +25114,21 @@ const RTW = (()=>{
     } else return false;
     const facing=foe?-1:1;
     const ox=(R.res*.5-R.crop[0]-R.gx)/R.ppm,oy=(R.gy+R.crop[1]-R.res*.5)/R.ppm;
-    if(signature && mats.length){
-      const {lean,drop,shift}=signature,cs=Math.cos(lean),sn=Math.sin(lean)*facing;
+    if(torso){
+      const {lean,drop,shift}=torso,cs=Math.cos(lean),sn=Math.sin(lean)*facing;
       const pivotX=-ox,pivotY=.81-oy;
       const delta=[cs,sn,0,pivotX*(1-cs)-sn*pivotY+shift*facing,
         -sn,cs,0,pivotY*(1-cs)+sn*pivotX-drop,0,0,1,0];
       const world=mul(R.cam,mul(delta,inv(R.cam)));
-      mats=mats.map(m=>mul(world,m));
+      mats=mats.map(m=>{
+        const full=mul(world,m);
+        if(!motion)return full;
+        const cam=inv(R.cam),a=mul(cam,m),b=mul(cam,full);
+        // A low grip follows the same falloff as the fabric below the chest.
+        const u=Math.max(0,Math.min(1,(a[7]+oy-.81)/.26)),w=u*u*(3-2*u);
+        for(const i of [3,7])b[i]=a[i]+w*(b[i]-a[i]);
+        return mul(R.cam,b);
+      });
       if(bones)bones=Object.fromEntries(Object.entries(bones).map(([key,m])=>[key,mul(world,m)]));
     }
     const BT = tex(bodyP), DT = tex(depP); if(BT===null || DT===null) return false; if(!BT || !DT) return false;
@@ -25041,13 +25137,18 @@ const RTW = (()=>{
     if(signature && (!stillBody||!stillDepth))return false;
     // 모형 목록: [열쇠, 행렬, 늘림 · 넓힘, 재질 색]
     const L = (s && s.len) || 1, Wd = (s && s.wid) || 1, basic = mk && (!mk.includes("_v") || mk.startsWith("relic_"));
-    const lw = basic || (mk && IDX.models[mk.split("@")[0]] && IDX.models[mk.split("@")[0]].Ls) ? [0, Wd-1] : [L-1, Wd-1];
+    const lw = mk?.startsWith("woven_intent:") ? [-5,0] : basic || (mk && IDX.models[mk.split("@")[0]] && IDX.models[mk.split("@")[0]].Ls) ? [0, Wd-1] : [L-1, Wd-1];
     const parts = [];
     const whipPhase = (s?.form==="whip" || s?.bloom==="chain") && o.atk ? clamp(1-Math.abs((o.atk.ph-1.9)/.95),0,1) : 0;
     const sty = s && s.style ? `sty_${s.style}_${s.kind}_v${s.v||0}` : null;
     // Relic meshes are displayed along Z. The rifle rig points along X.
     // During a clash the blunt swing rig instead carries the stock forward.
-    let weaponMount=s?.bloom && s.kind==="gun" ? [0,0,1,0,0,-1,0,0,1,0,0,0] : null;
+    let weaponMount=((s?.bloom&&s.kind==="gun")||s?.range==="crossbow"||s?.range==="bow") ? [0,0,1,0,0,-1,0,0,1,0,0,0] : null;
+    if(s?.range==="bow"&&st==="combat"){
+      // Align the bow centre with the forward hand, arrow nock at the cheek.
+      const pull=o.atk?Math.min(1,o.atk.ph)*Math.max(0,Math.min(1,(2-o.atk.ph)*4)):0;
+      weaponMount=[0,0,1,.18+.045*pull,0,-1,0,0,1,0,0,0];
+    }
     const throwing=s?.relic==="gungnir" && RelicMotion.isThrow(o.atk) && !o.atk.clash && o.atk.target;
     const flight=throwing?RelicMotion.flight(o.atk.age):0;
     if(signature && mats.length){
@@ -25095,7 +25196,7 @@ const RTW = (()=>{
     }
     const airborne=signature?.flight!=null && !!o.atk?.target;
     let flyingBlade;
-    if(mk && !airborne) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
+    if(mk && !airborne) mats.forEach(m=>{ parts.push([mk,weaponMount?mul(m,weaponMount):m,basic&&!mk.startsWith("woven_intent:") ? [whipPhase,0] : lw,s.metal]); (s.add||[]).forEach(a=>{ const ak = `add_${mk.split("@")[0]}_${a}`; if(IDX.adds[ak]) parts.push([ak, m, lw, s.metal]); });
       if(sty && IDX.adds[sty]) parts.push([sty, m, "sty", s.metal]); });
     // Independent pieces share the reference elevation. Articulate the arm
     // at its own shoulder and elbow so the injectors travel with their sockets.
@@ -25161,16 +25262,16 @@ const RTW = (()=>{
     const mx=Math.max(Math.round(w*.56),throwPad),myT=Math.max(Math.round(hh*.30),throwY),myB=Math.round(hh*.08);
     const X0 = x0 - mx, Y0 = y0 - myT, Wr = w + 2*mx, Hr = hh + myT + myB;
     const k = h/(1.5*R.ppm), tf = c.getTransform ? c.getTransform() : {a:1}, dpr = Math.hypot(tf.a, tf.b) || 1;
-    const sc = Math.max(0.4, Math.min(2.2, k*dpr)), W = Math.max(8, Math.round(Wr*sc)), H = Math.max(8, Math.round(Hr*sc));
+    const sc = Math.max(0.4, Math.min(smallProgram?.95:2.2, k*dpr*(smallProgram&&st==="combat"?.85:1))), W = Math.max(8, Math.round(Wr*sc)), H = Math.max(8, Math.round(Hr*sc));
     if(cv.width < W || cv.height < H){ cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }   // 크기를 줄이지 않는다(번갈아 그릴 때마다 다시 만들지 않게)
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const paintBody=()=>{
       if(pursuit)return;
       // Guards keep one continuous torso grid, with the unchanged stance below the belt.
-      gl.uniform1i(ULb.bodyPart,guard?3:signature?1:0);
-      gl.bindVertexArray(signature?torsoGrid:quad);
-      gl.drawArrays(signature?gl.TRIANGLES:gl.TRIANGLE_STRIP,0,signature?48*6*6:4);
+      gl.uniform1i(ULb.bodyPart,guard?3:signature?1:motion?4:0);
+      gl.bindVertexArray(torso?torsoGrid:quad);
+      gl.drawArrays(torso?gl.TRIANGLES:gl.TRIANGLE_STRIP,0,torso?48*6*6:4);
       if(signature && !guard){
         gl.uniform1i(ULb.bodyPart,2);
         gl.bindVertexArray(quad);
@@ -25179,7 +25280,12 @@ const RTW = (()=>{
     };
     // 1) 몸
     gl.useProgram(PB); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform4f(ULb.acting,signature?.lean||0,signature?.drop||0,signature?.shift||0,signature?facing:0);
+    gl.uniform4f(ULb.acting,torso?.lean||0,torso?.drop||0,torso?.shift||0,torso?facing:0);
+    if(motion){
+      gl.uniform4f(ULb.cut,R.gx/R.ppm,R.gy/R.ppm,w/R.ppm,hh/R.ppm);
+      if(grip)gl.uniform4f(ULb.grip,(grip[0]+ox)*facing,grip[1]+oy,grip[2]*facing,grip[3]);
+      else gl.uniform4f(ULb.grip,0,0,0,0);
+    }
     if(signature){
       gl.uniform4f(ULb.cut,R.gx/R.ppm,R.gy/R.ppm,w/R.ppm,hh/R.ppm);
       gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,stillBody);gl.uniform1i(ULb.stance,2);
@@ -25195,9 +25301,12 @@ const RTW = (()=>{
     gl.uniform1i(ULb.hasTrim, A && A.trim ? 1 : 0); gl.uniform3fv(ULb.trim, s01(A && A.trim || "#ffffff"));
     paintBody(); gl.bindVertexArray(null);
     // 2) 모형
-    const act = o.atk ? Math.sin(Math.PI*Math.max(0, Math.min(1, (o.atk.ph - 0.4)/1.4))) : 0;
+    const act = o.atk&&mk?.startsWith("woven_intent:")?Math.max(0,1-Math.abs(o.atk.ph-2)):o.atk ? Math.sin(Math.PI*Math.max(0, Math.min(1, (o.atk.ph - 0.4)/1.4))) : 0;
+    const simple=smallProgram&&!s?.relic&&!pursuit&&!mangN&&!o.shin&&!s?.glow;
+    const program=simple?smallProgram:PM,loc=simple?smallLoc:ULm;
     if(GM.length){
-      gl.useProgram(PM); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+      const ULm=loc;
+      gl.useProgram(program); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
       const S = R.ortho, RS = R.res, V = inv(R.cam);
       const P = new Float32Array([2*RS/(S*Wr),0,0,0, 0,2*RS/(S*Hr),0,0, 0,0,-0.1,0, (RS/2-X0)*2/Wr-1, 1-(RS/2-Y0)*2/Hr, -1, 1]);
       gl.uniformMatrix4fv(ULm.V, false, m4(V)); gl.uniformMatrix4fv(ULm.P, false, P);
@@ -25209,9 +25318,11 @@ const RTW = (()=>{
       gl.uniform1i(ULm.serumOn,pursuit && performance.now()-s.doseAt<1700?s.dose:0);
       const lc = [0.03,0.035,0.04];
       for(const [m, M, lwv, met] of GM){
+        if(!simple){
         bindAtelier(m);
         setRelicFinish(m===mainM?s:null);
-        setEgoFinish(m===mainM || m===ornament?.[0] ? s?.egoArt : null);
+        setEgoFinish(!mk?.startsWith("woven_intent:")&&(m===mainM || m===ornament?.[0]) ? s?.egoArt : null);
+        }
         const st = m.H.st; gl.uniform3f(ULm.sr, st ? st[0] : 0, st ? st[1] : 1, st ? st[2]*act : 0);
         gl.uniformMatrix4fv(ULm.M, false, m4(M)); gl.uniform2f(ULm.LW, lwv[0], lwv[1]); gl.uniform3fv(ULm.metal, lin(met || "#aab5b1"));
         if(m.H.armor==="collar") gl.uniform3fv(ULm.cloth, lin(hexMix(o.col || "#3d9fd6", "#000000", 0.25)));
@@ -25221,7 +25332,7 @@ const RTW = (()=>{
         gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1i(ULm.outline, 1); gl.uniform3fv(ULm.lineCol, lc);
         gl.uniform1f(ULm.ext, m.H.armor ? R.lwb*0.5 : m.H.relic?.startsWith("pursuit_") ? R.lw*.15 : m.H.relic==="araya_guard" ? R.lw*.54 : R.lw*(kk==="fist" ? 0.85 : 1)); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
       }
-      setEgoFinish(null);setRelicFinish(null);
+      if(!simple){setEgoFinish(null);setRelicFinish(null);}
       // 망(望): 주 무기마다 익힌(감은) 만큼 고리를 감는다
       if(mangN > 0){ const RG = ringMesh(), tt = (o.t!=null ? o.t : performance.now()/1000) % 1000; gl.uniform1f(ULm.mk, o.mk||0); gl.uniform2f(ULm.LW, 0, 0); gl.uniform3f(ULm.sr, 0, 1, 0); gl.bindVertexArray(RG.vao);
         for(const [m, M] of GM){ if(m !== mainM || !m.prof) continue;
@@ -25302,6 +25413,10 @@ const RTW = (()=>{
       const a = Math.cos(o.rot||0), b = Math.sin(o.rot||0);
       o.atk.onMuzzle(x+lx*a-ly*b,gy+lx*b+ly*a);
     }
+    if(o.hairLook&&bones?.neck&&!pursuit){
+      const q=mul(inv(R.cam),bones.neck);
+      StandingHair.draw(c,o.hairLook,(q[3]+ox)*k*R.ppm,-(q[7]+oy)*k*R.ppm-h*.115,h*.091,st==="combat"&&!foe,torso?.lean||0);
+    }
     if(o.bloodfiendGlow&&bones?.neck){
       // 현재 스프라이트 프레임의 목 위치를 카메라에 투영해 눈의 위치를 잡는다.
       const neck=bones.neck, camera=R.cam;
@@ -25378,7 +25493,7 @@ const RTW = (()=>{
     if(cv.width < W || cv.height < H){ cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(PM); bindAtelier(m);setRelicFinish(s);setEgoFinish(s.egoArt); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+    gl.useProgram(PM); bindAtelier(m);setRelicFinish(s);setEgoFinish(mk.startsWith("woven_intent:")?null:s.egoArt); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
     const P = new Float32Array([2*sc/W,0,0,0, 0,2*sc/H,0,0, 0,0,-0.1,0, 0,-mid*2*sc/H,-1,1]);
     gl.uniformMatrix4fv(ULm.V, false, m4(inv(cam))); gl.uniformMatrix4fv(ULm.P, false, P); gl.uniformMatrix4fv(ULm.M, false, m4(M));
     gl.uniform3fv(ULm.sun, R.sun); gl.uniform3fv(ULm.eye, [cam[2], cam[6], cam[10]]);
@@ -26784,7 +26899,7 @@ function fxTestPanel(){
   };
   el.querySelector("[data-bloom-test]").onclick=ev=>{
     ev.stopPropagation();
-    modal("개화 E.G.O 행적 시험",`<select data-bloom-view style="width:100%">${Object.entries(EgoMemory.bodies).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select>
+    modal("개화 E.G.O 행적 시험",`<div class="g">${BloomIntent.samples.map(([body],i)=>`<button data-intent="${i}">${i+1} · ${EgoMemory.bodies[body][0]}</button>`).join("")}</div><select data-bloom-view style="width:100%">${Object.entries(EgoMemory.bodies).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join("")}</select>
       <div data-trace hidden><p>무기와 행적을 선택해 징조부터 개화까지의 변화를 확인하세요.</p>
       <select data-life style="width:100%"><option>단독 토벌 · 사살</option><option>이전 사무소 동료 전원 사망 · 홀로 생존</option><option>환상체 관리 · 구조와 제압</option><option>호위 · 동료 수호</option><option>수색 · 추격</option></select>
       <div class="g"><button data-step="0">첫 징조</button><button data-step="1">행적 누적</button><button data-step="2">개화</button></div></div>
@@ -26797,6 +26912,7 @@ function fxTestPanel(){
       </details>
       <canvas width="660" height="230" style="width:100%;background:#15131c"></canvas><small role="status" data-model-status></small> <button data-retry-model hidden>3D 다시 시도</button><p data-reason></p>
       <div style="display:flex;gap:8px"><button data-prev>이전</button><button data-next>다음</button><button data-mode>전투 동작</button></div>
+      <div class="g" data-moves hidden>${["약공","보통 공격","강공"].map((n,i)=>`<button data-strike="${i}">${n}</button>`).join("")}</div>
       <small class="muted">예시 행적을 적용합니다. 세이브에는 영향을 주지 않습니다.</small>`,[{t:"닫기"}],true,root=>{
       const select=root.querySelector("[data-bloom-view]"), cv=root.querySelector("canvas"),ctx=cv.getContext("2d");
       let spec,combat=false,last=0,step=2,revision=0,shown=false,checkAt=0,slow=false;
@@ -26808,6 +26924,8 @@ function fxTestPanel(){
       // Each sheet has its own grid. The chain sickle only has three columns.
       function reference(){
         const body=spec.bloom,art=spec.egoArt;
+        const idx=BloomIntent.supported.indexOf(body);
+        if(idx>=0&&art.intent)return ["intent.jpg",0,idx,1,4];
         const row=Object.keys(EgoMemory.bodies).indexOf(body);
         const theme=Number((body==="chain"?art.chainKey:art.shapeKey)[0]);
         if(row<2)return [row===0?"atelier.jpg":"hwando-v2.jpg",0,theme,1,5];
@@ -26816,6 +26934,7 @@ function fxTestPanel(){
       }
       function prepare(){
         const id=++revision;
+        moves.hidden=!combat;slow=false;if(combat)showTier(strike);
         shown=false;
         last=performance.now()+100;
         checkAt=0;
@@ -26852,8 +26971,20 @@ function fxTestPanel(){
         update();
       });
       root.querySelector("[data-clear-deeds]").onclick=()=>{extra.length=0;attachment.value=weapon.value="";update()};
+      let strike=0,startAt=0;
+      const moves=root.querySelector("[data-moves]");
+      const showTier=i=>{
+        strike=i;startAt=performance.now();last=0;
+        moves.querySelectorAll("button").forEach((x,j)=>x.classList.toggle("on",j===i));
+      };
+      moves.querySelectorAll("button").forEach((x,j)=>x.onclick=()=>showTier(j));
       const historyChoice=root.querySelector("[data-life]");
       historyChoice.onchange=update;
+      root.querySelectorAll("[data-intent]").forEach(b=>b.onclick=()=>{
+        const [body,index,kind,heart,deeds]=BloomIntent.samples[+b.dataset.intent];
+        select.value=body;historyChoice.selectedIndex=index;weapon.value=kind;attachment.value=heart;
+        extra.splice(0,extra.length,...deeds);step=2;combat=false;root.querySelector("[data-mode]").textContent="전투 동작";update();
+      });
       root.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{step=Number(b.dataset.step);update()});
       function update(){
         const chain=select.value==="chain";
@@ -26880,13 +27011,13 @@ function fxTestPanel(){
       function tick(now){
         if(!cv.isConnected)return;
         requestAnimationFrame(tick);
-        if(now-last<(shown?(slow?900:50):180)||document.hidden)return;
+        if(now-last<(shown?(combat?32:slow?250:50):180)||document.hidden)return;
         last=now;
         const t=now/1000,kind=spec.kind;
         try{
           paint.clearRect(0,0,buffer.width,buffer.height);
-          const drawn=combat?RTW.draw(paint,242,cv.height-17,cv.height*(spec.bloom==="hwando"?.51:.65),{face:1,state:"combat",col:"#528a80",weapon:spec,
-            atk:{style:kind==="gun"?"aim":kind==="staff"?"spin":WEAPON_KINDS[kind].cat==="pierce"?"thrust":"down",ph:(t*1.65)%3}})
+          const drawn=combat?RTW.draw(paint,242,cv.height-17,cv.height*(["pike","lantern","moon","lance"].includes(spec.bloom)?.48:spec.bloom==="hwando"?.51:.6),{face:1,state:"combat",col:"#528a80",weapon:spec,
+            atk:{tier:strike,style:kind==="gun"?"aim":kind==="staff"?"spin":WEAPON_KINDS[kind].cat==="pierce"?"thrust":"down",ph:Math.min(3,((now-startAt)%1800)/425)}})
             :RTW.item(paint,spec,330,cv.height/2,640,cv.height-12,{spin:.36*Math.sin(t),t,tight:true,line:.52,economy:slow});
           if(!drawn)return;
           if(!shown){
@@ -26897,7 +27028,7 @@ function fxTestPanel(){
             let hits=0;
             for(let i=3;i<pixels.length&&hits<32;i+=16)if(pixels[i]>60)hits++;
             if(hits<32)return;
-            if(performance.now()-now>240)slow=true;
+            if(!combat&&performance.now()-now>240)slow=true;
             shown=true;
             status.textContent="";
             root.querySelector("[data-retry-model]").hidden=true;

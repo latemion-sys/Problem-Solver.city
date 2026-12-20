@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+const src=k=>readFileSync(new URL("../public/"+k,import.meta.url),"utf8");
+const {C,E,A,M,H}=runInNewContext(['ego-atelier','bloom-intent','chain-life','ego-memory','weapon-arts','sprite-motion'].map(k=>src(k+'-preview.js')).join('\n')+';({C:ChainLife,E:EgoMemory,A:BloomIntent,M:SpriteMotion,H:StandingHair})',{defaultSpec:kind=>({kind})});
+test("행적별 네 가지 개화 예시, 이름과 설계 저장, 16비트 메시",()=>{
+ A.samples.forEach(([body,index,kind,heart,deeds],i)=>{
+   const f=C.example(index,2,body,deeds,heart,kind),k=E.art(f).intent;
+   assert.equal(+k[0],i);
+   assert.match(E.describe(f),/22회/);
+   f.ego.name='내가 지은 이름';f.life={};
+   assert.equal(E.art(JSON.parse(JSON.stringify(f))).intent,k);
+   assert.equal(f.ego.name,'내가 지은 이름');
+   for(const recipe of [k,'00000','39999']){
+    const d=A.build(body,recipe);
+    assert.ok(d.H.nv<65536&&d.H.nt<5000);
+    assert.ok(d.ix.every(x=>x<d.H.nv));
+    for(const attr of [d.nn,d.p0,d.dw])assert.ok(attr.every(Number.isFinite));
+   }
+ });
+});
+test("행적 변화가 같은 무기에도 반영",()=>{
+ for(const body of A.supported){
+ const a=C.example(4,2,body,['precision']),b=C.example(4,2,body,['rescue','escort'],'사람');
+ assert.notEqual(E.art(a).intent,E.art(b).intent);
+ assert.notDeepEqual(A.build(body,E.art(a).intent).p0,A.build(body,E.art(b).intent).p0);
+ }
+});
+test("남성 단발성 짧은 7종과 여성 장발 7종만 1.5배",()=>{
+ for(let i=0;i<20;i++){
+ assert.equal(H.weight('남성',i),i<=6?1.5:1);
+ assert.equal(H.weight('여성',i),i>=9&&i<=15?1.5:1);
+ assert.equal(H.weight('무성',i),1);
+ }
+});
+test("24개 개화 형상과 모든 전투 시트에서 세 강도와 보간 검증",()=>{
+ const idx=JSON.parse(src('spr/rt.json'));
+ for(const [b,[,kind]] of Object.entries(E.bodies)){
+   const rig=b==='moon'?'staff':kind==='gun'&&b!=='pistol'?'rifle':kind;
+   const poses=[0,1,2].map(tier=>M.pose({bloom:b},rig,{tier,ph:1.6}));
+   assert.equal(new Set(poses.map(p=>p.lean)).size,3);
+   for(const p of poses)assert.ok(idx.styles[rig].includes(p.style),b+' '+p.style);
+ }
+ for(const frames of Object.values(idx.frames))for(let i=0;i<=60;i++){
+   for(const m of M.sample(frames,i/20,idx.phs)){
+    assert.ok(m.every(Number.isFinite));
+    assert.ok(Math.abs(Math.hypot(m[0],m[4],m[8])-1)<.005);
+   }
+ }
+});

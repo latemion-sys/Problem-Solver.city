@@ -8,7 +8,8 @@ def verify(browser,url,blocked):
     page.locator('[data-bloom-test]').click()
     page.locator('[data-bloom-view]').select_option('hwando')
     page.locator('[data-life]').select_option(index=1)
-    assert '칼등과 날 사이' in page.locator('[data-reason]').text_content()
+    page.locator('[data-intent="0"]').click()
+    assert '결박' in page.locator('[data-reason]').text_content()
     mode='reference' if blocked else 'live'
     page.wait_for_selector(f'canvas[data-render="{mode}"]',timeout=60000)
     # Transparency and the flat background are both invalid, even with a caption.
