@@ -1,70 +1,228 @@
-// Rows describe direction, resting inclination, follow-through and forward travel.
-// All rotations are relative to the two grips embedded in the base pose.
+// Rigid articulated fighter, in camera metres: +X toward the target, +Y up,
+// +Z toward the viewer. Weapon and glove use identical grip coordinates.
 const SpriteMotion=(()=>{
- const slash=["up","horiz","down"],heavy=["upper","swing","smash"],point=["thrust","thrust","thrust"],fire=["aim","aim","aim"];
- const profiles={
-  blade:[slash,.02,.07,.05],hwando:[["horiz","diag","down"],-.065,.14,.084],double:[slash,.07,.11,.06],
-  katana:[["diag","up","down"],.025,.12,.10],long:[slash,.05,.1,.09],twin:[["up","diag","horiz"],.09,.15,.12],
-  dagger:[["up","diag","horiz"],.14,.19,.14],fan:[["horiz","up","diag"],-.1,.14,.03],
-  great:[heavy,-.1,.17,.06],blunt:[heavy,.04,.14,.07],axe:[heavy,-.06,.18,.09],labrys:[["swing","upper","smash"],-.12,.21,.07],
-  poleaxe:[heavy,-.025,.19,.105],mace:[heavy,-.08,.155,.055],club:[heavy,.07,.15,.066],tonfa:[["swing","upper","smash"],.135,.09,.128],
-  tool:[heavy,.065,.085,.055],saw:[heavy,.12,.085,.09],staff:[["spin","smash","spin"],-.045,.13,.077],
-  cane:[["spin","spin","smash"],-.078,.13,.06],lantern:[["spin","smash","spin"],-.115,.08,.044],branch:[["spin","spin","smash"],-.055,.09,.05],
-  whip:[["spin","smash","spin"],.105,.2,.11],chain:[["up","horiz","diag"],.117,.18,.135],
-  spear:[point,.015,.115,.12],short:[point,.092,.097,.158],pike:[point,-.045,.088,.119],lance:[point,-.08,.06,.172],
-  moon:[["spin","spin","smash"],.065,.175,.101],rapier:[point,.007,.13,.2],javelin:[point,.11,.2,.15],
-  gun:[fire,.02,.07,.04],pistol:[fire,.04,.11,.04],rifle:[fire,.09,.055,.033],bolt:[fire,.125,.039,.022],
-  bow:[fire,.015,.095,.08],crossbow:[fire,.063,.064,.04],star:[slash,.1,.19,.105],dart:[slash,.133,.156,.12],
-  fist:[["jab","upper","jab"],.1,.138,.13]
+ const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],{sin,cos,sqrt,hypot}=Math;
+ const add=(a,b,k=1)=>[a[0]+k*b[0],a[1]+k*b[1],a[2]+k*b[2]];
+ const sub=(a,b)=>add(a,b,-1), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const unit=a=>{const n=hypot(...a)||1;return [a[0]/n,a[1]/n,a[2]/n]};
+ const smooth=t=>t<=0?0:t>=1?1:t*t*t*(10+t*(-15+6*t));
+ const mix=(a,b,t)=>add(a,sub(b,a),t);
+ const axis=(a,z=0)=>[cos(a)*cos(z),sin(a)*cos(z),sin(z)];
+
+ // ready pitch, loaded pitch, distance between hands (+ toward point).
+ const grips={
+  blade:[.89,1.76,0],hwando:[.66,1.55,0],katana:[.55,1.88,-.112],double:[.78,1.61,0],
+  dagger:[.15,.92,0],rapier:[.095,.18,0],long:[.69,1.86,-.102],great:[1.04,2.23,-.139],
+  labrys:[1.19,2.09,-.115],axe:[1.17,2.04,0],poleaxe:[1.08,1.98,0],blunt:[1.01,1.98,0],
+  mace:[1.25,2.19,0],club:[1.11,2.13,0],tool:[.99,1.74,0],tonfa:[.22,.95,0],
+  staff:[.71,1.46,.246],moon:[.51,1.55,.265],whip:[.34,1.72,0],cane:[1.21,1.73,0],
+  lantern:[1.05,1.48,.22],branch:[.83,1.58,0],chain:[.59,1.77,0],fan:[.58,1.36,0],
+  pike:[.24,.28,.32],short:[.3,.42,.175],spear:[.32,.38,.26],lance:[.12,.18,.245],
+  javelin:[.39,.18,0],gun:[-.25,.04,0],pistol:[-.3,.08,0],rifle:[-.2,.065,.23],
+  bolt:[-.15,.05,.25],bow:[-.23,.04,.27],crossbow:[-.15,.09,.21],saw:[.06,.33,.14],
+  fist:[.13,.24,0],twin:[.45,1.36,0],dart:[.32,.72,0],star:[.55,1.24,0]
  };
- function pose(s,base,a){
-  const id=s?.range||s?.bloom||base, [styles,rest,arc,reach]=profiles[id]||profiles[base]||profiles.fist;
-  const slot=a?.tier??1,time=Math.max(0,Math.min(3,a?.ph||0));
-  // Different anticipation and recovery curves, with identical contact time.
-  const ph=time<1?Math.pow(time,[1.6,1,.68][slot]):time<2?1+Math.pow(time-1,[.76,1,1.28][slot]):2+Math.pow(time-2,[.7,1,1.4][slot]);
-  const smooth=x=>x*x*(3-2*x),load=ph<1?smooth(ph):ph<2?1-smooth(ph-1):0,hit=ph<1?0:ph<2?smooth(ph-1):1-smooth(ph-2);
-  const gun=styles===fire,stab=styles===point;
-  // Light draws high and snaps back. Medium stays level. Heavy coils low.
-  const pull=slot===0?.28:slot===1?.7:1.22,push=slot===0?.51:slot===1?.85:1.23;
-  const recoil=gun&&ph>=2?Math.sin(Math.PI*(ph-2))*Math.exp(-2*(ph-2))*push:0;
-  const lean=rest*(1-hit)+(gun?.04*load-arc*recoil:arc*(hit*push-load*pull))+(slot-1)*.078*hit;
-  const drop=load*(slot===2?.073:slot===0?-.026:.012)+hit*(slot-1)*(gun?.03:.062);
-  const shift=reach*(hit*push-load*pull)-recoil*.076;
-  const pitch=(stab||gun)?(slot-1)*(.14*load+.083*hit)-recoil*.26:0;
-  return {phase:ph,lean:lean+pitch,drop,shift,style:a?.tier==null?a?.style:styles[slot]};
+ function elbow(s,h,side){
+  const d=sub(h,s),r=hypot(...d),v=unit(d),a=.248,b=.268;
+  const pole=[side*.58-.19,-.84,.82],u=unit(add(pole,v,-dot(pole,v)));
+  const l=(r*r+a*a-b*b)/(2*Math.max(.001,r));
+  return add(add(s,v,l),u,sqrt(Math.max(0,a*a-l*l)));
  }
- // Keep rotations orthonormal while sampling adjacent weapon sockets.
- // Some baked return frames store only the shaft direction. Rebuild
- // the missing cross-section using the adjacent socket's transverse axis.
- function repair(a,b){
-  if(Math.hypot(a[0],a[4],a[8])>.01)return a;
-  const m=a.slice(),x=a[2],y=a[6],z=a[10];
-  const u=b[5]*z-b[9]*y,v=b[9]*x-b[1]*z,w=b[1]*y-b[5]*x,len=Math.hypot(u,v,w)||1;
-  m[0]=u/len;m[4]=v/len;m[8]=w/len;
-  m[1]=(y*w-z*v)/len;m[5]=(z*u-x*w)/len;m[9]=(x*v-y*u)/len;
-  return m;
- }
- function blend(a,b,t){
-  a=repair(a,b);b=repair(b,a);
-  const sign=a[2]*(a[4]*a[9]-a[5]*a[8])+a[6]*(a[8]*a[1]-a[9]*a[0])+a[10]*(a[0]*a[5]-a[1]*a[4])<0?-1:1;
-  const m=a.map((x,i)=>x+(b[i]-x)*t);
-  for(const j of [0,1]){
-   const dot=j?m[0]*m[1]+m[4]*m[5]+m[8]*m[9]:0;
-   for(let i=0;i<12;i+=4)m[i+j]-=dot*m[i];
-   const len=Math.hypot(m[j],m[j+4],m[j+8]);
-   if(len<.001)return t<.5?a:b;
-   for(let i=j;i<12;i+=4)m[i]/=len;
+ function pose(s,base,a,idle=false,foe=false){
+  const key=a?.magicMotion==="stock"?"blunt":s?.range||s?.bloom||base,id=grips[key]?key:grips[base]?base:"fist";
+  const gun=["gun","rifle","bolt","pistol","crossbow","bow"].includes(id)&&a?.magicMotion!=="stock";
+  const thrust=["pike","spear","short","rapier","lance","javelin","dart","star","fist","dagger"].includes(id)||s?.relic==="gungnir";
+  const heavy=["great","blunt","labrys","axe","mace","club","poleaxe","tool","lantern","cane","staff","moon"].includes(id);
+  const tier=Math.max(0,Math.min(2,a?.tier??(a?.special?2:1))),ph=idle?0:Math.min(3,Math.max(0,a?.ph||0));
+  const [rest,raise,spacing]=grips[id],power=[.64,.87,1][tier];
+  // Hip starts the turn, scapula follows, wrist finishes last. Decelerate
+  // through contact and retract the hand before lifting the point.
+  const pulse=(from,to,release,end)=>smooth((ph-from)/(to-from))*(1-smooth((ph-release)/(end-release)));
+  const load=pulse(0,.88,.9,1.69),turn=pulse(.74,1.86,2.12,2.91);
+  const reach=pulse(.94,1.97,2.13,2.87),cut=pulse(1.04,2.08,2.27,3);
+  const recover=pulse(2,2.36,2.42,3),ready=pulse(.08,1.04,1.11,1.91);
+  const wind=power*load,drive=power*turn,hit=power*reach;
+  const lateral=tier===1&&!thrust&&!gun,low=tier===0&&!heavy&&!thrust&&!gun;
+  const yaw=idle?.06:(gun?.56:.56+(spacing>0?.19:.46)*wind-.32*drive);
+  const side=[cos(yaw),0,sin(yaw)],forward=[sin(yaw),0,-cos(yaw)];
+  const hip=[idle?0:.071*drive-.045*wind,.747-(idle?0:.032+.044*wind+.026*drive),0];
+  const spine=unit([idle?0:.088+.17*drive-.06*wind,1,-.04]);
+  const chest=add(hip,spine,.408),neck=add(chest,spine,.085),head=add(neck,[idle?0:.022,.131,-.013]);
+  const shoulders=[1,-1].map(k=>add(add(chest,side,.164*k),Y,-.014-k*.019*drive));
+  let angle=rest+(raise-rest)*ready*(.5+.5*power),depth=-.34;
+  let hand=add(chest,[spacing?.14:.281,spacing?-.207:-.219,-.175]);
+  if(gun){
+   const up=pulse(.03,1.21,2.43,3),kick=pulse(1.96,2.14,2.14,2.57)*power;
+   angle=rest*(1-up)+(.025+(.02*(1-tier)))*up+.135*kick;
+   depth=-.31;
+   hand=add(chest,[spacing?.186:.333,-.103+.172*up+.035*kick,-.158]);
+   hand=add(hand,X,(spacing?.025:.087)*up-.063*kick);
+  }else if(thrust){
+   angle=rest+(raise-rest)*ready+((1-tier)*.134+.043-rest)*reach-.09*recover;
+   depth=-.35+.22*reach;
+   hand=add(chest,[spacing?.124:.32,spacing?-.187:-.09,-.134]);
+   hand=add(hand,[-.097,.048,.157],wind);
+   hand=add(hand,[spacing?.26:.283,.079+(1-tier)*.059,-.072],hit);
+   if(id==="fist")hand[1]+=.13*(1-reach);
+  }else{
+   const two=spacing!==0;
+   if(low)angle=rest-1.18*ready+.28*cut;
+   else angle+=((tier===2?-.46:lateral?-.095:.08)-rest)*cut;
+   depth+=lateral?.61*ready-.29*cut:.22*ready+.235*cut;
+   hand=add(hand,[two?.038:-.015,low?-.058:heavy?.34:.265,.106],wind);
+   hand=add(hand,[two?.222:.297,low?.269:lateral?.195:.108,-.026],hit);
+   hand=add(hand,[-.027,-.058,.082],recover);
   }
-  for(let i=0;i<12;i+=4){const j=(i+4)%12,k=(i+8)%12;m[i+2]=sign*(m[j]*m[k+1]-m[j+1]*m[k])}
-  return m;
+  if(idle){
+    angle=spacing?1.32:gun?-.95:-.88;depth=-.06;
+    hand=add(chest,[.263,spacing?-.275:-.445,.013]);
+  }
+  let dir=axis(angle,depth),second=add(hand,dir,spacing);
+  // Keep both sockets reachable by projecting the whole handle, not stretching a limb.
+  const support=spacing>0&&!idle;
+  if(support){
+    // The forward arm is on the target side. Keep the rear hand close to the ribs.
+    hand[0]-=.055;
+    // The butt of the shaft must pass in front of the ribs on the draw.
+    if(!gun){
+      hand[2]=Math.min(hand[2],-.198);
+      dir=axis(angle,Math.max(-.062,depth));
+    }
+    second=add(hand,dir,spacing);
+    [hand,second]=[second,hand];
+  }
+  let coupled=!!spacing&&!idle;
+  if(!coupled){
+   second=add(chest,[idle?-.24:-.081-.207*drive,idle?-.445:-.117-.217*drive,idle?.014:-.38+.145*drive]);
+   if(!idle&&(id==="fist"||id==="twin"))second=add(chest,[.046,.036,-.31]);
+   if(gun&&!idle){second=add(hand,[-.066,-.033,-.044]);coupled=true}
+  }
+  const back=s?.relic==="laevateinn",reverse=s?.relic==="araya";
+  const draw=pulse(0,1.12,2.12,3);
+  if(back){
+    hand=mix(add(chest,[.259,.059,.208]),hand,draw);
+    hand[0]+=.136*4*draw*(1-draw);
+    second=mix(add(chest,[-.225,-.34,-.05]),second,draw);
+    dir=axis(-2.32+draw*(angle-3.9631853),.06*(1-draw)+depth*draw);
+    coupled=false;
+  }
+  if(reverse){
+    hand=mix(add(chest,[.337,-.199,-.025]),hand,draw);
+    hand[2]-=.082*4*draw*(1-draw);
+    dir=axis(-2.88+draw*(angle-3.4031853),.09+draw*(depth-.09));
+    second=add(hand,dir,.212);coupled=true;
+  }
+  for(let j=0;j<5;j++)for(let k=0;k<2;k++){
+    const p=k?second:hand,d=sub(p,shoulders[k]),dist=hypot(...d);
+    if(dist>.506||dist<.115){
+      const delta=add([0,0,0],d,Math.min(.506,Math.max(.115,dist))/Math.max(.001,dist)-1);
+      if(coupled||!k)hand=add(hand,delta);
+      if(coupled||k)second=add(second,delta);
+    }
+  }
+  const hands=[hand,second],elbows=hands.map((h,i)=>elbow(shoulders[i],h,i?-1:1));
+  const axes=[dir,id==="twin"?axis(.9,-.53):dir];
+  const origin=support&&id!=="bow"&&!back&&!reverse?second:hand;
+  return {id,head,hip,chest,neck,side,forward,spine,shoulders,elbows,hands,axes,origin,dir,gun,coupled,drive,wind,idle,foe};
  }
- function sample(F,ph,P){
-  if(!ph||ph>=3)return F[0];
-  let i=0;while(i+1<P.length&&ph>P[i+1])i++;
-  const j=(i+1)%P.length,t=(ph-P[i])/((P[j]||3)-P[i]);
-  return F[i].map((a,k)=>blend(a,F[j][k],t));
+ function mount(origin,d,fire=false){
+  const x=unit(cross(Z,d)),y=cross(d,x);
+  const u=fire?d:x,v=fire?add([0,0,0],y,-1):y,w=fire?x:d;
+  return [u[0],v[0],w[0],origin[0],u[1],v[1],w[1],origin[1],u[2],v[2],w[2],origin[2]];
  }
- return {pose,profiles,sample,rigs:{moon:"staff",javelin:"spear",star:"blade",dart:"blade",bow:"rifle",crossbow:"rifle"}};
+ const vs=`#version 300 es
+ layout(location=0) in vec3 p;
+ layout(location=1) in vec3 tint;
+ uniform vec4 screen;
+ out vec3 shade;
+ void main(){gl_Position=vec4(p.xy*screen.xy+screen.zw,-.145-p.z*.1,1.);shade=tint;}`;
+ const fs=`#version 300 es
+ precision mediump float;
+ in vec3 shade;
+ out vec4 color;
+ void main(){color=vec4(shade,1.);}`;
+ const vertices=new Float32Array(6*8192),indices=new Uint16Array(8192*6);
+ let count,used,gpu;
+ function rgb(hex){const v=parseInt(hex.slice(1),16);return [v>>16,v>>8&255,v&255]}
+ function solid(a,b,r,col,profile,aspect=1,side=null,n=12){
+   const delta=sub(b,a),axis=unit(delta),u=unit(cross(axis,side|| (Math.abs(axis[2])>.94?X:Z))),v=cross(u,axis);
+   let first=true;
+   for(const [t,w,shade] of profile){
+     const p=add(a,delta,t),base=count;
+     for(let i=0;i<n;i++){
+       const x=sin(i*6.2831853/n),y=cos(i*6.2831853/n);
+       const nx=x*u[0]+y*v[0],ny=x*u[1]+y*v[1],nz=x*u[2]+y*v[2];
+       const brightness=shade*(.62+.33*Math.max(0,.65*nz-.48*nx+.58*ny)+.25*Math.max(0,nx-.65))/255;
+       let q=count++*6;
+       for(let j=0;j<3;j++)vertices[q++]=p[j]+r*w*(x*u[j]+aspect*y*v[j]);
+       for(let j=0;j<3;j++)vertices[q++]=col[j]*brightness;
+       if(!first){
+         const k=base+i,l=base+(i+1)%n;
+         indices[used++]=k-n;indices[used++]=l-n;indices[used++]=k;
+         indices[used++]=k;indices[used++]=l-n;indices[used++]=l;
+       }
+     }
+     first=false;
+   }
+ }
+ const band=[[0,0,.55],[0,1,.88],[.88,1,1],[1,.93,1.15],[1,0,1]];
+ const round=[[0,0,.45],[.12,.67,.7],[.4,1,1],[.67,.96,1.08],[.88,.68,1.21],[1,0,1.26]];
+ const sleeve=[[-.16,0,1],[-.06,.88,1.2],[.14,1,1],[.84,.8,.93],[1,.92,.8],[1.15,0,.6]];
+ const pants=[44,49,62],boot=[42,46,56],glove=[57,56,64],steel=[141,158,171];
+ function body(f,o){
+   count=used=0;
+   const cloth=rgb(o.col||"#3d9fd6"),shadow=cloth.map(c=>c*.56+9),A=o.armor&&!o.armor.none&&!o.armor.relic?o.armor:null;
+   const piping=A?.trim?rgb(A.trim):[173,150,108];
+   const {hip,chest,neck,head,shoulders,hands,elbows,axes,spine,forward,idle}=f;
+   for(let j=0;j<2;j++){
+     const k=j?-1:1,foot=[k*(idle?.124:.247),.069,k*-.064],root=add(hip,[.079*k,0,-.02*k]);
+     const knee=add(mix(root,foot,.51),[idle?.012:.053+.054*f.wind,0,idle?0:-.091]);
+     solid(root,knee,.085,pants,sleeve);
+     solid(knee,foot,.069,pants,sleeve);
+     solid(foot,mix(foot,knee,.67),.068,boot,[[0,0,1],[0,.82,1],[.9,1,1],[1,1.07,1.32],[1,0,1]]);
+     const toe=add(foot,[idle?.041*k:k>0?.128:-.073,-.026,-.095]);
+     solid(add(foot,[0,-.016,.038]),toe,.067,boot,[[0,0,1],[.06,1,1],[.72,.93,1.36],[.98,.79,1.04],[1,0,.85]],.68);
+     const hem=add(mix(root,knee,.88),[-.032,0,.04]);
+     solid(hem,add(root,Y,.03),.122,shadow,[[0,0,1],[0,1,.8],[.05,1,1.18],[.09,1,1],[1,.82,.93],[1,0,1]],.89,forward);
+   }
+   solid(hip,chest,.187,A?.type===3?steel:cloth,[[-.08,0,.4],[-.07,.8,.72],[.22,.69,.8],[.64,.89,1],[.95,1,1.09],[1.09,.69,1.21],[1.12,0,1]],.66,forward,16);
+   solid(hip,add(hip,spine,.065),.157,boot,band,.68,forward);
+   solid(add(hip,spine,.052),add(hip,spine,.062),.158,piping,band,.69,forward);
+   solid(chest,neck,A?.collar?.128:.105,shadow,band,.87,forward);
+   solid(add(neck,Y,-.023),add(neck,Y,-.012),.107,piping,band,.88,forward);
+   solid(add(head,Y,-.15),add(head,Y,.153),.126,[174,163,148],round,1.04,null,20);
+   for(let j=0;j<2;j++){
+     const a=shoulders[j],e=elbows[j],h=hands[j],d=axes[j];
+     solid(a,e,.074,cloth,sleeve);
+     if(A?.pad||A?.type===3)solid(add(a,Y,-.076),add(a,Y,.085),.096,steel,round);
+     solid(e,h,.062,shadow,sleeve);
+     solid(mix(e,h,.64),mix(e,h,.81),.055,boot,band);
+     solid(mix(e,h,.65),mix(e,h,.69),.056,piping,band);
+     solid(add(h,d,-.052),add(h,d,.052),.053,glove,round);
+     for(let q=-1;q<=2;q++){
+       const knuckle=add(add(h,d,q*.018-.01),Z,.032);
+       solid(add(knuckle,d,-.011),add(knuckle,d,.011),.031,glove,band,.6,null,8);
+     }
+     solid(add(h,[.021,-.015,.033]),add(h,[-.017,.031,.044]),.02,glove,round);
+   }
+ }
+ function paint(gl,program,f,o,screen){
+   if(gpu?.program!==program){
+     gpu={program,vao:gl.createVertexArray(),v:gl.createBuffer(),i:gl.createBuffer(),loc:gl.getUniformLocation(program,"screen")};
+     gl.bindVertexArray(gpu.vao);gl.bindBuffer(gl.ARRAY_BUFFER,gpu.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gpu.i);
+     for(let j=0;j<2;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,24,j*12)}
+   }
+   body(f,o);
+   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);
+   gl.useProgram(program);gl.uniform4fv(gpu.loc,screen);gl.bindVertexArray(gpu.vao);
+   gl.bindBuffer(gl.ARRAY_BUFFER,gpu.v);
+   gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STREAM_DRAW,0,count*6);
+   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STREAM_DRAW,0,used);
+   gl.drawElements(gl.TRIANGLES,used,gl.UNSIGNED_SHORT,0);
+   gl.bindVertexArray(null);
+ }
+ return {pose,mount,paint,vs,fs,grips};
 })();
 const StandingHair=(()=>{
  const cache=new Map();
@@ -80,38 +238,49 @@ const StandingHair=(()=>{
   const g=c.createLinearGradient(-15,-34,14,27);g.addColorStop(0,lit);g.addColorStop(.36,color);g.addColorStop(1,shade);
   function path(d,fill=g,line=shade,w=1.1){const p=new Path2D(d);if(fill){c.fillStyle=fill;c.fill(p)}if(line){c.strokeStyle=line;c.lineWidth=w;c.stroke(p)}}
   const long=i===9||i===10, bob=i===7||i===8;
-  if(i===15)path("M-22 -15C-58 -21 -35 -53 -11 -39Q6 -33 -5 -18Z");
-  if(i===11||i===10||i===12||i===14){
-   for(const side of i===14?[-1,1]:[1]){
-    c.save();c.scale(side,1);c.translate(-22,i===12?17:i===14?-5:-18);
-    path("M0 0C-38 -8 -16 52 -38 69Q-24 66 -19 52L-22 69C-3 48 -19 25 0 8Z");
-    path("M-4 2 Q-19 6 -18 35",null,lit,.8);c.restore();
-   }
+  // Orthographic rear silhouette. All ties and braids originate at the occiput.
+  const length=long?72:bob?(i===8?37:46):i===19?55:i===3?14:i===1?21:i===6||i===18?33:27;
+  if(i===3)path("M-29 0Q-28 33 0 33Q28 33 29 0Z",shade);
+  const width=long?31:bob?31:27;
+  path(`M-30 1C-33 -47 33 -47 30 1Q31 21 ${width} ${length-6}Q0 ${length+7} ${-width} ${length-6}Q-31 21 -30 1Z`);
+  for(let j=-4;j<=4;j++){
+    const x=j*width/5,y=length-3*Math.abs(j)+(j*j+3*i)%7;
+    const start=i===5?-9:i===18?9:0,drift=i===17?j*2:i===4?0:j;
+    path(`M${start} -30 Q${x*1.5} -27 ${x-6} ${y-14}L${x+drift} ${y+4}Q${x+7} ${y-7} ${x+5} ${y-20}Q${x*1.36} -24 ${start} -30`,g,null);
+    path(`M${start} -30Q${x*1.48} -18 ${x+drift} ${y}`,null,j%2?shade:lit,.64);
   }
-  if(i===13)for(let j=0;j<9;j++){c.save();c.translate(-21-4*Math.sin(j*.4),17+j*7.5);c.rotate(j%2?.55:-.55);path("M0 -9 Q14 -2 0 11 Q-14 -2 0 -9Z");c.restore()}
-  if(long||bob||i===19){
-   c.save();if(!back){c.beginPath();c.rect(-52,-20,42,132);c.clip()}
-   const l=long?(i===10?69:87):i===19?49:i===8?31:41;
-   path(`M-28 -5 Q-32 37 -39 ${l} L-29 ${l-7} L-24 ${l+2} Q-14 ${l-6} -9 ${l} L-3 ${l-16} L3 ${l-3} Q15 16 12 -4Z`);
-   for(let j=0;j<4;j++)path(`M${-25+j*7} 3 Q${-24+j*7} 23 ${-33+j*8} ${l-8}`,null,color,1);
-   c.restore();if(!back)path(`M23 -11 Q33 9 29 ${l*.79} L23 ${l*.52} L20 2Z`);
+  if(i===16||i===17)for(let j=0;j<17;j++){
+    c.save();c.rotate(j*.34-2.72);c.translate(0,-27);
+    path(i===16?"M-8 5C-15 -9 8 -13 10 3Q8 9 -8 5":`M-7 5L-3 ${i===17?-7-j%5:-6}L7 5`,g,null);c.restore();
   }
-  const crown=["M-27 9 Q-35 -32 1 -31 Q27 -31 29 -9","M-26 5 L-27 -17 L-15 -32 L-9 -28 L-2 -36 L5 -29 L17 -33 L27 -18 L27 -8","","M-29 -2 Q-34 -38 4 -33 Q34 -30 30 -4","M-28 14 Q-30 -15 -39 -22 L-25 -21 Q17 -47 30 -11"][i]||"M-29 12 Q-37 -28 -7 -33 Q25 -39 30 -5";
-  const fringe=back?"Q32 22 9 28 L6 24 L-3 31 L-8 26 L-18 29 L-24 20Z":i===4?"Q16 -24 -9 -6L-17 15Z":i===5?"L14 -17Q8 1 -15 6L-20 19Z":i===18?"Q23 1 3 18L6 9L-18 23Z":i===3?"L10 0L6 -7L-13 4Z":i===0||i===1?"L9 -15L-14 -8L-21 11Z":"L23 -8L20 4L9 -7L1 3L-1 -4L-16 11L-20 21Z";
-  path(crown+fringe);
-  if(i===8)path("M-28 -9Q-38 31 -21 32L-11 30Q-26 8 -15 -15Z");
-  if(i===5)path("M9 -29Q-2 -22 -11 -6",null,shade,2.1);
-  if(i===18&&back)path("M17 -29 Q39 -8 26 19 L23 6 L16 13Z");
-  if(i===16)for(let j=0;j<11;j++){c.save();c.rotate(j*.34-1.8);c.translate(0,-28);path("M-8 5C-15 -9 8 -13 10 3Q8 9 -8 5",g,shade,.55);c.restore()}
-  if([6,17,19].includes(i))for(let j=0;j<9;j++){c.save();c.rotate(j*.42-2);c.translate(0,-24);path(`M-10 3L${i===17?-15:-9} ${-9-(j*7%9)}Q7 -9 8 0`,g,null);c.restore()}
-  for(let j=0;j<6;j++){const x=-23+j*6;path(`M${x+7} ${-25-j%3*2} Q${x-4} -21 ${x-3} ${i===1?-16:-7}`,null,j%2?shade:lit,.7)}
+  if(i===4||i===1||i===3)for(let j=-4;j<=4;j++){
+    const x=j*5;
+    path(`M${x} ${-28+Math.abs(j)*2}Q${x*1.5} -7 ${x*.69} ${length-4}`,null,shade,1);
+  }
+  if([10,11,12,13,14,15].includes(i))for(const k of i===14?[-1,1]:[0]){
+    c.save();c.translate(k*26,i===15?-27:i===11?-14:i===12||i===13?22:4);
+    c.scale(k||1,1);
+    if(i===15)path("M-19 3C-23 -26 26 -25 19 4C15 23 -22 23 -19 3Z");
+    else if(i===13)for(let j=0;j<9;j++){
+      c.save();c.translate(0,8*j);c.scale(j%2?-1:1,1);
+      path("M-9 -6Q-16 3 5 13Q14 4 7 -3Z");c.restore();
+    }
+    else {
+      const tuft=c.createLinearGradient(-13,0,14,0);
+      tuft.addColorStop(0,shade);tuft.addColorStop(.38,lit);tuft.addColorStop(1,shade);
+      path(`M-6 1Q-21 19 ${k?12:-8} 64L${k?17:-6} 79Q${k?34:24} 50 7 1Z`,tuft);
+      path(`M-1 4Q-5 18 ${k?17:-4} 69`,null,shade,.7);
+    }
+    if(i!==15)path("M-8 -2H8V3H-8Z","#443745");
+    c.restore();
+  }
   return cv;
  }
  function draw(c,L,x,y,r,back,angle=0){
   if(!L)return;const i=HAIR_STYLES.indexOf(L.style);if(i<0||i===2)return;
-  const color=colHex(HAIR_COLORS,L.hair),key=i+color+back;
+  const color=colHex(HAIR_COLORS,L.hair),key=i+color;
   if(!cache.has(key)){if(cache.size>=48)cache.delete(cache.keys().next().value);cache.set(key,paint(i,color,back))}
-  c.save();c.translate(x,y);c.rotate(angle);c.scale(r/47,r/47);c.drawImage(cache.get(key),-108,-84);c.restore();
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(r/49,r/49);c.drawImage(cache.get(key),-108,-84);c.restore();
  }
  return {weight,pickStyle,draw};
 })();

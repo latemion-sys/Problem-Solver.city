@@ -34,18 +34,27 @@ test("남성 단발성 짧은 7종과 여성 장발 7종만 1.5배",()=>{
  assert.equal(H.weight('무성',i),1);
  }
 });
-test("24개 개화 형상과 모든 전투 시트에서 세 강도와 보간 검증",()=>{
- const idx=JSON.parse(src('spr/rt.json'));
- for(const [b,[,kind]] of Object.entries(E.bodies)){
-   const rig=b==='moon'?'staff':kind==='gun'&&b!=='pistol'?'rifle':kind;
-   const poses=[0,1,2].map(tier=>M.pose({bloom:b},rig,{tier,ph:1.6}));
-   assert.equal(new Set(poses.map(p=>p.lean)).size,3);
-   for(const p of poses)assert.ok(idx.styles[rig].includes(p.style),b+' '+p.style);
- }
- for(const frames of Object.values(idx.frames))for(let i=0;i<=60;i++){
-   for(const m of M.sample(frames,i/20,idx.phs)){
-    assert.ok(m.every(Number.isFinite));
-    assert.ok(Math.abs(Math.hypot(m[0],m[4],m[8])-1)<.005);
+test("개화 24종과 일반 무기의 세 강도에서 팔 길이, 파지점, 연속성 검증",()=>{
+ const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ for(const id of Object.keys(E.bodies))assert.ok(M.grips[id],id);
+ for(const id of [...Object.keys(M.grips),"araya","laevateinn"]){
+   const base=id==="araya"?"long":id==="laevateinn"?"great":id;
+   for(let tier=0;tier<3;tier++){
+     let previous;
+     for(let n=0;n<=300;n++){
+       const p=M.pose({relic:id},base,{tier,ph:n/100});
+       const m=M.mount(p.origin,p.dir);
+       assert.ok(m.every(Number.isFinite));
+       assert.ok(distance([m[3],m[7],m[11]],p.origin)<1e-6);
+       assert.ok(distance([m[2],m[6],m[10]],p.dir)<1e-6);
+       for(let j=0;j<2;j++){
+         assert.ok(Math.abs(distance(p.shoulders[j],p.elbows[j])-.248)<1e-5,id);
+         assert.ok(Math.abs(distance(p.hands[j],p.elbows[j])-.268)<1e-5,id);
+         if(previous)assert.ok(distance(previous.elbows[j],p.elbows[j])<.035,id);
+       }
+       if(M.grips[id]?.[2])assert.ok(Math.abs(distance(...p.hands)-Math.abs(M.grips[id][2]))<1e-5,id);
+       previous=p;
+     }
    }
  }
 });

@@ -17,7 +17,7 @@ BloomIntent.plan은 구조화된 입력을 읽는다. prompt는 결과의 설명
 - [궁도](https://en.wikipedia.org/wiki/Ky%C5%ABd%C5%8D), [양궁](https://en.wikipedia.org/wiki/Archery), [공기소총](https://en.wikipedia.org/wiki/10_metre_air_rifle)의 앞손 지지와 어깨선
 - [권투](https://en.wikipedia.org/wiki/Boxing), [에스크리마](https://en.wikipedia.org/wiki/Eskrima), [톤파](https://en.wikipedia.org/wiki/Tonfa), [사슬낫](https://en.wikipedia.org/wiki/Kusarigama)의 몸통과 손, 무기 구조
 
-위 자료는 시각 참고용이다. 기존 8프레임 몸체와 무기별 손 위치를 사용한다. 각 강도는 준비, 접촉, 회수 시간을 달리 보간하며 판정 시각은 유지한다. 전용 유물기와 특수 적 연출은 기존 트랙을 우선한다. 헤어는 목 좌표를 기준으로 색과 형태별 캔버스를 재사용한다. 무성은 균등 분포를 유지한다.
+미리보기의 전투원은 3D 관절 모델을 쓴다. 골반과 어깨 회전, 손의 뻗기, 무기 회전과 회수를 서로 다른 시점에 진행한다. 두 손의 간격을 유지한 채 손잡이를 팔이 닿는 거리 안에 두고 팔꿈치를 계산한다. 투사체와 특수 적은 별도 연출을 유지한다. 머리는 뒤통수와 목덜미를 기준으로 그리며 색과 형태별 캔버스를 재사용한다. 무성은 균등 분포를 유지한다.
 
 ## 검증
 
