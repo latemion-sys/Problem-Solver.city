@@ -58,3 +58,23 @@ test("개화 24종과 일반 무기의 세 강도에서 팔 길이, 파지점, �
    }
  }
 });
+test("전투 위치가 바뀌어도 두 시점에서 상대 쪽으로 향하며 파지 간격을 보존한다",()=>{
+ for(const face of [1,-1])for(const [x,y] of [[350,170],[216,88],[156,48]]){
+   const foe=face<0,aim={dx:face*x,dy:-face*y,height:foe?112:169,targetHeight:foe?169:112};
+   const camera=M.viewpoint(aim,foe);
+   const forward=M.project(camera,[1,0,0]);
+   assert.ok(Math.abs(forward[1]/forward[0]+aim.dy/x)<1e-6);
+   assert.ok(forward[2]*face<0);
+   for(const id of ['spear','pike','rifle','great','blade','katana','moon']){
+     for(let n=0;n<=60;n++){
+       const p=M.pose({bloom:id},id,{tier:1,ph:n/20},false,foe,aim);
+       const dist=(a,b)=>Math.hypot(...M.project(camera,a.map((v,j)=>v-b[j])));
+       for(let j=0;j<2;j++){
+         assert.ok(Math.abs(dist(p.shoulders[j],p.elbows[j])-.248)<1e-5,id);
+         assert.ok(Math.abs(dist(p.hands[j],p.elbows[j])-.268)<1e-5,id);
+       }
+       if(p.coupled)assert.ok(Math.abs(dist(...p.hands)-Math.abs(M.grips[id][2]))<1e-5,id);
+     }
+   }
+ }
+});

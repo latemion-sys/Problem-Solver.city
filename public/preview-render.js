@@ -1981,7 +1981,7 @@ const SpriteMotion=(()=>{
   const l=(r*r+a*a-b*b)/(2*Math.max(.001,r));
   return add(add(s,v,l),u,sqrt(Math.max(0,a*a-l*l)));
  }
- function pose(s,base,a,idle=false,foe=false){
+ function pose(s,base,a,idle=false,foe=false,aim=null){
   const key=a?.magicMotion==="stock"?"blunt":s?.range||s?.bloom||base,id=grips[key]?key:grips[base]?base:"fist";
   const gun=["gun","rifle","bolt","pistol","crossbow","bow"].includes(id)&&a?.magicMotion!=="stock";
   const thrust=["pike","spear","short","rapier","lance","javelin","dart","star","fist","dagger"].includes(id)||s?.relic==="gungnir";
@@ -1996,10 +1996,10 @@ const SpriteMotion=(()=>{
   const recover=pulse(2,2.36,2.42,3),ready=pulse(.08,1.04,1.11,1.91);
   const wind=power*load,drive=power*turn,hit=power*reach;
   const lateral=tier===1&&!thrust&&!gun,low=tier===0&&!heavy&&!thrust&&!gun;
-  const yaw=idle?.06:(gun?.56:.56+(spacing>0?.19:.46)*wind-.32*drive);
+  const yaw=idle?.06:aim?1.38-.29*wind+.19*drive:(gun?.56:.56+(spacing>0?.19:.46)*wind-.32*drive);
   const side=[cos(yaw),0,sin(yaw)],forward=[sin(yaw),0,-cos(yaw)];
   const hip=[idle?0:.071*drive-.045*wind,.747-(idle?0:.032+.044*wind+.026*drive),0];
-  const spine=unit([idle?0:.088+.17*drive-.06*wind,1,-.04]);
+  const spine=unit([idle?0:(aim?.16:.088)+.17*drive-.06*wind,1,-.04]);
   const chest=add(hip,spine,.408),neck=add(chest,spine,.085),head=add(neck,[idle?0:.022,.131,-.013]);
   const shoulders=[1,-1].map(k=>add(add(chest,side,.164*k),Y,-.014-k*.019*drive));
   let angle=rest+(raise-rest)*ready*(.5+.5*power),depth=-.34;
@@ -2030,14 +2030,33 @@ const SpriteMotion=(()=>{
     angle=spacing?1.32:gun?-.95:-.88;depth=-.06;
     hand=add(chest,[.263,spacing?-.275:-.445,.013]);
   }
+  if(aim&&!idle){
+    // Right hand on the near side of the chest; leave room for the shaft.
+    hand[2]+=spacing>0?.24:spacing<0?.145:.235;
+    if(!spacing)hand[0]+=.042;
+    depth*=.26;
+    if(spacing>0&&!gun){hand[2]=-.155;depth=.19}
+    if(gun||thrust){
+      const camera=viewpoint(aim,foe),grip=project(camera,hand);
+      const unit=(aim.height||1.5)/1.5;
+      const dx=Math.max(1,Math.abs(aim.dx)-grip[0]*unit);
+      const dy=-aim.dy+(aim.targetHeight||0)*.59-grip[1]*unit;
+      const slope=Math.max(-1.2,Math.min(1.2,dy/dx));
+      // Solve projected barrel slope, keeping depth and both grips on the shaft.
+      const a=camera[4]-slope*camera[0],b=camera[5],d=camera[6]-slope*camera[2];
+      const pitch=Math.asin(Math.max(-1,Math.min(1,-d*Math.tan(depth)/hypot(a,b))))-Math.atan2(a,b);
+      if(gun)angle+=pitch-.025;
+      else angle=pitch+.055*(1-reach)+.055*ready+(1-tier)*.068*reach-.06*recover;
+    }else angle-=(foe?-1:1)*.16;
+  }
   let dir=axis(angle,depth),second=add(hand,dir,spacing);
   // Keep both sockets reachable by projecting the whole handle, not stretching a limb.
   const support=spacing>0&&!idle;
   if(support){
     // The forward arm is on the target side. Keep the rear hand close to the ribs.
-    hand[0]-=.055;
+    if(!aim)hand[0]-=.055;
     // The butt of the shaft must pass in front of the ribs on the draw.
-    if(!gun){
+    if(!gun&&!aim){
       hand[2]=Math.min(hand[2],-.198);
       dir=axis(angle,Math.max(-.062,depth));
     }
@@ -2046,7 +2065,7 @@ const SpriteMotion=(()=>{
   }
   let coupled=!!spacing&&!idle;
   if(!coupled){
-   second=add(chest,[idle?-.24:-.081-.207*drive,idle?-.445:-.117-.217*drive,idle?.014:-.38+.145*drive]);
+   second=add(chest,[idle?-.24:(aim?.164:-.081)-.207*drive,idle?-.445:-.117-.217*drive,idle?.014:(aim?-.214:-.38)+.145*drive]);
    if(!idle&&(id==="fist"||id==="twin"))second=add(chest,[.046,.036,-.31]);
    if(gun&&!idle){second=add(hand,[-.066,-.033,-.044]);coupled=true}
   }
@@ -2087,8 +2106,9 @@ const SpriteMotion=(()=>{
  layout(location=0) in vec3 p;
  layout(location=1) in vec3 tint;
  uniform vec4 screen;
+ uniform mat3 view;
  out vec3 shade;
- void main(){gl_Position=vec4(p.xy*screen.xy+screen.zw,-.145-p.z*.1,1.);shade=tint;}`;
+ void main(){vec3 q=view*p;gl_Position=vec4(q.xy*screen.xy+screen.zw,-.145-q.z*.1,1.);shade=tint;}`;
  const fs=`#version 300 es
  precision mediump float;
  in vec3 shade;
@@ -2120,61 +2140,111 @@ const SpriteMotion=(()=>{
  }
  const band=[[0,0,.55],[0,1,.88],[.88,1,1],[1,.93,1.15],[1,0,1]];
  const round=[[0,0,.45],[.12,.67,.7],[.4,1,1],[.67,.96,1.08],[.88,.68,1.21],[1,0,1.26]];
- const sleeve=[[-.16,0,1],[-.06,.88,1.2],[.14,1,1],[.84,.8,.93],[1,.92,.8],[1.15,0,.6]];
- const pants=[44,49,62],boot=[42,46,56],glove=[57,56,64],steel=[141,158,171];
+
+ // Local +X points down the line of engagement. Project the same rigid
+ // transform for skin, hair and weapon. The far fighter faces the camera.
+ function viewpoint(aim,foe){
+   if(!aim)return [1,0,0,0,0,1,0,0,0,0,1,0];
+   const {dx,dy}=aim;
+   const tilt=.46,sign=foe?-1:1;
+   const yaw=Math.max(-1,Math.min(1,Math.atan2(-dy*sign,Math.max(1,Math.abs(dx))*sin(tilt))));
+   const c=cos(yaw),s=sin(yaw),v=sin(tilt),u=cos(tilt);
+   return [c,0,s,0,sign*v*s,u,-sign*v*c,0,-sign*u*s,v,sign*u*c,0];
+ }
+ function project(m,p){
+   return [0,4,8].map(i=>m[i]*p[0]+m[i+1]*p[1]+m[i+2]*p[2]);
+ }
+ const limb=[[0,0,.9],[.06,.84,1.02],[.24,1,1],[.74,.78,.98],[.96,.73,.93],[1,0,.95]];
+ const steel=[141,158,171];
+ function leg(f,j){
+     const {hip,idle}=f;
+     const k=j?-1:1,foot=[k*(idle?.124:.288),.074,k*(idle?-.077:.057)],root=add(hip,[.077*k,0,.038*k]);
+     const knee=add(mix(root,foot,.51),[idle?.014:.084+.04*f.wind,0,idle?0:.046*k]);
+     const toe=add(foot,[idle?.041*k:k>0?.127:.028,-.027,idle?-.094:k>0?.024:-.112]);
+     return {foot,root,knee,toe};
+ }
  function body(f,o){
    count=used=0;
-   const cloth=rgb(o.col||"#3d9fd6"),shadow=cloth.map(c=>c*.56+9),A=o.armor&&!o.armor.none&&!o.armor.relic?o.armor:null;
-   const piping=A?.trim?rgb(A.trim):[173,150,108];
-   const {hip,chest,neck,head,shoulders,hands,elbows,axes,spine,forward,idle}=f;
+   const color=rgb(o.col||"#3d9fd6"),A=o.armor&&!o.armor.none&&!o.armor.relic?o.armor:null;
+   const {hip,chest,neck,head,shoulders,hands,elbows,axes,forward,idle}=f;
+   const joint=(p,r)=>solid(add(p,Y,-r),add(p,Y,r),r,color,round);
    for(let j=0;j<2;j++){
-     const k=j?-1:1,foot=[k*(idle?.124:.247),.069,k*-.064],root=add(hip,[.079*k,0,-.02*k]);
-     const knee=add(mix(root,foot,.51),[idle?.012:.053+.054*f.wind,0,idle?0:-.091]);
-     solid(root,knee,.085,pants,sleeve);
-     solid(knee,foot,.069,pants,sleeve);
-     solid(foot,mix(foot,knee,.67),.068,boot,[[0,0,1],[0,.82,1],[.9,1,1],[1,1.07,1.32],[1,0,1]]);
-     const toe=add(foot,[idle?.041*k:k>0?.128:-.073,-.026,-.095]);
-     solid(add(foot,[0,-.016,.038]),toe,.067,boot,[[0,0,1],[.06,1,1],[.72,.93,1.36],[.98,.79,1.04],[1,0,.85]],.68);
-     const hem=add(mix(root,knee,.88),[-.032,0,.04]);
-     solid(hem,add(root,Y,.03),.122,shadow,[[0,0,1],[0,1,.8],[.05,1,1.18],[.09,1,1],[1,.82,.93],[1,0,1]],.89,forward);
+     const {foot,root,knee,toe}=leg(f,j);
+     solid(root,knee,.086,color,limb);joint(knee,.057);
+     solid(knee,foot,.063,color,limb);joint(foot,.044);
+     solid(add(foot,[-.025,0,.012]),toe,.058,color,round,.76);
    }
-   solid(hip,chest,.187,A?.type===3?steel:cloth,[[-.08,0,.4],[-.07,.8,.72],[.22,.69,.8],[.64,.89,1],[.95,1,1.09],[1.09,.69,1.21],[1.12,0,1]],.66,forward,16);
-   solid(hip,add(hip,spine,.065),.157,boot,band,.68,forward);
-   solid(add(hip,spine,.052),add(hip,spine,.062),.158,piping,band,.69,forward);
-   solid(chest,neck,A?.collar?.128:.105,shadow,band,.87,forward);
-   solid(add(neck,Y,-.023),add(neck,Y,-.012),.107,piping,band,.88,forward);
-   solid(add(head,Y,-.15),add(head,Y,.153),.126,[174,163,148],round,1.04,null,20);
+   solid(hip,chest,.178,color,[[-.21,0,.76],[-.13,.76,.86],[.02,.87,.95],[.26,.7,.96],[.64,.9,1],[.93,1,1.09],[1.05,.71,1.11],[1.12,0,1]],.7,forward,16);
+   solid(chest,add(neck,Y,.06),.066,color,band);
+   if(A?.type===3)solid(mix(hip,chest,.36),chest,.19,steel,band,.71,forward);
+   if(A?.collar)solid(chest,neck,.106,A.trim?rgb(A.trim):steel,band,.86,forward);
+   solid(add(head,Y,-.15),add(head,Y,.153),.126,color,round,1.04,null,20);
    for(let j=0;j<2;j++){
      const a=shoulders[j],e=elbows[j],h=hands[j],d=axes[j];
-     solid(a,e,.074,cloth,sleeve);
+     joint(a,.071);solid(a,e,.068,color,limb);joint(e,.049);
      if(A?.pad||A?.type===3)solid(add(a,Y,-.076),add(a,Y,.085),.096,steel,round);
-     solid(e,h,.062,shadow,sleeve);
-     solid(mix(e,h,.64),mix(e,h,.81),.055,boot,band);
-     solid(mix(e,h,.65),mix(e,h,.69),.056,piping,band);
-     solid(add(h,d,-.052),add(h,d,.052),.053,glove,round);
+     solid(e,h,.058,color,limb);
+     solid(add(h,d,-.057),add(h,d,.057),.056,color,round);
      for(let q=-1;q<=2;q++){
-       const knuckle=add(add(h,d,q*.018-.01),Z,.032);
-       solid(add(knuckle,d,-.011),add(knuckle,d,.011),.031,glove,band,.6,null,8);
+       const knuckle=add(add(h,d,q*.018-.01),Z,.029);
+       solid(add(knuckle,d,-.011),add(knuckle,d,.011),.029,color,round,.6,null,8);
      }
-     solid(add(h,[.021,-.015,.033]),add(h,[-.017,.031,.044]),.02,glove,round);
+     solid(add(h,[.021,-.015,.033]),add(h,[-.017,.031,.044]),.02,color,round);
    }
  }
- function paint(gl,program,f,o,screen){
+ function paint(gl,program,f,o,screen,m){
    if(gpu?.program!==program){
-     gpu={program,vao:gl.createVertexArray(),v:gl.createBuffer(),i:gl.createBuffer(),loc:gl.getUniformLocation(program,"screen")};
+     gpu={program,view:gl.getUniformLocation(program,"view"),vao:gl.createVertexArray(),v:gl.createBuffer(),i:gl.createBuffer(),loc:gl.getUniformLocation(program,"screen")};
      gl.bindVertexArray(gpu.vao);gl.bindBuffer(gl.ARRAY_BUFFER,gpu.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gpu.i);
      for(let j=0;j<2;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,24,j*12)}
    }
    body(f,o);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);
-   gl.useProgram(program);gl.uniform4fv(gpu.loc,screen);gl.bindVertexArray(gpu.vao);
+   gl.useProgram(program);gl.uniform4fv(gpu.loc,screen);gl.uniformMatrix3fv(gpu.view,false,[m[0],m[4],m[8],m[1],m[5],m[9],m[2],m[6],m[10]]);gl.bindVertexArray(gpu.vao);
    gl.bindBuffer(gl.ARRAY_BUFFER,gpu.v);
    gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STREAM_DRAW,0,count*6);
    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STREAM_DRAW,0,used);
    gl.drawElements(gl.TRIANGLES,used,gl.UNSIGNED_SHORT,0);
    gl.bindVertexArray(null);
  }
- return {pose,mount,paint,vs,fs,grips};
+ // Canvas fallback during loading or when WebGL is unavailable.
+ function flat(c,x,y,h,o){
+   const foe=o.face===-1,ws=o.weapon,cam=viewpoint(o.aim,foe);
+   const f=pose(ws,ws?.kind||"fist",o.atk,false,foe,o.aim);
+   const pt=p=>{const q=project(cam,p);return [q[0]*h/1.5,-q[1]*h/1.5]};
+   const color=o.col||"#3d9fd6",dark=hexMix(color,"#000000",.24);
+   c.save();c.translate(x,y);c.rotate(o.rot||0);c.scale(foe?-1:1,1);
+   if(o.alpha!=null)c.globalAlpha*=o.alpha;
+   function line(a,b,w,col=color){
+     c.beginPath();c.moveTo(...pt(a));c.lineTo(...pt(b));c.lineCap="round";
+     c.lineWidth=h*w;c.strokeStyle=col;c.stroke();
+   }
+   function weapon(p,d){
+     const [u,v]=pt(d);c.save();c.translate(...pt(p));c.rotate(Math.atan2(v,u));
+     c.scale(Math.hypot(u,v)*1.5/h,1);drawWeaponSpec(c,ws,SD.wu*h,dark,null);c.restore();
+   }
+   for(const j of [1,0]){
+     const {foot,root,knee,toe}=leg(f,j);
+     line(root,knee,.092);line(knee,foot,.07);line(foot,toe,.06);
+   }
+   const arm=j=>{
+     line(f.shoulders[j],f.elbows[j],.078);line(f.elbows[j],f.hands[j],.063);
+     line(f.hands[j],add(f.hands[j],Y,.008),.07,dark);
+   };
+   arm(1);
+   if(ws?.kind==="twin")weapon(f.hands[1],f.axes[1]);
+   const main=()=>{if(ws&&ws.kind!=="fist")weapon(f.origin,f.dir)};
+   const behind=!foe&&f.coupled;
+   if(behind)main();
+   line(f.hip,f.chest,.168);line(...f.shoulders,.112);line(f.chest,f.neck,.082);
+   if(!behind)main();
+   arm(0);
+   const [hx,hy]=pt(f.head);
+   c.fillStyle=color;c.beginPath();c.ellipse(hx,hy,h*.084,h*.098,0,0,Math.PI*2);c.fill();
+   StandingHair.draw(c,o.hairLook,hx,hy,h*.116,!foe,0,cam[2]);
+   c.restore();
+ }
+ return {pose,mount,viewpoint,project,flat,paint,vs,fs,grips};
 })();
 const StandingHair=(()=>{
  const cache=new Map();
@@ -2183,7 +2253,7 @@ const StandingHair=(()=>{
   let x=Math.random()*styles.reduce((sum,_,i)=>sum+weight(g,i),0);
   return styles.find((_,i)=>(x-=weight(g,i))<0)||styles[0];
  }
- function paint(i,color,back){
+ function paint(i,color,back,turn){
   const cv=document.createElement("canvas");cv.width=216;cv.height=276;
   const c=cv.getContext("2d");c.translate(108,84);c.scale(1.7,1.7);
   const shade=hexMix(color,"#070911",.59),lit=hexMix(color,"#eee3d6",.36);
@@ -2191,6 +2261,10 @@ const StandingHair=(()=>{
   function path(d,fill=g,line=shade,w=1.1){const p=new Path2D(d);if(fill){c.fillStyle=fill;c.fill(p)}if(line){c.strokeStyle=line;c.lineWidth=w;c.stroke(p)}}
   const long=i===9||i===10, bob=i===7||i===8;
   // Orthographic rear silhouette. All ties and braids originate at the occiput.
+  if(!back){
+    path("M-30 8C-39 -48 40 -47 30 13L25 19L20 -2L11 -8L8 -2L3 -11L-23 -5L-25 17Z");
+    return cv;
+  }
   const length=long?72:bob?(i===8?37:46):i===19?55:i===3?14:i===1?21:i===6||i===18?33:27;
   if(i===3)path("M-29 0Q-28 33 0 33Q28 33 29 0Z",shade);
   const width=long?31:bob?31:27;
@@ -2210,7 +2284,7 @@ const StandingHair=(()=>{
     path(`M${x} ${-28+Math.abs(j)*2}Q${x*1.5} -7 ${x*.69} ${length-4}`,null,shade,1);
   }
   if([10,11,12,13,14,15].includes(i))for(const k of i===14?[-1,1]:[0]){
-    c.save();c.translate(k*26,i===15?-27:i===11?-14:i===12||i===13?22:4);
+    c.save();c.translate(k*26-turn*12,i===15?-27:i===11?-14:i===12||i===13?22:4);
     c.scale(k||1,1);
     if(i===15)path("M-19 3C-23 -26 26 -25 19 4C15 23 -22 23 -19 3Z");
     else if(i===13)for(let j=0;j<9;j++){
@@ -2228,11 +2302,11 @@ const StandingHair=(()=>{
   }
   return cv;
  }
- function draw(c,L,x,y,r,back,angle=0){
+ function draw(c,L,x,y,r,back,angle=0,turn=0){
   if(!L)return;const i=HAIR_STYLES.indexOf(L.style);if(i<0||i===2)return;
-  const color=colHex(HAIR_COLORS,L.hair),key=i+color;
-  if(!cache.has(key)){if(cache.size>=48)cache.delete(cache.keys().next().value);cache.set(key,paint(i,color,back))}
-  c.save();c.translate(x,y);c.rotate(angle);c.scale(r/49,r/49);c.drawImage(cache.get(key),-108,-84);c.restore();
+  const color=colHex(HAIR_COLORS,L.hair),key=i+color+back+Math.round(turn*10);
+  if(!cache.has(key)){if(cache.size>=48)cache.delete(cache.keys().next().value);cache.set(key,paint(i,color,back,turn))}
+  c.save();c.translate(x-turn*r*.16,y);c.rotate(angle);c.scale(r/49,r/49);c.drawImage(cache.get(key),-108,-84);c.restore();
  }
  return {weight,pickStyle,draw};
 })();

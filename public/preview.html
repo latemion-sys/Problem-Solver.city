@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=920c01c696d5">
+<link rel="preload" as="script" href="/preview-render.js?v=7d50d5a551ee">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소 — 미리보기</title>
@@ -1701,7 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
-<script src="/preview-render.js?v=920c01c696d5"></script>
+<script src="/preview-render.js?v=7d50d5a551ee"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -8459,6 +8459,14 @@ function dangerousFoeSkill(skill){
   return Boolean(skill && !skill.def && (skill.heavy || skill.bossSig || skill.danger));
 }
 
+function combatPositions(headProfile=false){
+  return { foe:{x:528, gy:182, h:headProfile?139:116, face:-1, z:0.62}, me:{x:178, gy:352, h:176, face:1, z:0.3} };
+}
+function combatAim(from,to,dx=to.x-from.x,dy=to.gy-from.gy){
+  return {dx,dy,height:from.h*.96,targetHeight:to.h*.96};
+}
+const stagePositions=combatPositions();
+const stageAim=[combatAim(stagePositions.me,stagePositions.foe),combatAim(stagePositions.foe,stagePositions.me)];
 function mgCombat(ctx){
   const trainingDummy = FXTEST && ctx.q.previewDummy===true;
   if(ctx.q.abnoFoe?.noFight || (ctx.q.abnoFoe && abnoOf(ctx.q)?.noFight))return mgAbno(ctx);
@@ -9732,7 +9740,7 @@ function mgCombat(ctx){
     m.quit.onclick = ()=>{ if((headProfile&&!q.headTrial)||done||confirmingAbnoTurn) return; done=true; const battle=battleResults(); resetLaevateinn(); m.close(); resolve({win:false, score:0, outcome:null, battle}); };
     /* ---- 연출: 포켓몬식 구도(적은 오른쪽 위 먼 발판, 우리는 왼쪽 아래 가까운 발판) ---- */
     const W = 720, H = 380;
-    const POS = { foe:{x:528, gy:182, h:headProfile?139:116, face:-1, z:0.62}, me:{x:178, gy:352, h:176, face:1, z:0.3} };
+    const POS = combatPositions(headProfile);
     const PLATS = [[530,184,112,19],[190,354,168,30]];
     m.bg.querySelector(".mg").classList.add("mg-fixed");
     // 선택지 칸이 더 커진 적이 있으면 그 높이를 유지한다(창이 위아래로 흔들리지 않게)
@@ -9934,6 +9942,9 @@ function mgCombat(ctx){
         if(outcome==="제압"){ frot = 0.42*k; fdim = 0.35*k; fp.sw = -0.2; } else { frot = 1.3*k; fdim = 0.25*k; } }
       const fcol = hexMix(hexMix(SIDE_COL.foe.fill, "#000000", fdim), "#fff4e8", fp.flash);
       const fworst = foe.shownHp/foe.max;
+      const ent=clamp((clock-(st.enterAt||-9999))/500,0,1);
+      const dx=POS.foe.x+fp.dx-(POS.me.x+mp.dx-(1-ease(ent))*260);
+      const dy=POS.foe.gy+fp.dy-(POS.me.gy+mp.dy);
       const paintTarget=c=>{
       if(AB && !AB.possessed){
         // 환상체: 관측 화면과 같은 모습. 발판 위에 떠 있고, 공격할 때 부풀며 다가오고, 맞으면 하얗게 번쩍인다
@@ -9943,7 +9954,7 @@ function mgCombat(ctx){
         drawAbnoFigure(c, now/1000, POS.foe.x + fp.dx*0.12 - ak*22, POS.foe.gy - POS.foe.h*0.55 + Math.sin(now/600)*4 + fp.dy*0.12 + ak*8, rr, AB.risk, {rage: !egg && (foe.hp < foe.max*0.5 || AB.rage), egg, eggT: egg ? (clock - st.koAt)/1000 : null, ent: 1, flash: fp.flash*3, atk: ak, dim: fdim});
         c.restore();
       } else {
-      const foeOpt = {face:-1, spr: useCombat3D && !DF, col: headProfile?"#292731":DF ? hexMix(fcol, "#2a0810", 0.45) : fcol, state: "combat", weapon: foe.mangLive && foe.spec ? Object.assign({}, foe.spec, {mang: foe.mangLive}) : foe.spec, shin: foe.shinLive && !outcome ? {murk: 0} : null, mk: 0, sw:fp.sw, atk: outcome ? null : fp.atk, rot: fp.rot + frot};
+      const foeOpt = {face:-1,aim:combatAim(POS.foe,POS.me,-dx,-dy), spr: useCombat3D && !DF, col: headProfile?"#292731":DF ? hexMix(fcol, "#2a0810", 0.45) : fcol, state: "combat", weapon: foe.mangLive && foe.spec ? Object.assign({}, foe.spec, {mang: foe.mangLive}) : foe.spec, shin: foe.shinLive && !outcome ? {murk: 0} : null, mk: 0, sw:fp.sw, atk: outcome ? null : fp.atk, rot: fp.rot + frot};
       if(q.bloodfiend&&foe.hp>0){BloodfiendEffects.presence(c,POS.foe.x+fp.dx,POS.foe.gy+fp.dy,POS.foe.h,clock,foe.hp<=foe.max*.5);foeOpt.bloodfiendGlow=.86+.13*Math.sin(clock*.0026);} // bloodfiend-preview
       const dfK = DF ? {t: now/1000, lvl: DF.lvl, hurt: 1-fworst, hit: clamp(fp.flash*3,0,1), kill: outcome==="사살" && st.koAt!=null ? clamp((clock-st.koAt)/1500,0,1) : 0, seed: (DF.lvl*7.3)%10} : null;
       if(!(useCombat3D && DF && DistGL.draw(c, POS.foe.x+fp.dx, POS.foe.gy+fp.dy, POS.foe.h*0.96*(1 + 0.04*DF.lvl), Object.assign({}, foeOpt, {rot: fp.rot}), dfK))){
@@ -9955,11 +9966,11 @@ function mgCombat(ctx){
       }
       };
       if(foe.eraseAt)Araya.erase(c,POS.foe,foe,paintTarget);else paintTarget(c);
-      const ent = clamp((clock-(st.enterAt||-9999))/500,0,1); let mrot = 0, mdim = 0;
+      let mrot = 0, mdim = 0;
       if(me.hp<=0){ st.downAt = st.downAt || clock; mrot = -1.25*ease(clamp((clock-st.downAt)/500,0,1)); mdim = 0.45; } else st.downAt = 0;
       const mcol = hexMix(hexMix(SIDE_COL.ally.fill, "#000000", mdim), "#fff4e8", mp.flash);
       const mhp = me.shownHp==null ? me.hp : me.shownHp;
-      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1, spr:useCombat3D,hairLook:me.f.look, col:mcol, state:"combat", onHeat:G ? segment=>{st.heat=segment;} : null, weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
+      drawFixer(c, POS.me.x+mp.dx - (1-ease(ent))*260, POS.me.gy+mp.dy, POS.me.h*0.96, {face:1,aim:combatAim(POS.me,POS.foe,dx,dy), spr:useCombat3D,hairLook:me.f.look, col:mcol, state:"combat", onHeat:G ? segment=>{st.heat=segment;} : null, weapon: mp.atk && me.bloodStrike ? me.bloodStrike : me.mangLive && me.spec ? Object.assign({}, me.spec, {mang: me.mangLive}) : me.spec, shin: me.shinLive && me.hp > 0 ? {murk: clamp(-me.sp/40, 0, 1), ally: true} : null, mk: clamp(-me.sp/40, 0, 1), armor: me.armor, sw:mp.sw, atk: mp.atk, rot: mp.rot + mrot,
         acc: me.lg && me.lg.acc ? me.lg.accColor : null});
     }
     function overlay(now, keep){
@@ -24937,8 +24948,10 @@ const RTW = (()=>{
     const mk=s&&s.kind!=="none"?modelKey(s):null;
     const R=IDX.roles[st==="idle"?"idle":foe?"foe":"ally"],facing=foe?-1:1;
     const ox=(R.res*.5-R.crop[0]-R.gx)/R.ppm,oy=(R.gy+R.crop[1]-R.res*.5)/R.ppm;
-    const frame=SpriteMotion.pose(s,kk,o.atk,st==="idle",foe);
-    const view=mul(R.cam,[facing,0,0,-ox,0,1,0,-oy,0,0,1,-8.55]);
+    const aim=o.aim||(st==="combat"?stageAim[+foe]:null);
+    const camera=SpriteMotion.viewpoint(aim,foe);
+    const frame=SpriteMotion.pose(s,kk,o.atk,st==="idle",foe,aim);
+    const view=mul(R.cam,mul([facing,0,0,-ox,0,1,0,-oy,0,0,1,-8.55],camera));
     const gunX=s?.kind==="gun"&&!mk?.startsWith("bloom_")&&!s.range&&!magicBullet;
     const mats=mk?[mul(view,SpriteMotion.mount(frame.origin,frame.dir,gunX))]:[];
     if(mk&&(kk==="twin"||kk==="fist"))mats.push(mul(view,SpriteMotion.mount(frame.hands[1],frame.axes[1])));
@@ -25043,7 +25056,7 @@ const RTW = (()=>{
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const paintBody=()=>{
-      if(!pursuit)SpriteMotion.paint(gl,PB,frame,o,[facing*R.ppm*2/Wr,R.ppm*2/Hr,(R.gx+mx)*2/Wr-1,1-2*(R.gy+myT)/Hr]);
+      if(!pursuit)SpriteMotion.paint(gl,PB,frame,o,[facing*R.ppm*2/Wr,R.ppm*2/Hr,(R.gx+mx)*2/Wr-1,1-2*(R.gy+myT)/Hr],camera);
     };
     paintBody();
     // 2) 모형
@@ -25160,8 +25173,8 @@ const RTW = (()=>{
       o.atk.onMuzzle(x+lx*a-ly*b,gy+lx*b+ly*a);
     }
     if(!pursuit){
-      const hx=frame.head[0]*facing*h/1.5,hy=-frame.head[1]*h/1.5;
-      StandingHair.draw(c,o.hairLook,hx,hy,h*.116,true);
+      const head=SpriteMotion.project(camera,frame.head),hx=head[0]*facing*h/1.5,hy=-head[1]*h/1.5;
+      StandingHair.draw(c,o.hairLook,hx,hy,h*.116,!foe,0,camera[2]);
       if(o.bloodfiendGlow)BloodfiendEffects.eyes(c,hx,hy,h,0,o.bloodfiendGlow);
     }
     // 아군 신: 발치의 앞쪽 불꽃 · 티끌은 몸 앞에
@@ -25321,6 +25334,7 @@ async function openSprViewer(){
 
 function drawFixer(c, x, gy, h, o={}){
   if(o.spr && SPR.draw(c, x, gy, h, o)) return;
+  if(o.aim && o.spr && !o.weapon?.headUnit)return SpriteMotion.flat(c,x,gy,h,o);
   return drawFixerSD(c, x, gy, h, o);       // 모든 무기: 5등신 3/4 시점 인물(아군은 전투에서 뒷모습). 아래는 이전 방식(쓰지 않음)
   const t = o.t!=null ? o.t : performance.now()/1000, state = o.state || "idle", face = o.face || 1;
   const B = BODY_STATE[state] || BODY_STATE.idle, hk = state==="combat" ? clamp(o.hurt||0,0,1) : 0;
