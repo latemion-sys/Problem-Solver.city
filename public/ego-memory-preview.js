@@ -122,7 +122,7 @@ const EgoMemory=(()=>{
     const m=ensure(f);
     if(!m)return null;
     const a=f.ego.art||automatic(f);
-    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,intent:m.chain?.intent?.profile,chainKey:m.chain?.key,shapeKey:m.chain?.shape,seal:m.chain?.will?.seal,atelier:m.chain?.atelier};
+    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,intent:m.chain?.intent&&BloomIntent.applies(m.chain.intent,f.ego.look?.bloom||m.body)?m.chain.intent.profile:undefined,chainKey:m.chain?.key,shapeKey:m.chain?.shape,seal:m.chain?.will?.seal,atelier:m.chain?.atelier};
   }
   function describe(f){
     const m=ensure(f);if(!m)return "";
@@ -133,7 +133,7 @@ const EgoMemory=(()=>{
         details.push(WEAPON_KINDS[m.kind].n+" 사용 "+m.practice+"회");
       if(m.affinity)details.push("성격 · "+m.affinity);
     }
-    if(m.chain?.intent && (!f.ego.look||f.ego.look.bloom) && BloomIntent.supported.includes(f.ego.look?.bloom||m.body))
+    if(m.chain?.intent && (!f.ego.look||f.ego.look.bloom) && BloomIntent.applies(m.chain.intent,f.ego.look?.bloom||m.body))
       return name+" · "+BloomIntent.prompt(m.chain,f.ego.look?.bloom||m.body);
     if(m.chain && (!f.ego.look||f.ego.look.bloom))
       return name+" · "+ChainLife.explain(m.chain,f.ego.look?.bloom||m.body)+" · "+details.join(" · ");

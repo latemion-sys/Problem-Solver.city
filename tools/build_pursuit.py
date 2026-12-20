@@ -5,7 +5,7 @@ from math import sin,cos,pi,ceil,hypot
 from build_laevateinn_mesh import Mesh, PUBLIC, WIDTH, Image
 from sculta_mesh import part
 
-pack='pursuit-v3'
+pack='pursuit-v4'
 idx={'mesh':{},'relics':{},'packs':{}}
 raw=bytearray()
 m=Mesh()
@@ -42,7 +42,7 @@ def stud(x,y,d,r,mat):
 
 def serum(x,y,d,a,mat):
     def p(u,v):return x+u*cos(a)-v*sin(a),y-u*sin(a)-v*cos(a)
-    for lo,hi,r,color in [(0,69,9,IRON),(10,33,10,mat),(37,60,10,mat),(67,75,3,BRASS)]:
+    for lo,hi,r,color in [(0,69,9,IRON),(10,33,10,mat),(37,60,10,mat),(67,75,3,BRASS),(2,8,12,IRON),(61,66,11,IRON),(65,68,9,SILVER)]:
         for j in range(10):
             def q(k,h):
                 u,v=p(r*cos(k*pi/5),h)
@@ -50,6 +50,7 @@ def serum(x,y,d,a,mat):
             m.quad(q(j,lo),q(j+1,lo),q(j+1,hi),q(j,hi),color)
     for u in [-9,9]:line(BRASS,d+7,2,[p(u,0),p(u,68)])
     for v in [7,34,62,67]:line(BRASS,d+11,3,[p(-10,v),p(10,v)])
+    for v in [31,58]:line(WHITE,d+11,1,[p(-7,v),p(6,v)])
     for v in [14,40]:line(WHITE,d+11,1.5,[p(-4,v),p(-4,v+13)])
 
 def boot(x,side,arb=False):
@@ -123,6 +124,10 @@ for s in [-1,1]:
     line(BLACK,56,2.5,[(90+s*13,115),(90+s*6,139)])
     line(BRASS,55,1.4,[(90+s*17,110),(90+s*7,143)])
     line(SILVER,56,1.6,[(90+s*5,102),(90+s*22,87)])
+    for j in range(2):
+        u=90+s*(12+8*j)
+        m.face((u,46,53+j*8),(u+s*9,40,73+j*7),(u-s*3,53,96-j*4),IRON)
+        line(BRASS,54,1.2,[(u,56+j*8),(u-s*3,94-j*4)])
 line(BLACK,56,2,[(90,110),(90,153)])
 serum(115,66,2,-.22,79)
 store('claw_helm')
@@ -140,6 +145,10 @@ for y,x,w,d in [(313,181,31,33),(331,178,27,40),(386,165,22,56),(404,162,23,60),
     body(BRASS,[(y,x,w,w,d),(y+4,x,w,w,d),(y+8,x,w-3,w-3,d)],12)
 plate(RED,70,[(155,336),(178,350),(172,380),(151,370)])
 serum(195,310,35,-.34,80)
+for x in [131,152,173]:
+    m.face((x-10,95,449),(x,102,446),(x,89,415),IRON)
+    m.face((x+10,95,449),(x,102,446),(x,89,415),BRASS)
+    line(BLACK,99,2,[(x-10,448),(x-5,423)])
 # Three swept talons plus the opposed hook.
 for j in range(4):
     x=131+j*21
@@ -151,6 +160,7 @@ for j in range(4):
             m.quad((x,102,y),(x+sign*r,93,y),(u+sign*t,93,v),(u,102,v),RED if sign==1 else IRON)
             m.quad((x,86,y),(x+sign*r,93,y),(u+sign*t,93,v),(u,86,v),BLACK)
         line(BRASS,103,1.1,[(x,y),(u,v)])
+        m.quad((x-r,93,y),(x-.73*r,96,y),(u-.73*t,96,v),(u-t,93,v),SILVER)
 store('claw_hand')
 for side in [-1,1]:boot(154+side*42,side,True)
 store('arbiter_legs')
@@ -200,6 +210,7 @@ for s in [-1,1]:
     # Short shoulder cape with paired borders and individual gold leaves.
     plate(BLACK,73,[(160+s*19,109),(160+s*55,114),(160+s*84,156),(160+s*86,196),(160+s*19,202)])
     line(TRIM,76,4,[(160+s*19,122),(160+s*19,201),(160+s*87,196)])
+    line(BRASS,77,1.4,[(160+s*22,195),(160+s*84,190)])
     embroidery(88 if s<0 else 189,185,79,3,20)
     plumes(160+s*51,111,83,74,52,14)
     for j in range(7):
@@ -209,9 +220,10 @@ for s in [-1,1]:
     for j in range(2):
         line(TRIM,75,1.6,[(160+s*(21+4*j),140),(160+s*(23+4*j),187)])
 # Open honeycomb on the viewer's right; elongated and staggered.
-for x,y in [(205,322),(225,373),(205,423),(245,424),(225,474)]:
+for x,y in [(205,322),(223,376),(205,430),(241,430),(223,484)]:
     poly=[(x,y-36),(x+18,y-18),(x+18,y+18),(x,y+36),(x-18,y+18),(x-18,y-18),(x,y-36)]
-    line(TRIM,71,3.4,poly)
+    line(TRIM,71,3.1,poly)
+    for u,v in poly[:3]:stud(u,v,73,2.2,TRIM)
     line(BRASS,72,1,[(x+(u-x)*.86,y+(v-y)*.88) for u,v in poly])
 body(BLACK,[(97,160,27,29,0),(134,160,33,32,0)])
 body(TRIM,[(101,160,29,30,0),(106,160,30,31,0)])

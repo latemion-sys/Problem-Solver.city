@@ -10,9 +10,17 @@ const BloomIntent=(()=>{
   ["hwando",1,"blade","사람",["rescue","escort"],"동료를 잃은 생존자 · 구조"],
   ["pike",4,"spear","목표",["precision","precision"],"추적자 · 정밀 수색"],
   ["axe",0,"blunt","상실",["heavy","return","return"],"중상 뒤 재도전"],
-  ["lantern",2,"staff","약속",["search","escort"],"길 잃은 일행의 호위"]
+  ["lantern",2,"staff","약속",["search","escort"],"길 잃은 일행의 호위"],
+  ["rapier",4,"rapier","목표",["search","precision"],"흩어진 단서의 교점"],
+  ["dagger",1,"blade","사람",["rescue","rescue"],"얽힌 동료를 구한 손"],
+  ["mace",0,"blunt","상실",["heavy","return","return"],"무너진 뒤의 재기"],
+  ["short",2,"spear","약속",["escort","search","search"],"귀환로를 연 선두"]
  ];
  const supported=samples.map(x=>x[0]);
+ function applies(intent,body){
+   const i=supported.indexOf(body);
+   return !!intent&&i>=0&&(i<4||intent.version===2);
+ }
  // Example vectors use the order rescue, escort, precision, search, injury,
  // retry, management, crew. Combine the two nearest precedents per intention.
  const precedents=[
@@ -34,11 +42,15 @@ const BloomIntent=(()=>{
    return ""+cut+guard+"0"+base[3];
  }
  function plan(f,d,will){
-  const l=f.life||{},r=d.recent||[],v=(key,i)=>Math.log1p((l[key]||0)+2*(r[i]||0));
+  const l=f.life||{},r=[...(d.recent||[])];
+  r[15]=Math.min(r[6]||0,d.recentPrecision||0);
+  r[6]=(r[6]||0)-r[15];
+  const v=(key,i)=>Math.log1p((l[key]||0)+2*(r[i]||0));
   const input=[v("rescue",12),v("escort",3),v("precision",15),v("search",6),v("heavy",7),Math.log1p(f.selfHistory?.returns||0),v("managed",13),v("crew",8)];
   const weights=[[2,1,0,0,.15,0,0,.2],[0,0,2,1,0,0,0,0],[0,0,0,0,1,3,0,0],[.1,.8,0,1,0,0,.8,.5]];
   const scores=weights.map((w,i)=>w.reduce((s,x,j)=>s+x*input[j],["사람","목표","상실","약속"][i]===f.precious?.kind?2:0));
   if(f.previousSoleSurvivor&&l.rescue)scores[0]+=2;
+  if(will?.stage===3)scores[2]+=Math.log1p(f.selfHistory?.afterLoss||0);
   const norm=Math.hypot(...input);
   if(norm)precedents.forEach((rows,i)=>{
    const near=rows.map(row=>row.reduce((s,x,j)=>s+x*input[j]/norm,0)).sort((a,b)=>b-a);
@@ -49,14 +61,14 @@ const BloomIntent=(()=>{
   const drive=scores.indexOf(Math.max(...scores)),key=Object.keys(rules)[drive];
   const [choice,structure,action]=rules[key];
   const size=x=>Math.min(9,Math.round(x*2));
-  const profile=[drive,size(Math.log1p(will?.count||0)),size(input[2]+input[0]),size(input[5]+input[4]),size(input[3]+input[7])].join("");
+  const profile=[drive,size(Math.log1p(will?.count||0)),size(input[2]+.55*input[0]),size(input[5]+.6*input[4]+.3*(will?.stage||0)),size(input[3]+.5*input[7]+.45*input[1])].join("");
   const history=[will?.count?("주무기 "+(typeof WEAPON_KINDS!=="undefined"?WEAPON_KINDS[will.kind]?.n||will.kind:will.kind)+" "+will.count+"회"):"",f.previousSoleSurvivor?"이전 사무소에서 홀로 살아남음":"",will?.memory,
    ...["구조","호위","정밀","수색","중상","재도전","관리","단체 출동"].map((n,i)=>[n,[l.rescue,l.escort,l.precision,l.search,l.heavy,f.selfHistory?.returns,l.managed,l.crew][i]]).filter(x=>x[1]).map(x=>x.join(" ")+"회")].filter(Boolean).join(" · ");
-  return {profile,choice,structure,action,history,directive:instructions[drive][0]};
+  return {version:2,profile,choice:will?.stage===3?will.desire||choice:choice,structure,action,history,directive:instructions[drive][0]};
  }
  function prompt(p,body){
   const i=supported.indexOf(body),a=p.intent;
-  const shape=["칼등을 되접어 결박을 받는 좁은 입을 만들고 외날을 길게 남긴다.","양옆의 가늠날 사이로 가는 중심침을 내민다.","파단면을 맞물려 부러진 쪽까지 도끼날로 쓴다.","등심을 감싸던 차광판이 한쪽으로 열려 빛이 빠져나간다."][i];
+  const shape=["칼등을 되접어 결박을 받는 좁은 입을 만들고 외날을 길게 남긴다.","양옆의 가늠날 사이로 가는 중심침을 내민다.","파단면을 맞물려 부러진 쪽까지 도끼날로 쓴다.","등심을 감싸던 차광판이 한쪽으로 열려 빛이 빠져나간다.","두 줄의 가는 날이 한 점에서 만나고, 손을 감싼 곡선은 칼몸으로 이어진다.","휘어진 부리 안쪽에 결박을 걸어 당길 수 있게 날을 간다.","엇갈려 깨진 타격면이 중심축을 따라 다시 맞물린다.","길이 다른 두 잎 사이에 돌아갈 길처럼 빈 틈을 낸다."][i];
   return a.history+" · “"+a.choice+"” "+(shape||instructions[+a.profile[0]][1])+" "+["손을 보호하도록 안쪽을 깊게 판다.","끝을 가늘게 모아 기준선을 만든다.","이음매를 굵게 남긴다.","바깥을 향해 넓게 벌린다."][+a.profile[0]];
  }
  // Sweep bevelled cross sections. Local +Z is the blade axis. dw contains motion deltas.
@@ -83,9 +95,10 @@ const BloomIntent=(()=>{
   const collar=(z,r,l,m=75)=>sweep([[z,0,.001],[z+.003,0,r*.94],[z+.007,0,r],[z+l-.004,0,r],[z+l,0,r*.88],[z+l+.001,0,.001]],m,14);
   const gold=75,iron=74,silver=72,steel=71,leather=73,light=120+drive;
   const edge=[silver,steel,iron,silver,silver,iron,steel,silver];
-  const long=body==="pike",end=long?1.03:body==="lantern"?.74:body==="axe"?.61:.145;
-  const butt=long?-.68:body==="lantern"?-.45:-.167-use*.004;
-  sweep([[butt,0,.001],[butt+.02,0,.026],[-.10,0,.021],[.08,0,.019],[end,0,.017],[end+.014,0,.001]],body==="axe"?leather:iron,12);
+  const long=body==="pike",end=body==="short"?.49:body==="mace"?.39:long?1.03:body==="lantern"?.74:body==="axe"?.61:.145;
+  const fresh=supported.indexOf(body)>=4;
+  const butt=body==="dagger"?-.108-.002*use:body==="short"?-.38:long?-.68:body==="lantern"?-.45:-.167-use*.004;
+  sweep([[butt,0,.001],[butt+.02,0,.026],[-.10,0,fresh?.014:.021],[.08,0,fresh?.014:.019],[end,0,.017],[end+.014,0,.001]],body==="axe"?leather:iron,12);
   collar(butt,.033,.039);collar(butt+.035,.028,.011,steel);
   const a=long?-.27:butt+.05,b=long?.29:.114;
   for(let i=0;i<16;i++){
@@ -94,7 +107,47 @@ const BloomIntent=(()=>{
   }
   for(const z of [a,b,end-.046])collar(z,.027,.016);
   const open=drive===3?1.25:drive===1?.74:1,thick=drive===2?1.3:1;
-  if(body==="hwando"){
+  if(body==="rapier"){
+   // A forked sight converges into a single diamond section.
+   const join=.56-.018*focus+.004*road,gap=.034*open+.001*scar;
+   for(const s of [-1,1]){
+    sweep([[.13,0,.024,.015],[.19,s*gap,.017,.012],[join-.09,s*.019,.012,.01],[join,s*.007,.009,.009]],edge);
+    sweep(seq(18,t=>[.13+.12*t,s*(.019+.115*Math.pow(1-t,2)),.012*(1-.6*t)+.004,.01]),steel,8);
+   }
+   sweep([[join-.032,0,.001],[join,0,.017,.011],[.98,0,.009,.007],[1.18+.009*use,0,.0003,.0003]], [silver,steel,silver,steel],4);
+   sweep(seq(24,t=>[butt+.02+t*(.12-butt),.012+(drive===0?.138:.119)*Math.pow(sin(t*Math.PI),.68),.009+.007*t,.009]),iron,10);
+   collar(.127,.046,.021,steel);
+   sweep([[.146,0,.009],[.174,0,.012],[.216,0,.0003]],light,6);
+  }else if(body==="dagger"){
+   const reach=.39+.004*use,bend=.16*open+.004*road;
+   sweep(seq(34,t=>{
+    const spine=.018-.082*sin(t*Math.PI)+bend*t**3;
+    const w=.0003+(.054+.035*sin(Math.PI*t)+(.015+.002*scar)*Math.exp(-((t-.19)**2)/.002))*(1-t**3);
+    return [.126+reach*t,spine,w,.0004+.019*(1-t*t)];
+   }),[silver,silver,steel,iron,iron,steel,silver,silver]);
+   sweep([[.055,.111,.0002],[.112,.077,.023,.012],[.135,.03,.047,.018],[.16,.006,.036,.016]],steel);
+   collar(.117,.043,.023);
+   for(const s of [-1,1])sweep([[.15,.018,.003,.002,s*.018],[.202,-.006,.008,.003,s*.018],[.283,-.05,.0004,.001,s*.016]],light,6);
+  }else if(body==="mace"){
+   collar(.353,.042,.064,steel);
+   sweep([[.397,0,.034],[.54,0,.046],[.68,0,.031],[.734,0,.001]],iron,10);
+   const count=drive===1?5:6;
+   for(let i=0;i<count;i++){
+    const angle=i*tau/count,split=.536+(i%2?1:-1)*(.013+.002*scar);
+    const fin=(rows,m)=>sweep(rows.map(([z,r,w,h])=>[z,r*cos(angle),w,h,sin(angle)*r]),m,0,angle);
+    fin([[.39,.03,.009,.01],[.45,.055,.036,.016],[split-.022,.08,.063,.017],[split,.062,.042,.012]],edge);
+    fin([[split-.012,.045,.02,.009],[split+.014,.066,.05,.014],[.644,.09,.078*open*(.94+.01*focus),.018],[.67,.055,.036,.012],[.706,.024,.013,.009]],edge);
+    fin([[split-.018,.048,.018,.01],[split,.071,.043,.012],[split+.019,.045,.025,.01]],light);
+   }
+  }else if(body==="short"){
+   collar(.46,.036,.074,steel);
+   for(const s of [-1,1]){
+    const wide=.062*open+.001*road,tip=.94+.007*focus;
+    sweep([[.51,0,.026,.019],[.57,.039*s,.036,.018],[.62,wide*s,.045,.016*thick],[.704,wide*s,.034,.012],[.81,.031*s,.019,.01],[tip-.044,.01*s,.012,.008],[tip+.042*s,.0004,.0005,.0005]],s>0?edge:edge.slice().reverse());
+   }
+   sweep([[.49,0,.012],[.58,0,.014],[.665,0,.0003]],light,6);
+   collar(-.347,.029,.028,iron);
+  }else if(body==="hwando"){
    sweep([[.128,0,.029,.02],[.137,0,.088,.044],[.144,0,.085,.043],[.15,0,.03,.022]],iron,24);
    collar(.148,.038,.038);
    const curve=t=>(.112+road*.004)*t*t*t,w=t=>.044-.012*t+.009*sin(t*Math.PI);
@@ -145,5 +198,5 @@ const BloomIntent=(()=>{
   const nn=new Float32Array(N);
   return {H:{personal:true,bb,relic:"bloom_"+body,nv:M.length,nt:I.length/3},p0:new Float32Array(V),nn,hn:nn,dl:new Float32Array(V.length),dw:new Float32Array(D),mt:new Float32Array(M),ix:new Uint16Array(I)};
  }
- return {samples,supported,plan,prompt,build,recipe};
+ return {samples,supported,applies,plan,prompt,build,recipe};
 })();

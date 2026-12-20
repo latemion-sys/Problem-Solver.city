@@ -73,7 +73,14 @@ const ChainLife=(()=>{
     if(f.ego || (f.omenFirst==null&&f.omenDay==null))return;
     const d=f.chainDraft??={first:counts(f),since:f.omenFirst??f.omenDay};
     const v=counts(f),delta=v.map((n,i)=>Math.max(0,n-(d.last||d.first)[i]));
-    if(delta.some(Boolean))d.recent=delta.map((n,i)=>n+.78*(d.recent?.[i]||0));
+    const precision=f.life?.precision||0;
+    if(delta.some(Boolean)){
+      d.recent=delta.map((n,i)=>n+.78*(d.recent?.[i]||0));
+      // Preserve the old combined feature for the trained theme model.
+      const added=Math.min(delta[6],Math.max(0,precision-(d.lastPrecision??precision)));
+      d.recentPrecision=added+.78*(d.recentPrecision||0);
+    }
+    d.lastPrecision=precision;
     d.last=v;
     d.plan=design(f,d);d.start??=d.plan.type;d.initialTheme??=d.plan.theme;
     if(typeof EgoMemory!=="undefined")d.body=EgoMemory.selectBody({...f,ego:{}});
@@ -93,7 +100,7 @@ const ChainLife=(()=>{
     return m.chain;
   }
   function explain(p,body="chain"){
-    if(p.intent&&BloomIntent.supported.includes(body))return BloomIntent.prompt(p,body);
+    if(p.intent&&BloomIntent.applies(p.intent,body))return BloomIntent.prompt(p,body);
     const previous=p.type===1?"이전 사무소에서 자신을 제외한 동료 전원이 사망했다. ":"";
     const timeline=p.since==null?"":p.since+"일차 징조 이후 행적 "+p.events+"건 · ";
     const start=body==="chain"?p.start:p.initialTheme,now=body==="chain"?p.type:p.theme;
