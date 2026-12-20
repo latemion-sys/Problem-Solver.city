@@ -59,3 +59,24 @@ test('시간제압은 일반 적만 허용',()=>{
   for(const q of [{boss:true},{headUnit:'claw'},{abnoFoe:{}},{bloodfiend:true},{distFoe:true}])assert.ok(W.immune(q,5));
   for(const grade of [0,1])assert.ok(W.immune({},grade));
 });
+const shop=runInNewContext(js('wing-shop-preview.js')+';WingShop',{esc:String,won:String});
+test('홍원 환 등급별 가격, 구매 차단, 자동 사용 및 전투 기록',()=>{
+  for(const [id,price,hp] of [['H1',1500000,10],['H2',2500000,54],['H3',3500000,90]]){
+    const s={money:price-1,fixers:[]},p={name:'A',hp:21,max:120},notes=[];
+    assert.match(shop.panel(s),new RegExp('data-wing-buy="'+id+'" disabled'));
+    assert.equal(shop.buy(s,id),false);
+    s.money++;assert.ok(shop.buy(s,id));assert.equal(s.money,0);
+    shop.hit(s,p,200,notes);
+    assert.equal(p.hp,hp);assert.equal(shop.count(s,id),0);
+    assert.match(notes[0],/자동 사용/);
+  }
+});
+test('치명상 진입 타격·피해 0·사망 제외, 한 번에 상급부터 한 알, 워프 후 재고 유지',()=>{
+  const s={fixers:[],wingStock:{H1:1,H2:1,H3:1}},p={hp:19,max:100},notes=[],before=structuredClone(s);
+  shop.hit(s,p,1,notes);shop.hit(s,p,0,notes);shop.hit(s,{hp:0,max:100},1,notes);
+  assert.equal(notes.length,0);
+  for(const expected of [75,45,10,0]){
+    p.hp=18;shop.hit(s,p,expected?1:100,notes);assert.equal(p.hp,expected);
+  }
+  shop.restore(s,before);assert.deepEqual(s.wingStock,{H1:0,H2:0,H3:0});assert.equal(notes.length,3);
+});

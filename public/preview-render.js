@@ -2043,7 +2043,13 @@ const ChainMesh=(()=>{
 // Preview inventory is office-wide. K exposure stays with its recipient.
 const WingShop=(()=>{
   const cost=2500000;
+  const pills={
+    H1:["홍원 [H사] 하급 환","체력 10을 남깁니다.",1500000],
+    H2:["홍원 [H사] 중급 환","중상으로 회복합니다 (최대 체력의 45%).",2500000],
+    H3:["홍원 [H사] 상급 환","경상으로 회복합니다 (최대 체력의 75%).",3500000]
+  };
   const products={
+    ...pills,
     K:["K사 회복 앰플","살아 있는 해결사의 체력을 완전히 회복합니다. 대상마다 평생 3회까지 사용합니다."],
     T:["T사 시간제압장치","현재 예고된 적의 행동을 1회 건너뜁니다. 1급 이상, 보스, 뒤틀림, 혈귀와 환상체 등 특수 적에게는 통하지 않습니다."],
     W:["W사 긴급워프장치","즉시 전원 철수합니다. 의뢰 보상과 실패 정산 모두 없으며 사용한 물품은 돌아오지 않습니다."]
@@ -2084,9 +2090,21 @@ const WingShop=(()=>{
     s.wingStock[key]--;return true;
   }
   function grant(s,key,n){(s.wingStock??={})[key]=count(s,key)+n}
+  const priceOf=key=>products[key]?.[2]??cost;
+  // Only call for incoming attacks after mitigation, before checking for a knockout.
+  function hit(s,p,damage,notes){
+    const before=p.hp;
+    p.hp=Math.max(0,before-damage);
+    if(!(damage>0 && before>0 && before/p.max<=.18))return;
+    const id=["H3","H2","H1"].find(k=>count(s,k));
+    if(!id)return;
+    spend(s,id);
+    p.hp=id==="H1"?Math.min(10,p.max):Math.floor(p.max*(id==="H2"?.45:.75));
+    notes.push(esc(p.name)+" · "+pills[id][0]+" 자동 사용 — "+(id==="H1"?"체력 "+p.hp:id==="H2"?"중상으로 회복":"경상으로 회복")+" (남은 수량 "+count(s,id)+"개)");
+  }
   function buy(s,key,weapon){
     const supply=weapon?.projectile && weapon.id===key;
-    const price=supply?Math.round(weapon.price*.75):cost;
+    const price=supply?Math.round(weapon.price*.75):priceOf(key);
     if((!supply&&!Object.hasOwn(products,key))||s.money<price)return false;
     s.money-=price;grant(s,supply?weapon.ammoKey:key,supply?10:1);return true;
   }
@@ -2100,8 +2118,8 @@ const WingShop=(()=>{
     return grade<=1||!!(q.hunt||q.boss||q.headUnit||q.hanaStar||q.arayaBoss||q.bloodfiend||q.abnoFoe||q.distFoe||q.previewRuins||q.kind==="특색 심사");
   }
   function panel(s){
-    return '<p class="muted">날개 특이점 물품 · 개당 '+won(cost)+' · 사무소 공용 일회용</p><div class="list">'+
-      Object.entries(products).map(([id,[title,desc]])=>`<div class="item"><div><b>${title}</b> · 보유 ${count(s,id)}개<div class="d">${desc}</div></div><button data-wing-buy="${id}" ${s.money<cost?"disabled":""}>구매</button></div>`).join("")+'</div><h4>앰플 투여</h4>'+
+    return '<p class="muted">사무소 공용 · 일회용</p><p>홍원 환은 치명상 상태에서 적의 공격으로 피해를 받을 때 자동으로 한 알을 사용합니다. 상급 → 중급 → 하급 순서로 사용합니다.</p><div class="list">'+
+      Object.entries(products).map(([id,[title,desc]])=>`<div class="item"><div><b>${title}</b> · ${won(priceOf(id))} · 보유 ${count(s,id)}개<div class="d">${desc}</div></div><button data-wing-buy="${id}" ${s.money<priceOf(id)?"disabled":""}>구매</button></div>`).join("")+'</div><h4>앰플 투여</h4>'+
       s.fixers.map(f=>`<div class="item"><span>${esc(f.name)} · 체력 ${f.hp}/${f.hpMax} · 투여 ${f.ampouleUses||0}/3</span><button data-ampoule="${f.id}" ${!count(s,"K")||f.hp<=0||f.hp>=f.hpMax||f.ampouleUses>=3?"disabled":""}>회복</button></div>`).join("");
   }
   function supply(s,g){
@@ -2110,7 +2128,7 @@ const WingShop=(()=>{
     return `<div class="item"><div>${["양산","정식","상급"][g.tier]} ${g.projectile}${g.projectile==="화살"?" (활·석궁 공용)":""} · 보유 ${count(s,g.ammoKey)}발<div class="d">10발 묶음 · 최초 가격에서 25% 할인</div></div><button data-refill="${g.id}" ${s.money<price?"disabled":""}>${won(price)} 구매</button></div>`;
   }
   function controls(s,party,resist,stopped){
-    if(!Object.keys(products).some(k=>count(s,k)))return "";
+    if(!["K","T","W"].some(k=>count(s,k)))return "";
     const targets=party.map((p,i)=>p.hp>0&&p.f.hp>0&&(p.f.ampouleUses||0)<3&&(p.hp<p.max||p.f.hp<p.f.hpMax)?
       `<button data-wing="K" data-target="${i}">K사 회복 · ${esc(p.name)} (${p.f.ampouleUses||0}/3)</button>`:"").join("");
     return `<div style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:5px">${count(s,"K")?targets:""}${count(s,"T")?`<button data-wing="T" ${resist||stopped?"disabled":""}>T사 · ${resist?"시간제압 면역":stopped?"시간 정지 중":"시간제압 ×"+count(s,"T")}</button>`:""}${count(s,"W")?`<button data-wing="W">W사 긴급워프 ×${count(s,"W")}</button>`:""}</div>`;
@@ -2125,7 +2143,7 @@ const WingShop=(()=>{
       f.ampouleUses=uses.get(f.id);f.hp=f.hpMax;f._w=0;
     }
   }
-  return {cost,products,weapons,count,spend,grant,buy,heal,immune,panel,supplies,observe,controls,restore};
+  return {cost,priceOf,hit,products,weapons,count,spend,grant,buy,heal,immune,panel,supplies,observe,controls,restore};
 })();
 ;
 // bloom-sculpt-preview.js
