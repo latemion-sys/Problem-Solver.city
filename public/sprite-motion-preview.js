@@ -156,12 +156,19 @@ const SpriteMotion=(()=>{
  uniform vec4 screen;
  uniform mat3 view;
  out vec3 shade;
- void main(){vec3 q=view*p;gl_Position=vec4(q.xy*screen.xy+screen.zw,-.145-q.z*.1,1.);shade=tint;}`;
+ void main(){vec3 q=tint.z<0.?p:view*p;gl_Position=vec4(q.xy*screen.xy+screen.zw,-.145-q.z*.1,1.);shade=tint;}`;
  const fs=`#version 300 es
  precision mediump float;
  in vec3 shade;
  out vec4 color;
- void main(){color=vec4(shade,1.);}`;
+ uniform sampler2D original;
+ uniform vec3 team;
+ void main(){
+   if(shade.z>=0.){color=vec4(shade,1.);return;}
+   vec4 pixel=texture(original,shade.xy);
+   if(pixel.a<.5)discard;
+   color=vec4(pixel.rgb*min(team*1.275,vec3(1.)),1.);
+ }`;
  const vertices=new Float32Array(6*8192),indices=new Uint16Array(8192*6);
  let count,used,gpu;
  function rgb(hex){const v=parseInt(hex.slice(1),16);return [v>>16,v>>8&255,v&255]}
@@ -204,23 +211,61 @@ const SpriteMotion=(()=>{
  }
  const limb=[[0,0,.9],[.06,.84,1.02],[.24,1,1],[.74,.78,.98],[.96,.73,.93],[1,0,.95]];
  const steel=[141,158,171];
- // Continuous lower silhouette measured from spr/b/blade_down_ally.webp,
- // frame zero. Heights run from the floor to the original waist.
- const lowerProfile=[[0,0,.65],[0,1,.82],[.09,1,.94],[.32,.97,1],
-   [.47,.91,1],[.58,.85,1],[.69,.72,.94],[.78,.70,1],[.89,.62,1],[1,.52,.96],[1,0,.9]];
- const base=[0,.024,0];
- const waist=f=>add(f.hip,f.spine,.124);
- function body(f,o){
+ // Use the actual neutral frame from the game's original body atlases.
+ // The clip excludes only the baked arms, replaced by the live grip rig.
+ const sources={
+   ally:{file:"blade_down_ally",center:138.54,ground:352.25,ppm:169.23,head:[143,130],shoulder:174,
+     mask:"M92 96H185V159L163 168L158 186L156 201L166 235L168 247L190 262V370H87V248L112 244L119 213L122 197L115 165L92 157Z"},
+   foe:{file:"blade_down_foe",center:229.46,ground:348.18,ppm:169.23,head:[225,128],shoulder:172,
+     mask:"M180 96H279V156L250 165L246 198L248 221L245 243L267 249L280 260V368H180V233L200 230L208 199L201 162L180 158Z"},
+   idle:{file:"idle_fist",center:83,ground:361.61,ppm:183.33,head:[89,114],shoulder:161,
+     mask:"M31 80H143V141L102 152L101 183L107 227L111 242L144 255V378H24V254L54 237L65 192L58 154L31 140Z"}
+ };
+ function source(f){
+   const src=sources[f.idle?"idle":f.foe?"foe":"ally"];
+   if(!src.image){
+     const image=src.image=new Image();
+     image.onload=()=>{
+       const cv=document.createElement("canvas");cv.width=112;cv.height=image.height;
+       const ctx=cv.getContext("2d");ctx.translate(56-src.center,0);
+       ctx.clip(new Path2D(src.mask));ctx.drawImage(image,0,0);src.canvas=cv;
+     };
+     image.onerror=()=>{src.image=null};
+     image.src="/spr/b/"+src.file+".webp";
+   }
+   return src;
+ }
+ function anchor(f,m){
+   const src=source(f),sign=f.foe?-1:1;
+   const [x,y,z]=project(m,f.chest);
+   const shift=x-(f.idle?0:.026);
+   const lift=y-(src.ground-src.shoulder)/src.ppm-.014;
+   const head=[shift+sign*(src.head[0]-src.center)/src.ppm,lift+(src.ground-src.head[1])/src.ppm];
+   return {src,shift,lift,head,sign,z};
+ }
+ function originalBody(f,m){
+   const {src,shift,lift,sign,z}=anchor(f,m);
+   // Preserve the floor contact. Above the waist the head and shoulders
+   // translate together, without stretching the source head or arms.
+   for(const row of [0,src.shoulder+16,src.ground-52,src.canvas.height]){
+     const top=row<=src.shoulder+16;
+     const start=count;
+     for(const side of [-1,1]){
+       vertices.set([side*56/src.ppm+(top?shift:0),(src.ground-row)/src.ppm+(top?lift:0),
+         (top?z:.02)+.093,(1+sign*side)/2,row/src.canvas.height,-1],count++*6);
+     }
+     if(row){indices.set([start-2,start-1,start,start,start-1,start+1],used);used+=6}
+   }
+ }
+ function body(f,o,m){
    count=used=0;
    const color=rgb(o.col||"#3d9fd6"),A=o.armor&&!o.armor.none&&!o.armor.relic?o.armor:null;
-   const {hip,chest,neck,head,shoulders,hands,elbows,axes,forward,idle}=f;
+   const {hip,chest,neck,shoulders,hands,elbows,axes,forward}=f;
    const joint=(p,r)=>solid(add(p,Y,-r),add(p,Y,r),r,color,round);
-   solid(base,waist(f),.222,color,lowerProfile,.96,Z,32);
-   solid(hip,chest,.17,color,[[.15,0,.9],[.22,.65,.96],[.34,.64,.96],[.64,.85,1],[.93,1,1.09],[1.05,.71,1.11],[1.12,0,1]],.7,forward,20);
-   solid(chest,add(neck,Y,.06),.066,color,band);
+   originalBody(f,m);
    if(A?.type===3)solid(mix(hip,chest,.36),chest,.19,steel,band,.71,forward);
    if(A?.collar)solid(chest,neck,.106,A.trim?rgb(A.trim):steel,band,.86,forward);
-   solid(add(head,Y,-.15),add(head,Y,.153),.126,color,round,1.04,null,20);
+
    for(let j=0;j<2;j++){
      const a=shoulders[j],e=elbows[j],h=hands[j],d=axes[j];
      joint(a,.071);solid(a,e,.068,color,limb);joint(e,.049);
@@ -236,11 +281,24 @@ const SpriteMotion=(()=>{
  }
  function paint(gl,program,f,o,screen,m){
    if(gpu?.program!==program){
-     gpu={program,view:gl.getUniformLocation(program,"view"),vao:gl.createVertexArray(),v:gl.createBuffer(),i:gl.createBuffer(),loc:gl.getUniformLocation(program,"screen")};
+     gpu={program,textures:new Map(),original:gl.getUniformLocation(program,"original"),team:gl.getUniformLocation(program,"team"),view:gl.getUniformLocation(program,"view"),vao:gl.createVertexArray(),v:gl.createBuffer(),i:gl.createBuffer(),loc:gl.getUniformLocation(program,"screen")};
      gl.bindVertexArray(gpu.vao);gl.bindBuffer(gl.ARRAY_BUFFER,gpu.v);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gpu.i);
      for(let j=0;j<2;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,24,j*12)}
    }
-   body(f,o);
+   const src=source(f);
+   gl.activeTexture(gl.TEXTURE0);
+   if(!gpu.textures.has(src)){
+     const texture=gl.createTexture();gpu.textures.set(src,texture);
+     gl.bindTexture(gl.TEXTURE_2D,texture);
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src.canvas);
+   }
+   gl.bindTexture(gl.TEXTURE_2D,gpu.textures.get(src));
+   gl.useProgram(program);
+   gl.uniform1i(gpu.original,0);
+   gl.uniform3fv(gpu.team,rgb(o.col||"#3d9fd6").map(c=>c/255));
+   body(f,o,m);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);
    gl.useProgram(program);gl.uniform4fv(gpu.loc,screen);gl.uniformMatrix3fv(gpu.view,false,[m[0],m[4],m[8],m[1],m[5],m[9],m[2],m[6],m[10]]);gl.bindVertexArray(gpu.vao);
    gl.bindBuffer(gl.ARRAY_BUFFER,gpu.v);
@@ -265,16 +323,8 @@ const SpriteMotion=(()=>{
      const [u,v]=pt(d);c.save();c.translate(...pt(p));c.rotate(Math.atan2(v,u));
      c.scale(Math.hypot(u,v)*1.5/h,1);drawWeaponSpec(c,ws,SD.wu*h,dark,null);c.restore();
    }
-   const top=waist(f);
-   c.beginPath();
-   for(const side of [-1,1]){
-     for(let j=0;j<lowerProfile.length;j++){
-       const [t,w]=lowerProfile[side<0?j:lowerProfile.length-1-j];
-       const [px,py]=pt(mix(base,top,t));
-       c.lineTo(px+side*w*.146*h,py);
-     }
-   }
-   c.closePath();c.fillStyle=color;c.fill();
+   const {src,shift,lift,head,sign}=anchor(f,cam);
+   if(!src.canvas){c.restore();return false}
    const arm=j=>{
      line(f.shoulders[j],f.elbows[j],.078);line(f.elbows[j],f.hands[j],.063);
      line(f.hands[j],add(f.hands[j],Y,.008),.07,dark);
@@ -284,15 +334,34 @@ const SpriteMotion=(()=>{
    const main=()=>{if(ws&&ws.kind!=="fist")weapon(f.origin,f.dir)};
    const behind=!foe&&f.coupled;
    if(behind)main();
-   line(top,f.chest,.168);line(...f.shoulders,.112);line(f.chest,f.neck,.082);
+   const layer=src.layer||(src.layer=document.createElement("canvas"));
+   if(src.lastColor!==color){
+     layer.width=src.canvas.width;layer.height=src.canvas.height;
+     const ctx=layer.getContext("2d");
+     ctx.drawImage(src.canvas,0,0);
+     ctx.globalCompositeOperation="multiply";ctx.fillStyle=color;ctx.fillRect(0,0,layer.width,layer.height);
+     ctx.globalCompositeOperation="destination-in";ctx.drawImage(src.canvas,0,0);src.lastColor=color;
+   }
+   const k=h/1.5/src.ppm;
+   c.save();c.scale(sign,1);
+   const start=src.shoulder+16,end=src.ground-52;
+   const dx=sign*shift*h/1.5,dy=-lift*h/1.5;
+   c.translate(-56*k,-src.ground*k);
+   c.drawImage(layer,0,0,112,start,dx,dy,112*k,start*k);
+   c.save();
+   c.translate(dx,dy+start*k);
+   c.transform(k,0,-dx/(end-start),k-dy/(end-start),0,0);
+   c.drawImage(layer,0,start,112,end-start,0,0,112,end-start);
+   c.restore();
+   c.drawImage(layer,0,end,112,layer.height-end,0,end*k,112*k,(layer.height-end)*k);
+   c.restore();
    if(!behind)main();
    arm(0);
-   const [hx,hy]=pt(f.head);
-   c.fillStyle=color;c.beginPath();c.ellipse(hx,hy,h*.084,h*.098,0,0,Math.PI*2);c.fill();
+   const hx=head[0]*h/1.5,hy=-head[1]*h/1.5;
    StandingHair.draw(c,o.hairLook,hx,hy,h*.116,!foe,0,cam[2]);
-   c.restore();
+   c.restore();return true;
  }
- return {pose,mount,viewpoint,project,flat,paint,vs,fs,grips};
+ return {source,anchor,pose,mount,viewpoint,project,flat,paint,vs,fs,grips};
 })();
 const StandingHair=(()=>{
  const cache=new Map();

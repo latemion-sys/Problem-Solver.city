@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=9d3a08fb840f">
+<link rel="preload" as="script" href="/preview-render.js?v=089d9a78dec5">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소 — 미리보기</title>
@@ -1701,7 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
-<script src="/preview-render.js?v=9d3a08fb840f"></script>
+<script src="/preview-render.js?v=089d9a78dec5"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -24951,6 +24951,7 @@ const RTW = (()=>{
     const aim=o.aim||(st==="combat"?stageAim[+foe]:null);
     const camera=SpriteMotion.viewpoint(aim,foe);
     const frame=SpriteMotion.pose(s,kk,o.atk,st==="idle",foe,aim);
+    if(!s?.headUnit&&!SpriteMotion.source(frame).canvas)return false;
     const view=mul(R.cam,mul([facing,0,0,-ox,0,1,0,-oy,0,0,1,-8.55],camera));
     const gunX=s?.kind==="gun"&&!mk?.startsWith("bloom_")&&!s.range&&!magicBullet;
     const mats=mk?[mul(view,SpriteMotion.mount(frame.origin,frame.dir,gunX))]:[];
@@ -25173,7 +25174,7 @@ const RTW = (()=>{
       o.atk.onMuzzle(x+lx*a-ly*b,gy+lx*b+ly*a);
     }
     if(!pursuit){
-      const head=SpriteMotion.project(camera,frame.head),hx=head[0]*facing*h/1.5,hy=-head[1]*h/1.5;
+      const {head}=SpriteMotion.anchor(frame,camera),hx=head[0]*facing*h/1.5,hy=-head[1]*h/1.5;
       StandingHair.draw(c,o.hairLook,hx,hy,h*.116,!foe,0,camera[2]);
       if(o.bloodfiendGlow)BloodfiendEffects.eyes(c,hx,hy,h,0,o.bloodfiendGlow);
     }
@@ -25334,7 +25335,7 @@ async function openSprViewer(){
 
 function drawFixer(c, x, gy, h, o={}){
   if(o.spr && SPR.draw(c, x, gy, h, o)) return;
-  if(o.aim && o.spr && !o.weapon?.headUnit)return SpriteMotion.flat(c,x,gy,h,o);
+  if(o.aim && o.spr && !o.weapon?.headUnit && SpriteMotion.flat(c,x,gy,h,o))return;
   return drawFixerSD(c, x, gy, h, o);       // 모든 무기: 5등신 3/4 시점 인물(아군은 전투에서 뒷모습). 아래는 이전 방식(쓰지 않음)
   const t = o.t!=null ? o.t : performance.now()/1000, state = o.state || "idle", face = o.face || 1;
   const B = BODY_STATE[state] || BODY_STATE.idle, hk = state==="combat" ? clamp(o.hurt||0,0,1) : 0;
