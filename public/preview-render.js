@@ -2156,25 +2156,19 @@ const SpriteMotion=(()=>{
  }
  const limb=[[0,0,.9],[.06,.84,1.02],[.24,1,1],[.74,.78,.98],[.96,.73,.93],[1,0,.95]];
  const steel=[141,158,171];
- function leg(f,j){
-     const {hip,idle}=f;
-     const k=j?-1:1,foot=[k*(idle?.124:.288),.074,k*(idle?-.077:.057)],root=add(hip,[.077*k,0,.038*k]);
-     const knee=add(mix(root,foot,.51),[idle?.014:.084+.04*f.wind,0,idle?0:.046*k]);
-     const toe=add(foot,[idle?.041*k:k>0?.127:.028,-.027,idle?-.094:k>0?.024:-.112]);
-     return {foot,root,knee,toe};
- }
+ // Continuous lower silhouette measured from spr/b/blade_down_ally.webp,
+ // frame zero. Heights run from the floor to the original waist.
+ const lowerProfile=[[0,0,.65],[0,1,.82],[.09,1,.94],[.32,.97,1],
+   [.47,.91,1],[.58,.85,1],[.69,.72,.94],[.78,.70,1],[.89,.62,1],[1,.52,.96],[1,0,.9]];
+ const base=[0,.024,0];
+ const waist=f=>add(f.hip,f.spine,.124);
  function body(f,o){
    count=used=0;
    const color=rgb(o.col||"#3d9fd6"),A=o.armor&&!o.armor.none&&!o.armor.relic?o.armor:null;
    const {hip,chest,neck,head,shoulders,hands,elbows,axes,forward,idle}=f;
    const joint=(p,r)=>solid(add(p,Y,-r),add(p,Y,r),r,color,round);
-   for(let j=0;j<2;j++){
-     const {foot,root,knee,toe}=leg(f,j);
-     solid(root,knee,.086,color,limb);joint(knee,.057);
-     solid(knee,foot,.063,color,limb);joint(foot,.044);
-     solid(add(foot,[-.025,0,.012]),toe,.058,color,round,.76);
-   }
-   solid(hip,chest,.178,color,[[-.21,0,.76],[-.13,.76,.86],[.02,.87,.95],[.26,.7,.96],[.64,.9,1],[.93,1,1.09],[1.05,.71,1.11],[1.12,0,1]],.7,forward,16);
+   solid(base,waist(f),.222,color,lowerProfile,.96,Z,32);
+   solid(hip,chest,.17,color,[[.15,0,.9],[.22,.65,.96],[.34,.64,.96],[.64,.85,1],[.93,1,1.09],[1.05,.71,1.11],[1.12,0,1]],.7,forward,20);
    solid(chest,add(neck,Y,.06),.066,color,band);
    if(A?.type===3)solid(mix(hip,chest,.36),chest,.19,steel,band,.71,forward);
    if(A?.collar)solid(chest,neck,.106,A.trim?rgb(A.trim):steel,band,.86,forward);
@@ -2223,10 +2217,16 @@ const SpriteMotion=(()=>{
      const [u,v]=pt(d);c.save();c.translate(...pt(p));c.rotate(Math.atan2(v,u));
      c.scale(Math.hypot(u,v)*1.5/h,1);drawWeaponSpec(c,ws,SD.wu*h,dark,null);c.restore();
    }
-   for(const j of [1,0]){
-     const {foot,root,knee,toe}=leg(f,j);
-     line(root,knee,.092);line(knee,foot,.07);line(foot,toe,.06);
+   const top=waist(f);
+   c.beginPath();
+   for(const side of [-1,1]){
+     for(let j=0;j<lowerProfile.length;j++){
+       const [t,w]=lowerProfile[side<0?j:lowerProfile.length-1-j];
+       const [px,py]=pt(mix(base,top,t));
+       c.lineTo(px+side*w*.146*h,py);
+     }
    }
+   c.closePath();c.fillStyle=color;c.fill();
    const arm=j=>{
      line(f.shoulders[j],f.elbows[j],.078);line(f.elbows[j],f.hands[j],.063);
      line(f.hands[j],add(f.hands[j],Y,.008),.07,dark);
@@ -2236,7 +2236,7 @@ const SpriteMotion=(()=>{
    const main=()=>{if(ws&&ws.kind!=="fist")weapon(f.origin,f.dir)};
    const behind=!foe&&f.coupled;
    if(behind)main();
-   line(f.hip,f.chest,.168);line(...f.shoulders,.112);line(f.chest,f.neck,.082);
+   line(top,f.chest,.168);line(...f.shoulders,.112);line(f.chest,f.neck,.082);
    if(!behind)main();
    arm(0);
    const [hx,hy]=pt(f.head);
@@ -2306,7 +2306,7 @@ const StandingHair=(()=>{
   if(!L)return;const i=HAIR_STYLES.indexOf(L.style);if(i<0||i===2)return;
   const color=colHex(HAIR_COLORS,L.hair),key=i+color+back+Math.round(turn*10);
   if(!cache.has(key)){if(cache.size>=48)cache.delete(cache.keys().next().value);cache.set(key,paint(i,color,back,turn))}
-  c.save();c.translate(x-turn*r*.16,y);c.rotate(angle);c.scale(r/49,r/49);c.drawImage(cache.get(key),-108,-84);c.restore();
+  c.save();c.translate(x-turn*r*.16,y);c.rotate(angle);c.scale(.70*r/49,.70*r/49);c.drawImage(cache.get(key),-108,-84);c.restore();
  }
  return {weight,pickStyle,draw};
 })();
