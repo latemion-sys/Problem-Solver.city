@@ -44,3 +44,20 @@ test('shock has fixed power and changes health stage without healing or killing'
     assert.equal(p.hp,expected);
   }
 });
+
+test('preview boss modifiers yield rip 16 and unchanged pillar 19',()=>{
+  const profiles=vm.runInNewContext(readFileSync(new URL('../public/araya-preview.js',import.meta.url),'utf8')+';Araya.profiles',{Image:class {}});
+  const rip=skills.plan(profiles.claw,4,{R:5,W:6,K:7});
+  const pillar=skills.plan(profiles.arbiter,3);
+  assert.deepEqual([rip.id,rip.base,rip.coins,rip.cp],['rip',16,3,4]);
+  assert.deepEqual([pillar.id,pillar.base,pillar.coins,pillar.cp],['pillar',19,5,3]);
+});
+test('preview ordinary blade heavy attack keeps two coins without training compensation',()=>{
+  const html=readFileSync(new URL('../public/preview.html',import.meta.url),'utf8');
+  const cards=vm.runInNewContext(html.slice(html.indexOf('const WEAPON_CLASH_PROFILES='),html.indexOf('function weaponGuardCard'))+';normalAttackCards',{CARDS:{none:[{},{},{}]}});
+  const shape=c=>[c.a,c.normalCoins,c.normalCp,c.b,c.removedCoins,c.normalMul];
+  assert.deepEqual(Array.from(cards('blade',{}),shape),[[6,2,3,12,0,1],[7,3,3,16,0,1.2],[8,2,4,16,0,1.3]]);
+  assert.deepEqual(shape(cards('blade',undefined,false)[2]),[8,2,6,20,0,1.3]);
+  for(const key of ['unique','ego','bloodMimic'])assert.deepEqual(shape(cards('blade',{[key]:true})[2]),[8,1,12,20,1,1.3]);
+  assert.equal(cards('blade',{relic:true,id:'relic-araya'})[2].normalCoins,3);
+});
