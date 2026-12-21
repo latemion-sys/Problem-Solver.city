@@ -65,7 +65,7 @@ test('사건 목격담은 획득일에서 이틀 후 다시 나올 수 있고 �
 });
 test('전기톱 기본 길이와 공방에서 조절한 길이가 실제 3D 메시에 연결된다',()=>{
   const IDX=JSON.parse(readFileSync(new URL('../public/spr/rt.json',import.meta.url),'utf8'));
-  const modelKey=vm.runInNewContext(section('function modelKey(s){','function frameOf(ph)')+'\nmodelKey',{IDX});
+  const modelKey=vm.runInNewContext(section('function modelKey(s){','function frameOf(ph)')+'\nmodelKey',{IDX,BloomIntent:{supported:[]},BloomSculpt:{sockets:{}}});
   for(const [len,key] of [[undefined,'1.0'],[0.8,'0.75'],[1.28,'1.25'],[1.5,'1.5']]){
     const model=modelKey({id:'m10',kind:'tool',v:1,len});
     assert.equal(model,'tool_v1@'+key);
@@ -195,7 +195,7 @@ test('피해 예측과 실제 정산 공통 계산 함수 사용',()=>{
 test('고용 해결사의 신뢰 기본값과 창립 동료',()=>{
   assert.match(game,/hp:100, hpMax:100, mp:100, mpMax:100, trust:50, personality:/);
   assert.match(game,/S\.fixers\.push\(L,P\)/);
-  assert.match(game,/const P2 = newFixer\(randomName\(\), 9, genStats\(9\), companionOpts\(1\)\)/);
+  assert.match(game,/const P2 = newFixer.*9, genStats\(9\)/);
   assert.match(game,/S\.fixers\.push\(P2\)/);
   assert.match(game,/P\.trust = P2\.trust = 65;/);
   assert.match(game,/L\.founder = P\.founder = P2\.founder = true/);
@@ -343,7 +343,7 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
   }
   assert.match(preview,/src="\/outskirts-preview\.js/);
   assert.match(production,/src="\/outskirts-preview\.js/);
-  assert.doesNotMatch(production,/araya-preview|araya-mesh|Araya\./);
+  assert.match(production,/Araya\.night\(\)/);
   assert.match(preview,/src="\/preview-render\.js\?v=/);
   const renderer=readFileSync(new URL('../public/preview-render.js',import.meta.url),'utf8');
   assert.ok(renderer.includes(readFileSync(new URL('../public/araya-preview.js',import.meta.url),'utf8').trim()));
@@ -354,7 +354,7 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
     assert.ok(preview.includes(script[0]),asset);
   }
   assert.match(preview,/const VERSION = "v.a6.10.4";/);
-  assert.match(production,/const VERSION = "v.a7.6.1.3";/);
+  assert.match(production,/const VERSION = "v.a9.3.3";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);

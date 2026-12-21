@@ -29,11 +29,11 @@ test('장례종에는 이전 사무소의 유일한 생존자 이력이 필요�
  assert.ok(E.describe(prior).includes('이전 사무소'));
  assert.equal(prior.ego.name,'');
 });
-test('사슬낫 행적 시험 세 경로와 의복 및 운영 사이트 분리',()=>{
+test('사슬낫 행적 시험 세 경로와 의복 및 운영 사이트 반영',()=>{
  for(let i=0;i<3;i++){
   const keys=[0,1,2].map(j=>E.art(C.example(i,j)).chainKey);
   assert.equal(new Set(keys).size,3);assert.equal(+keys[2][0],i);
  }
  assert.equal(E.art({ego:{type:'armor'}}),null);
- assert.doesNotMatch(read('index.html'),/ChainLife|chain-life-preview/);
+ assert.match(read('index.html'),/ChainLife\.update/);
 });

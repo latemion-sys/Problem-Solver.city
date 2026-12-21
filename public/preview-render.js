@@ -3267,7 +3267,7 @@ const Araya=(()=>{
   }
   const profiles={
     claw:{unit:"claw",hp:430,power:37,armor:{name:"C사 특제 의체",type:"견딤",direct:8,keyword:4},base:3,coin:0},
-    arbiter:{unit:"arbiter",hp:1030,power:54,armor:{name:"A사 헥사고니아 코트",type:"내성",direct:14,keyword:7},base:4,coin:0}
+    arbiter:{unit:"arbiter",hp:780,power:54,armor:{name:"A사 헥사고니아 코트",type:"내성",direct:14,keyword:7},base:4,coin:0}
   };
   function defenders(){
     return S.fixers.filter(f=>f.hp>0 && (f.unavailUntil||0)<S.day && (typeof bodyServiceReady!=="function"||bodyServiceReady(f)))

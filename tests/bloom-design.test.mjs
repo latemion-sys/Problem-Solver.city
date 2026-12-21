@@ -157,7 +157,7 @@ test("첫 화면의 렌더링 묶음은 원본과 일치하며 Sculta는 환도 
  assert.equal(source("preview-render.js"),bundle);
  assert.ok(source("preview.html").includes("preview-render.js?v="+rev));
  assert.ok(!source("preview.html").includes("sculta.wasm"));
- assert.ok(!source("index.html").includes("preview-render.js"));
+ assert.ok(source("index.html").includes("preview-render.js?v="+rev));
 });
 test("환도의 행적 변화는 날과 자루의 비례를 바꾸며 추가 장식을 만들지 않는다",()=>{
  const data=runInNewContext(source("regalia-preview.js")+";REGALIA");

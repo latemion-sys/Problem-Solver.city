@@ -19,9 +19,11 @@ vm.runInContext(section('function capAttackCoins','function weaponGuardCard')+
 test('양손검 1코인과 명중 보너스, 총기 2코인, 다른 1코인 강공 위력 +1',()=>{
   for(const kind of ['long','gun']){
     const c=cx.normalAttackCards(kind)[2];
-    assert.deepEqual([c.a,c.normalCoins,c.normalCp,c.removedCoins,c.normalMul,c.hitBonus],kind==='long'?[8,1,5,0,1.3,5]:[8,2,6,0,1.3,0]);
+    assert.deepEqual([c.a,c.normalCoins,c.normalCp,c.removedCoins,c.normalMul,c.hitBonus],kind==='long'?[12,1,5,0,1.3,5]:[8,2,6,0,1.3,0]);
     assert.equal(cx.normalAttackCards(kind,{ego:true})[2].normalCp,12);
   }
+  assert.equal(cx.normalAttackCards('fist')[2].normalCoins,2);
+  assert.equal(cx.normalAttackCards('fist')[2].normalCp,4);
   for(const [kind,cp] of Object.entries({none:11,great:10,blunt:11,tool:15,lance:13,axe:13,stiletto:11,scythe:13})){
     const c=cx.normalAttackCards(kind)[2];
     assert.deepEqual([c.normalCoins,c.normalCp],[1,cp],kind);

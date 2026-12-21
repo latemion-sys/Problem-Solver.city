@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=46fc03b10735">
+<link rel="preload" as="script" href="/preview-render.js?v=2d5e747ef388">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소 — 미리보기</title>
@@ -1701,7 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
-<script src="/preview-render.js?v=46fc03b10735"></script>
+<script src="/preview-render.js?v=2d5e747ef388"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -8347,6 +8347,7 @@ function normalAttackCards(kind,g,reduceHeavy=true){
       if(sub==="great"){base+=2;cp-=2;}
       const ordinaryHeavy=i===2 && !g?.ego && !g?.unique && !g?.relic && !g?.bloodMimic;
       if(ordinaryHeavy && sub==="long"){
+        base=12;
         coins=1;
         cp=5;
         hitBonus=5;
@@ -8362,6 +8363,7 @@ function normalAttackCards(kind,g,reduceHeavy=true){
       }
       if(coins>=4){coins=3;cp++;}
       if(ordinaryHeavy && coins===1 && sub!=="long")cp++;
+      if(ordinaryHeavy && sub==="fist"){coins=2;cp=4;}
     }
     return {...cards[i],n:name,origName:names[i],def:false,a:base,b:base+coins*cp,normalCoins:coins,normalCp:cp,
       normalRole:["약공","보통 공격","강공"][i],normalMul:[1,1.2,1.3][i],normalSp:0,removedCoins:removed,hitBonus};
@@ -8537,7 +8539,15 @@ function mgCombat(ctx){
       foe.baseDamage=[0,14,19,25,31,38][n];
       foe.defense=2*n;
       if(q.arayaBoss)foe.spec=weaponSpecOf(relicItem(Araya.relic,{},0));
-      if(n===4)foe.spec=weaponSpecOf(relicItem(RELICS.find(r=>r.id==="gungnir"),{},0));
+      if(n===4){
+        const hunter={name:foe.name,grade:1,stats:{str:37,agi:37,tec:37,wil:37},gear:{}};
+        const weapon=relicItem(RELICS.find(r=>r.id==="gungnir"),hunter,0);
+        hunter.gear.weapon=weapon;
+        foe.gungnirBearer=hunter;
+        foe.gungnirSpirit=15;
+        foe.spec=weaponSpecOf(weapon);
+        foe.baseDamage=equipDamage(hunter);
+      }
     }
     if(headProfile){
       foe.hp=foe.shownHp=foe.max=headProfile.hp;
@@ -8565,7 +8575,7 @@ function mgCombat(ctx){
     const woundOf = (hp,max=100) => hp/max>0.75 ? 0 : hp/max>0.45 ? 1 : hp/max>0.18 ? 2 : 3;
     party.forEach(p=>{ p.sp = clamp(Math.round((p.f.mp/Math.max(1,p.f.mpMax) - 0.5)*30), -15, 15); if(p.sp2==="mind") p.sp = Math.max(0, p.sp); const earlier=ctx.previousBattle?.find(b=>b.f===p.f);if(Number.isFinite(earlier?.sp))p.sp=earlier.sp; p.spStart = p.sp; trackBattleSpirit(p); p.shield = egoShieldMax(p.f.ego); });
     foe.burn = 0; foe.bleed = 0; foe.rupture = 0; foe.tremor = 0; stagger(foe).clash=false; foe.brand = false; let tick = "";
-    foe.shieldMax=!AB&&!DF&&!q.boss&&g0<=7&&Math.random()<(g0<=3?0.45:g0<=5?0.35:0.25)?Math.min(24,8+2*(7-g0)):0;foe.shield=foe.shieldMax;
+    foe.shieldMax=!headProfile&&!AB&&!DF&&!q.boss&&g0<=7&&Math.random()<(g0<=3?0.45:g0<=5?0.35:0.25)?Math.min(24,8+2*(7-g0)):0;foe.shield=foe.shieldMax;
     if(foe.shieldMax){const d=foe.skills.find(c=>c.def);if(d)foe.barrierSkill={...d,n:"보호막 전개",barrier:true};}
     /* 환상체 전투 기믹과 마탄 */
     const AXN = [];if(foe.shieldMax)AXN.push(`<b>적 보호막 ${foe.shieldMax}</b> · 방어 기술로 일부 재생`); const isBlessed = p => p.f.ab && p.f.ab.bless && S.day <= p.f.ab.bless.until;
@@ -8763,7 +8773,7 @@ function mgCombat(ctx){
       return {T,sk,card:{...shaped.card,n:T.n,def:!!T.def}};
     }
     const MOVES = ["기본 공격","방어","기술"];
-    const lateFoe=!headProfile && LATE_COMBAT_THREATS.has(threatOf(q))&&!AB?.kill;
+    const lateFoe=!headProfile && !foe.gungnirBearer && LATE_COMBAT_THREATS.has(threatOf(q))&&!AB?.kill;
     const foeGrade=foeBalanceGrade(q,AB,DF,g0);
     const neutralClashRates=new Map();
     function lateFoeHeadAdjustment(skill){
@@ -8847,6 +8857,17 @@ function mgCombat(ctx){
         foeOddsReference=foeSkill;
         const ready={...foe.ready,[foeSkill.id]:turn+4};
         foe.nextPlan={skill:PursuitSkills.plan(headProfile,turn+1,ready)};
+        return;
+      }
+      if(foe.gungnirBearer){
+        const hunter=foe.gungnirBearer,weapon=hunter.gear.weapon;
+        const signature={id:"r_gungnir",...TECHS.r_gungnir};
+        const special=turn%4===0 && foe.gungnirSpirit-techCost(signature)>=-45;
+        const slot=(turn-1)%3;
+        const move=special?weaponTechniqueShape("spear",signature).sk:clashCardSkill(normalAttackCards("spear",weapon)[slot]);
+        foeSkill={...clashStatSkill(move,hunter,weaponClashBonus(weapon)+foeLivePow()),headAdj:8+statClashHeadPlus(hunter),
+          id:special?signature.id:null,gungnirSlot:special?null:slot,mul:special?techDamage(signature):[1,1.2,1.3][slot]};
+        foeOddsReference=foeSkill;
         return;
       }
       if(trainingDummy){foeSkill=dummySkill();foeOddsReference=foeSkill;return;}
@@ -9195,6 +9216,8 @@ function mgCombat(ctx){
       const stopped=stoppedTurn===turn;
       let fk = foeSk();
       if(stopped){fk.def=guarding;fk.coins=0;fk.cp=0;fk.base=0;}
+      if(foe.gungnirBearer && !stopped && fk.id==="r_gungnir")
+        foe.gungnirSpirit=clamp(foe.gungnirSpirit-techCost(TECHS.r_gungnir),-45,45);
       if(headProfile){
         PursuitSkills.use(foe,fk,turn,tNote);
         foe.spec.dose=({K:79,R:80,W:81})[fk.id]||0;
@@ -9237,7 +9260,11 @@ function mgCombat(ctx){
       const ignoreResolve=(comeback || !!me.resolveIgnore)&&!sk.def&&!guarding;
       const R = flash ? {ex:[],win:"me",left:sk.coins,count:0,a:sk} : guarding ? {ex:[], win:"foe", left:fk.coins, count:0, a:sk, chg:me.charge||null, fired:false}
         : foeGuarding ? {ex:[], win:"me", left:sk.coins, count:0, a:sk, chg:me.charge||null, fired:false}
-        : simClash(sk, (ignoreResolve?Math.max(0,mySp(me)):mySp(me)) + (T && T.id==="afterimage" ? 15 : T && (T.id==="vault" || T.id==="r_astrape") ? 10 : 0) + (slpNow ? 15 : 0), fk, 0, null, tecClashBonus());
+        : simClash(sk, (ignoreResolve?Math.max(0,mySp(me)):mySp(me)) + (T && T.id==="afterimage" ? 15 : T && (T.id==="vault" || T.id==="r_astrape") ? 10 : 0) + (slpNow ? 15 : 0), fk, foe.gungnirSpirit??0, null, tecClashBonus());
+      if(foe.gungnirBearer && R.ex.length){
+        const delta=R.win==="foe"?4+2*R.ex.filter(e=>e.loser==="me").length:-5;
+        foe.gungnirSpirit=clamp(foe.gungnirSpirit+delta,-45,45);
+      }
       if(!guarding && !sk.def){me.resolveBoost=0;me.resolveIgnore=false;}
       if(!guarding && me.wsp==="ye") me.ye = Math.min(10, me.ye + 2);
 
@@ -9275,7 +9302,7 @@ function mgCombat(ctx){
       lines.push(stopped?"시간제압 · 상대 행동 생략":reloading && fk.def ? `합을 진행하지 않았다. ${foe.name}도 방어 중이라 공격하지 않는다.` : guarding ? `합을 진행하지 않았다. ${foe.name}의 공격에 ${guardModes[mode]}로 대응한다.` : foeGuarding ? `${jo(foe.name,"이")} 합 없이 방어한다. 공격 피해가 절반으로 줄어든다.` : flash ? "일섬 — 합을 건너뛰고 공격이 적중했다." : won ? `합을 이겼다(${R.count}합). 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}` : T?.signature && fk.def ? `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 공격을 막아 냈다.` : `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}`);
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       // 피해: 남은 코인 재굴림의 잔존율과 앞면 비율을 무기 피해 기준에 곱한다. 합 위력과 피해는 별개다.
-      const heads = flip(R.left, won ? (ignoreResolve?Math.max(0,me.sp):me.sp) : 0, won ? 0 : (wSk.headAdj||0)); const clashPower=powOf(wSk, heads);
+      const heads = flip(R.left, won ? (ignoreResolve?Math.max(0,me.sp):me.sp) : (foe.gungnirSpirit??0), won ? 0 : (wSk.headAdj||0)); const clashPower=powOf(wSk, heads);
       const P=!won&&headProfile&&fk.id==="shock"?0:won?coinDamage(equipDamage(me.f,firedRound,bloodStrike),R.left,wSk.coins,heads,1):coinDamage(foe.baseDamage,R.left,wSk.coins,heads,fk.mul??1);
       const appliedAttack=weaponAttack(wGear(me.f),firedRound);
       let crit=0;
@@ -9506,7 +9533,17 @@ function mgCombat(ctx){
             keywordAdd(me,k,foe.keywordPower+(fk.heavy?1:0));
             hvNote.push(`${KEYWORD_NAMES[k]} +${me[k]-before} (보유 ${me[k]})`);
           }
-          dmg+=keywordImpact(me,keywordSnapshot(me),factor,hvNote);
+          const pulse=me.gungnirPulse||0;
+          const fixedKeyword=foe.gungnirBearer && Outskirts.basicKeyword(foe.gungnirBearer.gear.weapon,fk.gungnirSlot);
+          if(fixedKeyword && !stopped){
+            keywordAdd(me,fixedKeyword.id,fixedKeyword.v);
+            hvNote.push("궁니르 · 진동 +"+fixedKeyword.v);
+          }
+          const planted=foe.gungnirBearer && fk.id==="r_gungnir" && plantGungnir(me,hvNote);
+          if(foe.gungnirBearer)activateGungnirFrenzy(me,pulse,hvNote);
+          const keywords=keywordSnapshot(me);
+          if(planted)keywords.tremor=0;
+          dmg+=keywordImpact(me,keywords,factor,hvNote);
         }
         const abnormalityHit=Boolean(abPressure && landed && !fk.def && dmg>0);
         dmg=keywordShield(me,armorFinalDamage(me.f,abDamage(AB,dmg)),egoNote);
@@ -9526,6 +9563,8 @@ function mgCombat(ctx){
           }
         }
         dmg=battleHealthDamage(me,dmg);
+        if(foe.gungnirBearer && landed && !fk.def && !stopped)
+          dmg+=Outskirts.hit(foe.gungnirBearer.gear.weapon,foe,me,turn,hvNote);
         if(headProfile&&landed){
           const direct=PursuitSkills.pierce(fk.id,R.ex.length>0,R.left,redHP(me.f));
           if(direct){dmg+=direct;hvNote.push(fk.n+" · 방어 무시 피해 +"+direct);}
@@ -12491,7 +12530,6 @@ async function dispatch(qid, fids, modeArg){
   }
   const dispatchBefore=team.map(f=>({f,lastDispatch:f.lastDispatch,marchDay:f.marchDay}));
   marching.forEach(f=>{ f.marchDay = S.day; ac("march"); }); team.forEach(f=>f.lastDispatch = S.day);
-  if(!isAbnoContract(q)&&!isDistContract(q))await Araya.incident(q);
   const namedSent = personalNomMatch(q,team);
   const base = rate(team,q); let pr = base, payMul = 1, mgLine = "", combat = null;
   let decisive = null, abnoR = null, mgScore = null;
@@ -12532,6 +12570,7 @@ async function dispatch(qid, fids, modeArg){
     mental=false;
     mgLine+=" · 혈귀 사냥꾼 난입 — "+(success?"격퇴":"돌파 실패");
   }
+  if(success&&!isAbnoContract(q)&&!isDistContract(q))await Araya.incident(q);
   team.forEach(f=>{ if(f.isLeader)return; const n=success ? Math.min(4,1+(q.grade<=f.grade?1:0)+(mode==="play"?1:0)+(mgScore!=null&&mgScore>=.85?1:0)) : -Math.min(3,1+(q.grade<f.grade?1:0)+(f.hp<=f.hpMax*.35?1:0));changeFixerTrust(f,n,success?"의뢰 완수":"의뢰 실패"); });
   // 이번 주 심사 기록(사무소 · 해결사): 해낸 수, 수행 점수, 성공 비중
   { const best = Math.min(...team.map(f=>f.grade)), th = threatOf(q); S.st = S.st || {};
