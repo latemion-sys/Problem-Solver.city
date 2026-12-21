@@ -4352,7 +4352,11 @@ const BOSS_DEF = {
     text:"사자 가죽을 걸친 거구의 사살을 요청합니다. 일정 조건을 충족할 때마다 과업을 완료하며 전투력이 상승합니다. 열두 번째 이후에도 활동이 멈추지 않았습니다. 환상체 여부는 미확인이며, 특색 투입도 검토 중입니다.",
     rumor:"열두 번째 일을 마치면 쉰다고 말했다는데, 그날 밤 다른 거리에서 또 첫 번째 일을 시작했답니다.", atk:["곤봉 찍기","뱀머리 던지기"], sig:"과업 증명",
     gim:"12가지 과업 대행"}};
-BOSS_DEF.forgotten={open:"하나 협회에서 아무 이름도 적히지 않은 의뢰서를 보냈다.",name:"이름이 잊혀진 자",title:"이름 없는 귀환자",tier:"도시의 별",pow:1,rec:0,officeMax:9,wt:"great",goal:"제압",pay:3,hpK:1.25,dmgK:1.05,kindLabel:"강제 보스 의뢰",bgm:"warn3",client:"하나 협회",reqTitle:"이름이 잊혀진 자",text:"그 자가 다시 나타났다. 의뢰가 끝날 때까지 다른 의뢰를 수행할 수 없다. 실패하면 기회를 하나 잃는다.",rumor:"누구도 그 이름을 기억하지 못한다.",atk:["잊힌 검격","이름 없는 일격"],sig:"기억의 종언",gim:"귀환할 때마다 코인 위력 +1"};
+BOSS_DEF.forgotten={open:"하나 협회에서 아무 이름도 적히지 않은 의뢰서를 보냈다.",name:"이름이 잊혀진 자",title:"이름 없는 귀환자",tier:"도시의 별",pow:1,rec:0,officeMax:9,wt:"great",goal:"제압",pay:3,hpK:1.25,dmgK:1.05,kindLabel:"강제 보스 의뢰",bgm:"warn3",client:"하나 협회",reqTitle:"이름이 잊혀진 자",text:"그 자가 다시 나타났다. 의뢰가 끝날 때까지 다른 의뢰를 수행할 수 없다. 실패하면 기회를 하나 잃는다.",rumor:"누구도 그 이름을 기억하지 못한다.",atk:["잊힌 검격","이름 없는 일격"],sig:"기억의 종언",gim:"6회까지 귀환마다 코인 위력 +1, 이후 2회마다 +1"};
+function forgottenCoinBonus(count){
+  const n=Math.max(1,Math.floor(Number(count)||1));
+  return n<=6?n:6+Math.floor((n-6)/2);
+}
 const FORGOTTEN_END="이름 없이 베인 사무소";
 const FORGOTTEN_FIRST_DAY=100, FORGOTTEN_INTERVAL=14, FORGOTTEN_LEGACY_INTERVAL=140;
 function forgottenPending(){return S&&S.requests.find(q=>q.boss==="forgotten");}
@@ -5644,7 +5648,7 @@ function bossFight(id, E){
     B, s,
     intro(){ const a = [`<b style="color:${THREAT_COL[B.tier]}">보스 — 「${esc(B.name)}」 · 〈${esc(B.gim)}〉</b>`];
       if(id==="bark") a.push("행동대장의 기세 — 기본 위력 +1");
-      if(id==="forgotten")a.push(`귀환 ${foe.forgottenCount||1}회 · 코인 위력 +${foe.forgottenCount||1}`);
+      if(id==="forgotten")a.push(`귀환 ${foe.forgottenCount||1}회 · 코인 위력 +${forgottenCoinBonus(foe.forgottenCount)}`);
       if(id==="twelve") a.push(`과업 ${ROMAN[0]} 「${BOSS_LABOR[0][0]}」 — 조건: ${BOSS_LABOR[0][1]}`);
       return a; },
     hazard(t){ return id==="twelve" && s.final && t-s.lastProof>=3 ? "과업 증명 · 전원 고정 피해" : ""; },
@@ -5758,7 +5762,7 @@ function bossFight(id, E){
       else if(id==="theyer") g = `학습 ${"■".repeat(Math.min(5,s.learn))}${"□".repeat(Math.max(0,5-s.learn))} ${s.learn}/5${s.ready ? " · <b style='color:#ff8a7a'>테이어 파이어 준비</b>" : ""}`;
       else if(id==="deal99") g = `거래 횟수 <b style="color:${s.n>=98?"#ff8a7a":"#e8c25a"}">${s.n}</b>/99${s.offer ? ` · 제시된 조건: ${esc(s.offer.t)}` : ""}`;
       else if(id==="six") g = SIX_FING.map((n,i)=>`<span title="${esc(SIX_FING_D[i])}" style="color:${i < s.open ? "#ffd27a" : "#5c5866"}">${n}</span>`).join(" · ");
-      else if(id==="forgotten")g=`귀환 ${foe.forgottenCount||1}회 · 코인 위력 +${foe.forgottenCount||1} · 4턴마다 기억의 종언`;
+      else if(id==="forgotten")g=`귀환 ${foe.forgottenCount||1}회 · 코인 위력 +${forgottenCoinBonus(foe.forgottenCount)} · 4턴마다 기억의 종언`;
       else if(id==="twelve") g = s.final ? `<b style="color:#ff8a7a">[최종 과업]</b> · 받는 피해 -20% · 매 턴 동료 견제 · 3턴마다 과업 증명`
         : `${ROMAN.map((r,i)=>`<span style="color:${i < s.labor ? "#e8c25a" : i===s.labor ? "#fff" : "#5c5866"}">${r}</span>`).join("")} · 지금: ${ROMAN[s.labor]} 「${BOSS_LABOR[s.labor][0]}」 — ${BOSS_LABOR[s.labor][1]}`;
       return `<span style="color:${col}">〈${esc(B.gim)}〉</span> ${g}`; }
@@ -8265,7 +8269,7 @@ function intimidationPenalty(f,foeGrade){const g=Number(f?.grade);return Number.
 function foeBalance(q,AB,DF,grade){
   if(AB?.kill) return {hp:0,def:0,kw:0};
   const g=foeBalanceGrade(q,AB,DF,grade), step=clamp(Math.floor((9-g)/2),0,4);
-  const kw=!AB && !DF && g<=6 ? (g<=1?5:g<=3?4:g<=5?3:2) : 0;
+  const kw=!AB && !DF && g<=6 ? (g<=1?5:g<=3?4:g<=5?3:1) : 0;
   return {hp:10+10*step,def:DF?0:[5,7,10,12,15][step],kw};
 }
 const AB_COMBAT_PRESSURE = {
@@ -8339,9 +8343,10 @@ function normalAttackCards(kind,g,reduceHeavy=true){
       [,base,coins,cp]=relic[i];
     }else if(reduceHeavy){
       if(sub==="great"){base+=2;cp-=2;}
-      if(i===2 && sub==="blade" && !g?.ego && !g?.unique && !g?.relic && !g?.bloodMimic){
+      const ordinaryHeavy=i===2 && !g?.ego && !g?.unique && !g?.relic && !g?.bloodMimic;
+      if(ordinaryHeavy && (sub==="blade" || sub==="long" || sub==="gun")){
         coins=2;
-        cp=4;
+        cp=sub==="blade"?4:6;
       }else if(i===2 && coins>=2 && coins<4){
         const sum=coins*cp;
         coins--;
@@ -8350,6 +8355,7 @@ function normalAttackCards(kind,g,reduceHeavy=true){
         base+=sum-coins*cp;
       }
       if(coins>=4){coins=3;cp++;}
+      if(ordinaryHeavy && coins===1)cp++;
     }
     return {...cards[i],n:name,origName:names[i],def:false,a:base,b:base+coins*cp,normalCoins:coins,normalCp:cp,
       normalRole:["약공","보통 공격","강공"][i],normalMul:[1,1.2,1.3][i],normalSp:0,removedCoins:removed};
@@ -8542,7 +8548,7 @@ function mgCombat(ctx){
     if(q.previewRuins?.blocked?.length&&AB.id==="ruin-meltinglove")foe.baseDamage=Math.round(foe.baseDamage*(1+q.previewRuins.blocked.length*.1)); // preview-ruins-hook
     if(AB?.ruinsWork?.enemyDmg)foe.baseDamage=Math.round(foe.baseDamage*(100+AB.ruinsWork.enemyDmg)/100);
     if(q.boss && BOSS_DEF[q.boss]) foe.baseDamage = Math.round(foe.baseDamage*(BOSS_DEF[q.boss].dmgK||1.1));
-    if(q.boss==="forgotten"){foe.forgottenCount=Math.max(1,Number(q.forgottenCount)||1);foe.skills.forEach(k=>k.cp+=foe.forgottenCount);}
+    if(q.boss==="forgotten"){foe.forgottenCount=Math.max(1,Number(q.forgottenCount)||1);const bonus=forgottenCoinBonus(foe.forgottenCount);foe.skills.forEach(k=>k.cp+=bonus);}
     // 신(心)을 깨우친 인간 적: 2급 이상 가운데 아주 일부. 첫 턴에 신을 두르고, 그 뒤 망을 한 겹씩 감는다(추가 행동)
     foe.shinMax = 0; foe.shinLive = false; foe.mangLive = 0;
     if(!headProfile && !AB && !DF && !q.boss && g0 <= 2 && (q.foeShin || Math.random() < (g0 >= 2 ? 0.03 : g0 === 1 ? 0.06 : 0.2))) foe.shinMax = g0 >= 2 ? 1 : g0 === 1 ? 2 : 3;
@@ -8852,11 +8858,12 @@ function mgCombat(ctx){
         while(foe.q.length<horizon) foe.q.push(rollFoeSkill(turn+foe.q.length));
         foeSkill=foe.q.shift();
       }
-      foeSkill=capAttackCoins(foeSkill);
+      // Risk-specific profiles already enforce their own power and coin limits.
+      const normalized=Boolean(ABNO_CLASH_LIMITS[AB?.risk]);
+      if(!normalized)foeSkill=capAttackCoins(foeSkill);
       const fb=foeLivePow();
       if(fb) foeSkill={...foeSkill,base:foeSkill.base+fb};
       // 기존 앞면 확률을 유지하고, 새 의뢰 보정은 실제 합 수치에만 반영한다.
-      const normalized=Boolean(ABNO_CLASH_LIMITS[AB?.risk]);
       foeOddsReference=lateFoe&&!foeSkill.def&&!normalized?{...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+2}:foeSkill;
       if(DF) foeSkill={...foeSkill,base:foeSkill.base+1,cp:foeSkill.cp+DIST_TIER[DF.th].clashCoinBonus};
       else if(!normalized) foeSkill=missionEnemySkill(foeSkill,g0);
@@ -9467,7 +9474,6 @@ function mgCombat(ctx){
           if(!fk.def && foe.keywordId && dmg>0){
             const k=foe.keywordId, before=me[k]||0;
             keywordAdd(me,k,foe.keywordPower+(fk.heavy?1:0));
-            me.enemyKeywordTurn=turn;
             hvNote.push(`${KEYWORD_NAMES[k]} +${me[k]-before} (보유 ${me[k]})`);
           }
           dmg+=keywordImpact(me,keywordSnapshot(me),factor,hvNote);
@@ -9647,7 +9653,7 @@ function mgCombat(ctx){
         party.forEach(p=>{ if(p===foe.fuseMark && p.hp > 0) WingShop.hit(S,p,battleHealthDamage(p,abDamage(AB,80)),tk); });
         tick = tk.concat([`<b style="color:#ff8a7a">성냥불이 터졌다. 소녀가 ${esc(jo(foe.fuseMark.name,"을"))} 끌어안고 폭발했다</b>`]).join(" · "); m.info.innerHTML = `<div class="pk-text">${tick}</div>`; return finish("fuse"); }
       party.forEach(p=>Outskirts.preserve(p,tk));
-      keywordDecay(foe,heldFoe);party.forEach(p=>keywordDecay(p,p.enemyKeywordTurn===turn?foe.keywordId:null));hanaMarkDecay(foe);party.forEach(hanaMarkDecay);tick = tk.join(" · ");
+      keywordDecay(foe,heldFoe);party.forEach(p=>keywordDecay(p));hanaMarkDecay(foe);party.forEach(hanaMarkDecay);tick = tk.join(" · ");
       if(foe.hp<=0){ if(revive()){ tick = [tick, foe.reviveNote].filter(Boolean).join(" · "); foe.reviveNote = null; } else return finishMenu(); }
       if(party.every(p=>p.hp<=0)) return finish("lost");
       if(party[act].hp<=0) act = party.findIndex(p=>p.hp>0);
@@ -15659,7 +15665,7 @@ function combatRuleRecordHtml(){
   <p><b>한 번의 합 위력 = 기본 위력 + 앞면 코인 수 × 코인 위력.</b> 뒷면은 0을 더한다. 예: 기본 4, 코인 2개·위력 2, 근력 30·재주 45, 의뢰 전력 보정 0이라면 기본 6, 코인 위력 5, 합 위력 6~16 (앞면 0/1/2개: 6/11/16).</p>
   <p>양쪽 코인을 던져 위력이 낮은 쪽의 코인 1개를 제거하고 다시 던진다. 동률이면 그대로 다시 던진다. 한쪽 코인이 모두 사라지면 패배한다. 최대 24회 굴림 제한에서 코인이 더 많이 남은 쪽이 승리하며, 같으면 양측 50% 확률로 승리한다.</p>
   <p>해결사의 앞면 확률은 전투 정신력 -45에서 27.5%, 0에서 50%, +15에서 62%, +45에서 85%. 재주 10당 기존 앞면 확률 +0.25%p도 유지한다. 기술 등 추가 보정 후 5~95%로 제한한다. 적은 기본 50%이며 일부 기술은 예외다.</p>
-  <p>일반 공격 중 강공은 재주 15당 기본 위력도 1 증가한다. 전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림은 등급 전용 보정을 받는다. 기본 위력 +1, 코인 위력은 도시 질병 +1·도시 악몽과 도시의 별 +2다. 3턴 주기 강공은 기본 위력이 1 더 높다. 도시의 별급 뒤틀림과 싸우면 턴 종료마다 전투 가능한 아군의 정신력이 1 감소한다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
+  <p>일반 무기의 양손검과 총기 강공은 2코인으로 굴린다. 일반 무기의 기본 1코인 강공은 코인 위력 +1을 표시 수치에 반영한다. 일반 공격 중 강공은 재주 15당 기본 위력도 1 증가한다. 전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림은 등급 전용 보정을 받는다. 기본 위력 +1, 코인 위력은 도시 질병 +1·도시 악몽과 도시의 별 +2다. 3턴 주기 강공은 기본 위력이 1 더 높다. 도시의 별급 뒤틀림과 싸우면 턴 종료마다 전투 가능한 아군의 정신력이 1 감소한다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
   <p><b>정신력 회복:</b> 약공은 합 승패와 관계없이 행동 후 생존 시 정신력 3을 추가로 회복한다. 합에서 이기면 기본 4에 파괴한 적 코인 하나당 2를 더해 회복한다.</p>
   <p><b>환상체:</b> ZAYIN 10~12(1~2코인), TETH 12~15(1~2코인), HE 16~20(1~3코인), WAW 20~25(2~3코인), ALEPH 20~28(2~4코인). 첫 두 턴에는 가장 약한 공격을 쓰고 이후에는 기술을 무작위로 고른다. ALEPH 전투는 턴 종료 시 전투 가능한 아군의 정신력이 1 감소한다.</p>
   <p><b>가드와 투지:</b> 공격 합에서 두 번 연속 밀리면 다음 공격 합에서 기본 위력 +2와 음수 정신력에 따른 앞면 확률 불이익 완화를 얻는다. 혼신의 일격이나 사즉생과 함께 쓸 때 기본 위력 보정은 큰 쪽이 적용된다. 일반 가드는 민첩과 E.G.O의 고정 피해 감소를 합쳐 최대 8까지 적용한다. 가드는 합 없이 보호막 8을 얻고 정신력 3을 회복한다. 상대의 공격을 막고 생존하면 정신력 7을 회복한다. 정신력이 -8 이하일 때 호흡 정리를 쓰면 전투당 한 번, 투지 소모 없이 정신력 12를 회복한다. 보호막 상한은 30이며 턴 종료 시 남은 보호막의 절반을 올림해 감소시킨다. 합 승리 투지 5, 패배 15, 가드 7, 적 방어 3. 기존 투지 행동은 유지한다.</p><p><b>진탕:</b> 다음 실제 합에서 기본 위력 -${STAGGER_CLASH_CUT}. 중복으로 쌓이지 않으며 합을 한 번 진행하면 소멸한다. 코인 위력 감소는 별개이며 해당 합의 각 앞면 코인에 적용된다. 기본 방어·재장전 등 합이 없는 행동으로는 소모하지 않는다. 예: 기본 6, 코인 위력 5, 앞면 2개일 때 진탕만 받으면 14, 코인 위력 -2까지 받으면 10.</p>
