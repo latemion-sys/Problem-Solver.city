@@ -3112,7 +3112,14 @@ const PursuitSkills=(()=>{
     p.hp=Math.min(p.hp,Math.max(1,Math.floor(p.max*(target===2?.45:.18))));
   }
   const pillar=coins=>Math.max(1,coins-1);
-  return {plan,use,status,lockTurns,bonus,pierce,pillar,shock};
+  // Apply once per damage channel, before shields. Never reduce a stack count.
+  function resist(armor,direct,keyword,notes){
+    const d=Math.min(armor.direct,Math.max(0,direct));
+    const k=Math.min(armor.keyword,Math.max(0,keyword));
+    if(d||k)notes.push(armor.name+" · "+[d&&"직접 피해 −"+d,k&&"키워드 피해 −"+k].filter(Boolean).join(" · "));
+    return Math.max(0,direct-d)+Math.max(0,keyword-k);
+  }
+  return {resist,plan,use,status,lockTurns,bonus,pierce,pillar,shock};
 })();
 ;
 // araya-preview.js
@@ -3259,8 +3266,8 @@ const Araya=(()=>{
     return {headUnit:unit,kind:"일반",attrs:["str"],client:"머리",goal:"사살",grade:0,req:150,noRelic:true,foe:unit==="claw"?"발톱":"조율자"};
   }
   const profiles={
-    claw:{unit:"claw",hp:430,power:37,armor:6,base:3,coin:0},
-    arbiter:{unit:"arbiter",hp:1030,power:54,armor:9,base:4,coin:0}
+    claw:{unit:"claw",hp:430,power:37,armor:{name:"C사 특제 의체",type:"견딤",direct:8,keyword:4},base:3,coin:0},
+    arbiter:{unit:"arbiter",hp:1030,power:54,armor:{name:"A사 헥사고니아 코트",type:"내성",direct:14,keyword:7},base:4,coin:0}
   };
   function defenders(){
     return S.fixers.filter(f=>f.hp>0 && (f.unavailUntil||0)<S.day && (typeof bodyServiceReady!=="function"||bodyServiceReady(f)))

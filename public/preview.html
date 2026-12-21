@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=3834a294f03d">
+<link rel="preload" as="script" href="/preview-render.js?v=46fc03b10735">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소 — 미리보기</title>
@@ -1701,7 +1701,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
-<script src="/preview-render.js?v=3834a294f03d"></script>
+<script src="/preview-render.js?v=46fc03b10735"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -2807,7 +2807,9 @@ function keywordImpact(target,before,defFactor,notes){
 }
 function keywordBurn(target,notes,reduce=(target,damage)=>damage){
   if(target.hp<=0 || !(target.burn>0)) return;
-  const damage=reduce(target,keywordShield(target,target.burn*(target.muspelFire?3:1),notes));
+  const raw=target.burn*(target.muspelFire?3:1);
+  const burn=target.headArmor?PursuitSkills.resist(target.headArmor,0,raw,notes):raw;
+  const damage=reduce(target,keywordShield(target,burn,notes));
   target.hp=Math.max(0,target.hp-damage);
   notes.push(`${esc(target.name)} · 턴 종료 화상 ${damage} 피해${target.muspelFire?" (무스펠의 불 · 기본 피해 + 화상 수치의 2배)":""}`);
 }
@@ -7927,7 +7929,7 @@ function signatureStatus(target){
 }
 function markedDamage(target,damage,name,notes){
   if(!(damage>0) || target.hp<=0) return 0;
-  const applied=keywordShield(target,damage,notes);
+  const applied=keywordShield(target,target.headArmor?PursuitSkills.resist(target.headArmor,0,damage,notes):damage,notes);
   target.hp=Math.max(0,target.hp-applied);
   notes.push(`${name} — ${esc(target.name)} ${applied} 피해`);
   return applied;
@@ -8269,7 +8271,7 @@ function intimidationPenalty(f,foeGrade){const g=Number(f?.grade);return Number.
 function foeBalance(q,AB,DF,grade){
   if(AB?.kill) return {hp:0,def:0,kw:0};
   const g=foeBalanceGrade(q,AB,DF,grade), step=clamp(Math.floor((9-g)/2),0,4);
-  const kw=!AB && !DF && g<=6 ? (g<=1?5:g<=3?4:g<=5?3:1) : 0;
+  const kw=!AB && !DF && g<=6 ? (g<=1?5:g<=3?4:7-g) : 0;
   return {hp:10+10*step,def:DF?0:[5,7,10,12,15][step],kw};
 }
 const AB_COMBAT_PRESSURE = {
@@ -8337,14 +8339,18 @@ function normalAttackCards(kind,g,reduceHeavy=true){
   const names=COMBAT_VARIANTS[g?.id]||COMBAT_NAMES[sub]||COMBAT_NAMES.none;
   const cards=(CARDS[kind]||CARDS.none).filter(c=>!c.def);
   return profile.map(([base,coins,cp],i)=>{
-    let removed=0;
+    let removed=0,hitBonus=0;
     const name=relic ? relic[i][0] : names[i];
     if(relic&&!(g.id==="relic-araya"&&g.seal)){
       [,base,coins,cp]=relic[i];
     }else if(reduceHeavy){
       if(sub==="great"){base+=2;cp-=2;}
       const ordinaryHeavy=i===2 && !g?.ego && !g?.unique && !g?.relic && !g?.bloodMimic;
-      if(ordinaryHeavy && (sub==="blade" || sub==="long" || sub==="gun")){
+      if(ordinaryHeavy && sub==="long"){
+        coins=1;
+        cp=5;
+        hitBonus=5;
+      }else if(ordinaryHeavy && (sub==="blade" || sub==="gun")){
         coins=2;
         cp=sub==="blade"?4:6;
       }else if(i===2 && coins>=2 && coins<4){
@@ -8355,10 +8361,10 @@ function normalAttackCards(kind,g,reduceHeavy=true){
         base+=sum-coins*cp;
       }
       if(coins>=4){coins=3;cp++;}
-      if(ordinaryHeavy && coins===1)cp++;
+      if(ordinaryHeavy && coins===1 && sub!=="long")cp++;
     }
     return {...cards[i],n:name,origName:names[i],def:false,a:base,b:base+coins*cp,normalCoins:coins,normalCp:cp,
-      normalRole:["약공","보통 공격","강공"][i],normalMul:[1,1.2,1.3][i],normalSp:0,removedCoins:removed};
+      normalRole:["약공","보통 공격","강공"][i],normalMul:[1,1.2,1.3][i],normalSp:0,removedCoins:removed,hitBonus};
   });
 }
 function weaponGuardCard(kind){return {n:"가드",a:1,b:1,def:true,normalCoins:1,normalCp:1};}
@@ -8535,7 +8541,7 @@ function mgCombat(ctx){
     }
     if(headProfile){
       foe.hp=foe.shownHp=foe.max=headProfile.hp;
-      foe.baseDamage=headProfile.power;foe.defense=headProfile.armor;
+      foe.baseDamage=headProfile.power;foe.defense=0;foe.headArmor=headProfile.armor;
       foe.keywordPower=0;foe.keywordId=null;
       foe.spec={...defaultSpec("fist"),headUnit:q.headUnit};
       foe.ready={};
@@ -8566,7 +8572,7 @@ function mgCombat(ctx){
     if(!trainingDummy && S.bullets && S.bullets.length){ const b = S.bullets.shift();
       const k7 = b.n ? ((b.n - 1) % 7) + 1 : (b.evil ? 7 : 1);
       if(k7 === 7){ const t = pick(party); t.hp = 0; Outskirts.preserve(t,AXN); AXN.push(`<b style="color:#ff8a7a">어디선가 마탄이 날아왔다. 일곱 번째 탄환이 ${esc(jo(t.name,"을"))} 골랐다</b>`); }
-      else { const d = 3 + 3*k7; foe.hp = Math.max(1, foe.hp - d); AXN.push(`<span style="color:#e8d27a">${k7}번째 마탄이 ${esc(jo(foe.name,"을"))} 꿰뚫었다(고정 피해 ${d})</span>`); } }
+      else { const raw=3+3*k7,d=foe.headArmor?PursuitSkills.resist(foe.headArmor,raw,0,AXN):raw; foe.hp = Math.max(1, foe.hp - d); AXN.push(`<span style="color:#e8d27a">${k7}번째 마탄이 ${esc(jo(foe.name,"을"))} 꿰뚫었다(고정 피해 ${d})</span>`); } }
     if(AB && AB.fuse){ foe.fuseMark = pick(party); AXN.push(`<span style="color:#ffb35a">${esc(jo(foe.name,"이"))} ${esc(foe.fuseMark.name)}에게 성냥불 표식을 붙였다 — ${AB.fuse}턴이 끝나기 전에 쓰러뜨려야 한다</span>`); }
     party.forEach(p=>{ if(relicFx(p.f,"tyr")) AXN.push(`<span style="color:#d8d8e8">티르의 오른손 — 여섯 가닥 은실이 ${esc(jo(p.name,"와"))} ${esc(foe.name)}의 몸에 감겼다. ${esc(jo(p.name,"이"))} 나서는 동안 둘의 강함이 같아진다</span>`);
       if(relicFx(p.f,"bell")) AXN.push(`<span style="color:#e8d27a">청동 방울이 여덟 갈래로 울린다 — ${esc(p.name)}의 마음에 다른 목소리가 들어오지 못한다</span>`); });
@@ -8816,7 +8822,7 @@ function mgCombat(ctx){
       blunt:{n:"둔기 내성", d:"둔기·건틀릿 같은 무기의 피해 -3", cut:3, kinds:["blunt","fist","staff","tool","none"]},
       gun:{n:"방탄 내성", d:"총기 피해 -3", cut:3, kinds:["gun","rifle"]},
       awe:{n:"특색의 위압감", d:"받는 모든 피해 -5", cut:5, all:true}};
-    if(!AB && !DF && !q.boss && g0 <= 1 && !foe.passive){ const colorFoe = g0 === 0 || q.kind==="특색 심사" || /특색/.test(foe.name||"");
+    if(!headProfile && !AB && !DF && !q.boss && g0 <= 1 && !foe.passive){ const colorFoe = g0 === 0 || q.kind==="특색 심사" || /특색/.test(foe.name||"");
       foe.passive = pick(colorFoe ? ["edge","blunt","gun","awe"] : ["edge","blunt","gun"]); }
     const canPierceAbno=me=>{const w=wGear(me.f);return me.f.grade<=1&&Boolean(w?.unique||w?.ego);};
     const passiveCut = me => { const P = foe.passive && FOE_PASSIVE[foe.passive]; if(!P) return 0; return P.all || P.kinds.includes(me.wt) ? P.cut : 0; };
@@ -9031,7 +9037,7 @@ function mgCombat(ctx){
         ${far?`<small>두 턴 뒤 위험 · ${esc(far)}</small>`:""}
         ${currentHazard?`<small>이번 턴 · ${esc(currentHazard)}</small>`:""}
         ${dangerousFoeSkill(foeSkill) && abPressure?`<small>강공 피해를 입으면 체력과 정신력이 함께 깎인다.</small>`:""}
-        ${headProfile?`<small>${foeSkill.hint}</small>`:""}
+        ${headProfile?`<small>${foeSkill.hint}</small><small>${foe.headArmor.name} · 모든 무기 ${foe.headArmor.type} · 직접 피해 −${foe.headArmor.direct} · 키워드 피해 −${foe.headArmor.keyword}</small>`:""}
         ${q.headUnit==="claw"?`<small>혈청 · ${PursuitSkills.status(foe,turn)} · 사용 후 3턴 대기</small>`:""}
         ${response?`<small><b>${esc(response)}</b></small>`:""}`;
     }
@@ -9095,7 +9101,7 @@ function mgCombat(ctx){
         (me.poise||0)>=10?"유효 적중 → 내 호흡 10 소모 · 피해 +5":""
       ].filter(Boolean);
       const resourceHint=resourceHints.length?" · "+resourceHints.join(" · "):"";
-      const attackButton=(c,i,card)=>{const v=previewSkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?` · 사용 후 정신력 +${WEAK_SP_GAIN} · 합 패배 시 직접 피해 -10%`:i===2?` · 재주 기본 위력 +${statClashCoinPlus(me.f)} 반영`:""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
+      const attackButton=(c,i,card)=>{const v=previewSkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?` · 사용 후 정신력 +${WEAK_SP_GAIN} · 합 패배 시 직접 피해 -10%`:i===2?` · 재주 기본 위력 +${statClashCoinPlus(me.f)} 반영`:""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.hitBonus?" · 명중 피해 +"+c.hitBonus:""}${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
       const attackTechniqueButton=(T,sk,attrs,label)=>{
         const linked=T.signature&&!T.bloodUltimate?signatureLink(T,me,foe,foeSkill):0;
         const stacks=T.signature&&!T.bloodUltimate?(selfKeyword(T.keyword)?me:foe)[T.keyword]||0:0;
@@ -9156,13 +9162,14 @@ function mgCombat(ctx){
       const magicRound=T?.id==="r_magicbullet"?Outskirts.shot(me):0;
       if(magicRound===7){
         phase="anim";m.ctrl.innerHTML="";me.frontline=me.fought=true;me.magicRecoil=true;
-        const enemyDamage=foe.max,selfDamage=me.max;
+        const shotNotes=[];
+        const enemyDamage=foe.headArmor?PursuitSkills.resist(foe.headArmor,foe.max,0,shotNotes):foe.max,selfDamage=me.max;
         foe.hp=Math.max(0,foe.hp-enemyDamage);me.peakAttackDamage=Math.max(me.peakAttackDamage||0,enemyDamage);
         st.crit=true;attack("me",enemyDamage,tk.card);
         await wait(900);if(done)return;
         me.hp=Math.max(0,me.hp-selfDamage);
         Outskirts.clearMuspel(foe);Outskirts.clearMuspel(me);
-        tick=`마탄 격발 · 일곱 번째 탄 — 적 최대 체력 피해 ${enemyDamage} · 사용자 최대 체력 피해 ${selfDamage} · 정신력 -${techCost(T)}`;
+        tick=`마탄 격발 · 일곱 번째 탄 — 적 피해 ${enemyDamage}${shotNotes.length?" · "+shotNotes.join(" · "):""} · 사용자 최대 체력 피해 ${selfDamage} · 정신력 -${techCost(T)}`;
         m.info.innerHTML=`<div class="pk-text">${tick}</div>`;
         await wait(900);if(done)return;
         return next();
@@ -9323,6 +9330,7 @@ function mgCombat(ctx){
           if(id==="focus") tNote.push("집중 — 또렷하게 쳤다");
           if(id==="steadfast"){ me.sp = clamp(me.sp + 8, -45, 45); tNote.push(`불굴 — 버텨 내고 되받았다(정신력 ${me.sp>=0?"+":""}${me.sp})`); } }
 
+        const ruptureHit=me.sp2==="rupture"?foe.rupture:0;
         if(me.sp2==="rupture"){ if(foe.rupture) egoNote.push(`파열 +${foe.rupture}`); dmg += foe.rupture; foe.rupture += 2; }
         if(me.sp2==="burn"){ keywordAdd(foe,"burn",3); egoNote.push(`화상 ${foe.burn}`); }
         if(me.sp2==="bleed"){ keywordAdd(foe,"bleed",3); egoNote.push(`출혈 ${foe.bleed}`); }
@@ -9352,11 +9360,18 @@ function mgCombat(ctx){
         if(AB && AB.fx==="jade"){ if(turn <= 2){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.5)))); abNote.push(`꿈속이다 — 공격 피해 ${Math.round(abRate(AB,0.5)*100)}% 감소`); } else { dmg = Math.round(dmg*1.2); abNote.push("옥에 금이 갔다(피해 +20%)"); } }
         if(AB && AB.fx==="whale" && (foe.shell||0) < 3){ foe.shell = (foe.shell||0) + 1; dmg = Math.max(1, dmg - abPenalty(AB,3)); abNote.push(foe.shell >= 3 ? "껍데기가 깨져 나갔다" : `껍데기가 칼날을 튕겼다(-${abPenalty(AB,3)}, ${foe.shell}/3)`); }
         if(me.burden){ dmg = Math.max(1, Math.round(dmg*(1-abRate(AB,0.4)))); me.burden = false; abNote.push(`<span style="color:#e8d27a">짊어진 탑 탓에 칼끝이 무뎠지만, 그래도 이겨 쳤다. 거인에게 탑을 되돌려 주었다</span>`); }
+        if(si===7 && c.hitBonus && dmg>0 && !(AB?.immune&&!canPierceAbno(me))){
+          dmg+=c.hitBonus;
+          tNote.push("양손검 강공 · 명중 피해 +"+c.hitBonus);
+        }
         const assist=dmg>0 && !(AB && AB.immune && !canPierceAbno(me)) ? supportDamage(!!fk.def) : 0;
         dmg+=assist;
 
         { const pc = passiveCut(me); if(pc && dmg > 0){ const d0 = dmg; dmg = Math.max(1, dmg - pc); rNote.push(`${FOE_PASSIVE[foe.passive].n} — 피해 ${d0}→${dmg}`); } }
         if(BOSS) dmg = BOSS.taken(dmg, {me, T, fk}, bNote);
+        // Keep the direct portion separate until all on-hit keyword effects resolve.
+        const directHit=dmg-ruptureHit;
+        let keywordHit=0;
         const feastReady=foe.bloodFeastReady, blocked=!flash&&AB&&AB.immune&&!canPierceAbno(me);
         const relicHit=!wSk.def&&!blocked&&(dmg>0||flash);
         if(dmg>0||flash){if(!blocked){const factor=fk.def&&!wSk.def&&!(T&&["mordhau","crush","r_claiomh"].includes(T.id))?.5:1;const clear=Boolean(me.signatureMarks?.clear);
@@ -9385,22 +9400,37 @@ function mgCombat(ctx){
           if(relicHit)activateGungnirFrenzy(foe,gungnirPulseBefore,tNote);
           const ks=keywordSnapshot(foe);
           if(planted)ks.tremor=0; // Save the initial ten stacks for a later hit.
-          const extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!wGear(me.f)?.ego){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
-          if(!wSk.def && feastReady)dmg=bloodFeastDamage(foe,dmg,tNote);
+          const extra=keywordImpact(foe,ks,factor,tNote);if(AB?.id==="nothing"&&!wGear(me.f)?.ego){const before=dmg;dmg=Math.round(dmg*0.6);abNote.push(`광폭 — 물리 공격 피해 ${before}→${dmg} (60%)`);}dmg=foeDefenseDamage(foe,dmg+extra,tNote)+heat;
+          if(headProfile)keywordHit=Math.max(0,dmg-directHit);
+          if(me.sp2==="charge"||me.sp2==="poise"){const k=me.sp2;keywordAdd(me,k,3);egoNote.push(`${KEYWORD_NAMES[k]} +3`);}if(me.wsp==="screw"){keywordAdd(me,"charge",3);wNote.push("방전 — 충전 +3");}}else{dmg=foeDefenseDamage(foe,dmg,tNote);}if(dmg>0&&!blocked){const fixed=combatFixedDamage(me.f,me.mangLive);dmg+=fixed;if(fixed)tNote.push(`고정 추가 피해 +${fixed}`);}if(T?.counterFactor!=null) dmg=limitCounterDamage(me,dmg,tNote);
+          if(!wSk.def && feastReady){
+            const beforeFeast=dmg;
+            dmg=bloodFeastDamage(foe,dmg,tNote);
+            keywordHit+=dmg-beforeFeast;
+          }
           if(relicHit&&dmg>0){
             const frenzyBonus=Math.floor((me.bleed||0)/10)*2*(me.frenzyScale||0);
             const magicBonus=Outskirts.magicBonus(magicRound);dmg+=frenzyBonus;
+            keywordHit+=frenzyBonus;
             if(frenzyBonus)rNote.push(`광혈 피해 +${frenzyBonus}`);
             if(magicRound)rNote.push(`마탄 ${magicRound}번째 탄 · 최종 피해 +${magicBonus}`);
           }
-          dmg=keywordShield(foe,flash?Math.max(1,dmg):dmg,tNote);
+          if(!headProfile)dmg=keywordShield(foe,flash?Math.max(1,dmg):dmg,tNote);
         }
-        if(flashDamage) dmg+=keywordShield(foe,flashDamage,tNote);
+        if(flashDamage){keywordHit+=flashDamage;dmg+=headProfile?flashDamage:keywordShield(foe,flashDamage,tNote);}
         if(relicHit&&Araya.open(relicWeapon)){
           dmg+=Araya.damage(me);
           if(isBasic(si)){const n=2+2*keywordSlot(si);keywordAdd(foe,"bleed",n);rNote.push("출혈 +"+n);}
         }
-        if(relicHit){dmg+=Outskirts.hit(relicWeapon,me,foe,turn,rNote,{slot:keywordSlot(si),tech:T?.id});dmg+=Outskirts.magicBonus(magicRound);}
+        if(relicHit){
+          const bonus=Outskirts.hit(relicWeapon,me,foe,turn,rNote,{slot:keywordSlot(si),tech:T?.id});
+          if(["relic-mjolnir","relic-dainsleif"].includes(relicWeapon?.id))keywordHit+=bonus;
+          dmg+=bonus+Outskirts.magicBonus(magicRound);
+        }
+        if(headProfile){
+          const keywords=Math.min(dmg,keywordHit);
+          dmg=keywordShield(foe,PursuitSkills.resist(foe.headArmor,dmg-keywords,keywords,tNote),tNote);
+        }
         if(!wSk.def){
           const ownDamage=Math.min(foe.hp,Math.max(0,dmg-assist));
           if(ownDamage>0){me.peakAttackDamage=Math.max(me.peakAttackDamage||0,ownDamage);if(me.f.bloodkin){const extra=bfSupport(me.f,S.day);if(extra){dmg+=extra;tNote.push("피주머니의 지원 공격 +"+extra);}}}
@@ -9503,7 +9533,7 @@ function mgCombat(ctx){
         if(dmg > 0 && relicFx(me.f,"kavacha") && !me.kavUsed){ me.kavUsed = true; dmg = 0; rNote.push("카바차 — 금 비늘이 칼날을 그대로 튕겨 냈다"); }
         if(dmg >= me.hp && me.hp > 0 && relicFx(me.f,"scarab") && me.f.scarabDay !== S.day){ me.f.scarabDay = S.day; dmg = Math.max(0, me.hp - 1); me.scarabNow = true; }
         if(me.sp2==="endure" && !me.endured && dmg >= me.hp){ dmg = Math.max(0, me.hp - 1); me.endured = true; egoNote.push("인내 — 쓰러질 공격을 버텼다"); }
-        if(me.sp2==="thorns" && dmg>0){ const th = keywordShield(foe,Math.max(1,Math.round(dmg*0.2)),egoNote); foe.hp = Math.max(0, foe.hp - th); egoNote.push(`가시 — ${foe.name}에게 ${th} 되돌려 줌`); }
+        if(me.sp2==="thorns" && dmg>0){ const raw=Math.max(1,Math.round(dmg*0.2)),th=keywordShield(foe,foe.headArmor?PursuitSkills.resist(foe.headArmor,raw,0,egoNote):raw,egoNote); foe.hp = Math.max(0, foe.hp - th); egoNote.push(`가시 — ${foe.name}에게 ${th} 되돌려 줌`); }
         if(dmg > 0 && me.hp <= 20 && accFx(me.f,"bandage")){ dmg = 0; me.f.gear.acc = null; egoNote.push("간이 보존 붕대 — 상처를 그대로 붙잡았다(붕대는 삭아 없어졌다)"); }
         if(dmg > 0 && fullBody(me.f)) dmg += abPenalty(AB,1);
         if(dmg > 0 && me.rupture > 0){ dmg += abPenalty(AB,me.rupture); hvNote.push(`파열 — 상처가 터졌다(+${me.rupture})`); me.rupture--; }
@@ -15245,7 +15275,7 @@ const WORKSHOP_SP = {
   "로즈스패너 공방": {id:"rose",   n:"떨림 증폭",   d:"맞히면 진동 2. 이미 진동이 있으면 현재 진동만큼(최대 10) 추가한다. 피격 시 진동 10을 소모해 다음 합 진탕."},
   "나미르 공방":     {id:"namir",  n:"구체 낙하",   d:"홀수 턴의 첫 합을 이기면, 떠올랐다 내리꽂아 피해 1.5배."},
   "리플렛 공방":     {id:"leaflet",n:"증기 압력",   d:"맞히면 화상 2. 세 번째로 맞힐 때마다 압력을 한꺼번에 빼 피해 +4."},
-  "스티그마 공방":   {id:"stigma", n:"낙인",        d:"맞히면 화상 3을 부여한다. 화상은 피격 시 방어 무시 추가 피해를 주며 턴 종료 시 3 감소한다."},
+  "스티그마 공방":   {id:"stigma", n:"낙인",        d:"맞히면 화상 3을 부여한다. 화상은 턴 종료 시 방어력을 무시하고 보호막을 거쳐 피해를 준 뒤 3 감소한다."},
   "메즈틸 공방":     {id:"meztil", n:"과속",        d:"코인 위력 +1. 대신 합에서 지면 받는 피해 +20%."},
   "휠스 인더스트리": {id:"wheels", n:"처형",        d:"상대 체력이 30% 이하이면 피해 2배."},
   "로직 아틀리에":   {id:"logic",  n:"연사",        d:"이긴 합 뒤 한 발을 더 쏜다(코인 위력 2배만큼 추가 피해)."},
@@ -15642,7 +15672,7 @@ function techniqueRecordHtml(weapon="all"){
 function combatRuleRecordHtml(){
   const baseRows=Object.entries(CARDS).map(([kind,cards])=>{
     const name=kind==="none"?"맨손":(WEAPON_KINDS[kind]||{}).n||kind;
-    const rows=normalAttackCards(kind).concat(weaponGuardCard(kind)).map(c=>{const k=clashCardSkill(c);return "<div>"+esc(k.n)+(k.def?" (방어 원형)":" · "+c.normalRole)+" · 기본 "+k.base+" · 코인 "+k.coins+"개 × "+k.cp+" · "+k.base+"~"+(k.base+k.coins*k.cp)+(c.normalMul?" · 피해 "+c.normalMul.toFixed(2)+"배":"")+"</div>";}).join("");
+    const rows=normalAttackCards(kind).concat(weaponGuardCard(kind)).map(c=>{const k=clashCardSkill(c);return "<div>"+esc(k.n)+(k.def?" (방어 원형)":" · "+c.normalRole)+" · 기본 "+k.base+" · 코인 "+k.coins+"개 × "+k.cp+" · "+k.base+"~"+(k.base+k.coins*k.cp)+(c.normalMul?" · 피해 "+c.normalMul.toFixed(2)+"배":"")+(c.hitBonus?" · 명중 피해 +"+c.hitBonus:"")+"</div>";}).join("");
     const weights=(WEAPON_KINDS[kind]||{}).prof||{str:.4,agi:.3,tec:.3};
     return '<div class="cdx on"><div class="cdx-h"><b>'+esc(name)+'</b></div><div class="cdx-g"><span>기본 동작</span><div>'+rows+'</div><span>피해 능력치 비중</span><div>'+Object.entries(weights).map(([k,w])=>esc(ATTR_NAME[k])+" "+Math.round(w*100)+"%").join(" · ")+'</div></div></div>';
   }).join("");
@@ -15665,7 +15695,7 @@ function combatRuleRecordHtml(){
   <p><b>한 번의 합 위력 = 기본 위력 + 앞면 코인 수 × 코인 위력.</b> 뒷면은 0을 더한다. 예: 기본 4, 코인 2개·위력 2, 근력 30·재주 45, 의뢰 전력 보정 0이라면 기본 6, 코인 위력 5, 합 위력 6~16 (앞면 0/1/2개: 6/11/16).</p>
   <p>양쪽 코인을 던져 위력이 낮은 쪽의 코인 1개를 제거하고 다시 던진다. 동률이면 그대로 다시 던진다. 한쪽 코인이 모두 사라지면 패배한다. 최대 24회 굴림 제한에서 코인이 더 많이 남은 쪽이 승리하며, 같으면 양측 50% 확률로 승리한다.</p>
   <p>해결사의 앞면 확률은 전투 정신력 -45에서 27.5%, 0에서 50%, +15에서 62%, +45에서 85%. 재주 10당 기존 앞면 확률 +0.25%p도 유지한다. 기술 등 추가 보정 후 5~95%로 제한한다. 적은 기본 50%이며 일부 기술은 예외다.</p>
-  <p>일반 무기의 양손검과 총기 강공은 2코인으로 굴린다. 일반 무기의 기본 1코인 강공은 코인 위력 +1을 표시 수치에 반영한다. 일반 공격 중 강공은 재주 15당 기본 위력도 1 증가한다. 전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림은 등급 전용 보정을 받는다. 기본 위력 +1, 코인 위력은 도시 질병 +1·도시 악몽과 도시의 별 +2다. 3턴 주기 강공은 기본 위력이 1 더 높다. 도시의 별급 뒤틀림과 싸우면 턴 종료마다 전투 가능한 아군의 정신력이 1 감소한다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
+  <p>일반 양손검 강공은 1코인 × +5, 명중 피해 +5다. 일반 총기 강공은 2코인이다. 양손검 외 일반 무기의 기본 1코인 강공은 코인 위력 +1을 표시 수치에 반영한다. 일반 공격 중 강공은 재주 15당 기본 위력도 1 증가한다. 전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림은 등급 전용 보정을 받는다. 기본 위력 +1, 코인 위력은 도시 질병 +1·도시 악몽과 도시의 별 +2다. 3턴 주기 강공은 기본 위력이 1 더 높다. 도시의 별급 뒤틀림과 싸우면 턴 종료마다 전투 가능한 아군의 정신력이 1 감소한다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
   <p><b>정신력 회복:</b> 약공은 합 승패와 관계없이 행동 후 생존 시 정신력 3을 추가로 회복한다. 합에서 이기면 기본 4에 파괴한 적 코인 하나당 2를 더해 회복한다.</p>
   <p><b>환상체:</b> ZAYIN 10~12(1~2코인), TETH 12~15(1~2코인), HE 16~20(1~3코인), WAW 20~25(2~3코인), ALEPH 20~28(2~4코인). 첫 두 턴에는 가장 약한 공격을 쓰고 이후에는 기술을 무작위로 고른다. ALEPH 전투는 턴 종료 시 전투 가능한 아군의 정신력이 1 감소한다.</p>
   <p><b>가드와 투지:</b> 공격 합에서 두 번 연속 밀리면 다음 공격 합에서 기본 위력 +2와 음수 정신력에 따른 앞면 확률 불이익 완화를 얻는다. 혼신의 일격이나 사즉생과 함께 쓸 때 기본 위력 보정은 큰 쪽이 적용된다. 일반 가드는 민첩과 E.G.O의 고정 피해 감소를 합쳐 최대 8까지 적용한다. 가드는 합 없이 보호막 8을 얻고 정신력 3을 회복한다. 상대의 공격을 막고 생존하면 정신력 7을 회복한다. 정신력이 -8 이하일 때 호흡 정리를 쓰면 전투당 한 번, 투지 소모 없이 정신력 12를 회복한다. 보호막 상한은 30이며 턴 종료 시 남은 보호막의 절반을 올림해 감소시킨다. 합 승리 투지 5, 패배 15, 가드 7, 적 방어 3. 기존 투지 행동은 유지한다.</p><p><b>진탕:</b> 다음 실제 합에서 기본 위력 -${STAGGER_CLASH_CUT}. 중복으로 쌓이지 않으며 합을 한 번 진행하면 소멸한다. 코인 위력 감소는 별개이며 해당 합의 각 앞면 코인에 적용된다. 기본 방어·재장전 등 합이 없는 행동으로는 소모하지 않는다. 예: 기본 6, 코인 위력 5, 앞면 2개일 때 진탕만 받으면 14, 코인 위력 -2까지 받으면 10.</p>

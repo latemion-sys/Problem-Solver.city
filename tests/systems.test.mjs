@@ -717,7 +717,8 @@ test('미리보기의 인간형 키워드, 환상체 압박, 죄종 및 뒤틀�
   vm.runInContext(sectionOf('function foeBalanceGrade(','function foeDefenseDamage('),cx);
   assert.equal(cx.foeBalance({},null,null,7).kw,0);
   assert.equal(cx.foeBalance({},null,null,6).kw,1);
-  assert.equal(cx.foeBalance({},null,null,5).kw,3);
+  assert.equal(cx.foeBalance({},null,null,5).kw,2);
+  assert.equal(cx.foeBalance({},null,null,4).kw,3);
   assert.equal(cx.foeBalance({},{risk:'ALEPH'},null,1).kw,0);
   assert.equal(cx.foeBalance({},{kill:true},null,9).hp,0);
   assert.ok(vm.runInContext('!AB_COMBAT_PRESSURE.ZAYIN && AB_COMBAT_PRESSURE.TETH.sp>0',cx));

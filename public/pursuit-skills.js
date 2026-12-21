@@ -47,5 +47,12 @@ const PursuitSkills=(()=>{
     p.hp=Math.min(p.hp,Math.max(1,Math.floor(p.max*(target===2?.45:.18))));
   }
   const pillar=coins=>Math.max(1,coins-1);
-  return {plan,use,status,lockTurns,bonus,pierce,pillar,shock};
+  // Apply once per damage channel, before shields. Never reduce a stack count.
+  function resist(armor,direct,keyword,notes){
+    const d=Math.min(armor.direct,Math.max(0,direct));
+    const k=Math.min(armor.keyword,Math.max(0,keyword));
+    if(d||k)notes.push(armor.name+" · "+[d&&"직접 피해 −"+d,k&&"키워드 피해 −"+k].filter(Boolean).join(" · "));
+    return Math.max(0,direct-d)+Math.max(0,keyword-k);
+  }
+  return {resist,plan,use,status,lockTurns,bonus,pierce,pillar,shock};
 })();

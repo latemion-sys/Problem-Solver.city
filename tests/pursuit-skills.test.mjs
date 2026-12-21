@@ -61,3 +61,29 @@ test('preview ordinary blade heavy attack keeps two coins without training compe
   for(const key of ['unique','ego','bloodMimic'])assert.deepEqual(shape(cards('blade',{[key]:true})[2]),[8,1,12,20,1,1.3]);
   assert.equal(cards('blade',{relic:true,id:'relic-araya'})[2].normalCoins,3);
 });
+
+test('전용 장비는 직접·키워드 피해를 각각 한 번만 줄이고 다른 쪽에 남은 감소량을 넘기지 않는다',()=>{
+  const profiles=vm.runInNewContext(readFileSync(new URL('../public/araya-preview.js',import.meta.url),'utf8')+';Araya.profiles',{Image:class {}});
+  const source=readFileSync(new URL('../public/preview.html',import.meta.url),'utf8');
+  const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+  const {burn,mark}=vm.runInNewContext(section('function keywordBurn','function keywordSpend')+section('function markedDamage','function beginSignatureMark')+';({burn:keywordBurn,mark:markedDamage})',{PursuitSkills:skills,esc:x=>x});
+  for(const [unit,d,k] of [['claw',8,4],['arbiter',14,7]]){
+    const armor=profiles[unit].armor;
+    const reduce=(a,b)=>skills.resist(armor,a,b,[]);
+    assert.equal(reduce(30,12),42-d-k);
+    assert.equal(reduce(0,12),12-k);
+    assert.equal(reduce(30,0),30-d);
+    assert.equal(reduce(2,3),0);
+    const f={name:unit,headArmor:armor,burn:3,shield:2,hp:100};
+    burn(f,[]);
+    assert.equal(f.hp,100);
+    assert.equal(f.shield,2);
+    f.burn=12;
+    burn(f,[]);
+    assert.equal(f.hp,100-(12-k-2));
+    assert.equal(f.burn,12);
+    assert.equal(mark(f,10,'혈우병',[]),10-k);
+  }
+  assert.ok(source.includes('if(!headProfile && !AB && !DF && !q.boss && g0 <= 1 && !foe.passive)'));
+  assert.ok(source.includes('foe.defense=0;foe.headArmor=headProfile.armor'));
+});

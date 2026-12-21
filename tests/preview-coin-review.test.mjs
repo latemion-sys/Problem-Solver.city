@@ -16,10 +16,10 @@ vm.runInContext(section('function capAttackCoins','function weaponGuardCard')+
   section('const KEYWORD_RULES=','function validKeywordPlan')+
   section('function keywordCap','const GUNGNIR_WOUND')+
   section('function keywordDecay','function keywordSnapshot'),cx);
-test('일반 양손검과 총기는 훈련 보상 중복 없이 2코인, 남은 1코인 강공은 위력 +1',()=>{
+test('양손검 1코인과 명중 보너스, 총기 2코인, 다른 1코인 강공 위력 +1',()=>{
   for(const kind of ['long','gun']){
     const c=cx.normalAttackCards(kind)[2];
-    assert.deepEqual([c.a,c.normalCoins,c.normalCp,c.removedCoins,c.normalMul],[8,2,6,0,1.3]);
+    assert.deepEqual([c.a,c.normalCoins,c.normalCp,c.removedCoins,c.normalMul,c.hitBonus],kind==='long'?[8,1,5,0,1.3,5]:[8,2,6,0,1.3,0]);
     assert.equal(cx.normalAttackCards(kind,{ego:true})[2].normalCp,12);
   }
   for(const [kind,cp] of Object.entries({none:11,great:10,blunt:11,tool:15,lance:13,axe:13,stiletto:11,scythe:13})){
