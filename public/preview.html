@@ -2835,6 +2835,11 @@ const statClashHeadPlus = f => 0.25*statStep(f,"tec"); // 기존 앞면 확률 �
 const statClashBasePlus = f => Math.max(0,Math.floor(bloodBaseStat(f,"str")/15));
 const statClashCoinPlus = f => Math.max(0,Math.floor(bloodBaseStat(f,"tec")/15));
 const STAGGER_CLASH_CUT = 2;
+const BASIC_GUARD_CAP=8, WEAK_SP_GAIN=3;
+function guardReduction(f,ordinary){
+  const cut=statGuardMinus(f)+egoGuardCut(f.ego);
+  return ordinary?Math.min(BASIC_GUARD_CAP,cut):cut;
+}
 function clashStatSkill(sk,f,baseAdj=0,coinAdj=0){
   return {...sk,base:Math.max(1,sk.base+statClashBasePlus(f)+baseAdj),cp:Math.max(0,sk.cp+statClashCoinPlus(f)+coinAdj)};
 }
@@ -8676,7 +8681,7 @@ function mgCombat(ctx){
     const defCard = wt => weaponGuardCard(wt);
     const basicAtkCards=me=>{const w=wGear(me.f);return egoAttackCards(w?.bloodMimic?null:me.f.ego,normalAttackCards(me.wt,w));};
     const basicDefCard=me=>egoDefenseCard(me.f.ego,defCard(me.wt));
-    const basicTrainingSkill=(me,c)=>{const sk=skillOf(c),t=me.f.hanaTraining||{};return {...sk,base:sk.base+(t.base||0)+(c.removedCoins||0)*(t.cp||0),cp:sk.cp+(t.cp||0)};};
+    const basicTrainingSkill=(me,c)=>{const sk=skillOf(c),t=me.f.hanaTraining||{};return {...sk,base:sk.base+(t.base||0)+(c.removedCoins||0)*(t.cp||0)+(c.normalRole==="강공"?statClashCoinPlus(me.f):0),cp:sk.cp+(t.cp||0)};};
     const basicPick=(me,slot)=>{const a=basicAtkCards(me);return a[Math.min(a.length-1,Math.max(0,slot))]||a[0];};
     // 첫 공격이 들어가기 전에는 현재 무기의 강공 기준 피해를 쓴다.
     const counterLimit=me=>{
@@ -9072,7 +9077,7 @@ function mgCombat(ctx){
       };
       const previewFirst=!(foeSkill.def&&!AB&&!DF), tsk=tk?previewSkill(tk.sk,previewFirst||!!tk.T.signature,!!tk.T.signature):null;
       const defenseButton=()=>{
-        if(!defense) return '<button data-sk="1"><b>가드</b><small>매 턴 사용 가능 · 보호막 +8 (최대 30) · 정신력 +3, 공격을 막으면 +7 · 합 없음</small></button>';
+        if(!defense) return `<button data-sk="1"><b>가드</b><small>고정 피해 감소 ${guardReduction(me.f,true)} (최대 ${BASIC_GUARD_CAP}) · 보호막 +8 (최대 30) · 정신력 +3, 공격을 막으면 +7 · 합 없음</small></button>`;
         if(AB?.enrage && !foe.enraged)
           return `<button data-sk="8"><b>방어 기술 · ${esc(defense.n)}</b><small>징벌 새가 알로 돌아갈 때까지 반격 없이 방어</small></button>`;
         const sk=previewSkill(techSkill(me,defense).sk,previewFirst);
@@ -9083,7 +9088,7 @@ function mgCombat(ctx){
         (me.poise||0)>=10?"유효 적중 → 내 호흡 10 소모 · 피해 +5":""
       ].filter(Boolean);
       const resourceHint=resourceHints.length?" · "+resourceHints.join(" · "):"";
-      const attackButton=(c,i,card)=>{const v=previewSkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?" · 합 패배 시 직접 피해 -10%":""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
+      const attackButton=(c,i,card)=>{const v=previewSkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?` · 사용 후 정신력 +${WEAK_SP_GAIN} · 합 패배 시 직접 피해 -10%`:i===2?` · 재주 기본 위력 +${statClashCoinPlus(me.f)} 반영`:""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
       const attackTechniqueButton=(T,sk,attrs,label)=>{
         const linked=T.signature&&!T.bloodUltimate?signatureLink(T,me,foe,foeSkill):0;
         const stacks=T.signature&&!T.bloodUltimate?(selfKeyword(T.keyword)?me:foe)[T.keyword]||0:0;
@@ -9443,7 +9448,11 @@ function mgCombat(ctx){
         if(isBlessed(me)){ dmg = Math.round(dmg*0.5); abNote.push("기사의 축복 — 받는 피해 절반"); }
         const egoEvaded=me.sp2==="evade" && Math.random()<0.25;if(egoEvaded){ dmg = 0; egoNote.push("회피 — 공격을 흘려 피했다"); }
         if(dmg > 0 && foe.stagger?.damage > 0){ const cut = Math.min(dmg, foe.stagger?.damage); dmg -= cut; rNote.push(`진탕으로 상대의 공격이 약해졌다(-${cut})`); stagger(foe).damage= Math.floor(foe.stagger?.damage/2); }
-        if(T && T.def){ dmg=Math.max(0,dmg-statGuardMinus(me.f)-((si===1||(T&&T.def))?egoGuardCut(me.f.ego):0)); }
+        if(si===1 || T?.def){
+          const cut=Math.min(dmg,guardReduction(me.f,si===1));
+          dmg-=cut;
+          if(cut>0)hvNote.push((si===1?"가드":"방어 기술")+" · 고정 피해 감소 "+cut);
+        }
          if(dmg>0 && !(AB && AB.enrage && foe.enraged))dmg=Math.max(0,dmg+supportIncoming());
         if(evadeOK){dmg=0;tNote.push("회피 성공 — 직접 공격 무효");} if(parryOK){foe.coinDown=Math.max(foe.coinDown||0,1);tNote.push("흘려내기 성공 — 다음 합 상대 코인 위력 -1");}
         if(si===0 && !T && !sk.def && !guarding && !foeGuarding && !reloading && dmg>0){
@@ -9517,6 +9526,7 @@ function mgCombat(ctx){
       if(bNote.length) lines.push(`<span style="color:${THREAT_COL[BOSS.B.tier]||"#e8c25a"}">${esc(BOSS.B.name)}</span> ${bNote.join(" · ")}`);
       if(wNote.length) lines.push(`<span style="color:#f2c27a">고유 무기</span> ${wNote.join(" · ")}`);
       if(rNote.length) lines.push(`<span style="color:#d8b45a">유물</span> ${rNote.join(" · ")}`);
+      if(si===0 && me.hp>0)tNote.push("약공 · 정신력 +"+recoverCombatSpirit(me,WEAK_SP_GAIN));
       if(T?.def && me.hp>0) tNote.push(`방어 기술 — 정신력 +${recoverCombatSpirit(me,5)}`);
       else if(T?.signature) tNote.push(`고유 기술 사용(정신력 -${techCost(T)})`);
       else if(T && !T.def){const cost=techCost(T);if(!T.hana&&!Outskirts.newWeapon(T.relic?"relic-"+T.relic:null))me.sp = clamp(me.sp - cost, -45, 45); tNote.push(`기술 사용(정신력 -${cost} → ${me.sp>=0?"+":""}${me.sp})`); }
@@ -15649,10 +15659,10 @@ function combatRuleRecordHtml(){
   <p><b>한 번의 합 위력 = 기본 위력 + 앞면 코인 수 × 코인 위력.</b> 뒷면은 0을 더한다. 예: 기본 4, 코인 2개·위력 2, 근력 30·재주 45, 의뢰 전력 보정 0이라면 기본 6, 코인 위력 5, 합 위력 6~16 (앞면 0/1/2개: 6/11/16).</p>
   <p>양쪽 코인을 던져 위력이 낮은 쪽의 코인 1개를 제거하고 다시 던진다. 동률이면 그대로 다시 던진다. 한쪽 코인이 모두 사라지면 패배한다. 최대 24회 굴림 제한에서 코인이 더 많이 남은 쪽이 승리하며, 같으면 양측 50% 확률로 승리한다.</p>
   <p>해결사의 앞면 확률은 전투 정신력 -45에서 27.5%, 0에서 50%, +15에서 62%, +45에서 85%. 재주 10당 기존 앞면 확률 +0.25%p도 유지한다. 기술 등 추가 보정 후 5~95%로 제한한다. 적은 기본 50%이며 일부 기술은 예외다.</p>
-  <p>전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림은 등급 전용 보정을 받는다. 기본 위력 +1, 코인 위력은 도시 질병 +1·도시 악몽과 도시의 별 +2다. 3턴 주기 강공은 기본 위력이 1 더 높다. 도시의 별급 뒤틀림과 싸우면 턴 종료마다 전투 가능한 아군의 정신력이 1 감소한다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
-  <p><b>정신력 회복:</b> 합에서 이기면 기본 4에 파괴한 적 코인 하나당 2를 더해 회복한다.</p>
+  <p>일반 공격 중 강공은 재주 15당 기본 위력도 1 증가한다. 전력 공격과 고유 기술은 무기별 코인 구조를 따르며, 사용 시 기술에 표시된 정신력을 소모한다. 장착한 방어 기술은 가드 자리를 대체하며 매 턴 사용할 수 있다. 방어 기술로 생존하면 정신력 5를 회복한다. 반격 피해의 상한은 이번 전투에서 본인이 낸 직접 공격 최고 피해 +7이다. 아직 적중한 공격이 없으면 강공 기준 피해 +7을 적용한다. 공격·방어 기술의 재사용 대기시간은 따로 계산한다. 양산 +0 · 정식 +2 · 상급 +4 · 고유·개화 +6의 기본 위력 보정을 받는다. 강공 최대는 맨손 16, 양산 20, 정식 22, 상급 24, 고유·개화 26이다. 평균은 앞면 확률 50% 기준이며 능력치·훈련·신·망 등 별도 보정은 제외한다. 무기 효과, 신·망, 동료 지원, 환상체·뒤틀림 대응 및 개별 기술의 보정은 별도로 적용된다. 적의 위력은 인간형의 무기 등급 및 환상체·뒤틀림·죄종의 고유 기술에 따라 정해진다. 6~4급 의뢰의 적 공격은 기본 위력 +1, 코인 위력 +1을 받는다. 3급 이상 의뢰에서는 기본 위력 +2, 코인 위력 +1을 받으며 코인이 4개 이상이면 1개 줄어든다. 뒤틀림은 등급 전용 보정을 받는다. 기본 위력 +1, 코인 위력은 도시 질병 +1·도시 악몽과 도시의 별 +2다. 3턴 주기 강공은 기본 위력이 1 더 높다. 도시의 별급 뒤틀림과 싸우면 턴 종료마다 전투 가능한 아군의 정신력이 1 감소한다. 인간형 몰아치기는 코인 수 증가에 따른 코인 위력 중복 상승을 제한한다. 보스 고유 효과와 신·망은 유지한다.</p>
+  <p><b>정신력 회복:</b> 약공은 합 승패와 관계없이 행동 후 생존 시 정신력 3을 추가로 회복한다. 합에서 이기면 기본 4에 파괴한 적 코인 하나당 2를 더해 회복한다.</p>
   <p><b>환상체:</b> ZAYIN 10~12(1~2코인), TETH 12~15(1~2코인), HE 16~20(1~3코인), WAW 20~25(2~3코인), ALEPH 20~28(2~4코인). 첫 두 턴에는 가장 약한 공격을 쓰고 이후에는 기술을 무작위로 고른다. ALEPH 전투는 턴 종료 시 전투 가능한 아군의 정신력이 1 감소한다.</p>
-  <p><b>가드와 투지:</b> 공격 합에서 두 번 연속 밀리면 다음 공격 합에서 기본 위력 +2와 음수 정신력에 따른 앞면 확률 불이익 완화를 얻는다. 혼신의 일격이나 사즉생과 함께 쓸 때 기본 위력 보정은 큰 쪽이 적용된다. 가드는 합 없이 보호막 8을 얻고 정신력 3을 회복한다. 상대의 공격을 막고 생존하면 정신력 7을 회복한다. 정신력이 -8 이하일 때 호흡 정리를 쓰면 전투당 한 번, 투지 소모 없이 정신력 12를 회복한다. 보호막 상한은 30이며 턴 종료 시 남은 보호막의 절반을 올림해 감소시킨다. 합 승리 투지 5, 패배 15, 가드 7, 적 방어 3. 기존 투지 행동은 유지한다.</p><p><b>진탕:</b> 다음 실제 합에서 기본 위력 -${STAGGER_CLASH_CUT}. 중복으로 쌓이지 않으며 합을 한 번 진행하면 소멸한다. 코인 위력 감소는 별개이며 해당 합의 각 앞면 코인에 적용된다. 기본 방어·재장전 등 합이 없는 행동으로는 소모하지 않는다. 예: 기본 6, 코인 위력 5, 앞면 2개일 때 진탕만 받으면 14, 코인 위력 -2까지 받으면 10.</p>
+  <p><b>가드와 투지:</b> 공격 합에서 두 번 연속 밀리면 다음 공격 합에서 기본 위력 +2와 음수 정신력에 따른 앞면 확률 불이익 완화를 얻는다. 혼신의 일격이나 사즉생과 함께 쓸 때 기본 위력 보정은 큰 쪽이 적용된다. 일반 가드는 민첩과 E.G.O의 고정 피해 감소를 합쳐 최대 8까지 적용한다. 가드는 합 없이 보호막 8을 얻고 정신력 3을 회복한다. 상대의 공격을 막고 생존하면 정신력 7을 회복한다. 정신력이 -8 이하일 때 호흡 정리를 쓰면 전투당 한 번, 투지 소모 없이 정신력 12를 회복한다. 보호막 상한은 30이며 턴 종료 시 남은 보호막의 절반을 올림해 감소시킨다. 합 승리 투지 5, 패배 15, 가드 7, 적 방어 3. 기존 투지 행동은 유지한다.</p><p><b>진탕:</b> 다음 실제 합에서 기본 위력 -${STAGGER_CLASH_CUT}. 중복으로 쌓이지 않으며 합을 한 번 진행하면 소멸한다. 코인 위력 감소는 별개이며 해당 합의 각 앞면 코인에 적용된다. 기본 방어·재장전 등 합이 없는 행동으로는 소모하지 않는다. 예: 기본 6, 코인 위력 5, 앞면 2개일 때 진탕만 받으면 14, 코인 위력 -2까지 받으면 10.</p>
   </div></details><details class="cdx on"><summary class="cdx-h"><b>피해량 계산</b></summary><div style="padding:10px;line-height:1.7">
   ${damageRuleSteps()}
   <p><b>받는 피해:</b> 적의 등급별 피해 기준에도 같은 코인 계수를 적용한 뒤 의뢰 요구치 대비 전력(0.85~1배, 티르의 오른손 장착 시 1배), 방어구·피로·장기전 등을 반영한다. 가드는 합 없이 보호막을 얻으며 재장전은 별도 턴 행동이다. 추가 방어구 감소는 곱연산 후 버림한다. 특수 기술·보호막·내성·상태 효과에 따라 달라질 수 있다.</p>
