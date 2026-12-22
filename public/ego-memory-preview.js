@@ -122,7 +122,7 @@ const EgoMemory=(()=>{
     const m=ensure(f);
     if(!m)return null;
     const a=f.ego.art||automatic(f);
-    return {...WeaponArts.settings(a),motif:a.motif==="none"?"none":m.id,depth:m.depth,intent:m.chain?.intent&&BloomIntent.applies(m.chain.intent,f.ego.look?.bloom||m.body)?m.chain.intent.profile:undefined,chainKey:m.chain?.key,shapeKey:m.chain?.shape,seal:m.chain?.will?.seal,atelier:m.chain?.atelier};
+    return {...WeaponArts.settings(a),custom:!!a.custom,motif:a.motif==="none"?"none":m.id,depth:m.depth,intent:m.chain?.intent&&BloomIntent.applies(m.chain.intent,f.ego.look?.bloom||m.body)?m.chain.intent.profile:undefined,chainKey:m.chain?.key,shapeKey:m.chain?.shape,seal:m.chain?.will?.seal,atelier:m.chain?.atelier};
   }
   function describe(f){
     const m=ensure(f);if(!m)return "";

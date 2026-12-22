@@ -107,9 +107,9 @@ const WeaponArts = (() => {
     return RelicMotion.sample(id,atk);
   }
 
-  async function edit(f){
+  async function edit(f,{flat=false}={}){
     if(!egoHasWeapon(f.ego))return;
-    const draft=EgoMemory.art(f), look=EgoMemory.look(f);
+    const ego=f.ego, draft=EgoMemory.art(f), look=EgoMemory.look(f);
     const spec={...defaultSpec(look.kind),...look};
     const labels={profile:"무기 윤곽",finish:"무기 표면",pigment:"꾸밈색",main:"메인 명중 효과",sub:"서브 명중 효과"};
     const fields=Object.entries(labels).map(([k,label])=>`<label class="fg-row">${label}<select data-ego-art="${k}">${Object.entries(choices[k]).map(([v,n])=>`<option value="${v}" ${draft[k]===v?"selected":""}>${n}</option>`).join("")}</select></label>`).join("");
@@ -124,26 +124,31 @@ const WeaponArts = (() => {
       const show=root.querySelector("[data-memory-on]");
       show.onchange=()=>{draft.motif=show.checked?f.ego.memory.id:"none";};
       root.querySelector("[data-memory-reset]").onclick=()=>{
-        Object.assign(draft,EgoMemory.automatic(f));show.checked=true;
+        Object.assign(draft,EgoMemory.automatic(f),{custom:false});show.checked=true;
         root.querySelectorAll("[data-ego-art]").forEach(el=>el.value=draft[el.dataset.egoArt]);
         updateSwatches();
       };
       root.addEventListener("click",e=>{
         const k=e.target.closest("[data-swatch]")?.dataset.swatch;if(!k)return;
-        draft.pigment=k;root.querySelector('[data-ego-art="pigment"]').value=k;updateSwatches();
+        draft.pigment=k;draft.custom=true;root.querySelector('[data-ego-art="pigment"]').value=k;updateSwatches();
       });
-      root.onchange=e=>{const k=e.target.dataset.egoArt;if(Object.hasOwn(choices,k)&&Object.hasOwn(choices[k],e.target.value))draft[k]=e.target.value;updateSwatches();};
+      root.onchange=e=>{const k=e.target.dataset.egoArt;if(Object.hasOwn(choices,k)&&Object.hasOwn(choices[k],e.target.value)){draft[k]=e.target.value;if(["profile","finish","pigment"].includes(k))draft.custom=true;}updateSwatches();};
       function draw(now){
         if(!cv.isConnected)return;
         c.clearRect(0,0,cv.width,cv.height);
         const t=(now-start)/1000;
-        RTW.item(c,{...spec,egoArt:draft},148,76,286,142,{spin:.35+.24*t,tilt:-.25,t,tight:true});
+        const item={...spec,egoArt:draft};
+        if(flat||!RTW.item(c,item,148,76,286,142,{spin:.35+.24*t,tilt:-.25,t,tight:true})){
+          if(!RTW.item2D?.(c,item,148,76,286,142)){
+            c.save();c.translate(64,76);drawWeaponSpec(c,{...spec,metal:colors[draft.pigment]},128,"#3a3f46");c.restore();
+          }
+        }
         impact(c,378,83,68,1,(now-start)%1050,draft.main,draft.sub,colors[draft.pigment]);
         requestAnimationFrame(draw);
       }
       requestAnimationFrame(draw);
     });
-    if(ok && egoHasWeapon(f.ego)){f.ego.art=draft;save();render();}
+    if(ok && f.ego===ego && S?.fixers.includes(f) && egoHasWeapon(f.ego)){f.ego.art=draft;save();render();}
   }
   return {settings,profileMatrix,colors,choices,impact,pose,drawHit,baseSlash,wisps,edit};
 })();

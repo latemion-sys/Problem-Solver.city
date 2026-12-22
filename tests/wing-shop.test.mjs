@@ -37,7 +37,7 @@ test('동급 활·석궁의 화살 공유 및 10발 묶음 할인, 잔액·잔�
   assert.ok(!W.spend(s,cross.ammoKey));
 });
 test('K사 앰플은 살아 있는 대상마다 누적 3회, 워프 시 의뢰·체력·재고 보존',()=>{
-  const s={money:12500000,fixers:[{id:1,hp:1,hpMax:140}],requests:[{id:42}]};
+  const s={money:33000000,fixers:[{id:1,hp:1,hpMax:140}],requests:[{id:42}]};
   for(const id of 'KKKKW')assert.ok(W.buy(s,id));
   const before=structuredClone(s),f=s.fixers[0];
   s.requests=[];s.fail=1;f.lastDispatch=2;
@@ -61,7 +61,7 @@ test('시간제압은 일반 적만 허용',()=>{
 });
 const shop=runInNewContext(js('wing-shop-preview.js')+';WingShop',{esc:String,won:String});
 test('홍원 환 등급별 가격, 구매 차단, 자동 사용 및 전투 기록',()=>{
-  for(const [id,price,hp] of [['H1',1500000,10],['H2',2500000,54],['H3',3500000,90]]){
+  for(const [id,price,hp] of [['H1',4000000,10],['H2',6000000,54],['H3',8000000,90]]){
     const s={money:price-1,fixers:[]},p={name:'A',hp:21,max:120},notes=[];
     assert.match(shop.panel(s),new RegExp('data-wing-buy="'+id+'" disabled'));
     assert.equal(shop.buy(s,id),false);

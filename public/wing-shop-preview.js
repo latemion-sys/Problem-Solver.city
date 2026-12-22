@@ -1,16 +1,16 @@
 // Preview inventory is office-wide. K exposure stays with its recipient.
 const WingShop=(()=>{
-  const cost=2500000;
+  const cost=6000000;
   const pills={
-    H1:["홍원 [H사] 하급 환","체력 10을 남깁니다.",1500000],
-    H2:["홍원 [H사] 중급 환","중상으로 회복합니다 (최대 체력의 45%).",2500000],
-    H3:["홍원 [H사] 상급 환","경상으로 회복합니다 (최대 체력의 75%).",3500000]
+    H1:["홍원 [H사] 하급 환","체력 10을 남깁니다.",4000000],
+    H2:["홍원 [H사] 중급 환","중상으로 회복합니다 (최대 체력의 45%).",6000000],
+    H3:["홍원 [H사] 상급 환","경상으로 회복합니다 (최대 체력의 75%).",8000000]
   };
   const products={
     ...pills,
-    K:["K사 회복 앰플","살아 있는 해결사의 체력을 완전히 회복합니다. 대상마다 평생 3회까지 사용합니다."],
-    T:["T사 시간제압장치","현재 예고된 적의 행동을 1회 건너뜁니다. 1급 이상, 보스, 뒤틀림, 혈귀와 환상체 등 특수 적에게는 통하지 않습니다."],
-    W:["W사 긴급워프장치","즉시 전원 철수합니다. 의뢰 보상과 실패 정산 모두 없으며 사용한 물품은 돌아오지 않습니다."]
+    K:["K사 회복 앰플","전투 중 턴을 소모하지 않고 살아 있는 아군을 최대 체력으로 회복합니다. 전투 밖에서도 사용 가능하며 대상마다 평생 3회까지 투여합니다."],
+    T:["T사 시간제압장치","일반 적의 행동을 한 턴 멈춥니다. 1급 이상과 특수 적은 행동하지만 해당 턴 합 기본 위력 −4, 코인 위력 −1, 공격 피해 40% 감소를 받습니다. 조율자 충격파의 부상 악화는 1단계로 줄어듭니다.",5000000],
+    W:["W사 긴급워프장치","즉시 전원 철수합니다. 의뢰 보상과 실패 정산 모두 없으며 사용한 물품은 돌아오지 않습니다.",9000000]
   };
   const catalog=[
     ["bow","활","화살",2],["crossbow","석궁","화살",2],["javelin","투창",null,0],
@@ -66,8 +66,10 @@ const WingShop=(()=>{
     if((!supply&&!Object.hasOwn(products,key))||s.money<price)return false;
     s.money-=price;grant(s,supply?weapon.ammoKey:key,supply?10:1);return true;
   }
+  const canHeal=(f,p)=>Boolean(f?.hp>0 && (f.ampouleUses||0)<3 &&
+    (p?p.hp>0 && (p.hp<p.max||f.hp<f.hpMax):f.hp<f.hpMax));
   function heal(s,f,p){
-    if(!f||f.hp<=0||(p&&p.hp<=0)||(f.ampouleUses||0)>=3||!spend(s,"K"))return false;
+    if(!canHeal(f,p)||!spend(s,"K"))return false;
     f.ampouleUses=(f.ampouleUses||0)+1;f.hp=f.hpMax;f._w=0;
     if(p){p.hp=p.shownHp=p.max;p.death=null}
     return true;
@@ -85,11 +87,11 @@ const WingShop=(()=>{
     const price=Math.round(g.price*.75);
     return `<div class="item"><div>${["양산","정식","상급"][g.tier]} ${g.projectile}${g.projectile==="화살"?" (활·석궁 공용)":""} · 보유 ${count(s,g.ammoKey)}발<div class="d">10발 묶음 · 최초 가격에서 25% 할인</div></div><button data-refill="${g.id}" ${s.money<price?"disabled":""}>${won(price)} 구매</button></div>`;
   }
-  function controls(s,party,resist,stopped){
+  function controls(s,party,resist,stopped,allowResist=false){
     if(!["K","T","W"].some(k=>count(s,k)))return "";
-    const targets=party.map((p,i)=>p.hp>0&&p.f.hp>0&&(p.f.ampouleUses||0)<3&&(p.hp<p.max||p.f.hp<p.f.hpMax)?
-      `<button data-wing="K" data-target="${i}">K사 회복 · ${esc(p.name)} (${p.f.ampouleUses||0}/3)</button>`:"").join("");
-    return `<div style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:5px">${count(s,"K")?targets:""}${count(s,"T")?`<button data-wing="T" ${resist||stopped?"disabled":""}>T사 · ${resist?"시간제압 면역":stopped?"시간 정지 중":"시간제압 ×"+count(s,"T")}</button>`:""}${count(s,"W")?`<button data-wing="W">W사 긴급워프 ×${count(s,"W")}</button>`:""}</div>`;
+    const targets=party.map((p,i)=>canHeal(p.f,p)?
+      `<button data-wing="K" data-target="${i}">K사 앰플 · ${esc(p.name)} · ${Math.ceil(p.hp)}/${p.max} → ${p.max}</button>`:"").join("");
+    return `<div style="flex:1 1 100%;display:flex;flex-wrap:wrap;gap:5px">${count(s,"K")?targets:""}${count(s,"T")?`<button data-wing="T" ${(resist&&!allowResist)||stopped?"disabled":""}>T사 · ${stopped?"시간제압 적용 중":resist?(allowResist?"시간 감속 ×"+count(s,"T"):"시간제압 면역"):"시간제압 ×"+count(s,"T")}</button>`:""}${count(s,"W")?`<button data-wing="W">W사 긴급워프 ×${count(s,"W")}</button>`:""}</div>`;
   }
   // Restore the departure state while retaining purchases consumed in the field.
   function restore(s,before){

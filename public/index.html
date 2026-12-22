@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=2d5e747ef388">
+<link rel="preload" as="script" href="/preview-render.js?v=c8969dd44978">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소</title>
@@ -1711,7 +1711,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/guardian-questions.js?rev=expert3"></script>
 <script src="/blood-succession.js?v=1"></script>
 <script src="/outskirts-preview.js?rev=a933"></script>
-<script src="/preview-render.js?v=2d5e747ef388"></script>
+<script src="/preview-render.js?v=c8969dd44978"></script>
 <script src="/cloud-save.js?v=2"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
@@ -8868,7 +8868,12 @@ function mgCombat(ctx){
       return neutralClashRates.get(key);
     }
     const dummySkill = ()=>({n:"허수아비 공격",base:1,cp:0,coins:3,def:false,headAdj:0});
-    const foeSk = () => trainingDummy ? dummySkill() : foeSkill.id==="shock" ? {...foeSkill} : Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp:foe.currentTurn===turn?0: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
+    const rawFoeSkill = () => trainingDummy ? dummySkill() : foeSkill.id==="shock" ? {...foeSkill} : Object.assign({}, foeSkill, {headAdj:(foeSkill.headAdj||0)-intimidation(party[act]),base: Math.max(1, foeSkill.base - (foe.stagger?.clash ? STAGGER_CLASH_CUT : 0) - (foe.down||0) - supportCount("great","blunt")), cp:foe.currentTurn===turn?0: Math.max(0, foeSkill.cp - (foe.coinDown||0))});
+    const foeSk=()=>{
+      const skill=rawFoeSkill();
+      if(slowedTurn!==turn||skill.id==="shock"||skill.def)return skill;
+      return {...skill,base:Math.max(1,skill.base-4),cp:Math.max(0,skill.cp-1)};
+    };
     // 정신력 → 코인 앞면 확률: 0 이하는 50+정신력%, +15에서 65%, 그 위로는 완만하게 올라 +45에서 90%
     const spHead = sp => sp < 0 ? 50 + Math.max(-45,sp)*0.5 : sp <= 15 ? 50 + sp*0.8 : 62 + (Math.min(sp,45)-15)*23/30;
     const headP = (sp,extra=0) => clamp(spHead(sp)+extra,5,95)/100;
@@ -9137,6 +9142,7 @@ function mgCombat(ctx){
         ${far?`<small>두 턴 뒤 위험 · ${esc(far)}</small>`:""}
         ${currentHazard?`<small>이번 턴 · ${esc(currentHazard)}</small>`:""}
         ${dangerousFoeSkill(foeSkill) && abPressure?`<small>강공 피해를 입으면 체력과 정신력이 함께 깎인다.</small>`:""}
+        ${slowedTurn===turn?`<small>T사 감속 · 이번 턴 ${current.id==="shock"?"충격파 부상 악화 1단계":"적 공격 약화"}</small>`:""}
         ${headProfile?`<small>${foeSkill.hint}</small><small>${foe.headArmor.name} · 모든 무기 ${foe.headArmor.type} · 직접 피해 −${foe.headArmor.direct} · 키워드 피해 −${foe.headArmor.keyword}</small>`:""}
         ${q.headUnit==="claw"?`<small>혈청 · ${PursuitSkills.status(foe,turn)} · 사용 후 3턴 대기</small>`:""}
         ${response?`<small><b>${esc(response)}</b></small>`:""}`;
@@ -9165,7 +9171,7 @@ function mgCombat(ctx){
       }
       return warnings;
     }
-    let stoppedTurn=-1;
+    let stoppedTurn=-1, slowedTurn=-1;
     const timeImmune=!!DF||WingShop.immune(q,g0);
     function skillMenu(){
       party.forEach(activateBattleShin);
@@ -9232,7 +9238,7 @@ function mgCombat(ctx){
       { const sb = shinBtn(me); if(sb) m.ctrl.querySelector("[data-combat-defense]").insertAdjacentHTML("beforeend",sb); }
       { const ob = BOSS && BOSS.offerBtn(); if(ob){ const mv = m.ctrl.querySelector(".pk-moves"); if(mv) mv.insertAdjacentHTML("beforeend", ob); } } if(BOSS) bossFx.hud(BOSS.hud(), BOSS.B);
       m.ctrl.insertAdjacentHTML("beforeend", `<div style="flex:1 1 100%;display:flex;gap:5px;flex-wrap:wrap"><span class="muted">투지 ${me.resolve}/100 · 추가 행동(턴당 1회)</span>${resolveMoves.map(([id,n,cost])=>`<button data-resolve="${id}" ${canResolveAction(me,id,cost)?"":"disabled"}>${n}${id==="steady"?" · 정신력 -8 이하에서 전투당 한 번":` (${cost})`}</button>`).join("")}</div>${ammoGun||magicBullet?`<div style="flex:1 1 100%">${ammunition}${AMMO_TYPES.filter(a=>ammoGun&&ammoStock(ammoGun,a.id)>0).map(a=>`<button data-sk="3" data-ammo-type="${a.id}">재장전 · ${a.name} (${ammoStock(ammoGun,a.id)}발)</button>`).join("")}</div>`:""}`);
-      m.ctrl.insertAdjacentHTML("beforeend",WingShop.controls(S,party,timeImmune,stoppedTurn===turn));
+      m.ctrl.insertAdjacentHTML("beforeend",WingShop.controls(S,party,timeImmune,stoppedTurn===turn||slowedTurn===turn,true));
     }
     const wait = ms => new Promise(r=>setTimeout(r, ms));
     async function resolveClash(si,option){
@@ -9552,7 +9558,7 @@ function mgCombat(ctx){
         const evaded=me.sp2==="evade"&&Math.random()<.25;
         if(!evaded){
           const before=woundOf(me.hp,me.max);
-          PursuitSkills.shock(me,before);
+          PursuitSkills.shock(me,before,slowedTurn===turn?1:2);
           me.woundUp=before<woundOf(me.hp,me.max);
           hvNote.push("충격파 · "+WOUND[before]+" → "+WOUND[woundOf(me.hp,me.max)]);
           st.crit=false;attack("foe",0,fk);
@@ -9648,6 +9654,7 @@ function mgCombat(ctx){
           const direct=PursuitSkills.pierce(fk.id,R.ex.length>0,R.left,redHP(me.f));
           if(direct){dmg+=direct;hvNote.push(fk.n+" · 방어 무시 피해 +"+direct);}
         }
+        if(slowedTurn===turn)dmg=Math.round(dmg*.60);
         if(dmg > 0 && relicFx(me.f,"kavacha") && !me.kavUsed){ me.kavUsed = true; dmg = 0; rNote.push("카바차 — 금 비늘이 칼날을 그대로 튕겨 냈다"); }
         if(dmg >= me.hp && me.hp > 0 && relicFx(me.f,"scarab") && me.f.scarabDay !== S.day){ me.f.scarabDay = S.day; dmg = Math.max(0, me.hp - 1); me.scarabNow = true; }
         if(me.sp2==="endure" && !me.endured && dmg >= me.hp){ dmg = Math.max(0, me.hp - 1); me.endured = true; egoNote.push("인내 — 쓰러질 공격을 버텼다"); }
@@ -9846,9 +9853,14 @@ function mgCombat(ctx){
           if(!p||!WingShop.heal(S,p.f,p))return;
           addLog(p.name+" · K사 앰플 투여 "+p.f.ampouleUses+"/3");
         }else if(id==="T"){
-          if(timeImmune||stoppedTurn===turn||!WingShop.spend(S,id))return;
-          stoppedTurn=turn;
-          foeSkill={...foeSkill,n:"시간 정지",base:0,cp:0,coins:0,def:true,barrier:false};
+          if(stoppedTurn===turn||slowedTurn===turn||!WingShop.spend(S,id))return;
+          if(timeImmune){
+            slowedTurn=turn;
+            addLog("T사 시간 감속 · 이번 턴 적 약화");
+          }else{
+            stoppedTurn=turn;
+            foeSkill={...foeSkill,n:"시간 정지",base:0,cp:0,coins:0,def:true,barrier:false};
+          }
         }else if(id==="W"){
           if(!WingShop.spend(S,id))return;
           done=true;resetLaevateinn();m.close();
@@ -14980,7 +14992,7 @@ async function openManage(){
       <span>체력</span><b>${f.hp}/${f.hpMax} <span class="lv ${level(f.hp,f.hpMax)[1]}">${level(f.hp,f.hpMax)[0]}</span></b>
       <span>정신력</span><b>${f.mp}/${f.mpMax} <span class="lv ${level(f.mp,f.mpMax)[1]}">${level(f.mp,f.mpMax)[0]}</span></b>
       ${!f.ego&&f.chainDraft?.plan?`<span>징조 · ${esc(EgoMemory.bodies[f.chainDraft.body]?.[0]||"사슬낫")} 후보</span><b>${esc(ChainLife.explain(f.chainDraft.plan,f.chainDraft.body))}<br><small>개화 전까지 행적에 따라 바뀝니다.</small> <button data-draft="1">형상 보기</button></b>`:""}
-      ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">형상 확정 · 변경 불가</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} ${egoHasWeapon(f.ego)?'<button data-egoart="1" style="padding:2px 8px">무기·명중 효과 꾸미기</button>':""} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
+      ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">무기 종류 확정</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} ${egoHasWeapon(f.ego)?'<button data-egoart="1" style="padding:2px 8px">무기 외형·명중 효과 편집</button>':""} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
         ${egoHasWeapon(f.ego)?`<br><span class="muted">${esc(EgoMemory.describe(f))}</span>`:""}${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
       <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
       ${f.bloodkin&&f.bloodKnown?`<span>혈류 모방 무기</span><b>선호 · ${esc(WEAPON_KINDS[bloodPreference(f)].n)}${bloodProtection(f).hp?`<br>혈류 보호 · 출혈 피해 −${bloodProtection(f).bleed} · 체력 피해 −${Math.round(bloodProtection(f).hp*100)}%`:""}</b>`:""}
@@ -15018,7 +15030,7 @@ async function openManage(){
       save(); box.innerHTML=draw(); prev();
     });
     root.addEventListener("click", async e=>{
-      const d = (e.target.closest("button")||e.target).dataset; const f = S.fixers.find(x=>x.id===sel);
+      const d = (e.target.closest("button")||e.target).dataset; const f = S.fixers.find(x=>x.id===sel) || S.fixers[0];
       if(d.hanaVisit!==undefined){
         if(!visitPromotionTargets().length)return;
         closeAll();await review(true);save();render();return;
@@ -15067,7 +15079,7 @@ async function openManage(){
         });
       }
       else if(d.egoforge && f){ if(egoFormLocked(f.ego)){toast("이미 확정한 E.G.O. 형상은 변경할 수 없습니다.");return;} await openForge(f, null, "ego"); }
-      else if(d.egoart && f){ await WeaponArts.edit(f); }
+      else if(d.egoart && f){ await WeaponArts.edit(f,{flat:!combat3D}); }
       else if(d.egonames && f){ await nameEgoSkills(f); }
       else if(d.sel){ const selected=S.fixers.find(x=>String(x.id)===d.sel); if(!selected)return; sel=selected.id; }
       else if(d.counselrest){
@@ -23195,6 +23207,7 @@ function drawStyle(c, u, G, s, col, far, kind, gEnd, edges){
 }
 function drawWeaponSpec(c, s, u, dark, opt){
   if(!s) return; opt = opt || {};
+  if(s.egoArt && RTW.drawFlatWeapon(c,s,u))return;
   const L = s.len||1, Wd = s.wid||1, col = s.metal || METALS[0];
   // 길이·두께를 늘릴 때: 날은 그대로 늘고, 손잡이·자루는 조금만, 코등이는 중간만큼, 칼끝은 폭에 맞춰 길어진다
   const gW = 1+(Wd-1)*0.45, gL = 1+(L-1)*0.35, Gd = 1+(Wd-1)*0.6, Tw = Math.pow(Wd, 0.6);
@@ -23613,6 +23626,12 @@ function drawWeaponSpec(c, s, u, dark, opt){
 }
 // 건틀릿은 손에 낀다: 판을 겹친 아래팔 덮개 + 손등 판 + 손가락 마디 판(앞). hand: 주먹 가운데, a: 아래팔 방향
 function drawGauntlet(c, s, hand, a, h, dark, far){
+  if(s.egoArt){
+    c.save();c.translate(...hand);c.rotate(a);
+    const drawn=RTW.drawFlatWeapon(c,s,h*.58);
+    c.restore();
+    if(drawn)return;
+  }
   c.save(); c.translate(hand[0], hand[1]); c.rotate(a); const u = h, W = s.wid||1, m = s.metal || METALS[0], mc = far ? hexMix(m, "#000000", 0.38) : m;
   const dk = hexMix(mc, "#000000", 0.35), lt = hexMix(mc, "#ffffff", 0.35);
   const pts = arr => arr.map(([x,y])=>[x*u, y*W*u]);
@@ -24290,7 +24309,7 @@ const RTW = (()=>{
       vec3 bump=mat3(M)*vec3(data.x,.72*data.x-.31*data.y,data.y);
       return normalize(n+(bump-n*dot(n,bump))*(hide?.54:wood?.34:m==72?.038:.137));
     }
-    uniform float act; uniform int serumOn; uniform int relicFinish; uniform int egoFinish; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
+    uniform float act; uniform int serumOn; uniform int relicFinish; uniform int egoFinish; uniform int egoCustom; uniform vec3 egoTint; uniform vec3 sun; uniform vec3 eye; uniform vec3 metal; uniform vec3 glow; uniform vec3 cloth; uniform int outline; uniform vec3 lineCol; uniform int glowOn; uniform float tm; uniform vec3 ecol; uniform int haloSet; uniform vec3 sr; uniform float mk;
     float hsh(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
     float vnoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
       return mix(mix(mix(hsh(i), hsh(i+vec3(1,0,0)), f.x), mix(hsh(i+vec3(0,1,0)), hsh(i+vec3(1,1,0)), f.x), f.y),
@@ -24611,6 +24630,7 @@ const RTW = (()=>{
       }
       if(m>=120&&m<=123){
         vec3 core=m==120?vec3(.045,.72,.61):m==121?vec3(.09,.5,1.):m==122?vec3(1.,.11,.025):vec3(1.,.59,.086);
+        if(egoCustom==1)core=mix(core,egoTint,.86);
         o=vec4(srgb(core*(.75+.65*abs(dot(N,eye))+.4*act)+vec3(.11)*vnoise(opos*53.)),1.);return;
       }
       if(m>=71 && m<=75){
@@ -24634,6 +24654,7 @@ const RTW = (()=>{
             base=mix(base,egoTint*.86,.53*(1.-smoothstep(.001,.002+fwidth(vein),vein)));
           }
         }
+        if(egoCustom==1 && m!=73)base=mix(base,egoTint,.30);
         if(glowOn==1 && m==72)base+=glow*.62;
         o=vec4(srgb(base),1.);return;
       }
@@ -24909,7 +24930,7 @@ const RTW = (()=>{
         gl.uniform1f(mapLoc,entry.ready?1:0);
       };
       atlas.src="/spr/m/forge-v1.png";
-      ["serumOn","relicFinish","egoFinish","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
+      ["serumOn","relicFinish","egoFinish","egoCustom","egoTint","M","V","P","LW","ext","sun","eye","metal","glow","cloth","outline","lineCol","glowOn","tm","ecol","haloSet","sr","act","mk"].forEach(n=>ULm[n] = gl.getUniformLocation(PM, n));
       ["rc","bt","dt","dr","fr","nf","col","vb","trim","hasTrim","region","acting","cut","stance","stanceDepth","stanceRange","bodyPart"].forEach(n=>ULb[n] = gl.getUniformLocation(PB, n));
       quad = gl.createVertexArray(); gl.bindVertexArray(quad); const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 0,1, 1,1]), gl.STATIC_DRAW);
@@ -25038,7 +25059,7 @@ const RTW = (()=>{
   function pack(g){ let e = packs[g];
     if(e?.retryAt && performance.now()>=e.retryAt) e=null;
     if(!e){ e = packs[g] = {st:0}; const im = new Image();
-      im.onload = ()=>{ if(packs[g]!==e || !ok || gl.isContextLost()) return;
+      im.onload = ()=>{ if(packs[g]!==e) return;
         // PNGs contain packed RGB bytes. A CPU canvas avoids synchronizing the
         // game framebuffer for every model on a cold start.
         try{
@@ -25106,6 +25127,84 @@ const RTW = (()=>{
     const R = IDX.mesh[key]; if(!R) return false;
     const P = pack(R[0]); if(P===null) return null; if(!P){ meshes[key] = {st:3}; return false; }
     try{ const D = decodeMesh(P.slice(R[1], R[1]+R[2]).buffer), m = upload(D); m.prof = profOf(D); meshes[key] = {st:2, m}; return m; }catch(err){ console.warn("RTW mesh", key, err); meshes[key] = {st:3}; return false; } }
+  const flatWeapons=new Map();
+  function flatWeapon(spec){
+    if(!spec?.egoArt)return null;
+    loadIdx();
+    if(idxState!==2)return null;
+    const model=modelKey(spec);
+    if(!model)return null;
+    const art=spec.egoArt,key=JSON.stringify([model,art.profile,art.finish,art.pigment,art.custom,spec.len,spec.wid,spec.metal]);
+    if(flatWeapons.has(key))return flatWeapons.get(key);
+    const read=id=>{
+      const entry=IDX.mesh[id];
+      const bytes=entry&&pack(entry[0]);
+      return bytes?decodeMesh(bytes.slice(entry[1],entry[1]+entry[2]).buffer):null;
+    };
+    let data;
+    try{
+      if(model.startsWith("woven_intent:")){
+        const [,body,profile]=model.split(":");
+        data=BloomIntent.build(body,profile);
+      }else if(model.startsWith("woven_")){
+        const [body,shape,recipe,seal]=model.slice(6).split(":");
+        const custom="regalia_"+body+"_"+shape.split("-")[0];
+        const source=read(IDX.mesh[custom]?custom:body==="chain"?"chain_source":"bloom_"+body);
+        if(!source)return null;
+        const raw=IDX.mesh[custom]?BloomSculpt.sword(source,body,shape):body==="chain"?ChainMesh.build(source,shape):BloomSculpt.build(source,body,shape);
+        data=EgoAtelier.build(raw,body,recipe,seal,()=>flatWeapons.delete(key));
+      }else data=read(model);
+    }catch(err){console.warn("2D weapon",err);return null;}
+    if(!data)return null;
+    // Cache the side projection so combat animation only blits a sprite.
+    const scale=bloomScale(spec),unit=128,verts=[],faces=[];
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(let i=0;i<data.p0.length;i+=3){
+      const [x,y,z]=[data.p0[i],data.p0[i+1],data.p0[i+2]];
+      const px=z*(scale?.[10]||1)*unit,py=(.94*x*(scale?.[0]||1)+.34*y*(scale?.[5]||1))*unit;
+      minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py);
+      verts.push([px,py,.94*y-.34*x]);
+    }
+    const sprite=document.createElement("canvas");
+    sprite.width=Math.ceil(maxX-minX)+4;sprite.height=Math.ceil(maxY-minY)+4;
+    const pen=sprite.getContext("2d");
+    pen.translate(2-minX,2-minY);
+    const palette={71:"#60768d",72:"#e1e8eb",73:"#624537",74:"#26323d",75:"#b7985e"};
+    const glow=["#42dbc0","#49b9ff","#ff5533","#ffc25a"];
+    const tint=WeaponArts.colors[art.pigment];
+    for(let i=0;i<data.ix.length;i+=3){
+      const ids=[data.ix[i],data.ix[i+1],data.ix[i+2]];
+      const pts=ids.map(id=>verts[id]),m=data.mt[ids[0]];
+      const natural=glow[m-120]||palette[m]||spec.metal||"#8195a9";
+      const base=art.custom&&tint&&m!==73?hexMix(natural,tint,m>=120?.83:.42):natural;
+      const light=Math.max(0,(-data.nn[ids[0]*3]+data.nn[ids[0]*3+1]+data.nn[ids[0]*3+2])*.34);
+      faces.push({pts,depth:pts.reduce((n,pt)=>n+pt[2],0),color:hexMix(base,"#f0f5ff",light*.42)});
+    }
+    faces.sort((a,b)=>a.depth-b.depth);
+    for(const face of faces){
+      pen.fillStyle=face.color;pen.strokeStyle=face.color;pen.lineWidth=.45;
+      pen.beginPath();face.pts.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));
+      pen.closePath();pen.fill();pen.stroke();
+    }
+    const entry={sprite,x:minX-2,y:minY-2,unit};
+    if(flatWeapons.size>=20)flatWeapons.delete(flatWeapons.keys().next().value);
+    flatWeapons.set(key,entry);
+    return entry;
+  }
+  function drawFlatWeapon(c,spec,u){
+    const entry=flatWeapon(spec);
+    if(!entry)return false;
+    const scale=u/entry.unit;
+    c.drawImage(entry.sprite,entry.x*scale,entry.y*scale,entry.sprite.width*scale,entry.sprite.height*scale);
+    return true;
+  }
+  function item2D(c,spec,x,y,w,h){
+    const entry=flatWeapon(spec);
+    if(!entry)return false;
+    const {sprite}=entry, scale=Math.min(w/sprite.width,h/sprite.height)*.9;
+    c.drawImage(sprite,x-sprite.width*scale/2,y-sprite.height*scale/2,sprite.width*scale,sprite.height*scale);
+    return true;
+  }
   function tex(path){
     let entry=texs[path];
     const now=performance.now();
@@ -25212,6 +25311,7 @@ const RTW = (()=>{
   function setEgoFinish(art){
     const finish=art && ({vein:1,scale:2,weave:3,tide:4})[art.finish];
     gl.uniform1i(ULm.egoFinish,finish||0);
+    gl.uniform1i(ULm.egoCustom,art?.custom?1:0);
     if(art)gl.uniform3fv(ULm.egoTint,lin(WeaponArts.colors[art.pigment]));
   }
   function frameOf(ph){ if(ph==null) return 0; if(ph>=2.75) return 0; const P = IDX.phs; let b = 0, d = 9; P.forEach((p,i)=>{ const dd = Math.abs(p - ph); if(dd<d){ d = dd; b = i; } }); return b; }
@@ -25433,7 +25533,7 @@ const RTW = (()=>{
       for(const [m, M, lwv, met] of GM){
         bindAtelier(m);
         setRelicFinish(m===mainM?s:null);
-        setEgoFinish(!mk?.startsWith("woven_intent:")&&(m===mainM || m===ornament?.[0]) ? s?.egoArt : null);
+        setEgoFinish((m===mainM||m===ornament?.[0]) && (!mk?.startsWith("woven_intent:")||s.egoArt?.custom) ? s?.egoArt : null);
         const st = m.H.st; gl.uniform3f(ULm.sr, st ? st[0] : 0, st ? st[1] : 1, st ? st[2]*act : 0);
         gl.uniformMatrix4fv(ULm.M, false, m4(M)); gl.uniform2f(ULm.LW, lwv[0], lwv[1]); gl.uniform3fv(ULm.metal, lin(met || "#aab5b1"));
         if(m.H.armor==="collar") gl.uniform3fv(ULm.cloth, lin(hexMix(o.col || "#3d9fd6", "#000000", 0.25)));
@@ -25600,7 +25700,7 @@ const RTW = (()=>{
     if(cv.width < W || cv.height < H){ cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(PM); bindAtelier(m);setRelicFinish(s);setEgoFinish(mk.startsWith("woven_intent:")?null:s.egoArt); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+    gl.useProgram(PM); bindAtelier(m);setRelicFinish(s);setEgoFinish(!mk.startsWith("woven_intent:")||s.egoArt?.custom?s.egoArt:null); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
     const P = new Float32Array([2*sc/W,0,0,0, 0,2*sc/H,0,0, 0,0,-0.1,0, 0,-mid*2*sc/H,-1,1]);
     gl.uniformMatrix4fv(ULm.V, false, m4(inv(cam))); gl.uniformMatrix4fv(ULm.P, false, P); gl.uniformMatrix4fv(ULm.M, false, m4(M));
     gl.uniform3fv(ULm.sun, R.sun); gl.uniform3fv(ULm.eye, [cam[2], cam[6], cam[10]]);
@@ -25637,7 +25737,7 @@ const RTW = (()=>{
     if(!m) return m===null && s.relic ? [-0.3, 1.0, 0.06] : null;
     const [mn, mx] = m.H.bb; return [mn[2], mx[2], Math.max(Math.abs(mn[0]), Math.abs(mx[0]), Math.abs(mn[1]), Math.abs(mx[1]))];
   }
-  return {init, draw, item, bbox, get ok(){ return ok; }, get ready(){ return idxState===2; }, get idx(){ return IDX; }};
+  return {init, draw, item, item2D, drawFlatWeapon, bbox, get ok(){ return ok; }, get ready(){ return idxState===2; }, get idx(){ return IDX; }};
 })();
 
 /* 3D 인물은 사이트 설정으로 끄지 않는다. */

@@ -42,9 +42,9 @@ const PursuitSkills=(()=>{
     if(id==="pillar")return Math.min(20,Math.max(0,Math.round(100*reduction)));
     return 0;
   }
-  function shock(p,stage){
-    const target=Math.min(3,stage+2);
-    p.hp=Math.min(p.hp,Math.max(1,Math.floor(p.max*(target===2?.45:.18))));
+  function shock(p,stage,steps=2){
+    const target=Math.min(3,stage+steps);
+    p.hp=Math.min(p.hp,Math.max(1,Math.floor(p.max*(target===1?.75:target===2?.45:.18))));
   }
   const pillar=coins=>Math.max(1,coins-1);
   // Apply once per damage channel, before shields. Never reduce a stack count.
