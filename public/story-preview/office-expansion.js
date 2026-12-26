@@ -1,6 +1,6 @@
 /* 미리보기 전용 사무소 운영 확장. 기존 저장 자료에 선택적 필드만 추가한다. */
 const previewExpansion = (function officeExpansionFactory(){
-  const disciplines={combat:"전투",escort:"경호",search:"수색",investigation:"조사",anomaly:"이상 현상"};
+  const disciplines={bloodHunter:"혈귀 사냥꾼",combat:"전투",escort:"경호",search:"수색",investigation:"조사",anomaly:"이상 현상"};
   const plans=[
     {id:"desk",name:"의뢰 접수실",cost:60000,grade:7,desc:"조사·수색 의뢰 보수 5% 가산",k:["search","investigation"],bonus:.05},
     {id:"locker",name:"현장 장비실",cost:140000,grade:6,desc:"전투·경호 의뢰 보수 5% 가산",k:["combat","escort"],bonus:.05},
@@ -219,7 +219,7 @@ const previewExpansion = (function officeExpansionFactory(){
     if(!Array.isArray(x.history))x.history=[];
     return x;
   }
-  function profile(f,g=S){const h=hash((g.runKey||g.officeName||"")+":"+f.id), caseIndex=f.previousSoleSurvivor?6:h%6, c=personal[caseIndex];const stats=f.stats||{};const talent=Object.entries({str:"완력",agi:"민첩",tec:"손재주",wil:"정신적 인내"}).sort((a,b)=>(Number(stats[b[0]])||0)-(Number(stats[a[0]])||0))[0][1];return {age:22+(h%24),talent,past:f.isLeader?"사무소 설립자":c.past,goal:f.isLeader?"사무소를 운영하고 빚을 청산하는 것":c.goal,caseIndex};}
+  function profile(f,g=S){const h=hash((g.runKey||g.officeName||"")+":"+f.id), caseIndex=f.previousSoleSurvivor?6:h%6, c=personal[caseIndex];const stats=f.stats||{};const talent=Object.entries({str:"완력",agi:"민첩",tec:"손재주",wil:"정신적 인내"}).sort((a,b)=>(Number(stats[b[0]])||0)-(Number(stats[a[0]])||0))[0][1];return {age:f.openingAge||22+(h%24),talent,past:f.isLeader?"사무소 설립자":c.past,goal:f.isLeader?"사무소를 운영하고 빚을 청산하는 것":c.goal,caseIndex};}
   function appearance(f){
     const L=f.look||{},lg=leadGear(f),ar=aGear(f),w=wGear(f);
     const color={"흑발":"검은","흑갈색":"검은빛이 도는 갈색","갈색":"갈색","밤색":"밤색","적갈색":"붉은 갈색","붉은 머리":"붉은","주홍빛":"주홍빛","금발":"금빛","백금발":"백금빛","은발":"은빛","백발":"흰","잿빛":"잿빛","청발":"푸른","남색":"남색","녹발":"초록빛","보랏빛":"보랏빛"};
@@ -275,7 +275,7 @@ const previewExpansion = (function officeExpansionFactory(){
     const equip=arm&&weapon?jo(arm,"을")+" 갖춰 입고 "+jo(weapon,"을")+" 무기로 사용한다.":arm?jo(arm,"을")+" 갖춰 입었지만 무기는 따로 들지 않았다.":weapon?jo(weapon,"을")+" 무기로 사용하며 따로 착용한 방어구는 없다.":"현재 무기나 방어구를 따로 착용하지 않았다.";
     return [habit,face,body,equip].filter(Boolean).join(" ");
   }
-  function category(q){if(q.abno||q.distFoe||q.kind==="환상체"||/^뒤틀림/.test(q.kind||""))return "anomaly";if(q.kind==="호위")return "escort";if(q.kind==="수색")return "search";if(q.attrs?.includes("tec")&&!q.goal)return "investigation";return "combat";}
+  function category(q){if(q.bloodfiend||q.bloodHuntType)return "bloodHunter";if(q.abno||q.distFoe||q.kind==="환상체"||/^뒤틀림/.test(q.kind||""))return "anomaly";if(q.kind==="호위")return "escort";if(q.kind==="수색")return "search";if(q.attrs?.includes("tec")&&!q.goal)return "investigation";return "combat";}
   function level(n){return n>=15?2:n>=5?1:0;}
   function adjust(q){if(!S||q.officeExpansion||q.boss||q.special||q.arc||q.prescript||q.synd||q.relic)return q;const x=state(),k=category(q),b=level(x.wins[k]||0)*.05+plans.reduce((s,p)=>s+(x.investments[p.id]&&p.k.includes(k)?p.bonus:0),0);if(b>0){q.reward=Math.round(q.reward*(1+b)/100)*100;q.expansionBonus=Math.round(b*100);}return q;}
   function log(title,note){const x=state();x.history.unshift({day:S.day,title,note});x.history=x.history.slice(0,60);addLog(title+" · "+note);}

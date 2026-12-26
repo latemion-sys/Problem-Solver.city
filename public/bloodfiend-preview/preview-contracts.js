@@ -665,7 +665,10 @@ function bfTick(f,day,paid){
 }
 function bfAssign(f,q,parent){
   const b=bfState(f,S.day);
-  if(parent){const pb=bfState(parent,S.day);b.rank=pb.rank+1;b.family=pb.family;b.parentId=parent.id;b.parentName=parent.name;}
+  if(parent){const pb=bfState(parent,S.day);
+    const stray=parent.isLeader&&parent.bloodOrigin==="가문없는 떠돌이 혈귀";
+    if(stray)pb.rank=Math.min(4,pb.rank);
+    b.rank=stray?5:pb.rank+1;b.family=pb.family;b.parentId=parent.id;b.parentName=parent.name;}
   else if(q){b.rank=(q.bloodRank||Number(q.foe?.match(/^(\d+)권속/)?.[1])||rnd(4,7))+1;b.family=q.bloodFamily||"떠돌이";b.parentKey="blood:"+q.id;b.parentName=q.foe||"상위 권속";}
   b.since=S.day;b.knownDay=S.day;bfMark("rank"+b.rank);
 }
@@ -694,6 +697,13 @@ async function bfMakeChild(f){
 }
 function bfSuccess(q,team,combat){
   for(const f of team){if(!f.bloodkin||!S.fixers.includes(f))continue;const b=bfState(f,S.day);b.wins++;
+    if(f.isLeader&&f.bloodOrigin==="가문없는 떠돌이 혈귀"&&f.hp>0&&q.bloodfiend&&
+      BF_FAMILIES.includes(q.bloodFamily)&&q.bloodFamily!==b.family&&q.bloodRank>=1&&q.bloodRank<b.rank&&
+      !combat?.battle?.some(row=>row.f===f&&row.hp<=0)){
+      b.rank--;bfMark("rank"+b.rank);
+      const note=bfFamilyName(q.bloodFamily)+" 제"+q.bloodRank+"권속의 피를 흡수해 제"+b.rank+"권속으로 상승";
+      addLog(f.name+" · "+note);toast(note);S.records.push({day:S.day,name:f.name,what:"혈귀 흡혈",note});
+    }
     for(const x of team)if(x!==f&&!x.bloodkin)b.together[x.id]=(b.together[x.id]||0)+1;
     if(b.children.length===2&&b.children.every(id=>team.some(x=>x.id===id)))bfMark("familyPhoto");
     if(q.bloodParentId===f.id&&combat?.outcome==="사살")bfMark("patricide");

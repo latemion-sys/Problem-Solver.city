@@ -202,11 +202,12 @@ test('고용 해결사의 신뢰 기본값과 창립 동료',()=>{
   assert.match(game,/if\(!f\.isLeader && !Number\.isFinite\(f\.trust\)\) f\.trust=f\.founder\?65:50/);
 });
 test('개인 신뢰는 0~100 범위, 대표는 제외',()=>{
-  const cx={Math,S:{log:[]},addLog:()=>{},ac:()=>{}};vm.createContext(cx);
+  const cx={Math,toast:()=>{},S:{day:1,records:[],log:[]},addLog:()=>{},ac:()=>{}};vm.createContext(cx);
   vm.runInContext(section('function fixerTrust(','function initSurroundings('),cx);
   const f={name:'직원',trust:50,isLeader:false};
   cx.changeFixerTrust(f,4,'성공');assert.equal(f.trust,54);
   cx.changeFixerTrust(f,-3,'미납');assert.equal(f.trust,51);
+  assert.match(f.lastTrustLoss,/신뢰 -3 · 미납/);assert.equal(cx.S.records.length,1);
   cx.changeFixerTrust(f,200,'상승');assert.equal(f.trust,100);
   cx.changeFixerTrust(f,-200,'하락');assert.equal(f.trust,0);
   const lead={isLeader:true,trust:60};cx.changeFixerTrust(lead,-3,'미납');assert.equal(lead.trust,60);
@@ -354,7 +355,7 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
     assert.ok(preview.includes(script[0]),asset);
   }
   assert.match(preview,/const VERSION = "v.a6.10.4";/);
-  assert.match(production,/const VERSION = "v.a9.3.3";/);
+  assert.match(production,/const VERSION = "v.a9.8.3";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);

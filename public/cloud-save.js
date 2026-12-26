@@ -101,6 +101,7 @@ const cloudSave = (() => {
                 render();
                 achCheck();
                 closeAll();
+                if(typeof resumeOfficeChoices==="function")await resumeOfficeChoices();
               }else{
                 closeAll();
                 renderStart();

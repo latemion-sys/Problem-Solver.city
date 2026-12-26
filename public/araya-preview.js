@@ -105,9 +105,9 @@ const Araya=(()=>{
     arbiter:["머리의 최고 무력이 나선 사무소","세 벌의 외투가 바닥에 남아 있었다. 조율자는 금빛 소매를 걷고 그 곁을 지나왔다.<br><br>“이만하면 충분히 들었습니다.”<br><br>그 말이 끝나자, 사무소가 있던 층의 창문이 일제히 검게 물들었다. 도시의 장부에서 주소 한 줄이 지워졌다.","#dcb265"],
     exile:["외곽으로 축출된 사무소","조율자가 무릎을 꿇었다. 날이 밝도록 다음 집행관은 오지 않았다. 대신 창밖에서 도시가 멀어지고 있었다.<br><br>수화기엔 신호가 없었다. 현관을 열자 잿빛 모래가 밀려들었다. 살아남은 이들은 기울어진 간판을 다시 세웠다.<br><br>그날, 도시 밖에서 첫 의뢰를 기다렸다.","#b8cfcb"]
   };
-  // Seven defenders share one weapon prompt in the preview pursuit.
+  // Defenders share one weapon prompt in the preview pursuit.
   async function prepareDefenders(ctx){
-    const participants=ctx.team.slice(0,7).filter(f=>f.bloodkin);
+    const participants=ctx.team.slice(0,typeof Head983==="undefined"?7:8).filter(f=>f.bloodkin);
     const choices=participants.filter(f=>f.bloodKnown && wGear(f));
     const mimic=new Set(participants.filter(f=>!wGear(f)));
     if(choices.length){
@@ -146,7 +146,7 @@ const Araya=(()=>{
   };
   function defenders(){
     return S.fixers.filter(f=>f.hp>0 && (f.unavailUntil||0)<S.day && (typeof bodyServiceReady!=="function"||bodyServiceReady(f)))
-      .sort((a,b)=>a.grade-b.grade || Number(b.isLeader)-Number(a.isLeader) || b.hp-a.hp).slice(0,7);
+      .sort((a,b)=>a.grade-b.grade || Number(b.isLeader)-Number(a.isLeader) || b.hp-a.hp).slice(0,typeof Head983==="undefined"?7:8);
   }
   async function pursuit(){
     const h=state().pursuit;
@@ -162,8 +162,16 @@ const Araya=(()=>{
         ["마지막 사냥꾼이 물러나자 문틀에 쇠갈퀴가 박혔다. 투구 뒤에서 세 가지 빛이 차례로 켜졌다.",
          "불을 끌 무렵, 어제 부서진 문을 누군가 두드렸다. 문틈으로 푸른 약액이 흘렀다.",
          "이번에는 노크가 없었다. 천장을 뚫고 내려온 금속 손이 사무소 간판을 움켜쥐었다."][h.kills];
-      await modal(arb?"머리의 조율자":"발톱 · "+(h.kills+1)+"/3",intro+"<br><br>권장 전력 · "+(arb?"특색 3명과 1급 4명":"특색 1명과 1급 1명")+"<br>방어 인원 · "+(team.map(f=>esc(f.name)).join(", ")||"없음")+"<br>퇴각할 수 없습니다. 전멸하면 사무소의 이야기가 끝납니다.",[{t:team.length?"맞선다":"문이 열린다"}]);
-      const result=team.length?await mgCombat({q,team,idx:1,total:1}):{win:false};
+      await modal(arb?"머리의 조율자":"발톱 · "+(h.kills+1)+"/3",intro+"<br><br>권장 전력 · "+(arb?(typeof Head983==="undefined"?"특색 3명과 1급 4명":"특색 3명과 1급 5명 · 충격파 명중 시 즉사 · H사 환 또는 K사 앰플 자동 소모"):"특색 1명과 1급 1명")+"<br>방어 인원 · "+(team.map(f=>esc(f.name)).join(", ")||"없음")+"<br>퇴각할 수 없습니다. 전멸하면 사무소의 이야기가 끝납니다.",[{t:team.length?"맞선다":"문이 열린다"}]);
+      let result;
+      if(typeof headBattleSavingLocked!=="undefined")headBattleSavingLocked=true;
+      try{result=team.length?await mgCombat({q,team,idx:1,total:1}):{win:false};}
+      finally{if(typeof headBattleSavingLocked!=="undefined")headBattleSavingLocked=false;}
+      for(const b of result.battle||[])if(b.death==="shock"){
+        if(b.f.isLeader){h.end=unit;break;}
+        removeFixer(b.f,"사망","조율자의 충격파");
+      }
+      if(h.end){save();continue;}
       if(result.warp){h.active=false;h.night=S.day+1;save();render();return;}
       if(!result.win || arb)h.end=result.win?"exile":unit;
       else{

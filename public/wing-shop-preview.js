@@ -9,7 +9,7 @@ const WingShop=(()=>{
   const products={
     ...pills,
     K:["K사 회복 앰플","전투 중 턴을 소모하지 않고 살아 있는 아군을 최대 체력으로 회복합니다. 전투 밖에서도 사용 가능하며 대상마다 평생 3회까지 투여합니다."],
-    T:["T사 시간제압장치","일반 적의 행동을 한 턴 멈춥니다. 1급 이상과 특수 적은 행동하지만 해당 턴 합 기본 위력 −4, 코인 위력 −1, 공격 피해 40% 감소를 받습니다. 조율자 충격파의 부상 악화는 1단계로 줄어듭니다.",5000000],
+    T:["T사 시간제압장치","일반 적의 행동을 한 턴 멈춥니다. 1급 이상과 특수 적은 행동하지만 해당 턴 합 기본 위력 −4, 코인 위력 −1, 공격 피해 40% 감소를 받습니다. 조율자의 충격파는 시간제압할 수 없습니다.",5000000],
     W:["W사 긴급워프장치","즉시 전원 철수합니다. 의뢰 보상과 실패 정산 모두 없으며 사용한 물품은 돌아오지 않습니다.",9000000]
   };
   const catalog=[
@@ -85,7 +85,7 @@ const WingShop=(()=>{
   function supply(s,g){
     if(!g?.projectile)return "";
     const price=Math.round(g.price*.75);
-    return `<div class="item"><div>${["양산","정식","상급"][g.tier]} ${g.projectile}${g.projectile==="화살"?" (활·석궁 공용)":""} · 보유 ${count(s,g.ammoKey)}발<div class="d">10발 묶음 · 최초 가격에서 25% 할인</div></div><button data-refill="${g.id}" ${s.money<price?"disabled":""}>${won(price)} 구매</button></div>`;
+    return `<div class="item"><div>${["양산","정식","상급"][g.tier]} ${g.projectile}${g.projectile==="화살"?" (활·석궁 공용)":""} · 보유 ${count(s,g.ammoKey)}발<div class="d">10발 묶음 · 최초 가격에서 25% 할인</div></div><button data-refill="${g.id}" ${s.money<price?"disabled":""}>${won(price)} · 10발 즉시 보충</button></div>`;
   }
   function controls(s,party,resist,stopped,allowResist=false){
     if(!["K","T","W"].some(k=>count(s,k)))return "";

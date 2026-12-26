@@ -17,6 +17,8 @@ const BloodSuccession = (() => {
     for(const f of S.fixers.slice()){
       if(!f.bloodkin || f.hp<=0)continue;
       const b=bfState(f,S.day);
+      const parent=S.fixers.find(p=>p.id===b.parentId&&p.isLeader&&p.bloodOrigin==="가문없는 떠돌이 혈귀");
+      if(parent&&b.rank<=bfState(parent,S.day).rank+1)continue;
       if(b.rank<3 || b.successionDay===S.day)continue;
       b.successionDay=S.day;
       if(Math.random()>=.005)continue;
