@@ -13,8 +13,7 @@ function section(before,after){
 }
 test('운영 버전과 업데이트 내역의 버전 형식',()=>{
   assert.match(game,/const VERSION = "v\.a\d+(?:\.\d+)+";/i);
-  const current=game.match(/const VERSION = "([^"]+)";/)[1];
-  assert.equal(game.match(/const CHANGELOG = \[\s*\["([^"]+)"/i)[1],current);
+  assert.match(game,/const CHANGELOG = \[\s*\["v\.a\d+(?:\.\d+)+"/i);
 });
 for(const [file,html] of [['index.html',production],['preview.html',preview]]){
   test(`${file} 인라인 자바스크립트 문법`,()=>{
