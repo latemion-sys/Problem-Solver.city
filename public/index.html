@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=c10a007e344a">
+<link rel="preload" as="script" href="/preview-render.js?v=099f06f4413c">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소</title>
@@ -1711,15 +1711,16 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/guardian-questions.js?rev=expert3"></script>
 <script src="/blood-succession.js?v=983"></script>
 <script src="/outskirts-preview.js?rev=a933"></script>
-<script src="/preview-render.js?v=c10a007e344a"></script>
+<script src="/preview-render.js?v=099f06f4413c"></script>
 <script src="/head-983.js?v=1"></script>
 <script src="/cloud-save.js?v=985"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a9.8.5";
+const VERSION = "v.a9.8.7";
 const CHANGELOG = [
+  ["v.a9.8.7", ["금기 사냥꾼, 도시의 금기, 발톱, 조율자 관련 업적 추가."]],
   ["v.a9.8.3", [
     "동료 신뢰 하락 시 의뢰 유형과 사살·제압 결과, 연속 출동, 주급 미납 등 원인을 알림과 기록으로 표시. 연속 출동 감점 완화.",
     "수리검·표창·화살은 구매 즉시 공용 잔량에 반영. 무기 옆에 같은 등급 10발 보충 버튼 추가.",
@@ -22275,8 +22276,8 @@ const LAKE_ACH = [
 ];
 ACH_RAW.push(...LAKE_ACH,[2,"유일","콜 미 이스마엘","대호수 관련 업적을 모두 달성한다.",X=>LAKE_ACH.every(a=>a[4](X))]);
 
-ACH_RAW.push(...bfAchievements());
-const ACHIEVEMENTS = ACH_RAW.map(r=>({id:achievementStorage.idFor(r), cat:r[0], tier:r[1], name:r[2], desc:r[3], test:r[4], progress:r[5], hidden: r[1]==="유일"}));
+ACH_RAW.push(...bfAchievements(), ...Araya.achievements());
+const ACHIEVEMENTS = ACH_RAW.map(r=>({id:achievementStorage.idFor(r), cat:r[0], tier:r[1], name:r[2], desc:r[3], test:r[4], progress:r[5], hidden: r[1]==="유일", secret: r[6]===true}));
 let ACH_TEST=null;
 function achLoad(){ if(FXTEST) return ACH_TEST||(ACH_TEST={}); return ACH_ARCHIVE.load("unlocks"); }
 function achSave(d){ if(FXTEST){ ACH_TEST=d; return; } ACH_ARCHIVE.save("unlocks", d); }
@@ -22341,7 +22342,7 @@ function toastNext(){ const msg = toastQ.shift(); if(msg==null) return; const sl
   setTimeout(()=>{ el.classList.remove("on"); setTimeout(()=>{ el.remove(); toastOn--; if(toastQ.length) toastNext(); },400); }, 2800);
 }
 function achListHtml(tier="all"){ const d = achLoad(), tiers = Object.keys(ACH_TIER);
-  return ACH_CAT.map((cn, ci)=>{ const list = ACHIEVEMENTS.filter(a=>a.cat===ci && (tier==="all" || a.tier===tier)).sort((a,b)=>tiers.indexOf(a.tier)-tiers.indexOf(b.tier)), got = list.filter(a=>d[a.id]).length;
+  return ACH_CAT.map((cn, ci)=>{ const list = ACHIEVEMENTS.filter(a=>a.cat===ci && (!a.secret || d[a.id]) && (tier==="all" || a.tier===tier)).sort((a,b)=>tiers.indexOf(a.tier)-tiers.indexOf(b.tier)), got = list.filter(a=>d[a.id]).length;
     if(!list.length)return "";
     return `<div class="ach-cat"><div class="ach-cat-h"><b>${ci+1}. ${cn}</b><span class="muted">${got}/${list.length}</span></div><div class="list">${list.map(a=>{ const on = !!d[a.id], show = on || !a.hidden, col = ACH_TIER[a.tier];
       return `<div class="ach ${on?"on":""}" style="${on?`border-color:${col}`:""}"><div class="ach-ic" style="color:${on?col:"#555"}">${on?"◆":"◇"}</div><div><b>${show?esc(a.name):"???"}</b> <span class="ach-tier" style="color:${col};border-color:${col}">${a.tier}</span><div class="d">${show?esc(a.desc+(a.progress?" ("+a.progress()+")":"")):"아직 알 수 없다."}</div></div></div>`; }).join("")}</div></div>`; }).join(""); }

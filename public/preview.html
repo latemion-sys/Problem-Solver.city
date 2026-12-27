@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="preload" as="script" href="/preview-render.js?v=c10a007e344a">
+<link rel="preload" as="script" href="/preview-render.js?v=099f06f4413c">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="/lake-preview/voyage.css?v=panel">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>해결사 사무소 — 미리보기</title>
@@ -1701,14 +1701,15 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
-<script src="/preview-render.js?v=c10a007e344a"></script>
+<script src="/preview-render.js?v=099f06f4413c"></script>
 <script src="/cloud-save.js?v=985"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a9.8.5";
+const VERSION = "v.a9.8.7";
 const CHANGELOG = [
+  ["v.a9.8.7", ["금기 사냥꾼, 도시의 금기, 발톱, 조율자 관련 업적 추가."]],
   ["미리보기 · 홍원 [H사] 환", ["공방의 날개 제휴상품에 하급 환(150만 안, 체력 10), 중급 환(250만 안, 중상 회복), 상급 환(350만 안, 경상 회복)을 추가했습니다.", "치명상인 해결사가 적의 공격으로 피해를 받으면 상급부터 한 알을 자동으로 사용합니다. 동료 견제도 포함됩니다."]],
   ["미리보기 · 동료 설정", ["개업 신고서와 관리에서 동료의 성별·머리·눈을 정할 수 있습니다.", "영입 명단에 성별과 외형을 다시 표시하며 혈귀의 눈은 영입 후 선홍빛으로 나타납니다."]],
   ["v.a6.10.4", ["망 사용 및 획득 조건을 일정 수준까지에 한해 완화했습니다.", "유물 획득 제한을 해결사별로 변경하고 장착 해제 중에도 귀속을 유지합니다.", "영입 후보의 외형 설명 대신 자기소개를 표시하고 혈귀 영입 확률을 0.1%로 조정했습니다.", "전투 중 신을 강제로 발동할 수 있습니다."]],
@@ -22058,8 +22059,8 @@ const LAKE_ACH = [
 ];
 ACH_RAW.push(...LAKE_ACH,[2,"유일","콜 미 이스마엘","대호수 관련 업적을 모두 달성한다.",X=>LAKE_ACH.every(a=>a[4](X))]);
 
-ACH_RAW.push(...bfAchievements());
-const ACHIEVEMENTS = ACH_RAW.map(r=>({id:achievementStorage.idFor(r), cat:r[0], tier:r[1], name:r[2], desc:r[3], test:r[4], progress:r[5], hidden: r[1]==="유일"}));
+ACH_RAW.push(...bfAchievements(), ...Araya.achievements());
+const ACHIEVEMENTS = ACH_RAW.map(r=>({id:achievementStorage.idFor(r), cat:r[0], tier:r[1], name:r[2], desc:r[3], test:r[4], progress:r[5], hidden: r[1]==="유일", secret: r[6]===true}));
 let ACH_TEST=null;
 function achLoad(){ if(FXTEST) return ACH_TEST||(ACH_TEST={}); return ACH_ARCHIVE.load("unlocks"); }
 function achSave(d){ if(FXTEST){ ACH_TEST=d; return; } ACH_ARCHIVE.save("unlocks", d); }
@@ -22124,7 +22125,7 @@ function toastNext(){ const msg = toastQ.shift(); if(msg==null) return; const sl
   setTimeout(()=>{ el.classList.remove("on"); setTimeout(()=>{ el.remove(); toastOn--; if(toastQ.length) toastNext(); },400); }, 2800);
 }
 function achListHtml(tier="all"){ const d = achLoad(), tiers = Object.keys(ACH_TIER);
-  return ACH_CAT.map((cn, ci)=>{ const list = ACHIEVEMENTS.filter(a=>a.cat===ci && (tier==="all" || a.tier===tier)).sort((a,b)=>tiers.indexOf(a.tier)-tiers.indexOf(b.tier)), got = list.filter(a=>d[a.id]).length;
+  return ACH_CAT.map((cn, ci)=>{ const list = ACHIEVEMENTS.filter(a=>a.cat===ci && (!a.secret || d[a.id]) && (tier==="all" || a.tier===tier)).sort((a,b)=>tiers.indexOf(a.tier)-tiers.indexOf(b.tier)), got = list.filter(a=>d[a.id]).length;
     if(!list.length)return "";
     return `<div class="ach-cat"><div class="ach-cat-h"><b>${ci+1}. ${cn}</b><span class="muted">${got}/${list.length}</span></div><div class="list">${list.map(a=>{ const on = !!d[a.id], show = on || !a.hidden, col = ACH_TIER[a.tier];
       return `<div class="ach ${on?"on":""}" style="${on?`border-color:${col}`:""}"><div class="ach-ic" style="color:${on?col:"#555"}">${on?"◆":"◇"}</div><div><b>${show?esc(a.name):"???"}</b> <span class="ach-tier" style="color:${col};border-color:${col}">${a.tier}</span><div class="d">${show?esc(a.desc+(a.progress?" ("+a.progress()+")":"")):"아직 알 수 없다."}</div></div></div>`; }).join("")}</div></div>`; }).join(""); }

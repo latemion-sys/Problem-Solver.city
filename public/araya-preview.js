@@ -73,6 +73,45 @@ const Araya=(()=>{
     ["지워진 공방 이름","납품서 한가운데 칼로 긁어낸 자국이 있었다. 종이를 뒤집어 연필로 문지르자 어제 찾아갔던 공방의 특허 번호가 떠올랐다.","“사용료 내고 나면 이번 달 애들 주급도 안 나와요. 설계도 봤으니 저희도 똑같이 만들 수 있는데, 한 번만 눈감아 주시면 안 될까요?”","사무소 이름으로 무단 복제 생산을 발주한다.","특허권자한테 연락해. 사용료를 나눠 내든가 해야지."]
   ];
   const rules=["복제 인간 공존 기한 초과","인공지능 윤리 개정안 위반","사망자의 생전 모습과 자아를 그대로 복원","인간 이외의 지성체 반입","뒷골목의 밤 녹취","뒷골목의 밤 거주구역 침입 및 파괴","인간의 신체와 구별할 수 없는 의체 제작","특허권 침해"];
+  // Use stable event keys so replaying a saved result cannot count it again.
+  function recordAchievement(key, event){
+    if(!FXTEST && S.runKey)acSet("head:"+key, S.runKey+":"+event);
+  }
+
+  function achievements(){
+    const count = (X,key) => (X.L$set["head:"+key] || []).length;
+    const threshold = (tier,name,description,key,total) =>
+      [3,tier,name,description,X=>count(X,key)>=total];
+    const groups = [
+      ["hunter","금기 사냥꾼 격퇴",[
+        ["희귀","첫 집행을 막은 자",1],
+      ]],
+      ["hunterSeries","금기 사냥꾼 4연전 승리",[
+        ["영웅","네 번째 통지의 끝",1],["전설","집행 기록 말소",5],
+        ["신화","돌아온 통지서",15],["신화","서른 번 닫힌 사건",30]
+      ]],
+      ["tabooKept","금기를 지키는 선택",[
+        ["영웅","선을 지키는 사무소",5],["신화","도시의 경계선",50]
+      ]],
+      ["tabooBroken","금기 위반 선택",[
+        ["희귀","넘어선 선",1],["전설","붉은 줄 네 개",4],["신화","금기의 장부",25]
+      ]],
+      ["claw","발톱 격퇴",[
+        ["희귀","부러진 발톱",1],["영웅","사흘의 습격",3],["전설","세 혈청의 끝",10],
+        ["신화","투구가 쌓인 자리",30],["신화","일흔다섯 번째 발톱",75]
+      ]],
+      ["arbiter","조율자 격퇴",[
+        ["희귀","무너진 조율",1],["영웅","세 번 끊긴 명령",3],["전설","기둥 너머로",10],
+        ["신화","서른 번의 판결",30],["신화","도시 밖의 승전보",75]
+      ]]
+    ];
+    const entries = groups.flatMap(([key,action,tiers]) => tiers.map(([tier,name,total]) =>
+      threshold(tier,name,`여러 회차에 걸쳐 ${action} ${total}회.`,key,total)));
+    entries.push([3,"유일","beyond The Head","발톱과 조율자를 각각 100번씩 쓰러뜨린다.",
+      X=>count(X,"claw")>=100 && count(X,"arbiter")>=100,undefined,true]);
+    return entries;
+  }
+
   async function incident(q){
     if(q.tabooChecked||q.boss||q.fingerDefense||q.outskirts||q.prescript||q.officeExpansion||q.bloodfiend||!["일반","수색","호위"].includes(q.kind))return;
     const x=state();
@@ -83,8 +122,12 @@ const Araya=(()=>{
     x.lastIncident=i;
     const choice=await modal(title,`<p>${esc(intro)}</p><p class="ledger-q" style="white-space:pre-line">${esc(line)}</p><p style="color:#ff998a">도시의 금기 · ${rules[i]}<br>위반 시 3일 안에 금기 사냥꾼과 4연전이 시작됩니다. 승리하면 발톱과 조율자가 추격하며 전용 엔딩으로 이어집니다.</p>`,[
       {t:yes+" [금기 위반]",v:true,danger:true},{t:no+" [위반 없음]",v:false}]);
+    if(choice===true || choice===false){
+      recordAchievement(choice?"tabooBroken":"tabooKept",q.id);
+    }
     if(choice===true){
-      x.rule=i;x.due=S.day+rnd(1,3);
+      x.rule=i;
+      x.tabooEvent=q.id;x.due=S.day+rnd(1,3);
       addLog(title+" · 도시의 금기를 어겼다. "+rules[i]);
     }else addLog(title+" · 금기를 지켰다.");
   }
@@ -173,6 +216,7 @@ const Araya=(()=>{
       }
       if(h.end){save();continue;}
       if(result.warp){h.active=false;h.night=S.day+1;save();render();return;}
+      if(result.win)recordAchievement(unit,arb?0:h.kills);
       if(!result.win || arb)h.end=result.win?"exile":unit;
       else{
         h.kills++;
@@ -217,6 +261,7 @@ const Araya=(()=>{
         if(!p.hp)p.f.unavailUntil=Math.max(S.day+1,p.f.unavailUntil||0);
       }
       if(!r.win)break;
+      if(!boss)recordAchievement("hunter", (x.tabooEvent ?? "legacy")+":"+b.n);
       b.n++; if(b.n<last)save();
     }
     const won=b.n===last;
@@ -225,7 +270,7 @@ const Araya=(()=>{
     if(boss&&won)x.returnDay=S.day+30;
     const line=(boss?"흉살성":"금기 사냥꾼 "+b.n+"/4")+" · "+(won?"격퇴":"패배");
     addLog(line);
-    if(!boss&&won){x.pursuit={kills:0,active:true};save();render();return pursuit();}
+    if(!boss&&won){recordAchievement("hunterSeries",x.tabooEvent ?? "legacy");x.pursuit={kills:0,active:true};save();render();return pursuit();}
     const seal=boss&&won&&member()===owner&&Math.random()<.2?rnd(0,1):null;
     if(seal!=null)grant(owner,seal);
     save();render();
@@ -278,5 +323,5 @@ const Araya=(()=>{
       c.shadowColor="#d7edff";c.shadowBlur=8;c.fillRect(-r,0,2*r*Math.min(1,a*3),h*(i%4===0?.029:.009));c.restore();
     }
   }
-  return {prepareDefenders,night,profiles,headRequest,state,member,refuse,letter,incident,cost,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
+  return {achievements,prepareDefenders,night,profiles,headRequest,state,member,refuse,letter,incident,cost,dawn,fight,encounter,relic,is,open,forms,art,images,grant,gain,damage,pay,erase};
 })();

@@ -5,10 +5,10 @@ import vm from "node:vm";
 const source=readFileSync(new URL("../public/araya-preview.js",import.meta.url),"utf8");
 function run(){
   const f={id:1,name:"대표",isLeader:true,hp:100,hpMax:100,gear:{},stats:{str:15}};
-  const S={day:1,fixers:[f,{...f,id:2,isLeader:false,name:"동료",gear:{}}]};
-  const battles=[],choices=[];
+  const S={runKey:"test-run",day:1,fixers:[f,{...f,id:2,isLeader:false,name:"동료",gear:{}}]};
+  const battles=[],choices=[],progress={};
   const math=Object.create(Math);math.random=()=>.01;
-  const ctx=vm.createContext({S,window:{scrollTo(){}},playScene:async()=>{},Image:class{},Math:math,save(){},render(){},addLog(){},jo:n=>n,esc:n=>n,
+  const ctx=vm.createContext({S,FXTEST:false,acSet:(key,value)=>(progress[key]??=new Set()).add(value),window:{scrollTo(){}},playScene:async()=>{},Image:class{},Math:math,save(){},render(){},addLog(){},jo:n=>n,esc:n=>n,
     ATTRS:["str"],ATTR_NAME:{str:"근력"},wGear:p=>p.gear.weapon,syncStatVitals(){},
     rnd:(l,h)=>h,modal:async()=>choices.shift(),confirmBox:async()=>true,
     relicItem:(r,p,seal)=>({id:"relic-"+r.id,seal,bound:p.id}),egoOccupies:()=>false,
@@ -18,7 +18,7 @@ function run(){
       return {win:true,battle:ctx.team.map(f=>({f,hp:100-10*ctx.idx,sp:10-ctx.idx}))};
     }});
   const a=vm.runInContext(source+"\nAraya",ctx);
-  return {a,S,f,battles,choices,math,ctx};
+  return {a,S,f,battles,choices,math,ctx,progress};
 }
 test("거절 누적과 소지 동료 귀속, 5% 조우, 20% 드롭, 30일 뒤 재등장",async()=>{
   const {a,S,choices,battles,math}=run();
@@ -35,10 +35,14 @@ test("거절 누적과 소지 동료 귀속, 5% 조우, 20% 드롭, 30일 뒤 �
   assert.equal(battles.length,2);assert.equal(S.inventory.length,0);
 });
 test("금기 위반 후 3일째 4연전, 생명력과 정신력 이월 및 발톱의 진입",async()=>{
-  const {a,S,battles,choices}=run();
+  const {a,S,battles,choices,progress}=run();
   choices.push(true);await a.incident({kind:"호위"});S.day=3;await a.dawn();
   assert.equal(battles.length,0);S.day++;await a.dawn();
   assert.deepEqual(battles.slice(0,4).map(b=>b.q.grade),[6,4,2,1]);
+  assert.equal(progress["head:hunter"].size,4);
+  assert.equal(progress["head:hunterSeries"].size,1);
+  assert.equal(progress["head:tabooBroken"].size,1);
+  assert.equal(progress["head:claw"].size,1);
   assert.equal(battles.length,5);assert.equal(battles[4].q.headUnit,"claw");
   assert.ok(battles[3].q.foeShin);assert.equal(battles[3].previousBattle[0].hp,70);
   assert.equal(battles[3].previousBattle[0].sp,7);assert.ok(!a.state().due);
