@@ -12,7 +12,7 @@ for (const file of ['index.html','preview.html']) {
     const S={fixers:[f1,f2],inventory:[],abrec:{giftPick:{a:'a'}}};
     const cx={S,FXTEST:true,window:{},roll:0,Math:Object.assign(Object.create(Math),{random:()=>cx.roll}),esc:x=>x,threatOf:()=>'',relicLocked:()=>false,ac:()=>{},addLog:()=>{}};
     vm.createContext(cx); vm.runInContext(html.slice(start,end),cx);
-    const a={id:'a',vid:'a',n:'시험',risk:'HE',gifts:{a:{n:'시험'}}}, q={grade:3};
+    const a={id:'a',vid:'a',n:'시험',risk:'HE',gifts:{a:{n:'시험'},b:{n:'시험'}}}, q={grade:3};
     cx.roll=.02; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02),false);
     cx.roll=.019; assert.equal(cx.grantAbnoGift(a,'ctrl',q,f1,.02),true);
     assert.equal(f1.gear.giftBrooch.gift.recipientId,1);
@@ -21,16 +21,17 @@ for (const file of ['index.html','preview.html']) {
     assert.equal(S.inventory.length,0);
     assert.equal(f2.gear.acc.name,'old');
     const expedition={grade:3,ruins:{floor:3}};
-    const b={...a,id:'b',vid:'b',gifts:{a:{n:'두 번째 기프트'}}};
-    const c={...a,id:'c',vid:'c',gifts:{a:{n:'세 번째 기프트'}}};
+    const b={...a,id:'b',vid:'b',gifts:{a:{n:'두 번째 기프트'},b:{n:'두 번째 기프트'}}};
+    const c={...a,id:'c',vid:'c',gifts:{a:{n:'세 번째 기프트'},b:{n:'세 번째 기프트'}}};
     const control={win:true,how:'ctrl'};
     cx.awardAbnoCompletion(a,{grade:3},[f2,f1],{win:true,how:'sup',rage:true,battle:[{f:f2,fought:true}]},undefined,expedition);
-    cx.awardAbnoCompletion(a,{grade:3},[f1],control,undefined,expedition);
+    cx.awardAbnoCompletion(a,{grade:3},[f1],{win:true,how:'sup'},undefined,expedition);
     cx.awardAbnoCompletion(b,{grade:3},[f2,f1],control,undefined,expedition);
     const resumed=JSON.parse(JSON.stringify(expedition));
     cx.awardAbnoCompletion(b,{grade:3},[f1],control,undefined,resumed);
     cx.awardAbnoCompletion(c,{grade:3},[f2,f1],control,undefined,resumed);
-    assert.deepEqual(Array.from(resumed.abnoGiftIds),['a','b','c']);
+    assert.deepEqual(Array.from(resumed.abnoGiftsByMode.sup),['a']);
+    assert.deepEqual(Array.from(resumed.abnoGiftsByMode.ctrl),['b','c']);
     assert.deepEqual(S.inventory.map(g=>g.gift.recipientId),[2,2]);
     assert.deepEqual(S.inventory.map(g=>g.name),['시험','두 번째 기프트']);
     assert.equal(f2.gear.giftBrooch.name,'세 번째 기프트');
@@ -79,11 +80,18 @@ for (const file of ['index.html','preview.html']) {
     const S={fixers:[f],inventory:[]};
     let roll=.50;
     const lines=[];
-    const cx=vm.createContext({S, window:{__forceGift:true}, pick:items=>items[0], PF:()=>({}), FXTEST:true, Math:Object.assign(Object.create(Math),{random:()=>roll}), esc:x=>x, addLog:()=>{}});
+    const cx=vm.createContext({S, window:{__forceGift:true}, pick:items=>items[0], PF:()=>({}), FXTEST:true, Math:Object.assign(Object.create(Math),{random:()=>roll}), esc:x=>x, addLog:()=>{}, ac:()=>{}});
     vm.runInContext(
       slice('const ABNOS = [','\n];')+'\n];\nconst ABNO_BY=Object.fromEntries(ABNOS.map(a=>[a.id,a]));\n'+
       slice('const CHOICE_GIFTS','const overGift'),cx
     );
+    vm.runInContext(`for(const a of ABNOS){
+      const source={...a,vid:a.id};
+      if(makeGift(source,"ctrl",1)?.name!==a.gifts?.a?.n)throw Error(a.id+" control");
+      if(makeGift(source,"sup",1)?.name!==(a.noFight?undefined:a.gifts?.b?.n))throw Error(a.id+" suppression");
+      if(makeGift(source,"choice",1)!==null)throw Error(a.id+" choice");
+    }
+    if(!choiceGiftsFor("nothing").some(g=>g.n==="모방 심안"))throw Error("Nothing There choice");`,cx);
     const jade=vm.runInContext('({...ABNO_BY.jade,vid:"jade~v"})',cx);
     const q={grade:2};
     cx.grantChoiceGift(jade,q,f,line=>lines.push(line));
@@ -94,6 +102,9 @@ for (const file of ['index.html','preview.html']) {
     assert.equal(S.inventory.length,0);
     assert.equal(f.gear.giftHand.name,'꿈 밖의 옥가루');
     assert.equal(cx.pendingChoiceGifts(jade).length,1);
+    const other={id:2,name:"동료",gear:{}};
+    S.fixers.push(other);
+    assert.equal(cx.grantAbnoGift(jade,"ctrl",q,other,1),true);
     assert.equal(cx.grantAbnoGift(jade,"ctrl",q,f,1),false);
     assert.equal(f.gear.giftHand.gift.kind,'선택 기프트');
     const count=S.inventory.length;

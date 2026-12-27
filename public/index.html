@@ -1699,7 +1699,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/data.js?rev=erl-rescue-1"></script>
 <script src="/abnormality-management-preview/engine.js?rev=work-risk-1"></script>
 <script src="/abnormality-management-preview/battle.js?rev=management74-3"></script>
-<script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
+<script src="/abnormality-management-preview/encounter.js?rev=988"></script>
 <script src="/founder-stories/scripts.js?v=field-check"></script>
 <script src="/founder-stories/route.js?v=field-check"></script>
 <script src="/leader-stories/grade8.js?v=a5.11.6.8"></script>
@@ -1718,7 +1718,7 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a9.8.7";
+const VERSION = "v.a9.8.8";
 const CHANGELOG = [
   ["v.a9.8.7", ["금기 사냥꾼, 도시의 금기, 발톱, 조율자 관련 업적 추가."]],
   ["v.a9.8.3", [
@@ -11738,6 +11738,7 @@ const ABNO_FIELD_CHOICES = {
   eternity:["tec","탑의 무게가 쏠리지 않도록 받침점을 짚는다","탑 아래로 들어가지 않는다"],
 };
 const CHOICE_GIFTS = {
+  nothing:{n:"모방 심안",bonus:{tec:5,agi:3}},
   tornmail:{n:"반송 도장",bonus:{tec:2}},
   twotail:{n:"두 갈래 털실",bonus:{agi:2}},
   frozenbible:{n:"서리 낀 책갈피",mpRed:0.04},
@@ -11814,7 +11815,7 @@ const GIFT_SLOT_BY_ABNO=Object.freeze({
   nails:{"다섯 장갑":"giftHand","뒷골목":"giftMouth"},
   orchestra:{"음표 모노클":"giftEye","다카포":"giftEye","침묵의 박자":"giftEye"},
   bluestar:{"별 안대":"giftEye","별의 소리":"giftEye"},
-  nothing:{"모방삼안":"giftCheek","미미크리":"giftCheek"},
+  nothing:{"모방 심안":"giftEye","모방삼안":"giftCheek","미미크리":"giftCheek"},
   sun:{"태양 조각상":"giftNeck","극야":"giftHead"},
   eternity:{"탑 브로치":"giftBrooch","천구를 받드는 자":"giftBack"}
 });
@@ -11938,11 +11939,12 @@ function codexLoad(){ if(FXTEST) return CODEX_TEST||(CODEX_TEST={}); let d; try{
   return d; }
 function codexSave(d){ if(FXTEST){ CODEX_TEST=d; return; } try{ localStorage.setItem(CODEX_KEY, JSON.stringify(d)); }catch(_){} }
 /* 사무소별 환상체 기록(예외 — 새 사무소면 처음부터): 환상체가 주는 기프트 쪽, 환상체 제압 수, 마탄을 의뢰한 수. 도감(만난 횟수)은 브라우저에 남아 이어진다. */
-function abRec(){ if(!S) return {giftPick:{}, sup:0, frei:0}; const r = S.abrec = S.abrec || {}; r.giftPick = r.giftPick || {}; r.sup = r.sup || 0; r.frei = r.frei || 0; return r; }
+function abRec(){ if(!S) return {sup:0, frei:0}; const r = S.abrec = S.abrec || {}; r.sup = r.sup || 0; r.frei = r.frei || 0; return r; }
 function abRecSave(){ }
-// 예전 저장의 낱 칸(giftPick · supCount · freiShots)을 사무소 기록으로 옮기고, 잠깐 쓰였던 브라우저 기록은 지운다
-function abRecMigrate(d){ if(!d) return; const r = d.abrec = d.abrec || {giftPick:{}, sup:0, frei:0};
-  if(d.giftPick){ r.giftPick = Object.assign({}, d.giftPick, r.giftPick||{}); delete d.giftPick; }
+// 이전 제압 횟수와 마탄 기록을 보존하고 사용이 끝난 무작위 기프트 기록은 제거한다.
+function abRecMigrate(d){ if(!d) return; const r = d.abrec = d.abrec || {sup:0, frei:0};
+  delete d.giftPick;
+  delete r.giftPick;
   if(d.supCount){ r.sup = Math.max(r.sup||0, d.supCount); delete d.supCount; }
   if(d.freiShots){ r.frei = Math.max(r.frei||0, d.freiShots); delete d.freiShots; }
 }
@@ -11954,32 +11956,38 @@ const CODEX_STEPS = ["이름","위험 등급","선호 행동","폭주 · 전투 
    기프트의 급수(만난 의뢰 등급)가 지닌 해결사보다 높으면 정신이 무너질 때 통제 기프트는 개화 쪽으로, 제압 기프트는 뒤틀림 쪽으로 기운다. */
 // 환상체 기프트: 통제(작업 한 번 · 통제 완료) / 제압(직접 싸운 대표 · 참가 전원). 각각 +2%p 상향
 const AB_GIFT_RATE = Object.freeze({action:0.04, control:0.10, fighter:0.10, suppression:0.04, choice:0.50});
-function makeGift(a, how, grade){ if(!a.gifts) return null; const id = String(a.vid||a.id).split("~")[0];
-  // 비탈출형의 두 번째 기프트는 현장 선택 성공으로 얻는다.
-  let k;
-  if(a.noFight){ if(how!=="ctrl") return null; k=a.ruinsOnly && a.gifts.b && Math.random()<.5 ? "b" : "a"; }
-  else { const RC = abRec(); k = RC.giftPick[id]; if(!k){ k = Math.random() < 0.5 ? "a" : "b"; if(!window.__peekGift){ RC.giftPick[id] = k; abRecSave(RC); } } }
-  const G = a.gifts[k]; if(!G) return null;
-  return Object.assign({slot:"acc", name:G.n, gift:{abno:a.vid, from:a.n, kind: how==="ctrl" ? "통제" : "제압", grade}, giftV2:GIFT_V}, giftStats(a, G));  }
-// 현장 선택과 정산은 같은 의뢰에서 환상체별 지급 여부를 공유한다.
-function hasAbnoGift(q,a){
-  // 이전 저장의 지급 여부는 환상체가 하나인 의뢰에서만 출처가 확실하다.
-  return (!q.ruins&&q.abnoGiftAwarded===true) || !!q.abnoGiftIds?.includes(a.vid||a.id);
+function makeGift(a, how, grade){
+  const definition = how==="ctrl" ? a.gifts?.a
+    : how==="sup" && !a.noFight ? a.gifts?.b : null;
+  if(!definition)return null;
+  return {slot:"acc", name:definition.n, giftV2:GIFT_V,
+    gift:{abno:a.vid||a.id, from:a.n, kind:how==="ctrl"?"통제":"제압", grade},
+    ...giftStats(a,definition)};
+}
+function hasAbnoGift(q,a,how){
+  const id=a.vid||a.id;
+  return (!q.ruins && q.abnoGiftAwarded===true)
+    || !!q.abnoGiftIds?.includes(id)
+    || !!q.abnoGiftsByMode?.[how]?.includes(id);
+}
+function markAbnoGift(q,a,how){
+  const modes = q.abnoGiftsByMode ??= {};
+  (modes[how] ??= []).push(a.vid||a.id);
 }
 function grantAbnoGift(a, how, q, f, chance, emit, giftRequest=q){
-  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || hasAbnoGift(giftRequest,a)) return false;
+  if(!a || a.risk==="죄종" || a.kill || !a.gifts || !f || !S || !S.fixers.includes(f) || hasAbnoGift(giftRequest,a,how)) return false;
   if(!(Math.random() < chance || window.__forceGift)) return false;
   const g = makeGift(a, how, q.grade); if(!g) return false;
   g.gift.recipientId = f.id; g.gift.recipientName = f.name;
   const equipped = receiveGift(S,f,g);
-  (giftRequest.abnoGiftIds ||= []).push(a.vid||a.id);
+  markAbnoGift(giftRequest,a,how);
   ac("gift"); codexNote(a.vid, null, g.name);
   const msg = `<span style="color:#e8d27a">기프트</span>: ${esc(f.name)} — <b>${esc(g.name)}</b>(${a.risk} · ${g.gift.kind}) 획득${equipped ? " · "+GIFT_SLOTS[g.slot]+" 장착" : " · 잠금으로 보관함에 대기"}`;
   if(emit) emit(msg); addLog(`${f.name}: ${g.name}(${g.gift.kind}) 기프트 획득`);
   return true;
 }
 function grantChoiceGift(a,q,f,emit){
-  if(hasAbnoGift(q,a) || !S?.fixers.includes(f)) return;
+  if(hasAbnoGift(q,a,"choice") || !S?.fixers.includes(f)) return;
   const rewards=pendingChoiceGifts(a);
   if(!rewards.length) return;
   if(Math.random()>=AB_GIFT_RATE.choice){
@@ -11990,7 +11998,7 @@ function grantChoiceGift(a,q,f,emit){
   const item = {...giftStats(a,definition), slot:"acc", name:n, giftV2:GIFT_V,
     gift:{abno:a.vid, from:a.n, kind:"선택 기프트", grade:q.grade, recipientId:f.id, recipientName:f.name}};
   const equipped=receiveGift(S,f,item);
-  (q.abnoGiftIds ||= []).push(a.vid||a.id);
+  markAbnoGift(q,a,"choice");
   (rec.choiceGifts ||= {})[a.id+"/"+n]=true;
   codexNote(a.vid,null,n);
   addLog(`${f.name}: 선택 기프트 [${n}] 획득`);
@@ -12000,7 +12008,7 @@ function awardAbnoCompletion(a, q, team, r, emit, giftRequest=q){
   if(r?.win && a && r.how==="ctrl")for(const f of team){
     f.life??={};f.life.managed=(f.life.managed||0)+1;if(f.chainDraft)ChainLife.update(f);
   }
-  if(!r?.win || !a || a.risk==="죄종" || a.kill || hasAbnoGift(giftRequest,a)) return;
+  if(!r?.win || !a || a.risk==="죄종" || a.kill || hasAbnoGift(giftRequest,a,r.how)) return;
   if(r.how==="ctrl"){
     team.forEach(f=>grantAbnoGift(a,"ctrl",q,f,AB_GIFT_RATE.control,emit,giftRequest));
   } else if(r.how==="sup"){

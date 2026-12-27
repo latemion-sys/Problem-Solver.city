@@ -353,8 +353,8 @@ test('동료 루트, 혈귀 전투와 공통 수색을 두 사이트에 유지�
     assert.ok(script,asset);
     assert.ok(preview.includes(script[0]),asset);
   }
-  assert.match(preview,/const VERSION = "v.a9.8.7";/);
-  assert.match(production,/const VERSION = "v.a9.8.7";/);
+  assert.match(preview,/const VERSION = "v.a9.8.8";/);
+  assert.match(production,/const VERSION = "v.a9.8.8";/);
   assert.match(production,/const SAVE_KEY = "problem-solver-office-save-v1";/);
   assert.match(preview,/const SAVE_KEY = "problem-solver-office-save-v1-preview";/);
   assert.match(production,/const FXTEST = false;/);
