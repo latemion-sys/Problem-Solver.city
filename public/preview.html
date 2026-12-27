@@ -1702,12 +1702,12 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/encounter.js?rev=flower-work"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
 <script src="/preview-render.js?v=c10a007e344a"></script>
-<script src="/cloud-save.js?v=2"></script>
+<script src="/cloud-save.js?v=985"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a9.8.4";
+const VERSION = "v.a9.8.5";
 const CHANGELOG = [
   ["미리보기 · 홍원 [H사] 환", ["공방의 날개 제휴상품에 하급 환(150만 안, 체력 10), 중급 환(250만 안, 중상 회복), 상급 환(350만 안, 경상 회복)을 추가했습니다.", "치명상인 해결사가 적의 공격으로 피해를 받으면 상급부터 한 알을 자동으로 사용합니다. 동료 견제도 포함됩니다."]],
   ["미리보기 · 동료 설정", ["개업 신고서와 관리에서 동료의 성별·머리·눈을 정할 수 있습니다.", "영입 명단에 성별과 외형을 다시 표시하며 혈귀의 눈은 영입 후 선홍빛으로 나타납니다."]],
@@ -15665,7 +15665,7 @@ function rememberRelicTechniqueDiscoveries(d){
 function revealedRelicTechniques(){
   const L=ltLoad(), ids=new Set((L.set||{}).relicTechDiscovered||[]);
   let d=S;
-  if(!d&&!FXTEST){try{d=JSON.parse(localStorage.getItem(SAVE_KEY));}catch(_){}}
+  if(!d&&!FXTEST){try{d=JSON.parse(deviceSave.read());}catch(_){}}
   for(const id of relicTechniqueDiscoveries(d))ids.add(id);
   return ids;
 }
@@ -15791,10 +15791,10 @@ async function openRecords(){
     root.querySelector("#save-file").addEventListener("change",async e=>{
       const file=e.target.files&&e.target.files[0]; if(!file)return;
       try{
-        if(file.size>15*1024*1024)throw Error("파일이 너무 큽니다.");
         const obj=await saveFiles.read(file),saved=obj&&obj.format==="problem-solver-backup"?obj.game:obj;
         const restored = prepareSavedGame(saved);
         if(!await confirmBox("저장 파일 불러오기",`<b>${esc(restored.officeName)}</b> · ${restored.day}일차로 현재 사무소를 교체하시겠습니까?`))return;
+        await deviceSave.write(JSON.stringify({...restored,ending:undefined}));
         S=restored;
         if(obj.format==="problem-solver-backup"){
           restoreAchievementBackup(obj);
@@ -15827,19 +15827,25 @@ function clearSave(){
   // 새 회차에 들어가기 직전의 직원 명단은 별도 보존하며, 시험 모드에서는 변경하지 않는다.
   if(!FXTEST){
     if(S){ rememberRelicTechniqueDiscoveries(S); archiveOffice(S); }
-    else { try{ const d=JSON.parse(localStorage.getItem(SAVE_KEY)); if(d && d.fixers){ rememberRelicTechniqueDiscoveries(d); archiveOffice(d); } }catch(_){} }
+    else { try{ const d=JSON.parse(deviceSave.read()); if(d && d.fixers){ rememberRelicTechniqueDiscoveries(d); archiveOffice(d); } }catch(_){} }
   }
-  try{ localStorage.removeItem(SAVE_KEY); }catch(_){}
+  void deviceSave.write(null).catch(()=>toast("이 기기의 저장 기록을 지우지 못했습니다."));
 }
 const FXTEST = location.hash==="#fxtest"; // 테스트 패널에서는 저장하지 않음
 let saveWarningShown=false;
 function save(){
   if(S){S.fixers.forEach(f=>{if(f.bloodkin)bfState(f,S.day);}); migrateFixerGender(S); S.money = Math.max(0, Number(S.money)||0); migrate1247(S); migrateWorkshopDur(S); syncAllStatVitals(S); rememberRelicTechniqueDiscoveries(S); }
   if(S&&!FXTEST){
-    try{ localStorage.setItem(SAVE_KEY,JSON.stringify(Object.assign({}, S, {ending: undefined})));/* 하루 정산 중 잠금(ending)은 저장하지 않는다 */saveWarningShown=false; }
-    catch(e){if(!saveWarningShown){saveWarningShown=true;const w=document.getElementById("save-warning");
-      if(w){w.hidden=false;w.textContent="저장 공간이 부족하거나 차단되어 자동 저장하지 못했습니다. 기록 → 저장 파일 내려받기로 백업해 주세요.";}
-      else if(typeof toast==="function") toast("자동 저장 실패: 저장 파일을 내려받아 백업해 주세요."); } }
+    void deviceSave.write(JSON.stringify({...S, ending:undefined})).then(()=>{
+      saveWarningShown=false;
+    }).catch(()=>{
+      if(saveWarningShown)return;
+      saveWarningShown=true;
+      const warning="자동 저장에 실패했습니다. 기록에서 저장 파일을 내려받아 주세요.";
+      const banner=document.getElementById("save-warning");
+      if(banner){banner.hidden=false;banner.textContent=warning;}
+      else toast(warning);
+    });
   }
   if(S) achCheck();
 }
@@ -15935,7 +15941,7 @@ function prepareSavedGame(d){
 }
 function load(){
   try{
-    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    const d = JSON.parse(deviceSave.read());
     return d && !d.over ? prepareSavedGame(d) : null;
   }catch(e){
     if(!saveWarningShown){ saveWarningShown=true; console.warn("저장 불러오기 실패",e); }
@@ -22244,10 +22250,14 @@ async function openAchievements(){
 let NEWLEAD = null;
 function renderStart(){
   const app = document.getElementById("app");
-  NEWLEAD = {look: randomLook(), pers: pick(PERSONALITIES)[0], district: rollDistrict()}; NEWLEAD.look.eyeR = NEWLEAD.look.eyeL; NEWLEAD.companions=[{look:randomLook(),gender:""},{look:randomLook(),gender:""}];
+  NEWLEAD = {look: randomLook(), pers: pick(PERSONALITIES)[0], district: rollDistrict()}; NEWLEAD.look.eyeR = NEWLEAD.look.eyeL;
+  const customization = openingDraft(SAVE_KEY);
+  if(customization.draft)NEWLEAD = customization.draft;
+  const customizationLabel = () => "커마 저장 "+(customization.enabled?"켜짐":"꺼짐");
+ NEWLEAD.companions=[{look:randomLook(),gender:""},{look:randomLook(),gender:""}];
   // Do not run save migration or reconstruct every employee before the user continues.
   let hasSave=false;
-  try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));hasSave=!!(d&&!d.over&&Array.isArray(d.fixers)&&Array.isArray(d.requests))}catch{}
+  try{const d=JSON.parse(deviceSave.read());hasSave=!!(d&&!d.over&&Array.isArray(d.fixers)&&Array.isArray(d.requests))}catch{}
   document.body.classList.add("on-title");
   app.innerHTML = `<div class="title-screen" id="ts">
     <canvas id="tcv"></canvas>
@@ -22273,7 +22283,7 @@ function renderStart(){
     <div class="name-panel" id="np" hidden>
       <div class="np-h">개업 신고서 <span>하나 협회 제출용</span></div>
       <div class="np-body"></div>
-    <div class="np-f"><button data-t="back">돌아가기</button><button class="primary" data-t="go">사무소 열기</button></div>
+    <div class="np-f"><button data-t="remember-look" aria-pressed="${customization.enabled}">${customizationLabel()}</button><button data-t="back">돌아가기</button><button class="primary" data-t="go">사무소 열기</button></div>
     </div>
     <button class="skip" id="skip" hidden>건너뛰기 ›</button>
   </div>`;
@@ -22296,13 +22306,24 @@ function renderStart(){
         ${hasSave?`<p class="warn">새로 개업하면 지금 진행 중인 사무소 기록은 사라진다.</p>`:""}
       </div>`;
     bindLook(ts.querySelector("#lkbox"), NEWLEAD.look, NEWLEAD); NEWLEAD.companions.forEach((p,i)=>bindLook(ts.querySelector("#cl"+i),p.look));
+    customization.restoreFields(ts.querySelector("#np"));
   }
+  const form = ts.querySelector("#np");
+  const remember = () => customization.store(form,NEWLEAD);
+  form.addEventListener("input",event=>{
+    if(!event.target.matches("[data-lk]"))remember();
+  });
+  form.addEventListener("change",()=>queueMicrotask(remember));
+  form.addEventListener("click",event=>{
+    if(event.target.closest("[data-r],[data-lkrand]"))queueMicrotask(remember);
+  });
   ts.querySelector("#title-savefile").addEventListener("change", async e=>{
     const file=e.target.files&&e.target.files[0];if(!file)return;
     try{
-      if(file.size>15*1024*1024)throw Error("파일 크기가 15메가바이트를 넘습니다.");
       const obj=await saveFiles.read(file), d=obj&&obj.format==="problem-solver-backup"?obj.game:obj;
-      S=prepareSavedGame(d);
+      const restored=prepareSavedGame(d);
+      await deviceSave.write(JSON.stringify({...restored,ending:undefined}));
+      S=restored;
       if(obj.format==="problem-solver-backup"){
         restoreAchievementBackup(obj);
         if(obj.codex&&typeof obj.codex==="object")codexSave(obj.codex);
@@ -22314,6 +22335,12 @@ function renderStart(){
   });
   ts.onclick = async e=>{
     const t = e.target.dataset.t, r = e.target.dataset.r;
+    if(t==="remember-look"){
+      customization.toggle(form,NEWLEAD);
+      e.target.textContent=customizationLabel();
+      e.target.setAttribute("aria-pressed",customization.enabled);
+      return;
+    }
     if(r==="pt"){ const k = ts.querySelector("#pk").value, kk = k==="마음" ? pick(["사람","물건","목표"]) : k; ts.querySelector("#pk").value = kk; ts.querySelector("#pt").value = pick(PRECIOUS_POOL[kk]); return; }
     if(r==="s4"){ NEWLEAD.district = rollDistrict(); ts.querySelector("#s4").value = NEWLEAD.district.name + (NEWLEAD.district.note ? " — "+NEWLEAD.district.note : ""); return; }
     if(r){ ts.querySelector("#"+r).value = r==="s2"?randomOffice():randomName(); return; }
@@ -22326,6 +22353,7 @@ function renderStart(){
     if(t==="new"){ setupOffice();ts.querySelector("#tui").classList.add("hide"); ts.querySelector("#np").hidden=false; Title.focus(1); return; }
     if(t==="back"){ ts.querySelector("#tui").classList.remove("hide"); ts.querySelector("#np").hidden=true; Title.focus(0); return; }
     if(t==="go"){
+      remember();
       const v = id => ts.querySelector("#"+id).value.trim();
       const a = v("s1")||randomName(), b = v("s2")||randomOffice(), c = v("s3")||randomName();
       ts.querySelector("#np").hidden = true;
@@ -27543,7 +27571,7 @@ if(typeof companionCasebook!=="undefined"&&companionCasebook.gate){
 }
 /* ================= 부팅 ================= */
 S = null;
-if(!FXTEST)renderStart();
+if(!FXTEST)void deviceSave.init().then(renderStart);
 setInterval(()=>BGM.tick(), 1500);
 ["pointerdown","keydown","touchstart"].forEach(ev=>window.addEventListener(ev, ()=>BGM.kick(), {capture:true}));
 fxTestPanel();

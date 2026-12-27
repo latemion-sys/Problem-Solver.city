@@ -1,7 +1,7 @@
 "use strict";
 
 const saveFiles = (() => {
-  const limit = 15 * 1024 * 1024;
+  const limit = 128 * 1024 * 1024;
   async function encode(text, fallbackType){
     const plain = new Blob([text],{type:fallbackType});
     if(typeof CompressionStream !== "function" || typeof DecompressionStream !== "function")return plain;
@@ -92,7 +92,7 @@ const cloudSave = (() => {
               const data = prepareSavedGame(remote.data);
               if(!data)throw new Error("서버 저장을 읽을 수 없습니다.");
               if(snapshot() && !await confirmBox("서버 진행 불러오기","이 기기의 사무소 저장을 교체합니다. 현재 진행을 보관하려면 먼저 저장 파일을 내려받으세요."))return;
-              localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+              await deviceSave.write(JSON.stringify(data));
               link({code,revision:remote.revision,runKey:data.runKey});
               if(S){
                 S = data;
@@ -137,3 +137,100 @@ const cloudSave = (() => {
   }
   return {open};
 })();
+
+// Keep existing local saves readable. Larger saves use IndexedDB on this device.
+const deviceSave = (() => {
+  let database, stored, useDatabase = false, queue = Promise.resolve();
+
+  function open(){
+    return new Promise((resolve,reject)=>{
+      const request = indexedDB.open("problem-solver-device-saves",1);
+      request.onupgradeneeded = () => request.result.createObjectStore("saves");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  function access(mode, action){
+    return new Promise((resolve,reject)=>{
+      const transaction = database.transaction("saves",mode);
+      const request = action(transaction.objectStore("saves"));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  }
+
+  async function init(){
+    try{
+      database = await open();
+      stored = await access("readonly",store=>store.get(SAVE_KEY));
+      useDatabase = stored !== undefined;
+    }catch{ /* Local storage remains available if IndexedDB is blocked. */ }
+  }
+
+  function read(){
+    return useDatabase ? stored : localStorage.getItem(SAVE_KEY);
+  }
+
+  function write(text){
+    const operation = queue.then(async ()=>{
+      if(!useDatabase){
+        try{
+          if(text===null)localStorage.removeItem(SAVE_KEY);
+          else localStorage.setItem(SAVE_KEY,text);
+          return;
+        }catch(error){
+          if(!database)throw error;
+        }
+      }
+      await access("readwrite",store=>store.put(text,SAVE_KEY));
+      stored = text;
+      useDatabase = true;
+      try{localStorage.removeItem(SAVE_KEY);}catch{}
+    });
+    queue = operation.catch(()=>{});
+    return operation;
+  }
+
+  return {init,read,write};
+})();
+
+function openingDraft(key){
+  const storageKey = key+"-opening-draft";
+  let profile;
+  try{profile = JSON.parse(localStorage.getItem(storageKey));}catch{}
+  let enabled = Boolean(profile);
+  const fields = 'input[id]:not([readonly]), select[id], select[data-kw]';
+
+  function restoreFields(root){
+    const values = profile?.fields;
+    if(!values)return;
+    for(const input of root.querySelectorAll(fields)){
+      const value = values[input.id || input.dataset.kw];
+      if(typeof value==="string" && (input.tagName!=="SELECT" || [...input.options].some(o=>o.value===value))){
+        input.value = value;
+      }
+    }
+  }
+
+  function store(root, draft){
+    if(!enabled)return;
+    const controls = [...root.querySelectorAll(fields)];
+    if(controls.length)profile = {
+      draft,
+      fields:Object.fromEntries(controls.map(input=>[input.id || input.dataset.kw,input.value]))
+    };
+    try{localStorage.setItem(storageKey,JSON.stringify(profile || {}));}catch{}
+  }
+
+  function toggle(root,draft){
+    enabled = !enabled;
+    if(enabled)store(root,draft);
+    else{
+      profile = undefined;
+      try{localStorage.removeItem(storageKey);}catch{}
+    }
+  }
+
+  return {get enabled(){return enabled;},draft:profile?.draft,restoreFields,store,toggle};
+}
