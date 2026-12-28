@@ -18,11 +18,20 @@ test('형상 선택은 공방 능력치와 장식을 가져오지 않는다',()=
   assert.equal(api.plain().finish,'none');
   assert.doesNotMatch(api.gallery(),/추천|행적|data-bloom/);
 });
-test('같은 상실이라도 행적에 따라 목소리와 응답이 달라진다',()=>{
-  const run=vm.runInNewContext(html.slice(html.indexOf('function warmExchange'),html.indexOf('/* 대표 뒤틀림 엔딩:'))+';warmExchange',{josa:x=>x,HeartFx:{ahya:x=>x},givenName:x=>x});
-  const f={name:'하늘',precious:{kind:'사람',text:'윤',lost:true}};
-  const a=run({...f,life:{rescue:5}}),b=run({...f,life:{precision:5}});
-  assert.match(a.lines.join(' '),/윤/);
-  assert.notEqual(a.answer,b.answer);
-  assert.notEqual(a.lines.at(-1),b.lines.at(-1));
+test('따스한 목소리는 원래 순서로 상실과 행적 한 건, 성격 대사를 재생한다',()=>{
+  const ctx={HeartFx:{ahya:x=>x},givenName:x=>x,pick:a=>a[0],josa:x=>x};
+  const run=vm.runInNewContext(html.slice(html.indexOf('const CARMEN_LOST ='),html.indexOf('/* 대표 뒤틀림 엔딩:'))+';carmenLines',ctx);
+  const f={name:'하늘',personality:'헌신',precious:{kind:'사람',text:'윤',lost:true}};
+  const a=run({...f,life:{grief:1,heavy:3}}),b=run({...f,life:{heavy:3}});
+  assert.equal(a.length,7);
+  assert.match(a[1],/윤/);
+  assert.notEqual(a[2],b[2]);
+  assert.equal(a[3],b[3]);
+  assert.equal(run({name:'하늘'}).length,5);
+  assert.match(html,/await HeartFx\.voice\(f\);\s+await HeartFx\.bloom\(f,!!f\.ego\?\.unstable\)/);
+});
+test('미리보기 적용은 대표의 장비를 바꾸고 실제 허수아비 전투로 연결한다',()=>{
+  assert.doesNotMatch(studio,/시험 마치기/);
+  assert.match(studio,/f\.ego=\{type:"weapon",name:"",look:previewBase,formLocked:true,art:draft\}/);
+  assert.match(html,/if\(next==="fight"\)el\.querySelector\('\[data-mg="dummy"\]'\)\.click/);
 });
