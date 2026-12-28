@@ -1702,12 +1702,13 @@ window.HeartGL={create,supported:()=>{try{return !!document.createElement('canva
 <script src="/abnormality-management-preview/encounter.js?rev=988"></script>
 <script src="/outskirts-preview.js?rev=guardian-facts-2"></script>
 <script src="/preview-render.js?v=099f06f4413c"></script>
+<script src="/bloom-studio.js?v=9911"></script>
 <script src="/cloud-save.js?v=985"></script>
 <script src="/achievement-storage.js?rev=1"></script>
 <script>
 "use strict";
 /* ================= 데이터 ================= */
-const VERSION = "v.a9.8.8";
+const VERSION = "v.a9.9.1.1";
 const CHANGELOG = [
   ["v.a9.8.7", ["금기 사냥꾼, 도시의 금기, 발톱, 조율자 관련 업적 추가."]],
   ["미리보기 · 홍원 [H사] 환", ["공방의 날개 제휴상품에 하급 환(150만 안, 체력 10), 중급 환(250만 안, 중상 회복), 상급 환(350만 안, 경상 회복)을 추가했습니다.", "치명상인 해결사가 적의 공격으로 피해를 받으면 상급부터 한 알을 자동으로 사용합니다. 동료 견제도 포함됩니다."]],
@@ -12653,6 +12654,8 @@ async function dispatch(qid, fids, modeArg){
     const gear=wGear(f);
     if(!f.ego&&gear&&!gear.relic&&weaponTypeOf(gear)===k){
       const spec=weaponSpecOf(gear);
+      const pattern=BloomStudio.models().has(gear.id)?gear.id:k+"-"+(spec.v||0);
+      if(BloomStudio.models().has(pattern)){f.patternUse??={};f.patternUse[pattern]=(f.patternUse[pattern]||0)+1}
       const form=Object.keys(EgoMemory.bodies).find(b=>EgoMemory.bodies[b][1]===k&&EgoMemory.bodies[b][0]===WEAPON_KINDS[k]?.vars?.[spec.v]);
       if(form){f.formUse??={};f.formUse[form]=(f.formUse[form]||0)+1}
     }
@@ -15527,7 +15530,7 @@ async function openForge(f, slot0, mode){
       st.alloc = Object.assign({str:0,agi:0,tec:0,wil:0}, cur || {}); if(sumPts(st.alloc) !== B) st.alloc = forgeDefault(budgetMode, st.slot, st.w && st.w.kind, wpw); st.allocKey = key; }
     else if(st.allocKey !== key || sumPts(st.alloc) > B){ st.alloc = forgeDefault(budgetMode, st.slot, st.w && st.w.kind, wpw); st.allocKey = key; } };
   let doneRes = null;
-  const look = () => { const base = fixerLook(f); if(st.slot==="weapon" && st.w) base.weapon = ego ? {...st.w,egoArt:EgoMemory.art({...f,ego:{...f.ego,look:st.w}})} : st.w; if(st.a && (st.slot==="armor" || (ego&&f.ego.type==="both"))) base.armor = st.a; return base; };
+  const look = () => { const base = fixerLook(f); if(st.slot==="weapon" && st.w) base.weapon = ego ? {...st.w,egoArt:st.recommended?BloomStudio.proposal(f):EgoMemory.art({...f,ego:{...f.ego,look:st.w}})} : st.w; if(st.a && (st.slot==="armor" || (ego&&f.ego.type==="both"))) base.armor = st.a; return base; };
   const sw = (arr, cur, key, lbl) => `<div class="fg-row"><span>${lbl}</span><div class="fg-sw">${arr.map(cl=>`<button class="sw ${cur===cl?"on":""}" data-${key}="${cl||"none"}" style="background:${cl||"transparent"}">${cl?"":"✕"}</button>`).join("")}</div></div>`;
   const seg = (arr, cur, key, lbl) => `<div class="fg-row"><span>${lbl}</span><div class="fg-seg">${arr.map((n,i)=>`<button class="${cur===i?"on":""}" data-${key}="${i}">${n}</button>`).join("")}</div></div>`;
   const statLine = () => { if(up){ const w = wspOf(wpn); return `고유 무기 · 닳지 않음 · ${ptsText(wpn.bonus||{})}${w ? ` · 공방 특수 [${w.n}] ${w.d}` : ""}`; }
@@ -15545,9 +15548,13 @@ async function openForge(f, slot0, mode){
     if(st.step===2){
       const lead = ego ? `<p class="muted">${esc(f.name)}의 <b>${esc(egoLabel(f.ego))}</b> — 어떤 ${({weapon:"무기", armor:"옷", both:"무기와 의복"})[f.ego.type]||"무기"}의 모습으로 드러날까?</p>` : "";
       if(ego && st.slot==="weapon"){
+        st.recommended=false;
         const rec=EgoMemory.ensure(f).body;
-        return head+lead+`<p>행적에 따른 추천 · <b>${esc(EgoMemory.describe(f))}</b></p><p class="muted">아래는 형상 예시입니다. 선택하면 내 행적에 맞는 장식으로 미리 볼 수 있습니다.</p>
+        return head+lead+`<p>행적에 따른 추천 · <b style="white-space:pre-line">${esc(EgoMemory.describe(f))}</b></p><p class="muted">아래는 형상 예시입니다. 선택하면 내 행적에 맞는 장식으로 미리 볼 수 있습니다.</p>
           <div class="fg-kinds">${Object.entries(EgoMemory.bodies).map(([id,[name,k]],i)=>`<button data-bloom="${id}" class="${id===st.w?.bloom?"on":""}"><span aria-hidden="true" style="display:block;width:100%;aspect-ratio:400/118;background:url('/spr/preview/ego-forms-v1.png') ${(i%3)*50}% ${Math.floor(i/3)*14400/1034}% / 300% auto no-repeat;border-radius:5px"></span><b>${name}</b><small>${id===rec?"★ 추천 · ":""}${WEAPON_KINDS[k].n} 동작</small></button>`).join("")}</div>
+          <h4>공방 무기에서 형상 가져오기</h4>
+          <select data-pattern style="width:100%"><option value="">무기 선택</option>${[...BloomStudio.models()].map(([id,s])=>'<option value="'+esc(id)+'">'+esc(s.formName)+'</option>').join("")}</select>
+          <button data-propose="1">행적 추천으로 제작</button>
           <details><summary>기존 공방형으로 직접 만들기</summary><div class="fg-kinds">${Object.entries(WEAPON_KINDS).map(([k,K])=>`<button data-kind="${k}">${K.n}</button>`).join("")}</div></details>`;
       }
       if(st.slot==="weapon") return head + lead + `<p class="muted">무기 종류를 고른다. 종류마다 전투 기술이 다르다.</p>
@@ -15560,7 +15567,7 @@ async function openForge(f, slot0, mode){
       let ctl;
       if(st.slot==="weapon"){ const K = WEAPON_KINDS[st.w.kind];
         const ad = st.w.add||[];
-        ctl = (st.w.bloom ? "<h4>"+esc(st.w.formName)+"</h4>" : seg(K.vars, st.w.v||0, "wv", "모양"))
+        ctl = (st.w.bloom || st.w.pattern ? "<h4>"+esc(st.w.formName)+"</h4>" : seg(K.vars, st.w.v||0, "wv", "모양"))
           + `<div class="fg-row"><span>길이</span><input type="range" min="0.75" max="1.5" step="0.05" value="${st.w.len}" data-wlen="1"></div>`
           + `<div class="fg-row"><span>폭·두께</span><input type="range" min="0.7" max="1.6" step="0.05" value="${st.w.wid}" data-wwid="1"></div>`
           + sw(METALS, st.w.metal, "metal", "금속색") + sw(GLOWS, st.w.glow, "glow", "발광")
@@ -15597,12 +15604,22 @@ async function openForge(f, slot0, mode){
       box.querySelectorAll("canvas[data-ik]").forEach(cv=>drawWeaponIcon(cv, defaultSpec(cv.dataset.ik)));
       const cv = box.querySelector(".fg-cv"); if(cv) animPreview(cv, ()=>Object.assign(look(), stateOpts(st.view))); };
     paint();
+    function pickPattern(id){
+      const pattern=BloomStudio.models().get(id);
+      if(!pattern)return;
+      st.w={...pattern,add:[...(pattern.add||[])],pattern:id};
+      st.step=3;paint();
+    }
+    box.addEventListener("change",e=>{
+      if(ego&&e.target.matches("[data-pattern]")){st.recommended=false;pickPattern(e.target.value);}
+    });
     box.addEventListener("input", e=>{ const d = e.target.dataset;
       if(d.wlen){ st.w.len = +e.target.value; } else if(d.wwid){ st.w.wid = +e.target.value; } else if(e.target.id==="fgname"){ st.name = e.target.value.trim(); } });
     box.addEventListener("click", e=>{
       const b = e.target.closest("button"); if(!b || b.disabled) return; const d = b.dataset;
       if(d.slot){ st.slot = d.slot; st.step = 2; st.name = ""; st.alloc = null; }
       else if(d.add){ const ad = st.w.add = st.w.add||[]; const i = ad.indexOf(d.add); if(i>=0) ad.splice(i,1); else if(ad.length < ADD_MAX) ad.push(d.add); }
+      else if(d.propose && ego){st.recommended=true;pickPattern(BloomStudio.proposal(f)?.model);return;}
       else if(d.bloom && ego){st.w=EgoMemory.spec(d.bloom);st.step=3;}
       else if(d.kind){ st.w = Object.assign(defaultSpec(d.kind), st.w && !st.w.bloom && st.w.kind===d.kind ? st.w : {}); st.w.add = (st.w.add||[]).filter(id=>addsFor(d.kind).some(a=>a.id===id)); st.step = 3; }
       else if(d.atype!==undefined){ st.a = Object.assign({type:1, pad:1, collar:0, trim:null}, st.a||{}, {type:+d.atype}); if(st.step===2) st.step = 3; }
@@ -15622,6 +15639,7 @@ async function openForge(f, slot0, mode){
         const name = st.name || defName(), bonus = {}; ATTRS.forEach(a=>{ if(st.alloc && st.alloc[a]>0) bonus[a] = st.alloc[a]; });
         if(ego){
           if(!f.ego||egoFormLocked(f.ego)){toast("이미 확정한 E.G.O. 형상은 변경할 수 없습니다.");return;}
+          if(st.recommended&&st.w?.pattern)f.ego.art={...BloomStudio.proposal(f),model:""};
           Object.assign(f.ego, {name, look: Object.assign({}, st.slot==="weapon" ? st.w : st.a), bonus, special: st.special, formLocked:true});
           if(f.ego.type==="both")f.ego.look2={...st.a};
           S.records.push({day:S.day, name:f.name, what:"E.G.O. 형상", note:`${name} — ${statLine()}`});
@@ -22892,6 +22910,7 @@ function weaponSpecOf(g){
   if(!g) return null; const kind = weaponTypeOf(g) || "blade";
   const s = g.look ? g : (SHOP.find(i=>i.id===g.id) || SHOP.find(i=>i.name===g.name) || {});
   const look = g.id==="relic-gungnir" ? Outskirts.relics.find(r=>r.id==="gungnir").look : s.look;
+  if(g.ego&&look?.egoArt?.model)return BloomStudio.visual({...defaultSpec(kind),...look});
   return Object.assign(defaultSpec(kind), look || {}, {kind}, s.id ? {id: s.id} : {}, g.relic ? {relic: String(g.id).replace("relic-",""), add:[], style:null, seal: g.seal!=null ? g.seal : 0} : {});
 }
 function armorSpecOf(g){
@@ -23115,6 +23134,11 @@ function drawStyle(c, u, G, s, col, far, kind, gEnd, edges){
 }
 function drawWeaponSpec(c, s, u, dark, opt){
   if(!s) return; opt = opt || {};
+  if(s.egoArt){
+    const scale=WeaponArts.profileMatrix(s.egoArt);
+    s={...s,len:(s.len||1)*(scale?.[10]||1),wid:(s.wid||1)*(scale?.[0]||1),metal:WeaponArts.colors[s.egoArt.pigment]||s.metal};
+    if(s.range)return BloomStudio.drawRange(c,s,u,dark);
+  }
   const L = s.len||1, Wd = s.wid||1, col = s.metal || METALS[0];
   // 길이·두께를 늘릴 때: 날은 그대로 늘고, 손잡이·자루는 조금만, 코등이는 중간만큼, 칼끝은 폭에 맞춰 길어진다
   const gW = 1+(Wd-1)*0.45, gL = 1+(L-1)*0.35, Gd = 1+(Wd-1)*0.6, Tw = Math.pow(Wd, 0.6);
@@ -24667,6 +24691,9 @@ const RTW = (()=>{
         if(egoFinish==1)band=sin(27.*uv.x+5.*sin(16.*uv.y+5.*uv.x));
         else if(egoFinish==2)band=cos(38.*uv.x+2.*cos(48.*uv.y));
         else if(egoFinish==3)band=max(cos(dot(uv,vec2(39.,48.))),cos(dot(uv,vec2(39.,-48.))));
+        else if(egoFinish==5)band=cos(72.*uv.y);
+        else if(egoFinish==6)band=cos(32.*uv.y+2.*abs(sin(36.*uv.x))+sin(81.*uv.x));
+        else if(egoFinish==7)band=cos(56.*length(uv*vec2(.55,1.))+sin(23.*uv.y));
         else band=cos(32.*uv.y+4.*sin(14.*uv.x));
         float aa=clamp(fwidth(band),.02,.28);
         c=mix(c,egoTint*(.45+.55*lam)+.12,smoothstep(.72-aa,.72+aa,band)*.82);
@@ -25108,12 +25135,13 @@ const RTW = (()=>{
     return M;
   }
   function motifFor(m,art){
-    if(m.H.personal || (m.H.relic==="bloom_chain"&&art?.chainKey))return null;
+    if(!art?.custom && (m.H.personal || (m.H.relic==="bloom_chain"&&art?.chainKey)))return null;
     if(!art || !Object.hasOwn(EgoMemory.forms,art.motif))return null;
     const ornament=mesh("memory_"+art.motif);
     if(!ornament)return null;
     const bloom=m.H.relic?.startsWith("bloom_");
     const p=m.H.relic==="bloom_fan"?{a:2,b:0,c:1,len:.65}:m.prof;
+    if(!p)return null;
     const size=bloom?Math.min(.049,p.len*(.039+.006*(art.depth||0))):Math.max(.074,Math.min(.15,p.len*(.091+.022*(art.depth||0))));
     const T=new Array(12).fill(0);
     const scale=WeaponArts.profileMatrix(art);
@@ -25130,7 +25158,7 @@ const RTW = (()=>{
     gl.uniform1i(ULm.relicFinish, s?.relic ? (["gjallarhorn","ikutama","odinseye"].includes(s.relic)?5:s.seal ? 4 : ({claiomh:1,gyeongui:2,ruyi:3}[s.relic]||4)) : 0);
   }
   function setEgoFinish(art){
-    const finish=art && ({vein:1,scale:2,weave:3,tide:4})[art.finish];
+    const finish=art && ({vein:1,scale:2,weave:3,tide:4,line:5,seam:6,ring:7})[art.finish];
     gl.uniform1i(ULm.egoFinish,finish||0);
     if(art)gl.uniform3fv(ULm.egoTint,lin(WeaponArts.colors[art.pigment]));
   }
@@ -25353,7 +25381,7 @@ const RTW = (()=>{
       for(const [m, M, lwv, met] of GM){
         bindAtelier(m);
         setRelicFinish(m===mainM?s:null);
-        setEgoFinish(!mk?.startsWith("woven_intent:")&&(m===mainM || m===ornament?.[0]) ? s?.egoArt : null);
+        setEgoFinish((s?.egoArt?.custom||!mk?.startsWith("woven_intent:"))&&(m===mainM || m===ornament?.[0]) ? s?.egoArt : null);
         const st = m.H.st; gl.uniform3f(ULm.sr, st ? st[0] : 0, st ? st[1] : 1, st ? st[2]*act : 0);
         gl.uniformMatrix4fv(ULm.M, false, m4(M)); gl.uniform2f(ULm.LW, lwv[0], lwv[1]); gl.uniform3fv(ULm.metal, lin(met || "#aab5b1"));
         if(m.H.armor==="collar") gl.uniform3fv(ULm.cloth, lin(hexMix(o.col || "#3d9fd6", "#000000", 0.25)));
@@ -25520,7 +25548,7 @@ const RTW = (()=>{
     if(cv.width < W || cv.height < H){ cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
     const CH = cv.height;
     gl.viewport(0, 0, W, H); gl.clearColor(0,0,0,0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(PM); bindAtelier(m);setRelicFinish(s);setEgoFinish(mk.startsWith("woven_intent:")?null:s.egoArt); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+    gl.useProgram(PM); bindAtelier(m);setRelicFinish(s);setEgoFinish(!s.egoArt?.custom&&mk.startsWith("woven_intent:")?null:s.egoArt); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
     const P = new Float32Array([2*sc/W,0,0,0, 0,2*sc/H,0,0, 0,0,-0.1,0, 0,-mid*2*sc/H,-1,1]);
     gl.uniformMatrix4fv(ULm.V, false, m4(inv(cam))); gl.uniformMatrix4fv(ULm.P, false, P); gl.uniformMatrix4fv(ULm.M, false, m4(M));
     gl.uniform3fv(ULm.sun, R.sun); gl.uniform3fv(ULm.eye, [cam[2], cam[6], cam[10]]);
