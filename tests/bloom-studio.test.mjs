@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
-const studio=readFileSync(new URL('../public/bloom-workbench.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../public/preview.html',import.meta.url),'utf8');
+const studio=html.split('<script id="bloom-workbench">')[1].split('</script>')[0];
 test('형상 선택은 공방 능력치와 장식을 가져오지 않는다',()=>{
   const ctx={esc:String,WEAPON_KINDS:{blade:{n:'검',vars:['환도']},gun:{n:'총',vars:['장총']}},
     SHOP:[{slot:'weapon',wtype:'gun',name:'활',id:'bow',power:99,look:{formName:'활'}}],
