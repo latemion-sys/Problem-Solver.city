@@ -2069,6 +2069,29 @@ function stowEgoEquipment(f,state){
     storeEquipment(state,f,slot);
   }
 }
+const EGO_REMOVE_COST=5;
+function detachBloom(f){
+  if(!f.ego||f.dormantEgo)return false;
+  f.dormantEgo=f.ego;
+  f.ego=null;
+  const loss=Math.min(EGO_REMOVE_COST,Math.max(0,f.mp-1));
+  f.mp-=loss;
+  addLog(f.name+" · 개화 E.G.O 강제 해제 · 정신력 -"+loss);
+  return true;
+}
+function restoreBloom(state,f){
+  if(!f.dormantEgo||f.ego)return;
+  f.ego=f.dormantEgo;
+  delete f.dormantEgo;
+  stowEgoEquipment(f,state);
+  addLog(f.name+" · 개화 E.G.O 재장착");
+}
+async function confirmDetach(f){
+  const office=S,ego=f.ego;
+  if(!ego||f.dormantEgo)return false;
+  const yes=await confirmBox("개화 E.G.O 강제 해제",esc(f.name)+"의 "+esc(egoLabel(ego))+" 전체를 해제합니다. 정신력이 "+EGO_REMOVE_COST+" 감소합니다 (최저 1). 형상과 기술은 보존되며 무료로 재장착할 수 있습니다.");
+  return yes&&office===S&&S.fixers.includes(f)&&f.ego===ego;
+}
 const egoLabel = e => `${e.unstable ? "불안정 " : ""}개화 E.G.O::${e.name}`;
 const EGO_TWIST_P = e => e && e.unstable ? 0.2 : 0.01;    // 정신력이 바닥났을 때 그래도 뒤틀릴 확률(불안정 20% · 개화 1%)
 /* 마음속에 간직한 것: 뒤틀림은 정신력이 0인 채로 소중한 것을 잃었을 때만 일어난다.
@@ -12919,8 +12942,8 @@ async function checkCollapse(f){
     return;
   }
   if(f.mp<=0){
-    if(f.ego){
-      if(Math.random() < EGO_TWIST_P(f.ego)){ if(f.isLeader) return twistLeader(f); await twistFixer(f); return; }
+    if(f.ego||f.dormantEgo){
+      if(Math.random() < EGO_TWIST_P(f.ego||f.dormantEgo)){ if(f.isLeader) return twistLeader(f); await twistFixer(f); return; }
       f.mp = Math.round(f.mpMax*0.25); f.unavailUntil = S.day+1;
       await modal("기절", `${jo(esc(f.name),"은")} E.G.O. 사용 후유증으로 쓰러졌다. 다음 날 출동할 수 없다.`, [{t:"확인"}]);
       return;
@@ -13363,7 +13386,7 @@ async function checkShin(f, ended){
   await awakenShin(f); return true;
 }
 // 징조를 한 번이라도 본 해결사 — 카드에 '징조'를 징조 문구와 같은 주홍빛으로 표시(뒤틀리거나 개화하면 사라진다)
-const omenSeen = f => !!f && (f.omenFirst!=null || f.omenDay!=null) && !f.riftDone && !(f.ego && !f.ego.unstable);
+const omenSeen = f => !!f && (f.omenFirst!=null || f.omenDay!=null) && !f.dormantEgo && !f.riftDone && !(f.ego && !f.ego.unstable);
 const omenTag = f => omenSeen(f) ? `<div class="title omen-tag" title="목소리가 들리기 시작했다">징조</div>` : "";
 let omenQ = Promise.resolve();
 function showOmen(name, line, tone){ ac("omen");
@@ -13392,7 +13415,7 @@ function riftOmen(f){ if(!S || !f || (f.rift||0) < RIFT_OMEN || f.riftDone || f.
   f.omenDay = S.day; if(f.omenFirst==null) f.omenFirst = S.day; ChainLife.update(f); const tone = Math.random()<0.5 ? "vermil" : "moon", line = pick(OMEN[tone]);
   addLog(`${f.name}: “${line}”`, "omenlog"); showOmen(f.name, line, tone); }
 async function riftBreak(){
-  for(const f of S.fixers.slice()){ if(!S || S.over) return; if((f.rift||0) < RIFT_BREAK || f.riftDone || (f.ego && !f.ego.unstable)) continue;
+  for(const f of S.fixers.slice()){ if(!S || S.over) return; if((f.rift||0) < RIFT_BREAK || f.dormantEgo || f.riftDone || (f.ego && !f.ego.unstable)) continue;
     const v = voiceVerdict(f), quiet = !f.isLeader;
     if(quiet && v.kind==="twist"){
       if(!f.riftWarningShown){
@@ -13421,7 +13444,7 @@ function voiceVerdict(f){ const need = (REQ_BASE[clamp(f.grade||1, 1, 9)]||[0,30
   const score = 0.5*clamp(wil/Math.max(1,need), 0, 1) + 0.5*mpR;
   return {kind: score >= VOICE_BLOOM ? "bloom" : score >= VOICE_UNSTABLE ? "unstable" : "twist", score, wil, need, mpR}; }
 function checkOmen(f){
-  if(!S || !f || f.isLeader || (f.ego && !f.ego.unstable) || !f.precious || !f.precious.lost || f.mp<=0 || f.mp/Math.max(1,f.mpMax) > 0.3 || f.omenDay===S.day) return;
+  if(!S || !f || f.dormantEgo || f.isLeader || (f.ego && !f.ego.unstable) || !f.precious || !f.precious.lost || f.mp<=0 || f.mp/Math.max(1,f.mpMax) > 0.3 || f.omenDay===S.day) return;
   f.omenDay = S.day; if(f.omenFirst==null) f.omenFirst = S.day; ChainLife.update(f);
   const tone = Math.random()<0.5 ? "vermil" : "moon", line = pick(OMEN[tone]);
   addLog(`${f.name}: “${line}”`, "omenlog");
@@ -13484,7 +13507,7 @@ async function resumeOfficeChoices(){
     else{delete S.pendingBloom;save();}
   }
 }
-async function bloomEgo(f, opt={}){ if(!opt.resume)ac("ego");
+async function bloomEgo(f, opt={}){ if(f.dormantEgo)return; if(!opt.resume)ac("ego");
   const unstable = opt.unstable!=null ? !!opt.unstable : Math.random() < (window.__forceUnst!=null ? window.__forceUnst : 0.55);     // 목소리의 틈은 판정으로, 그 밖에는 55% 불안정 개화
   const p = PERSONALITIES.find(x=>x[0]===f.personality) || PERSONALITIES[0];
   const pending=S.pendingBloom={id:f.id,unstable,quiet:!!opt.quiet,name:opt.name};
@@ -15017,8 +15040,9 @@ async function openManage(){
       if(g.gift)return "";
       const personal=isPersonalEquipment(g);
       const owner=personal&&g.owner!=null?S.fixers.find(x=>String(x.id)===String(g.owner)):null;
-      const restriction=storedEquipmentBlock(f,g);
-      const equip=g.relic?`<button data-equipinv="${i}" ${restriction?"disabled":""}>${esc(restriction||f.name+"에게 재장착")}</button>`:g.ruinsItem?'<span class="muted">매각용 전리품</span>'
+      const swapBloom=g.relic&&String(g.bound)===String(f.id)&&egoOccupies(f,g.slot);
+      const restriction=swapBloom?"":storedEquipmentBlock(f,g);
+      const equip=g.relic?`<button data-equipinv="${i}" ${restriction?"disabled":""}>${esc(restriction||(swapBloom?"E.G.O 해제 후 장착":f.name+"에게 재장착"))}</button>`:g.ruinsItem?'<span class="muted">매각용 전리품</span>'
         : repairBtn(g,`data-repinv="${i}"`)+`<button data-equipinv="${i}" ${restriction?"disabled":""}>${esc(restriction||f.name+"에게 장착")}</button>`;
       const pawn=personal||g.relic?"":pawnWorn(g)
         ? `<button disabled title="최대 내구도가 처음(${g.dur0})의 절반 이하로 줄어 전당포가 받지 않는다">전당포 불가 · 너무 닳음</button>${needsRepair(g)&&g.durMax<=1?"":`<button class="danger" data-discard="${i}">버리기</button>`}`
@@ -15061,8 +15085,9 @@ async function openManage(){
       ${bfManage(f)}${BloodSuccession.panel(f)}
       <span>체력</span><b>${f.hp}/${f.hpMax} <span class="lv ${level(f.hp,f.hpMax)[1]}">${level(f.hp,f.hpMax)[0]}</span></b>
       <span>정신력</span><b>${f.mp}/${f.mpMax} <span class="lv ${level(f.mp,f.mpMax)[1]}">${level(f.mp,f.mpMax)[0]}</span></b>
-      ${!f.ego&&f.chainDraft?.plan?`<span>징조 · ${esc(EgoMemory.bodies[f.chainDraft.body]?.[0]||"사슬낫")} 후보</span><b>${esc(ChainLife.explain(f.chainDraft.plan,f.chainDraft.body))}<br><small>개화 전까지 행적에 따라 바뀝니다.</small> <button data-draft="1">형상 보기</button></b>`:""}
-      ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">무기 종류 확정</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} ${egoHasWeapon(f.ego)?'<button data-egoart="1" style="padding:2px 8px">무기 외형·명중 효과 편집</button>':""} <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
+      ${!f.ego&&!f.dormantEgo&&f.chainDraft?.plan?`<span>징조 · ${esc(EgoMemory.bodies[f.chainDraft.body]?.[0]||"사슬낫")} 후보</span><b>${esc(ChainLife.explain(f.chainDraft.plan,f.chainDraft.body))}<br><small>개화 전까지 행적에 따라 바뀝니다.</small> <button data-draft="1">형상 보기</button></b>`:""}
+      ${f.dormantEgo?`<span>E.G.O.</span><b>${esc(egoLabel(f.dormantEgo))} · 해제 중 <button data-bloom-on>재장착</button><br><small>같은 부위의 장비는 보관함으로 이동합니다.</small></b>`:""}
+      ${f.ego?`<span>E.G.O.</span><b style="color:var(--accent)">${esc(egoLabel(f.ego))} (${EGO_FORM_NAME[f.ego.type]||"무기"}) ${egoFormLocked(f.ego)?`<span class="muted" style="font-size:12px">무기 종류 확정</span>`:`<button data-egoforge="1" style="padding:2px 8px">형상 정하기</button>`} ${egoHasWeapon(f.ego)?'<button data-egoart="1" style="padding:2px 8px">무기 외형·명중 효과 편집</button>':""} <button data-bloom-off>강제 해제 · 정신력 -${EGO_REMOVE_COST}</button> <button data-egonames="1" style="padding:2px 8px">기술 이름 설정</button><br><span class="muted" style="font-weight:400">${esc(egoGearSummary(f.ego))}${egoHasWeapon(f.ego)?" · "+egoAttackCards(f.ego,(CARDS[weaponTypeOf(wGear(f))||"none"]||CARDS.none).filter(c=>!c.def)).map(c=>esc(c.n)).join(" / "):""}${egoHasArmor(f.ego)?` · ${esc(f.ego.guardName||"방어[개화]")} · 방어 고정 피해 감소 2`:""}</span>
         ${egoHasWeapon(f.ego)?`<br><span class="muted">${esc(EgoMemory.describe(f))}</span>`:""}${f.ego.desc ? `<br><span class="muted" style="font-weight:400">${esc(f.ego.desc)}</span>` : ""}${f.ego.origin ? `<br><span class="muted" style="font-weight:400">살아온 날: ${esc(f.ego.origin)}</span>` : ""}${f.ego.look ? `<br><span class="muted" style="font-weight:400">${egoSlot(f.ego)==="weapon" ? WEAPON_KINDS[f.ego.look.kind].n : ARMOR_TYPES[f.ego.look.type]} · ${ptsText(f.ego.bonus||{})}${egoSpecial(f.ego) ? ` · ${egoSpecLabel(f.ego.type)} [${egoSpecial(f.ego).n}] — ${egoSpecial(f.ego).d}` : ""}</span>` : `<br><span class="muted" style="font-weight:400">미정 상태 · 생김새와 능력을 정할 수 있다</span>`}</b>`:""}
       <div class="gear-title">장비 관리${needsRepair(f.gear.weapon) ? ` <span class="need-fix-tag">${f.gear.weapon.durMax<=1 ? "무기가 부서졌다" : "무기 수리 필요"}</span>` : ""}</div>${gearRow("weapon","무기")}${gearRow("armor","방어구")}${gearRow("acc","장신구")}<div class="gear-title">E.G.O. 기프트</div>${Object.entries(GIFT_SLOTS).map(([slot,label])=>{const g=f.gear[slot];return `<span class="gear-k">${label}</span><b class="gear-v">${g?`${esc(g.name)} <span class="muted">${gearDesc(g)}</span> <button data-giftlock="${slot}" style="padding:2px 8px">${g.giftLocked?"잠금 해제":"잠금"}</button>${g.giftLocked?` <small class="muted">잠금 중</small>`:""}`:`<span class="muted">없음</span>`}</b>`}).join("")}${(bodyItems(f).length || (f.augs||[]).length) ? `<span>의체 · 시술</span><b>${bodyItems(f).map(x=>esc(x.name)).concat(augItems(f).map(x=>esc(x.name))).join(" · ")} <span class="muted">${[...bodyItems(f), ...augItems(f)].map(bodyDesc).filter(Boolean).join(" · ")}</span></b>` : ""}
       ${f.bloodkin&&f.bloodKnown?`<span>혈류 모방 무기</span><b>선호 · ${esc(WEAPON_KINDS[bloodPreference(f)].n)}${bloodProtection(f).hp?`<br>혈류 보호 · 출혈 피해 −${bloodProtection(f).bleed} · 체력 피해 −${Math.round(bloodProtection(f).hp*100)}%`:""}</b>`:""}
@@ -15125,6 +15150,13 @@ async function openManage(){
       else if(d.repair && f){ if(!repairWeapon(f.gear.weapon, f)) return; }
       else if(d.repinv!==undefined){ if(!repairWeapon((S.inventory||[])[+d.repinv], null)) return; }
       else if(d.retouch && f){ await openForge(f, "weapon", "retouch"); }
+      else if(d.bloomOff!==undefined&&f){
+        if(!await confirmDetach(f)||!detachBloom(f))return;
+        syncStatVitals(f);
+      }
+      else if(d.bloomOn!==undefined&&f){
+        restoreBloom(S,f);syncStatVitals(f);
+      }
       else if(d.unequip && f){
         const gear=unequipEquipment(S,f,d.unequip);
         if(!gear)return;
@@ -15192,6 +15224,10 @@ async function openManage(){
         if(gear?.gift){
           if(!equipStoredGift(S,f,i)){toast("기프트 부위가 잠겨 있거나 획득자가 아닙니다.");return;}
         }else{
+          if(gear?.relic&&egoOccupies(f,gear.slot)){
+            if(String(gear.bound)!==String(f.id)||!await confirmDetach(f)||S.inventory[i]!==gear)return;
+            if(!detachBloom(f))return;
+          }
           const restriction=equipStoredEquipment(S,f,i);
           if(restriction){toast(restriction);return;}
           syncStatVitals(f);
@@ -16251,7 +16287,7 @@ function ownedRelicSlots(state,f){
   return slots;
 }
 function relicEligible(state,f,slot){
-  return !!f&&!egoOccupies(f,slot)&&!ownedRelicSlots(state,f).has(slot);
+  return !!f&&!ownedRelicSlots(state,f).has(slot);
 }
 function relicFit(f){ const fate = rnd(-30, 40), str = clamp(Math.round(total(f)/6), 0, 30), gr = (9 - (f.grade==null ? 9 : f.grade))*2;
   return {fate, str, gr, v: Math.max(0, fate + str + gr)}; }
@@ -16284,8 +16320,13 @@ async function relicTry(team,{outskirts=false}={}){
     S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name} — 적합도 ${fit.v}, 주인을 고르지 않고 사라졌다`}); ac("relicMiss"); save(); render(); return true; }
   if(!eligible(f,R)) return true;
   const it = relicItem(R, f, fit.tier);
-  storeEquipment(S,f,R.slot);
-  f.gear[R.slot] = it; it.sealFree = fit.tier===0 && R.seals!==0;
+  if(egoOccupies(f,R.slot)){
+    (S.inventory||=[]).push(it);addLog(f.name+" · 개화 E.G.O 유지 · "+it.name+" 귀속 보관");
+  }else{
+    storeEquipment(S,f,R.slot);
+    f.gear[R.slot]=it;
+  }
+  it.sealFree = fit.tier===0 && R.seals!==0;
   S.records.push({day:S.day, name:f.name, what:"유물", note:`${R.name}(${R.origin}) — ${RELIC_FIND_NOTE[X.mode]}, 적합도 ${fit.v}, 귀속 · ${SEAL_NAME[it.seal]}`}); addLog(`유물 획득 — ${f.name}: ${R.name}`); ac("relic"); if(TECHS["r_"+R.id])acSet("relicTechDiscovered",R.id);
   try{ rememberCityRumor("fixer", `${S.officeName}의 ${jo(f.name,"이")} 유적에서 올라온 진짜 유물을 손에 넣었다는 말이 돈다.`); }catch(_){}
   save(); render();
@@ -22434,6 +22475,23 @@ function codexManagementRows(e,unlocked,lock){
     (choice?row("현장 선택",esc(choice)):"")+
     row("전투 조건",entry(data["실패 처리"]?"실패 처리":"전투 조건"));
 }
+function codexGiftGuide(e,known){
+  const rows=[];
+  const rate=k=>Math.round(100*AB_GIFT_RATE[k])+"%";
+  function row(g,how){
+    if(!g)return;
+    const slot=giftSlot({name:g.n,gift:{abno:e.vid||e.id}});
+    rows.push(`<b>${esc(g.n)}</b> · ${GIFT_SLOTS[slot]} · ${known.includes(g.n)?"획득":"미획득"}<br><small>${esc(how)}</small>`);
+  }
+  row(e.gifts?.a,"통제 · "+(e.ruinsOnly?"유적 관리 완료 시 ":"관리 행동 중 "+rate("action")+" 또는 통제 완료 시 ")+rate("control"));
+  if(!e.noFight)row(e.gifts?.b,"제압 · 전투 승리 시 "+rate("suppression")+" (날뜀 전투에 직접 참여하면 먼저 "+rate("fighter")+" 판정)");
+  const action=ABNO_FIELD_CHOICES[e.id]?.[1];
+  const available=action&&!e.ruinsOnly&&!PreviewManagement.choices[e.id];
+  for(const g of choiceGiftsFor(e.id)){
+    row(g,available?"선택 · 「"+action+"」 성공 시 "+rate("choice")+" 확률로 미획득 선택 기프트 중 하나":"선택 · 현재 관리 화면에서 획득 선택지가 열리지 않음");
+  }
+  return rows.length?"<span>기프트</span><div>"+rows.join("<br>")+"</div>":"";
+}
 function codexRecordHtml(){
   const {cx,met}=codexRecordData();
   const row = e => { const c = cx[e.vid] || {seen:0, gifts:[]}, n = c.seen, lock = k => `<span class="muted">— ${k-n}번 더 만나면 열린다</span>`;
@@ -22445,8 +22503,8 @@ function codexRecordHtml(){
         ${codexManagementRows(e,L(4),lock)}
         ${e.kill||e.noFight ? "" : `<span>전투 징후 대응</span><div>${L(4) ? esc(codexCombatText(e)) : lock(4)}</div>`}
         <span>이야기</span><div style="white-space:pre-line">${L(5) ? esc(e.story) : lock(5)}</div>
-        ${e.kill ? "" : `<span>기프트</span><div>${regularGifts.length ? regularGifts.map(esc).join(", ") : `<span class="muted">아직 얻지 못했다</span>`}</div>${choiceGifts.length?`<span>선택 기프트</span><div>${choiceGifts.map(g=>esc(g.n)).join(", ")}</div>`:""}`}</div></div>`; };
-  const cdxBody = met.length ? `<p class="muted" style="margin:0 0 8px">도시에서 마주친 환상체와 죄종의 정보를 확인할 수 있다. 조우 횟수에 따라 이름, 위험 등급, 선호 행동, 개별 관리법과 징후 대응, 관련 이야기가 차례로 공개되며, 확인한 정보는 현재 브라우저에 저장된다. 환상체가 남기는 선물·표식 등은 개체마다 조우당 대표 작업자 한 명에게 남는다. 해당 해결사가 환상체 의뢰에 사흘 연속 나가지 않으면 남아 있던 효과가 자연히 사라진다. E.G.O. 기프트와 전투 중 피해는 각자의 규칙을 따른다. 일부 선택 기프트는 현장 선택을 통해 얻을 수 있다.</p>${met.map(row).join("")}`
+        ${e.kill ? "" : L(5) ? codexGiftGuide(e,c.gifts||[]) : `<span>기프트</span><div>${regularGifts.length ? regularGifts.map(esc).join(", ") : `<span class="muted">아직 얻지 못했다</span>`}</div>${choiceGifts.length?`<span>선택 기프트</span><div>${choiceGifts.map(g=>esc(g.n)).join(", ")}</div>`:""}`}</div></div>`; };
+  const cdxBody = met.length ? `<p class="muted" style="margin:0 0 8px">도시에서 마주친 환상체와 죄종의 정보를 확인할 수 있다. 조우 횟수에 따라 이름, 위험 등급, 선호 행동, 개별 관리법과 징후 대응, 관련 이야기가 차례로 공개된다. 이야기가 열리면 기프트 부위와 획득 방법도 확인할 수 있다. 확인한 정보는 현재 브라우저에 저장된다. 환상체가 남기는 선물·표식 등은 개체마다 조우당 대표 작업자 한 명에게 남는다. 해당 해결사가 환상체 의뢰에 사흘 연속 나가지 않으면 남아 있던 효과가 자연히 사라진다. E.G.O. 기프트와 전투 중 피해는 각자의 규칙을 따른다. 일부 선택 기프트는 현장 선택을 통해 얻을 수 있다.</p>${met.map(row).join("")}`
     : `<div class="ach-empty"><div class="ach-empty-ic">◇</div><b>아직 마주친 환상체가 없다</b><div class="d">환상체 의뢰에서 만난 환상체가 여기에 기록된다.</div></div>`;
   return cdxBody;
 }
