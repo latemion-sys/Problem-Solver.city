@@ -6993,6 +6993,7 @@ function requestNarrative(q, story){
 }
 function requestNarrativeHtml(q){ return (q.outskirts ? [...q.story,q.text] : requestNarrative(q, personalNomStory(q))).map(t=>`<p>${esc(t)}</p>`).join(""); }
 function genRequests(){ const before = new Set(S.requests.map(q=>q.id)); genRequestsInner(); if(Outskirts.post(S))addLog("외곽 마을에서 미발견 유적의 안내를 제안했다."); examRequestTick(); personalNomTick();
+  for(const q of S.requests)if(!before.has(q.id)&&!q.outskirts&&!q.bloodfiend&&!isSpecialReq(q)&&["일반","수색","호위"].includes(q.kind)&&!isAbnoContract(q)&&!isDistContract(q)&&Math.random()<.2)q.nightJob=true;
   if(S.day <= EARLY_DL_DAYS){ const nF = Math.max(1, S.fixers.filter(f=>f.hp > 0).length), fresh = S.requests.filter(q=>!before.has(q.id) && q.deadline!=null);
     const load = {}; S.requests.forEach(q=>{ if(before.has(q.id) && q.deadline!=null) load[q.deadline] = (load[q.deadline]||0) + 1; });
     fresh.forEach(q=>{ let d = Math.max(2, q.deadline); while(d < EARLY_DL_MAX && (load[d]||0) >= nF) d++; q.deadline = d; load[d] = (load[d]||0) + 1; }); } }
@@ -8764,6 +8765,40 @@ function dangerousFoeSkill(skill){
   return Boolean(skill && !skill.def && (skill.heavy || skill.bossSig || skill.danger));
 }
 
+const tankDescription="전투 최대 체력 +20 · 첫 3턴 종료 시 체력 5씩 회복 · 해결사 교체 후에도 회복 횟수 초기화 불가";
+function equipTank(p){
+  if(!p.f.liquidTank)return;
+  p.max+=20;p.hp+=20;p.shownHp+=20;p.tankTurns=3;
+}
+function tickTank(p,log){
+  if(!p.tankTurns||p.hp<=0)return;
+  p.tankTurns--;
+  const gain=Math.min(5,p.max-p.hp);
+  p.hp+=gain;
+  if(gain)log.push(esc(p.name)+" · 남겨진 액화통 +"+gain);
+}
+function nightBattle(team,trial=false){
+  const q={kind:"일반",grade:6,goal:"제압",attrs:["str"],req:Math.max(1,teamPower(team,["str"])),client:"뒷골목",foe:"청소부",sweep:true,trial};
+  return mgCombat({q,team,idx:1,total:1});
+}
+async function backstreetNight(q,team){
+  const choice=await modal("뒷골목의 밤 · 03:13","막다른 골목에 주황빛이 번진다. 쇠갈고리가 바닥을 긁는 소리가 점점 가까워진다.<br>달리면 내일 피로 상태가 된다. 문을 부수면 내일 금기 사냥꾼이 온다. 싸운다면 04:34까지 버텨야 한다. 전투에서 쓰러진 해결사는 사망할 수 있다.",[
+    {t:"아는 곳까지 죽도록 달린다",v:1},{t:"아무 곳의 문을 걷어찬다",v:2},{t:"벽을 등지고 날이 밝을 때까지 싸운다",v:3}]);
+  if(!choice||!S)return;
+  if(choice===1){team.forEach(f=>f.exhaustedOn=S.day+1);addLog("밤새 달려 돌아왔다. 내일 출동 인원 전원이 피로해진다.");return;}
+  if(choice===2){Object.assign(Araya.state(),{rule:5,due:S.day+1,tabooEvent:q.id});addLog("문 뒤에서 밤을 넘겼다. 내일 금기 사냥꾼이 찾아온다.");return;}
+  const r=await nightBattle(team);
+  if(!S||r.escaped||r.warp)return;
+  const names=[];
+  for(const b of r.battle||[]){
+    const f=b.f;
+    f.hp=Math.min(f.hp,b.combatHp>0?Math.max(1,Math.ceil(f.hpMax*b.combatHp/b.combatMax)):0);
+    if(r.win&&f.hp>0){f.liquidTank=true;names.push(esc(f.name));}
+  }
+  if(names.length){addLog("뒷골목의 밤 생존 · "+names.join(", "));await modal("04:34 · 멎은 발소리",names.join(", ")+" · 영구 특성 <b>남겨진 액화통</b><br>"+tankDescription,[{t:"사무소로 돌아간다"}]);}
+  for(const f of team)if(S&&!S.over&&S.fixers.includes(f)&&f.hp<=0)await checkCollapse(f);
+}
+
 function mgCombat(ctx){
   const trainingDummy = FXTEST && ctx.q.previewDummy===true;
   if(ctx.q.abnoFoe?.noFight || (ctx.q.abnoFoe && abnoOf(ctx.q)?.noFight))return mgAbno(ctx);
@@ -8772,11 +8807,13 @@ function mgCombat(ctx){
   return new Promise(resolve=>{
     const q = ctx.q, goal = q.goal || "제압";
     const mobile=isMobileCanvas(), useCombat3D=combat3D;
-    const m = mgOpen(trainingDummy ? "허수아비 전투 시험" : `정면 돌파 · ${goal} 의뢰`, trainingDummy ? "허수아비: 합 코인 3개 · 합 위력 1 고정 · 체력 무한. 기존 장비와 기술을 시험할 수 있으며, 시험 종료로 돌아갑니다." : `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
+    const m = mgOpen(q.sweep?"뒷골목의 밤":trainingDummy ? "허수아비 전투 시험" : `정면 돌파 · ${goal} 의뢰`, q.sweep?"04:34까지 생존 · 해결사와 적은 한 라운드에 한 번씩 합을 겨룬다. 남은 적은 후열을 견제한다. 라운드와 처치마다 3분, 전멸시키면 추가 6분이 흐른다.":trainingDummy ? "허수아비: 합 코인 3개 · 합 위력 1 고정 · 체력 무한. 기존 장비와 기술을 시험할 수 있으며, 시험 종료로 돌아갑니다." : `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
     if(trainingDummy)m.quit.textContent="시험 종료";
+    if(q.sweep&&!q.trial)m.quit.hidden=true;
     const headProfile=q.headUnit && Araya.profiles[q.headUnit];
     if(headProfile&&!q.headTrial)m.quit.hidden=true;
     const party = ctx.team.slice(0,headProfile?7:5).map(f=>({f, usedEquippedWeapon:!!f.gear.weapon&&wGear(f)===f.gear.weapon, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && (!wGear(f)?.bloodMimic || EGO_SPECIAL.armor.some(x=>x.id===f.ego.special)) ? f.ego.special || null : null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
+    party.forEach(equipTank);
     if(FXTEST&&q.arayaTest)party[0].mua=40;
     const laevateinnOwners=party.filter(p=>p.usedEquippedWeapon&&p.f.gear.weapon?.id==="relic-laevateinn").map(p=>p.f);
     for(const f of laevateinnOwners){
@@ -8792,9 +8829,9 @@ function mgCombat(ctx){
       abPressure = AB && !AB.kill ? AB_COMBAT_PRESSURE[AB.risk] : null,
       pipeFighter = humanForecast && q.foe==="동네 양아치",
       reqC = q.distFoe && DF ? Math.max(1, q.req - DIST_TIER[DF.th].req) : q.req,   // 뒤틀림: 합 전투는 그 등급의 본래 요구치로 겨룬다(가산된 요구치는 자동 진행 성공률에만)
-      kit = headProfile?{wt:"fist",v:0,worn:false,aug:null}:q.arayaBoss||q.hunt?{wt:q.arayaBoss?"long":q.hunt===4?"spear":["blade","blunt","great"][q.hunt-1],v:0,worn:false,aug:null}:trainingDummy || AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
+      kit = (headProfile||q.sweep)?{wt:"fist",v:0,worn:false,aug:null}:q.arayaBoss||q.hunt?{wt:q.arayaBoss?"long":q.hunt===4?"spear":["blade","blunt","great"][q.hunt-1],v:0,worn:false,aug:null}:trainingDummy || AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
         ? {wt:"blunt",v:WEAPON_KINDS.blunt.vars.indexOf("쇠파이프"),worn:true,aug:null} : q.boss && BOSS_DEF[q.boss] ? Object.assign(foeKit(q.foe || "", g0), {wt:BOSS_DEF[q.boss].wt, v:0, aug:null}) : foeKit(q.foe || FOE_NAMES[g0] || "", g0), fwt = kit.wt;
-    const foe = {name: q.foe || FOE_NAMES[g0] || "적", wt:fwt, kit, spec: fwt==="none" ? null : Object.assign(defaultSpec(fwt), {v:kit.v, metal: kit.worn ? pick(RUST_METALS) : pick(["#b9aca9","#aab5b1","#8e959e","#5f6670"]), len: kit.worn ? 0.85 + Math.random()*0.15 : 0.95 + Math.random()*0.15}), parts:{}, cards: AB ? AB.cards.map(c=>Object.assign({},c)) : DF ? DF.cards.map(c=>Object.assign({},c)) : normalAttackCards(fwt,undefined,false).concat(weaponGuardCard(fwt)).map(c=>{const tier=fwt==="none"||kit.worn?0:g0>=8?0:g0>=5?1:g0>=2?2:3,shift=weaponTierBonus(tier)-1-(kit.worn?1:0),a=Math.max(1,c.a+shift);return {...c,a,b:a+c.normalCoins*c.normalCp};})};
+    let foe = {name: q.foe || FOE_NAMES[g0] || "적", wt:fwt, kit, spec: fwt==="none" ? null : Object.assign(defaultSpec(fwt), {v:kit.v, metal: kit.worn ? pick(RUST_METALS) : pick(["#b9aca9","#aab5b1","#8e959e","#5f6670"]), len: kit.worn ? 0.85 + Math.random()*0.15 : 0.95 + Math.random()*0.15}), parts:{}, cards: AB ? AB.cards.map(c=>Object.assign({},c)) : DF ? DF.cards.map(c=>Object.assign({},c)) : normalAttackCards(fwt,undefined,false).concat(weaponGuardCard(fwt)).map(c=>{const tier=fwt==="none"||kit.worn?0:g0>=8?0:g0>=5?1:g0>=2?2:3,shift=weaponTierBonus(tier)-1-(kit.worn?1:0),a=Math.max(1,c.a+shift);return {...c,a,b:a+c.normalCoins*c.normalCp};})};
     if(q.bloodfiend){foe.wt=fwt==="none"?"blade":fwt;foe.spec=kit.bloodLook||bloodWeapon(defaultSpec(foe.wt));} // bloodfiend-preview
     foe.aug = kit.aug;
     /* ---- 림버스식 합 ----
@@ -8902,13 +8939,58 @@ function mgCombat(ctx){
       for(const p of party){p.shield=Math.min(30,(p.shield||0)+8);p.sp=clamp(p.sp+5,-45,45);}
       AXN.push("갈라르호른 — 일행 보호막 +8 · 전투 정신력 +5");
     }
+    // 같은 라운드의 합은 기존 전투 연출 순서대로 하나씩 처리한다.
+    const acted=new Set(), engaged=new Set();
+    let enemies=[], minutes=0, wave=0;
+    const readyEnemy=e=>e.hp>0&&!engaged.has(e);
+    const clockText=()=>{const t=193+minutes;return "0"+Math.floor(t/60)+":"+String(t%60).padStart(2,"0");};
+    const template=q.sweep?structuredClone(foe):null;
+    function startRound(){
+      acted.clear();engaged.clear();swapped=false;
+      enemies=enemies.filter(e=>e.hp>0);
+      if(!enemies.length){
+        wave++;
+        const count=Math.min(4,Math.max(2,party.length)+Math.floor(minutes/36));
+        enemies=Array.from({length:count},(_,i)=>{
+          const elite=minutes>=54&&i===0,hp=elite?145:85;
+          return {...structuredClone(template),name:(elite?"선임 청소부 ":"청소부 ")+(i+1),hp,max:hp,shownHp:hp,defense:elite?6:3,shield:0,aug:null,passive:null,keywordPower:0,keywordId:null,wt:"fist",spec:{...defaultSpec("fist"),metal:"#ae3030",v:1}};
+        });
+      }
+      for(const e of enemies){
+        const [n,base,cp,coins,dmg]=pick([["쓰레기 처리",4,2,3,9],["연료 추출",5,3,3,13],["골목 청소",6,3,4,17],["액화 육체",6,3,3,0],["333…1973",5,4,2,10]]);
+        e.intent={n,base:base+(enemies.length>=3?1:0),cp,coins,def:!dmg,headAdj:0};
+        e.baseDamage=dmg;
+      }
+      foe=enemies[0];
+    }
+    function nextPair(){
+      acted.add(party[act]);engaged.add(foe);
+      const i=party.findIndex(p=>p.hp>0&&!acted.has(p)), target=enemies.find(readyEnemy);
+      if(i<0||!target)return false;
+      act=i;foe=target;swapped=false;pickFoeSkill();skillMenu();return true;
+    }
+    function closeRound(log){
+      for(const e of enemies){
+        if(e!==foe){
+          const held=signatureMarkTurnEnd(e,log);keywordBurn(e,log);keywordDecay(e,held);hanaMarkDecay(e);
+          e.shield=Math.floor(Math.min(30,e.shield||0)/2);
+        }
+        if(e.hp<=0&&e.persist>=turn&&Math.random()<e.chance){
+          e.chance*=.5;e.hp=Math.ceil(e.max*.15);log.push(e.name+" · 액화 육체 재생");
+        }
+      }
+      const kills=enemies.filter(e=>e.hp<=0).length;
+      if(kills)for(const e of enemies)if(e.hp>0)e.hp=Math.min(e.max,e.hp+Math.floor(e.max*.2));
+      minutes=Math.min(81,minutes+3+3*kills+(kills===enemies.length?6:0));
+      if(kills)log.push("청소부 "+kills+"명 처치 · 살아남은 청소부 체력 20% 회복");
+    }
     const support = ()=> party.filter((p,i)=>i!==act && p.hp>0);
     let swapped = false, cover = null;
     function teamAction(button){
       if(phase!=="skill") return;
       const member = support().find(p=>String(p.f.id)===(button.teamSwap ?? button.teamCover));
       if(!member) return;
-      if(button.teamSwap!==undefined && !swapped){
+      if(button.teamSwap!==undefined && !swapped&&!acted.has(member)){
         swapped = true;
         Outskirts.clearMuspel(party[act]);
         act = party.indexOf(member);
@@ -8938,6 +9020,7 @@ function mgCombat(ctx){
     const suppressGrade=q.hanaStar||q.kind==="특색 심사"?1:g0;
     const suppressInterval=g=>g>=8?0:g===7?3:g>=4?2:1;
     function plannedSuppress(){
+      if(q.sweep)return [];
       if(headProfile&&foeSkill?.id==="shock")return [];
       if(suppressPlan&&suppressPlan.turn===turn)return suppressPlan.targets.filter(p=>p.hp>0&&p!==party[act]);
       const n=suppressInterval(suppressGrade),pool=support();
@@ -9094,7 +9177,7 @@ function mgCombat(ctx){
     let act = 0, turn = 1; const st = {};
     const BOSS = q.boss && BOSS_DEF[q.boss] ? bossFight(q.boss, {foe, party, act:()=>act, turn:()=>turn}) : null; if(BOSS) AXN.unshift(...BOSS.intro());   // 턴 제한 없음 — 목표(사살/제압)를 이루거나 모두 쓰러질 때까지 싸운다
     let phase = "skill", done = false, outcome = null, foeSkill = null, clash = null, anim = [], downed = false;
-    const longK = () => turn > 12 ? 1 + 0.1*(turn - 12) : 1;   // 합이 아주 길어지면 양쪽 모두 지쳐 한 대가 무거워진다(끝없이 이어지지 않게)
+    const longK = () => !q.sweep && turn > 12 ? 1 + 0.1*(turn - 12) : 1;   // 합이 아주 길어지면 양쪽 모두 지쳐 한 대가 무거워진다(끝없이 이어지지 않게)
     const S2 = {log:[]};
     function rollFoeSkill(t){
       const attacks=foe.skills.filter(c=>!c.def), guards=foe.skills.filter(c=>c.def);
@@ -9137,6 +9220,7 @@ function mgCombat(ctx){
     }
     let foeOddsReference;
     function pickFoeSkill(){
+      if(q.sweep){foeSkill=foe.stopped===turn?{n:"시간 정지",base:0,cp:0,coins:0,def:true}:{...foe.intent};foeOddsReference=foeSkill;return;}
       if(headProfile){
         foeSkill=PursuitSkills.plan(headProfile,turn,foe.ready);
         foeOddsReference=foeSkill;
@@ -9427,10 +9511,12 @@ function mgCombat(ctx){
         ${defenseButton()}
         ${Araya.open(wGear(me.f))?`<button data-erase class="pk-tech" ${me.mua===40&&!(me.lockUntil>=turn)?"":"disabled"}><b>천지인살(天地人殺)</b><small>무아 ${me.mua||0}/40 · 선택 능력치 −${Araya.cost(me.f)} · 대상 제거</small></button>`:attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword||tk.T.bloodUltimate?"고유 기술":"공격 기술")}
       </div>`;
+      if(q.sweep)m.ctrl.insertAdjacentHTML("afterbegin",`<div style="flex:1 1 100%">${clockText()} / 04:34 · ${wave}차 · ${esc(me.name)} HP ${me.hp}/${me.max} ${me.f.liquidTank?"· 액화통 "+me.tankTurns+"/3":""}
+        <div class="fg-seg">${enemies.map((e,i)=>`<button data-night-target="${i}" ${!readyEnemy(e)||foe===e?"disabled":""}>${e===foe?"▶ ":""}${e.name} · ${e.hp}/${e.max} · ${e.hp<=0?"처치":engaged.has(e)?"행동 완료":e.stopped===turn?"정지":e.intent.n}</button>`).join("")}</div></div>`);
 
       if(sup.length || cover){
         m.ctrl.insertAdjacentHTML("beforeend", `<div class="fg-seg" style="flex:1 1 100%">
-          ${swapped?"":sup.map(p=>`<button data-team-swap="${p.f.id}">${esc(p.name)}와 교대</button>`).join("")}
+          ${swapped?"":sup.filter(p=>!acted.has(p)).map(p=>`<button data-team-swap="${p.f.id}">${esc(p.name)}와 교대</button>`).join("")}
           ${!cover && sup.length>=2 ? sup.map(p=>`<button data-team-cover="${p.f.id}">${esc(p.name)}의 엄호 · 다음 직접 피해 -30%</button>`).join("") : ""}
           ${cover ? `<span class="muted">${cover.used?"엄호 사용 완료":cover.from.hp<=0?"엄호 인원 전투 불능":`${esc(cover.to.name)} 엄호 대기`}</span>` : ""}
         </div>`);
@@ -9498,7 +9584,7 @@ function mgCombat(ctx){
       }
       const primer=beginSignatureMark(T,me,foe,charged,tNote);
       if(foe.hp<=0){tick=tNote.join(" · ");return next();}
-      const stopped=stoppedTurn===turn;
+      const stopped=stoppedTurn===turn&&(!q.sweep||foe.stopped===turn);
       let fk = foeSk();
       if(stopped){fk.def=guarding;fk.coins=0;fk.cp=0;fk.base=0;}
       if(foe.gungnirBearer && !stopped && fk.id==="r_gungnir")
@@ -9892,6 +9978,15 @@ function mgCombat(ctx){
       else if(T && !T.def){const cost=techCost(T);if(!T.hana&&!Outskirts.newWeapon(T.relic?"relic-"+T.relic:null))me.sp = clamp(me.sp - cost, -45, 45); tNote.push(`기술 사용(정신력 -${cost} → ${me.sp>=0?"+":""}${me.sp})`); }
       if(tNote.length) lines.push(`<span style="color:#9fd0ff">기술</span> ${tNote.join(" · ")}`);
       {const signText=foeSignAction(si,me,won,total,!!sk.def,signBefore);if(signText)lines.push(signText);}
+      if(q.sweep&&!won&&foe.hp>0&&foe.stopped!==turn){
+        if(fk.def)foe.hp=Math.min(foe.max,foe.hp+4);
+        else if(total>0){
+          if(fk.n==="쓰레기 처리")keywordAdd(me,"bleed",2);
+          if(fk.n==="연료 추출")foe.hp=Math.min(foe.max,foe.hp+5);
+          if(fk.n==="골목 청소")WingShop.hit(S,me,battleHealthDamage(me,2*R.left),lines);
+          if(fk.n==="333…1973"){foe.persist=turn+4;foe.chance=.8;}
+        }
+      }
       S2.log = lines.concat(S2.log).slice(0,4);
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       await wait(900);
@@ -9911,6 +10006,10 @@ function mgCombat(ctx){
       return true; }
     function next(){
       if(foe.hp<=0)Outskirts.clearMuspel(foe);for(const p of party)if(p.hp<=0)Outskirts.clearMuspel(p);
+      if(q.sweep){
+        party.forEach(p=>Outskirts.preserve(p,[]));
+        if(nextPair())return;
+      }
       if(aleph || DF?.th==="도시의 별"){
         for(const p of party) if(p.hp>0) p.sp=Math.max(-45,p.sp-shinDamage(p,1));
         const pressure=aleph?"ALEPH":"도시의 별급 뒤틀림";
@@ -9923,7 +10022,7 @@ function mgCombat(ctx){
       }
       const lifeLines=[];party.forEach(p=>Outskirts.preserve(p,lifeLines));
       if(lifeLines.length)tick=[tick,...lifeLines].filter(Boolean).join(" · ");
-      if(foe.hp<=0){if(!revive())return finishMenu();party.forEach(p=>Outskirts.preserve(p,lifeLines));}
+      if(!q.sweep&&foe.hp<=0){if(!revive())return finishMenu();party.forEach(p=>Outskirts.preserve(p,lifeLines));}
        const suppressLines=resolveSuppress(); if(suppressLines.length){tick=[tick,...suppressLines].filter(Boolean).join("<br>"); S2.log=suppressLines.concat(S2.log).slice(0,4);}
       if(party[act].hp<=0){
         const alive = party.findIndex(p=>p.hp>0);
@@ -9974,10 +10073,17 @@ function mgCombat(ctx){
       closeHands();
       // 턴이 끝날 때: 화상이 타오르고, 재생이 상처를 메우고, 보호막이 다시 선다
       const tk = tick ? [tick] : [];
+      if(q.sweep)for(const e of enemies.filter(readyEnemy)){
+        const p=party.slice().reverse().find(p=>p.hp>0);
+        if(!p||e.intent.def||e.stopped===turn)continue;
+        const d=battleHealthDamage(p,Math.max(1,Math.round(e.baseDamage*.5*(1-redHP(p.f)))));
+        WingShop.hit(S,p,d,tk);tk.push(e.name+" → "+esc(p.name)+" 후열 견제");
+      }
       if(ruinsSign)PreviewRuinsCombat.turnEnd(AB.id,q.previewRuins,foe,party,party[act],turn,tk); // preview-ruins-hook
       Outskirts.endTurn(foe,party,turn,tk,party[act]);
       const heldFoe=signatureMarkTurnEnd(foe,tk);
       keywordBurn(foe,tk); party.forEach(p=>keywordBurn(p,tk,battleHealthDamage));
+      party.forEach(p=>tickTank(p,tk));
       if(foe.hp<=0)Outskirts.clearMuspel(foe);for(const p of party)if(p.hp<=0)Outskirts.clearMuspel(p);
       { const sm = foeSignMiss(); if(sm) tk.push(sm); } if(BOSS) tk.push(...BOSS.turnEnd());
       party.forEach(p=>{ if(p.hp<=0) return; if(p.sp2==="regen" && p.hp < p.max){ p.hp = Math.min(p.max, p.hp + 6-(q.previewRuins?.spores?.[p.f.id]?3:0)/* preview-ruins-hook */); tk.push(`재생 — ${esc(p.name)}의 상처가 아문다`); } p.shield = Math.floor(Math.min(30,p.shield||0)/2); });
@@ -10008,6 +10114,12 @@ function mgCombat(ctx){
         tick = tk.concat([`<b style="color:#ff8a7a">성냥불이 터졌다. 소녀가 ${esc(jo(foe.fuseMark.name,"을"))} 끌어안고 폭발했다</b>`]).join(" · "); m.info.innerHTML = `<div class="pk-text">${tick}</div>`; return finish("fuse"); }
       party.forEach(p=>Outskirts.preserve(p,tk));
       keywordDecay(foe,heldFoe);party.forEach(p=>keywordDecay(p));hanaMarkDecay(foe);party.forEach(hanaMarkDecay);tick = tk.join(" · ");
+      if(q.sweep){
+        closeRound(tk);
+        if(party.every(p=>p.hp<=0))return finish("lost");
+        if(minutes>=81)return finish("dawn");
+        startRound();tick=tk.join(" · ");
+      }
       if(foe.hp<=0){ if(revive()){ tick = [tick, foe.reviveNote].filter(Boolean).join(" · "); foe.reviveNote = null; } else return finishMenu(); }
       if(party.every(p=>p.hp<=0)) return finish("lost");
       if(party[act].hp<=0) act = party.findIndex(p=>p.hp>0);
@@ -10021,6 +10133,7 @@ function mgCombat(ctx){
     function finish(why){
       if(done) return; done = true;
       const saved=[];party.forEach(p=>Outskirts.preserve(p,saved));
+      if(q.sweep){resetLaevateinn();m.close();resolve({win:why==="dawn",score:minutes/81,battle:battleResults()});return;}
       if(trainingDummy){resetLaevateinn();m.close();resolve({win:false,score:0,outcome:null,battle:[]});return;}
       const rest = party.reduce((s,p)=>s+p.hp,0)/party.reduce((s,p)=>s+p.max,0), prog = 1 - foe.hp/foe.max;
       let win = false, score, text;
@@ -10040,6 +10153,11 @@ function mgCombat(ctx){
     m.ctrl.onchange=e=>{if(phase!=="skill")return;const me=party[act];if(e.target.dataset.basicChoice){me.basicChoice=+e.target.value;skillMenu();}else if(e.target.dataset.guardMode&&guardModes[e.target.value]){me.guardMode=e.target.value;skillMenu();}};
     let confirmingAbnoTurn=false;
     m.ctrl.onclick = async e=>{ const b=e.target.closest("button"); if(!b||done||b.disabled||confirmingAbnoTurn) return;
+      if(q.sweep&&phase==="skill"&&b.dataset.nightTarget!==undefined){
+        const e=enemies[+b.dataset.nightTarget];
+        if(e&&readyEnemy(e)){foe=e;pickFoeSkill();skillMenu();}
+        return;
+      }
       if(b.dataset.wing&&phase==="skill"){
         const id=b.dataset.wing;
         if(!WingShop.count(S,id))return;
@@ -10049,7 +10167,7 @@ function mgCombat(ctx){
           addLog(p.name+" · K사 앰플 투여 "+p.f.ampouleUses+"/3");
         }else if(id==="T"){
           if(timeImmune||stoppedTurn===turn||!WingShop.spend(S,id))return;
-          stoppedTurn=turn;
+          stoppedTurn=turn;if(q.sweep)foe.stopped=turn;
           foeSkill={...foeSkill,n:"시간 정지",base:0,cp:0,coins:0,def:true,barrier:false};
         }else if(id==="W"){
           if(!WingShop.spend(S,id))return;
@@ -10066,7 +10184,7 @@ function mgCombat(ctx){
           if(!await Araya.pay(party[act]))return;
           phase="anim";m.ctrl.innerHTML="";foe.eraseAt=performance.now();
           m.info.textContent="천지인살(天地人殺) · 무아 소진";
-          await wait(1930);foe.hp=0;foe.shownHp=0;outcome=goal;finish();
+          await wait(1930);foe.hp=0;foe.shownHp=0;if(q.sweep)return next();outcome=goal;finish();
         }finally{confirmingAbnoTurn=false}
         return;
       }
@@ -10100,7 +10218,7 @@ function mgCombat(ctx){
         if(b.dataset.lamp==="out"){ party.splice(party.indexOf(mk), 1); act = 0; tick = `${esc(jo(mk.name,"을"))} 어둠 밖으로 빼냈다. 남은 이들이 싸운다.`; }
         else { foe.lampMark = mk; tick = `${esc(jo(mk.name,"을"))} 그대로 두었다 — 3턴 안에 쓰러뜨려야 한다.`; }
         skillMenu(); } };
-    m.quit.onclick = ()=>{ if((headProfile&&!q.headTrial)||done||confirmingAbnoTurn) return; done=true; const battle=battleResults(); resetLaevateinn(); m.close(); resolve({win:false, score:0, outcome:null, battle}); };
+    m.quit.onclick = ()=>{ if((q.sweep&&!q.trial)||(headProfile&&!q.headTrial)||done||confirmingAbnoTurn) return; done=true; const battle=battleResults(); resetLaevateinn(); m.close(); resolve({win:false, score:0, outcome:null, battle}); };
     /* ---- 연출: 포켓몬식 구도(적은 오른쪽 위 먼 발판, 우리는 왼쪽 아래 가까운 발판) ---- */
     const W = 720, H = 380;
     const POS = { foe:{x:528, gy:182, h:headProfile?139:116, face:-1, z:0.62}, me:{x:178, gy:352, h:176, face:1, z:0.3} };
@@ -10314,6 +10432,10 @@ function mgCombat(ctx){
         drawAbnoFigure(c, now/1000, POS.foe.x + fp.dx*0.12 - ak*22, POS.foe.gy - POS.foe.h*0.55 + Math.sin(now/600)*4 + fp.dy*0.12 + ak*8, rr, AB.risk, {rage: !egg && (foe.hp < foe.max*0.5 || AB.rage), egg, eggT: egg ? (clock - st.koAt)/1000 : null, ent: 1, flash: fp.flash*3, atk: ak, dim: fdim});
         c.restore();
       } else {
+      if(q.sweep){
+        enemies.filter(e=>e!==foe&&e.hp>0).forEach((e,i)=>drawFixer(c,630-i*80,114,77,{face:-1,col:engaged.has(e)?"#46434a":"#a34330",state:"combat",weapon:e.spec}));
+        support().forEach((p,i)=>drawFixer(c,54+i*69,225,90,{face:1,col:acted.has(p)?"#46434a":"#596e85",state:"combat",weapon:p.spec}));
+      }
       const foeOpt = {face:-1, spr: useCombat3D && !DF, col: headProfile?"#292731":DF ? hexMix(fcol, "#2a0810", 0.45) : fcol, state: "combat", weapon: foe.mangLive && foe.spec ? Object.assign({}, foe.spec, {mang: foe.mangLive}) : foe.spec, shin: foe.shinLive && !outcome ? {murk: 0} : null, mk: 0, sw:fp.sw, atk: outcome ? null : fp.atk, rot: fp.rot + frot};
       if(q.bloodfiend&&foe.hp>0){BloodfiendEffects.presence(c,POS.foe.x+fp.dx,POS.foe.gy+fp.dy,POS.foe.h,clock,foe.hp<=foe.max*.5);foeOpt.bloodfiendGlow=.86+.13*Math.sin(clock*.0026);} // bloodfiend-preview
       const dfK = DF ? {t: now/1000, lvl: DF.lvl, hurt: 1-fworst, hit: clamp(fp.flash*3,0,1), kill: outcome==="사살" && st.koAt!=null ? clamp((clock-st.koAt)/1500,0,1) : 0, seed: (DF.lvl*7.3)%10} : null;
@@ -10474,6 +10596,7 @@ function mgCombat(ctx){
       raf = requestAnimationFrame(draw);
     }
     raf = requestAnimationFrame(draw);
+    if(q.sweep){startRound();if(party.every(p=>p.hp<=0))return finish("lost");if(party[act].hp<=0)act=party.findIndex(p=>p.hp>0);}
     { const fs = foeShinStep(); if(fs) AXN.push(fs); } if(q.__signNow){ const sg = foeSignSpawn(true); if(sg) AXN.push(sg); } pickFoeSkill(); renderFoeForecast(party[act]); tick = AXN.join("<br>");
     // 큰 새: 일대가 어두워지고, 체력이 가장 약한 이를 등불로 홀린다
     if(AB && AB.fx==="lamp"){ const mk = party.slice().sort((x,y)=>x.f.hpMax - y.f.hpMax)[0];
@@ -12863,7 +12986,8 @@ async function dispatch(qid, fids, modeArg){
     mental=false;
     mgLine+=" · 혈귀 사냥꾼 난입 — "+(success?"격퇴":"돌파 실패");
   }
-  if(success&&!isAbnoContract(q)&&!isDistContract(q))await Araya.incident(q);
+  const nightEncounter=q.nightJob&&Math.random()<.03;
+  if(!nightEncounter&&success&&!isAbnoContract(q)&&!isDistContract(q))await Araya.incident(q);
   team.forEach(f=>{ if(f.isLeader)return; const n=success ? Math.min(4,1+(q.grade<=f.grade?1:0)+(mode==="play"?1:0)+(mgScore!=null&&mgScore>=.85?1:0)) : -Math.min(3,1+(q.grade<f.grade?1:0)+(f.hp<=f.hpMax*.35?1:0));changeFixerTrust(f,n,success?"의뢰 완수":"의뢰 실패"); });
   // 이번 주 심사 기록(사무소 · 해결사): 해낸 수, 수행 점수, 성공 비중
   { const best = Math.min(...team.map(f=>f.grade)), th = threatOf(q); S.st = S.st || {};
@@ -13041,6 +13165,11 @@ async function dispatch(qid, fids, modeArg){
   if(!S.over&&q.bloodfiend&&q.bloodRank===1&&mode==="play"&&team.some(f=>S.fixers.includes(f)&&f.hp>0))bfMark("elderSurvive");
   officeStoryModule.starAfter(q, team, success);
   delete teamSel[qid]; q.accepted = false;
+  if(nightEncounter&&!S.over){
+    const alive=team.filter(f=>S.fixers.includes(f)&&f.hp>0);
+    if(alive.length)await backstreetNight(q,alive);
+    if(!S||S.over)return;
+  }
   openQ = nextOpenable(); if(openQ!=null){ const nq = S.requests.find(x=>x.id===openQ); if(nq && !(teamSel[openQ]||[]).length) autoPick(nq); }
   save(); render();
   if(openQ!=null){ const el = document.querySelector(`.req[data-q="${openQ}"]`); if(el && el.scrollIntoView) el.scrollIntoView({block:"nearest", behavior:"smooth"}); }
@@ -14686,6 +14815,7 @@ async function endDayInner(reason){
   const bloodNotes=await bloodDay(Outskirts.life); if(!S || S.over) return;
   if(bloodNotes.length)await modal("일일 의료비 정산",bloodNotes.map(esc).join("<br>"),[{t:"확인",primary:true}]);
   S.day++;
+  S.fixers.forEach(f=>{if(f.exhaustedOn===S.day){f.tired=true;delete f.exhaustedOn;}});
   for(const f of S.fixers)if(expireAbnoDebuffs(f,S.day))addLog(f.name+" · 환상체가 남긴 이상이 사라졌다.");
   S.weather = rollWeather();
   startDay(false);
@@ -15161,6 +15291,7 @@ async function openManage(){
         <br>${(f.mang||0) ? ` <button data-mangtog="1" style="padding:2px 8px">${f.mangOff ? "망 켜기" : "망 끄기"}</button>` : ""}${mangReady(f) ? ` <button class="primary" data-mangwind="1" style="padding:2px 8px">신을 다듬어 망(望)을 감는다</button>` : ""}</b>`:""}
       <span>능력치</span><b>${displayedStatsLine(f,true)}</b>
       <span>성장</span><b class="muted">${(growOf(f), ATTRS.map(a=>`${ATTR_NAME[a]} ${f.grade>1&&growDone(f,a)>=GROW_PER ? "✓" : `${Math.min(f.gc[a]||0, growNeed(f))}/${growNeed(f)}${f.grade>1 && growDone(f,a) ? ` (${growDone(f,a)}/${GROW_PER})` : ""}`}`).join(" · "))}</b>
+      ${f.liquidTank?"<span>남겨진 액화통</span><b>"+tankDescription+"</b>":""}
       <span>능력치 효과</span><b>근력: 기본 위력 +${statClashBasePlus(f)} · 최대 체력 +${statHpPlus(f)} · 민첩: 방어 고정 피해 -${statGuardMinus(f)} · 재주: 코인 위력 +${statClashCoinPlus(f)} · 합 코인 앞면 +${statClashHeadPlus(f).toFixed(2)}%p · 의지: 최대 정신력 +${statMpPlus(f)}</b>
       ${bloodCondition(f)?`<span>상태</span><b>${esc(bloodCondition(f))}</b>`:""}
       ${bfManage(f)}
@@ -21900,7 +22031,7 @@ function render(){
     const opts = (q.kind==="특색 심사" ? avail.filter(f=>f.id===q.target) : avail);
     teamSel[q.id] = (teamSel[q.id]||[]).filter(id=>opts.some(f=>f.id===id));
     return `<div class="req${openQ===q.id ? " open" : ""} ${q.outskirts==="survey"?"outskirts-survey":q.kind==="뒤틀림 토벌" || q.kind==="뒤틀림 처리"?"distort":q.special?"special":""}${q.relic ? " relic" : ""}${q.hanaStar ? " hana-star" : ""}${q.arc ? " arc" : ""}${q.boss ? " boss" : ""}" data-q="${q.id}"${(c=>c ? ` style="border-color:${c};--bc:${c}"` : "")(reqBorderCol(q))}>
-      <div class="head">${q.boss?`<span class="boss-stamp">보스</span>`:""}${q.personalNom?`<span class="badge" style="color:#e8d27a;border-color:currentColor">개인 지명 · ${esc(q.personalNom.name)}</span>`:""}${q.nom ? `<span class="badge" style="color:#e8d27a;border-color:currentColor" title="사무소 등급보다 한 단계 높은 일 · 보수 1.5배 · 해내면 심사 실적 두 배">지명 의뢰</span>` : ""}${q.trustBonus ? `<span class="badge" style="color:#9fe8b0;border-color:currentColor" title="사무소 신뢰도로 보수 +${q.trustBonus*10}%">신뢰 보수 +${q.trustBonus*10}%</span>` : ""}${q.accepted?`<span class="badge" style="color:#e8c98a;border-color:currentColor">계약 수락</span>`:""}${q.arc ? `<span class="badge" style="color:#e8c98a;border-color:currentColor">사건 · ${esc((ARCS.find(a=>a.id===q.arc.id)||{}).n||"")} · ${arcStageOf(q.arc.ch)}</span>` : ""}${q.relic ? `<span class="badge relic-name" style="border-color:#d8b45a">유물</span>` : ""}${q.hanaStar ? `<span class="badge" style="color:#e8c98a;border-color:currentColor">하나 협회 지정</span>` : ""}${q.ruins?`<span class="badge" style="color:#9fe8b0;border-color:currentColor">폐허 L사 지하 ${q.ruins.floor}층 · 갈림길 탐험</span>`:""}${q.prescript ? `<span class="badge" style="color:#f1efe9;border-color:currentColor">지령</span>` : ""}${q.cat==="이상" ? `<span class="badge" style="color:#ff8aa0;border-color:currentColor">이상 의뢰</span>` : ""}${q.assoc && ASSOCS[q.assoc] ? `<span class="badge" style="color:${ASSOCS[q.assoc].col};border-color:currentColor">${ASSOCS[q.assoc].n} 의뢰</span>` : ""}<span class="badge k" style="background:${KIND_COLOR[requestDisplayKind(q)]||"#999"}">${requestDisplayKind(q)}</span>${q.synd && SYN_BY[q.synd] ? `<span class="badge" style="color:${SYN_BY[q.synd].col};border-color:currentColor">${esc(SYN_BY[q.synd].n)}</span>` : ""}
+      <div class="head">${q.nightJob?'<span class="badge">야간 의뢰</span>':""}${q.boss?`<span class="boss-stamp">보스</span>`:""}${q.personalNom?`<span class="badge" style="color:#e8d27a;border-color:currentColor">개인 지명 · ${esc(q.personalNom.name)}</span>`:""}${q.nom ? `<span class="badge" style="color:#e8d27a;border-color:currentColor" title="사무소 등급보다 한 단계 높은 일 · 보수 1.5배 · 해내면 심사 실적 두 배">지명 의뢰</span>` : ""}${q.trustBonus ? `<span class="badge" style="color:#9fe8b0;border-color:currentColor" title="사무소 신뢰도로 보수 +${q.trustBonus*10}%">신뢰 보수 +${q.trustBonus*10}%</span>` : ""}${q.accepted?`<span class="badge" style="color:#e8c98a;border-color:currentColor">계약 수락</span>`:""}${q.arc ? `<span class="badge" style="color:#e8c98a;border-color:currentColor">사건 · ${esc((ARCS.find(a=>a.id===q.arc.id)||{}).n||"")} · ${arcStageOf(q.arc.ch)}</span>` : ""}${q.relic ? `<span class="badge relic-name" style="border-color:#d8b45a">유물</span>` : ""}${q.hanaStar ? `<span class="badge" style="color:#e8c98a;border-color:currentColor">하나 협회 지정</span>` : ""}${q.ruins?`<span class="badge" style="color:#9fe8b0;border-color:currentColor">폐허 L사 지하 ${q.ruins.floor}층 · 갈림길 탐험</span>`:""}${q.prescript ? `<span class="badge" style="color:#f1efe9;border-color:currentColor">지령</span>` : ""}${q.cat==="이상" ? `<span class="badge" style="color:#ff8aa0;border-color:currentColor">이상 의뢰</span>` : ""}${q.assoc && ASSOCS[q.assoc] ? `<span class="badge" style="color:${ASSOCS[q.assoc].col};border-color:currentColor">${ASSOCS[q.assoc].n} 의뢰</span>` : ""}<span class="badge k" style="background:${KIND_COLOR[requestDisplayKind(q)]||"#999"}">${requestDisplayKind(q)}</span>${q.synd && SYN_BY[q.synd] ? `<span class="badge" style="color:${SYN_BY[q.synd].col};border-color:currentColor">${esc(SYN_BY[q.synd].n)}</span>` : ""}
         <span class="badge threat" style="color:${THREAT_COL[threatOf(q)]||"#ccc"};border-color:currentColor">${threatOf(q)}</span>${q.risk && q.kind!=="환상체" && !q.abno ? `<span class="badge">${q.risk}</span>`:""}
         <span class="badge">${q.attrs.map(a=>REQ_TYPE[a]).join("+")}</span>${q.hazard?`<span class="badge" style="color:var(--red);border-color:var(--red)">고위험</span>`:""}${q.goal?`<span class="badge" style="color:${q.goal==="사살"?"#ff8a7a":"#9fe8b0"};border-color:currentColor">${q.goal}</span>`:""}</div>
       <div class="client">의뢰자: ${esc(q.client)}${q.outskirts==="village"?` · 마을 의뢰 실적 ${Math.min(3,Math.max(0,Outskirts.state(S).village-Outskirts.state(S).visits*3))}/3`:""}</div>
@@ -27209,7 +27340,7 @@ function fxTestPanel(){
      <button data-blood-test="reveal">혈귀 동료 정체 공개</button>
      <button data-blood-test="defeat-offer">패배 후 혈귀 제안 이벤트</button>
    </div>
-   <b>허수아비 전투 시험</b><div class="g"><button type="button" data-mg="dummy">허수아비 전투 시험</button><span class="muted">합 코인 3개 · 위력 1 · 체력 ∞</span></div>
+   <button type="button" data-mg="sweep">뒷골목의 밤 · 다대다 시험</button><b>허수아비 전투 시험</b><div class="g"><button type="button" data-mg="dummy">허수아비 전투 시험</button><span class="muted">합 코인 3개 · 위력 1 · 체력 ∞</span></div>
    <b>미니게임</b><div class="g"><button data-mg="str">전투</button><select id="fxgoal"><option>제압</option><option>사살</option></select><button data-mg="agi">추격</button><button data-mg="tec">단서 찾기</button><button data-mg="escort">호위</button><button data-mg="search">수색</button><button data-mg="shinme">신·망 전투 시험</button><button data-mg="shinfoe">신을 깨우친 적</button><button data-mg="dist">뒤틀림 전투 시험</button><button data-mg="bloodfiend">혈귀 전투 연출</button><button data-mg="boss">보스 시험</button><select id="fxbs"><option value="rat">뜬소문 · 랫키어</option><option value="bark">도시 괴담 · 바르크</option><option value="theyer">도시 전설 · 테이어파이어</option><option value="deal99">도시 질병 · 99번째 거래처</option><option value="six">도시 악몽 · 여섯 번째 손가락</option><option value="twelve">도시의 별 · 12 과업의 대행자</option></select><button data-mg="bossreq">보스 의뢰 게시</button><button data-mg="bstory">보스 이야기 시작·다음 장</button><button data-mg="fcut">이름 없이 베인 사무소 연출</button><select id="fxdt"><option>도시 질병</option><option>도시 악몽</option><option>도시의 별</option></select><select id="fxgr"><option value="9">9급</option><option value="6">6급</option><option value="3">3급</option><option value="1">1급 · 도시의 별</option></select><select id="fxk"><option value="0.7">능력 낮음</option><option value="1" selected>보통</option><option value="1.4">높음</option></select></div>
    <b>특색 · 공방</b><div class="g"><button data-fxc="color">대표를 특색으로</button><button data-fxc="forge">고유 방어구 제작</button><button data-fxc="upw">고유 무기 승격</button><button data-fxc="wear">무기 수리 필요로</button><button data-fxc="ego0">대표 E.G.O. 개화</button><button data-fxc="ego1">동료 E.G.O. 개화</button><button data-fxc="tw1">동료 뒤틀림</button><button data-fxc="tw0">대표 뒤틀림(엔딩)</button><button data-fxc="omen">징조</button><button data-fxc="shin">신(心) 발현</button><button data-fxc="shop">공방</button><button data-fxc="rig">실루엣 상태 보기</button></div>
    <b>사무소 · 대표 · 의뢰 조정</b><div class="g"><select id="fxog">${[9,8,7,6,5,4,3,2,1].map(g=>`<option value="${g}">${g}급</option>`).join("")}</select><button data-adj="office">사무소 등급 적용</button>
@@ -27692,6 +27823,18 @@ function fxTestPanel(){
     toast(q.foe+" 토벌 의뢰를 게시판에 추가했다.");
   });
   el.addEventListener("click", async e=>{ const g=e.target.dataset.mg; if(!g) return; const kk=+el.querySelector("#fxk").value;
+    if(g==="sweep"){
+      if(!S||document.querySelector(".mg-bg,.modal-bg"))return;
+      const original=S;
+      try{
+        S=structuredClone(original);
+        const team=S.fixers.slice(0,Math.max(1,+el.querySelector("#fxn").value));
+        team[0].liquidTank=true;
+        const r=await nightBattle(team,true);
+        toast(r.win?"04:34 · 생존":"야간 전투 시험 종료");
+      }finally{S=original;render();}
+      return;
+    }
     if(g==="dummy"){
       if(!S || document.querySelector(".vn:not(.out), .mg-bg, .modal-bg"))return;
       const original=S, button=e.target;button.disabled=true;
