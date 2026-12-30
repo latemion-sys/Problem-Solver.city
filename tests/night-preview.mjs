@@ -33,3 +33,20 @@ test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
   choice=3;await event({id:4},team);
   assert.deepEqual(team.map(f=>f.liquidTank),[true,undefined]);
 });
+test('휩쓸림은 개인별로 유지되고 회피 실패로 5를 넘겨도 사망한다',()=>{
+  const {nightShift,nightVitals,nightEvasion}=vm.runInNewContext(src+';({nightShift,nightVitals,nightEvasion})');
+  const a={hp:100,f:{stats:{agi:22}}}, b={hp:100};
+  [a,b].forEach(nightVitals);
+  assert.equal(nightEvasion(a),57);
+  assert.equal(nightShift(a,'evade',false),2);
+  assert.equal(nightShift(b,'attack',true),0);
+  assert.equal(nightShift(a,'guard',true),2);
+  assert.equal(nightShift(a,'evade',true),1);
+  assert.equal(nightShift(a,'guard',false),2);
+  assert.equal(nightShift(a,'evade',false),4);
+  assert.equal(nightShift(a,'evade',false),5);
+  assert.equal(a.hp,0);
+  assert.equal(b.hp,100);
+  b.hp--; b.hp++;
+  assert.ok(b.nightHurt);
+});
