@@ -22,9 +22,9 @@ test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
   const team=[{hpMax:100,hp:100},{hpMax:100,hp:90}], state={};
   let choice=1;
   const event=vm.runInNewContext(src+';backstreetNight',{
-    S:{day:21,fixers:team},Araya:{state:()=>state},modal:async()=>choice,
+    S:{day:21,fixers:team},Araya:{state:()=>state},ac(){},achCheck(){},
     addLog(){},teamPower:()=>10,esc:s=>s,checkCollapse:async()=>{},
-    mgCombat:async()=>({win:true,battle:team.map((f,i)=>({f,combatHp:i?0:80,combatMax:100}))})
+    NightShift:{play:async()=>({choice,win:true,party:team.map((f,i)=>({f,hp:i?0:80,max:100}))})}
   });
   await event({id:2},team);
   assert.deepEqual(team.map(f=>f.exhaustedOn),[22,22]);
@@ -49,4 +49,16 @@ test('휩쓸림은 개인별로 유지되고 회피 실패로 5를 넘겨도 사
   assert.equal(b.hp,100);
   b.hp--; b.hp++;
   assert.ok(b.nightHurt);
+});
+test('세 방향의 대응 구간이 겹치거나 화면을 벗어나지 않는다',()=>{
+ const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
+ const windows=vm.runInNewContext(src+script.slice(script.indexOf('function windowsFor'),script.indexOf('function play('))+';windowsFor');
+ for(const agi of [0,25,100])for(const type of [0,1,2]){
+  let end=0;
+  for(const [l,r] of windows({f:{stats:{agi}}},type)){
+   assert.ok(l>end&&r>l&&r<=1);
+   end=r;
+  }
+ }
+ assert.ok(!script.includes('mgCombat('));
 });

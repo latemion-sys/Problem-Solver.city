@@ -948,7 +948,8 @@ body.on-title footer{position:fixed;left:0;right:0;bottom:6px;margin:0;z-index:5
 .fxtest summary,.base-set summary,.modal summary{cursor:pointer;padding:8px;color:#e0cba6;font-weight:600}
 .base-set button{min-width:0;background:#191c24}
 .fxtest details[open]{padding-bottom:10px}
-</style></head>
+</style><script defer src="/night-shift/play.js?v=1"></script>
+</head>
 <body>
 <div class="ver-box"><b id="verTag"></b><button id="clBtn" type="button">[업데이트 적용 사항]</button></div>
 <div class="top-actions">
@@ -8794,31 +8795,25 @@ function nightVitals(p){
   }});
   p.swept=0;
 }
-const nightScenes=[
-  ["03:40 · 호위 의뢰", "첫 무리가 지나가자 신입은 선배의 허벅지에 감아 둔 넥타이를 한 번 더 졸라맸다.<br><br>“어쩌다 이 시간까지 나와 있었어요?”<br>“츠바이에서 호위 건이 하나 들어왔거든요. 손님은 집에 잘 모셔다드렸는데 돌아오는 길에 그만…….”<br><br>발치에 쓰러져 있던 선배가 눈도 뜨지 않고 끼어들었다.<br><br>“얘야, 호위를 맡겼으면 어디까지 모셔다 달란 얘길 해야지.”<br>“아, 예! 저기 건너편에 초록색 문 보이시죠? 저기가 저희 사무솝니다.”"],
-  ["04:07 · 길 건너", "청소부 한 놈이 신입의 코트에 갈고리를 걸고 그대로 달려갔다. 신입이 바닥에 나뒹굴며 비명을 질렀다.<br><br>“등에 멘 통! 버클 풀어!”<br><br>어깨끈의 버클을 풀자 통이 바닥에 떨어지고 팽팽하던 줄이 풀렸다. 신입은 코트를 벗어 던지고 선배를 업었다.<br><br>“지금 건너도 됩니까?”<br>“저 골목 봐. 한 떼 더 온다.”"],
-  ["04:34 · 첫 일당", "초록색 문 앞에서 선배를 내려놓은 신입이 안주머니를 더듬었다. 그러더니 길 건너편을 돌아봤다. 코트가 있던 자리에 갈고리와 액화통만 남아 있었다.<br><br>“죄송합니다. 일당을 거기 넣어 뒀는데…….”<br><br>선배가 문틀을 짚고 일어섰다.<br><br>“저 통이라도 주워 와. 의뢰비로 쳐 주실 수 있나 여쭤보고.”<br>“그래도 모자라면요?”<br>“그럼 내 일당도 드려야지. 내 목숨값인데.”"]
-];
-function nightBattle(team){
-  const q={kind:"일반",grade:6,goal:"제압",attrs:["str"],req:Math.max(1,teamPower(team,["str"])),client:"뒷골목",foe:"청소부",sweep:true};
-  return mgCombat({q,team,idx:1,total:1});
-}
 async function backstreetNight(q,team){
-  if(typeof ac==="function"){ac("nightMet");achCheck();}
-  const choice=await modal("뒷골목의 밤 · 03:13","“해결사님! 호위 한 건만 맡아 주십시오!”<br><br>건물 외벽에 등을 붙인 청년이 피투성이가 된 남자를 부축하고 있었다. 한 손에 쥔 해결사 면허증에 피가 묻어 겨우 급수만 읽혔다. 9급이었다.<br><br>“저희 선배 좀 살려 주세요. 오늘 받은 돈 다 드리겠습니다.”<br><br>골목 양쪽으로 불이 꺼졌다. 저 멀리 도로를 가득 메운 청소부들이 이쪽으로 밀려오고 있었다.<hr>달리면 내일 피로 상태가 된다. 문을 부수면 내일 금기 사냥꾼이 온다. 싸운다면 04:34까지 버텨야 한다. 전투에서 쓰러진 해결사는 사망할 수 있다.",[
-    {t:"아는 곳까지 죽도록 달린다",v:1},{t:"아무 곳의 문을 걷어찬다",v:2},{t:"벽을 등지고 날이 밝을 때까지 싸운다",v:3}]);
-  if(!choice||!S)return;
-  if(choice===1){team.forEach(f=>f.exhaustedOn=S.day+1);addLog("밤새 달려 돌아왔다. 내일 출동 인원 전원이 피로해진다.");return;}
-  if(choice===2){Object.assign(Araya.state(),{rule:5,due:S.day+1,tabooEvent:q.id});addLog("문 뒤에서 밤을 넘겼다. 내일 금기 사냥꾼이 찾아온다.");return;}
-  const r=await nightBattle(team);
-  if(!S||r.escaped||r.warp)return;
-  const names=[];
-  for(const b of r.battle||[]){
-    const f=b.f;
-    f.hp=Math.min(f.hp,b.combatHp>0?Math.max(1,Math.ceil(f.hpMax*b.combatHp/b.combatMax)):0);
-    if(r.win&&f.hp>0){f.liquidTank=true;names.push(esc(f.name));}
+  const office=S;
+  if(q.id!=="nightTrial"){ac("nightMet");achCheck();}
+  const r=await NightShift.play(team,q.id==="nightTrial");
+  if(!S||office!==S||!r||q.id==="nightTrial")return;
+  if(r.choice===1){team.forEach(f=>f.exhaustedOn=S.day+1);addLog("밤새 달려 돌아왔다. 내일 출동 인원 전원이 피로해진다.");return;}
+  if(r.choice===2){Object.assign(Araya.state(),{rule:5,due:S.day+1,tabooEvent:q.id});addLog("문 뒤에서 밤을 넘겼다. 내일 금기 사냥꾼이 찾아온다.");return;}
+  const survivors=[];
+  for(const p of r.party){
+    const f=p.f;
+    f.hp=Math.min(f.hp,p.hp>0?Math.max(1,Math.ceil(f.hpMax*p.hp/p.max)):0);
+    if(r.win&&f.hp>0){f.liquidTank=true;survivors.push(f.name);}
   }
-  if(names.length){addLog("뒷골목의 밤 생존 · "+names.join(", "));await modal(nightScenes[2][0],nightScenes[2][1]+"<hr>"+names.join(", ")+" · 영구 특성 <b>남겨진 액화통</b><br>"+tankDescription,[{t:"사무소로 돌아간다"}]);}
+  if(survivors.length){
+    ac("nightClear");
+    if(team.length===1)ac("nightAlone");
+    if(r.party.every(p=>!p.nightHurt&&p.hp>0))ac("nightClean");
+    addLog("뒷골목의 밤 생존 · "+survivors.join(", "));achCheck();
+  }
   for(const f of team)if(S&&!S.over&&S.fixers.includes(f)&&f.hp<=0)await checkCollapse(f);
 }
 
@@ -8830,14 +8825,12 @@ function mgCombat(ctx){
   return new Promise(resolve=>{
     const q = ctx.q, goal = q.goal || "제압";
     const mobile=isMobileCanvas(), useCombat3D=combat3D;
-    const m = mgOpen(q.sweep?"뒷골목의 밤":trainingDummy ? "허수아비 전투 시험" : `정면 돌파 · ${goal} 의뢰`, q.sweep?"세 차례의 파도를 견디세요. 한 파도에 세 번 행동합니다. 휩쓸림이 5가 된 해결사는 사망합니다. 교대해도 수치는 유지됩니다.":trainingDummy ? "허수아비: 합 코인 3개 · 합 위력 1 고정 · 체력 무한. 기존 장비와 기술을 시험할 수 있으며, 시험 종료로 돌아갑니다." : `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
+    const m = mgOpen(trainingDummy ? "허수아비 전투 시험" : `정면 돌파 · ${goal} 의뢰`, trainingDummy ? "허수아비: 합 코인 3개 · 합 위력 1 고정 · 체력 무한. 기존 장비와 기술을 시험할 수 있으며, 시험 종료로 돌아갑니다." : `목표: <b style="color:${goal==="사살"?"#ff8a7a":"#9fe8b0"}">${goal}</b>. 사용할 기술을 선택해 상대와 합을 겨룬다. 위력이 낮은 쪽의 코인이 하나씩 파괴되며, 합에서 승리하면 무기와 기술, 남은 코인에 따라 피해를 입힌다. 상대를 쓰러뜨린 뒤 의뢰 목표인 ${goal}을 달성하면 성공하며, 모든 해결사가 전투 불능이 되면 실패한다.`, ctx, 380, mobile?1:2);
     if(trainingDummy)m.quit.textContent="시험 종료";
-    if(q.sweep)m.quit.hidden=true;
     const headProfile=q.headUnit && Araya.profiles[q.headUnit];
     if(headProfile&&!q.headTrial)m.quit.hidden=true;
     const party = ctx.team.slice(0,headProfile?7:5).map(f=>({f, usedEquippedWeapon:!!f.gear.weapon&&wGear(f)===f.gear.weapon, name:f.name, hp:100+statHpPlus(f), shownHp:100+statHpPlus(f), max:100+statHpPlus(f), lg:leadGear(f), wt: weaponTypeOf(wGear(f)) || "none", spec: weaponSpecOf(wGear(f)), armor: armorSpecOf(aGear(f)), sp2: f.ego && (!wGear(f)?.bloodMimic || EGO_SPECIAL.armor.some(x=>x.id===f.ego.special)) ? f.ego.special || null : null, wsp: (wspOf(wGear(f))||{}).id || null, ye:0, wchg:0, hits:0, charge:0, shield:0, endured:false}));
     party.forEach(equipTank);
-    if(q.sweep)party.forEach(nightVitals);
     if(FXTEST&&q.arayaTest)party[0].mua=40;
     const laevateinnOwners=party.filter(p=>p.usedEquippedWeapon&&p.f.gear.weapon?.id==="relic-laevateinn").map(p=>p.f);
     for(const f of laevateinnOwners){
@@ -8853,9 +8846,9 @@ function mgCombat(ctx){
       abPressure = AB && !AB.kill ? AB_COMBAT_PRESSURE[AB.risk] : null,
       pipeFighter = humanForecast && q.foe==="동네 양아치",
       reqC = q.distFoe && DF ? Math.max(1, q.req - DIST_TIER[DF.th].req) : q.req,   // 뒤틀림: 합 전투는 그 등급의 본래 요구치로 겨룬다(가산된 요구치는 자동 진행 성공률에만)
-      kit = (headProfile||q.sweep)?{wt:"fist",v:0,worn:false,aug:null}:q.arayaBoss||q.hunt?{wt:q.arayaBoss?"long":q.hunt===4?"spear":["blade","blunt","great"][q.hunt-1],v:0,worn:false,aug:null}:trainingDummy || AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
+      kit = headProfile?{wt:"fist",v:0,worn:false,aug:null}:q.arayaBoss||q.hunt?{wt:q.arayaBoss?"long":q.hunt===4?"spear":["blade","blunt","great"][q.hunt-1],v:0,worn:false,aug:null}:trainingDummy || AB || DF ? {wt:"none", v:0, worn:false, aug:null} : pipeFighter
         ? {wt:"blunt",v:WEAPON_KINDS.blunt.vars.indexOf("쇠파이프"),worn:true,aug:null} : q.boss && BOSS_DEF[q.boss] ? Object.assign(foeKit(q.foe || "", g0), {wt:BOSS_DEF[q.boss].wt, v:0, aug:null}) : foeKit(q.foe || FOE_NAMES[g0] || "", g0), fwt = kit.wt;
-    let foe = {name: q.foe || FOE_NAMES[g0] || "적", wt:fwt, kit, spec: fwt==="none" ? null : Object.assign(defaultSpec(fwt), {v:kit.v, metal: kit.worn ? pick(RUST_METALS) : pick(["#b9aca9","#aab5b1","#8e959e","#5f6670"]), len: kit.worn ? 0.85 + Math.random()*0.15 : 0.95 + Math.random()*0.15}), parts:{}, cards: AB ? AB.cards.map(c=>Object.assign({},c)) : DF ? DF.cards.map(c=>Object.assign({},c)) : normalAttackCards(fwt,undefined,false).concat(weaponGuardCard(fwt)).map(c=>{const tier=fwt==="none"||kit.worn?0:g0>=8?0:g0>=5?1:g0>=2?2:3,shift=weaponTierBonus(tier)-1-(kit.worn?1:0),a=Math.max(1,c.a+shift);return {...c,a,b:a+c.normalCoins*c.normalCp};})};
+    const foe = {name: q.foe || FOE_NAMES[g0] || "적", wt:fwt, kit, spec: fwt==="none" ? null : Object.assign(defaultSpec(fwt), {v:kit.v, metal: kit.worn ? pick(RUST_METALS) : pick(["#b9aca9","#aab5b1","#8e959e","#5f6670"]), len: kit.worn ? 0.85 + Math.random()*0.15 : 0.95 + Math.random()*0.15}), parts:{}, cards: AB ? AB.cards.map(c=>Object.assign({},c)) : DF ? DF.cards.map(c=>Object.assign({},c)) : normalAttackCards(fwt,undefined,false).concat(weaponGuardCard(fwt)).map(c=>{const tier=fwt==="none"||kit.worn?0:g0>=8?0:g0>=5?1:g0>=2?2:3,shift=weaponTierBonus(tier)-1-(kit.worn?1:0),a=Math.max(1,c.a+shift);return {...c,a,b:a+c.normalCoins*c.normalCp};})};
     if(q.bloodfiend){foe.wt=fwt==="none"?"blade":fwt;foe.spec=kit.bloodLook||bloodWeapon(defaultSpec(foe.wt));} // bloodfiend-preview
     foe.aug = kit.aug;
     /* ---- 림버스식 합 ----
@@ -8963,24 +8956,6 @@ function mgCombat(ctx){
       for(const p of party){p.shield=Math.min(30,(p.shield||0)+8);p.sp=clamp(p.sp+5,-45,45);}
       AXN.push("갈라르호른 — 일행 보호막 +8 · 전투 정신력 +5");
     }
-    let minutes=0;
-    const template=q.sweep?structuredClone(foe):null;
-    function startRound(){
-      swapped=false;
-      if(minutes%27===0||foe.hp<=0){
-        const elite=minutes>=54,hp=elite?145:85;
-        foe={...structuredClone(template),name:elite?"선임 청소부":"청소부",hp,max:hp,shownHp:hp,defense:elite?6:3,shield:0,aug:null,passive:null,keywordPower:0,keywordId:null,wt:"fist",spec:{...defaultSpec("fist"),metal:"#ae3030",v:1}};
-      }
-      const [n,base,cp,coins,dmg]=pick([["쓰레기 처리",4,2,3,9],["연료 추출",5,3,3,13],["골목 청소",6,3,4,17],["액화 육체",6,3,3,0],["333…1973",5,4,2,10]]);
-      foe.intent={n,base,cp,coins,def:!dmg,headAdj:0};
-      foe.baseDamage=dmg;
-    }
-    function closeRound(log){
-      if(foe.hp<=0&&foe.persist>=turn&&Math.random()<foe.chance){
-        foe.chance*=.5;foe.hp=Math.ceil(foe.max*.15);log.push(foe.name+" · 액화 육체 재생");
-      }
-      minutes=turn*9;
-    }
     const support = ()=> party.filter((p,i)=>i!==act && p.hp>0);
     let swapped = false, cover = null;
     function teamAction(button){
@@ -9017,7 +8992,6 @@ function mgCombat(ctx){
     const suppressGrade=q.hanaStar||q.kind==="특색 심사"?1:g0;
     const suppressInterval=g=>g>=8?0:g===7?3:g>=4?2:1;
     function plannedSuppress(){
-      if(q.sweep)return [];
       if(headProfile&&foeSkill?.id==="shock")return [];
       if(suppressPlan&&suppressPlan.turn===turn)return suppressPlan.targets.filter(p=>p.hp>0&&p!==party[act]);
       const n=suppressInterval(suppressGrade),pool=support();
@@ -9174,7 +9148,7 @@ function mgCombat(ctx){
     let act = 0, turn = 1; const st = {};
     const BOSS = q.boss && BOSS_DEF[q.boss] ? bossFight(q.boss, {foe, party, act:()=>act, turn:()=>turn}) : null; if(BOSS) AXN.unshift(...BOSS.intro());   // 턴 제한 없음 — 목표(사살/제압)를 이루거나 모두 쓰러질 때까지 싸운다
     let phase = "skill", done = false, outcome = null, foeSkill = null, clash = null, anim = [], downed = false;
-    const longK = () => !q.sweep && turn > 12 ? 1 + 0.1*(turn - 12) : 1;   // 합이 아주 길어지면 양쪽 모두 지쳐 한 대가 무거워진다(끝없이 이어지지 않게)
+    const longK = () => turn > 12 ? 1 + 0.1*(turn - 12) : 1;   // 합이 아주 길어지면 양쪽 모두 지쳐 한 대가 무거워진다(끝없이 이어지지 않게)
     const S2 = {log:[]};
     function rollFoeSkill(t){
       const attacks=foe.skills.filter(c=>!c.def), guards=foe.skills.filter(c=>c.def);
@@ -9217,7 +9191,6 @@ function mgCombat(ctx){
     }
     let foeOddsReference;
     function pickFoeSkill(){
-      if(q.sweep){foeSkill=foe.stopped===turn?{n:"시간 정지",base:0,cp:0,coins:0,def:true}:{...foe.intent};foeOddsReference=foeSkill;return;}
       if(headProfile){
         foeSkill=PursuitSkills.plan(headProfile,turn,foe.ready);
         foeOddsReference=foeSkill;
@@ -9477,22 +9450,18 @@ function mgCombat(ctx){
       };
       const previewFirst=!(foeSkill.def&&!AB&&!DF), tsk=tk?previewSkill(tk.sk,previewFirst||!!tk.T.signature,!!tk.T.signature):null;
       const defenseButton=()=>{
-        if(q.sweep&&!defense){
-          const guard=mySkill({n:"버티기",base:6,coins:2,cp:3,def:true},false);
-          return `<button data-sk="1"><b>버티기</b><small>합 ${guard.base}~${guard.base+guard.cp*guard.coins} · 승리 시 휩쓸림 유지 · 패배 시 피해 감소, 휩쓸림 +1</small></button>`;
-        }
         if(!defense) return `<button data-sk="1"><b>가드</b><small>고정 피해 감소 ${guardReduction(me.f,true)} (최대 ${BASIC_GUARD_CAP}) · 보호막 +8 (최대 30) · 정신력 +3, 공격을 막으면 +7 · 합 없음</small></button>`;
         if(AB?.enrage && !foe.enraged)
           return `<button data-sk="8"><b>방어 기술 · ${esc(defense.n)}</b><small>징벌 새가 알로 돌아갈 때까지 반격 없이 방어</small></button>`;
         const sk=previewSkill(techSkill(me,defense).sk,previewFirst);
-        return `<button data-sk="8"><b>${q.sweep?"버티기":"방어 기술"} · ${esc(defense.n)}</b><small>매 턴 사용 가능 · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 생존 시 정신력 +5${defense.counterFactor!=null?` · 반격 피해 상한 ${counterLimit(me)}`:""} · ${esc(defense.d)}</small></button>`;
+        return `<button data-sk="8"><b>방어 기술 · ${esc(defense.n)}</b><small>매 턴 사용 가능 · 합 ${sk.base}~${sk.base+sk.coins*sk.cp} · 기본 ${sk.base} · 코인 ${coinStr(sk)} +${sk.cp} · 생존 시 정신력 +5${defense.counterFactor!=null?` · 반격 피해 상한 ${counterLimit(me)}`:""} · ${esc(defense.d)}</small></button>`;
       };
       const resourceHints=[
         (me.charge||0)>=10?"사용 → 내 충전 10 소모 · 이번 합 코인 위력 +1":"",
         (me.poise||0)>=10?"유효 적중 → 내 호흡 10 소모 · 피해 +5":""
       ].filter(Boolean);
       const resourceHint=resourceHints.length?" · "+resourceHints.join(" · "):"";
-      const attackButton=(c,i,card)=>{const v=previewSkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${q.sweep?"돌파 · ":""}${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?` · 사용 후 정신력 +${WEAK_SP_GAIN} · 합 패배 시 직접 피해 -10%`:i===2?` · 재주 기본 위력 +${statClashCoinPlus(me.f)} 반영`:""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.hitBonus?" · 명중 피해 +"+c.hitBonus:""}${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
+      const attackButton=(c,i,card)=>{const v=previewSkill(basicTrainingSkill(me,c),previewFirst,i===2),id=i===0?0:i===1?6:7;return `<button data-sk="${id}" data-card="${card.id}" ${!hasBullet?"disabled":""}><b>${esc(c.n)}</b><small>일반 공격 · ${c.normalRole||"기본"}${i===0?` · 사용 후 정신력 +${WEAK_SP_GAIN} · 합 패배 시 직접 피해 -10%`:i===2?` · 재주 기본 위력 +${statClashCoinPlus(me.f)} 반영`:""}${keywordLabel(me,i)}${i===2?resourceHint:""} · 기본 ${v.base} · 코인 ${coinStr(v)} +${v.cp} · 합 ${v.base}~${v.base+v.coins*v.cp} · 공방 보정 +${weaponTierBonus(weaponClashTier(wGear(me.f)))} · 평균 합 ${clashMean(v).toFixed(1)} · 피해 계수 ${(c.normalMul||1).toFixed(2)}배${c.hitBonus?" · 명중 피해 +"+c.hitBonus:""}${c.normalSp?` · 정신력 -${c.normalSp}`:""} · ${attackLabel}</small></button>`;};
       const attackTechniqueButton=(T,sk,attrs,label)=>{
         const linked=T.signature&&!T.bloodUltimate?signatureLink(T,me,foe,foeSkill):0;
         const stacks=T.signature&&!T.bloodUltimate?(selfKeyword(T.keyword)?me:foe)[T.keyword]||0:0;
@@ -9510,11 +9479,8 @@ function mgCombat(ctx){
       }).join("")}</div>
       <div class="pk-moves" data-combat-defense style="border-top:1px solid var(--line);padding-top:6px">
         ${defenseButton()}
-        ${q.sweep?`<button data-sk="9" data-night-evade><b>회피 · ${foeSkill.def?100:nightEvasion(me)}%</b><small>성공 시 휩쓸림 −1 · 실패 시 피해 1.5배, 휩쓸림 +2</small></button>`:""}
         ${Araya.open(wGear(me.f))?`<button data-erase class="pk-tech" ${me.mua===40&&!(me.lockUntil>=turn)?"":"disabled"}><b>천지인살(天地人殺)</b><small>무아 ${me.mua||0}/40 · 선택 능력치 −${Araya.cost(me.f)} · 대상 제거</small></button>`:attackTechniqueButton(tk.T,tsk,'data-sk="2" data-signature-slot',tk.T.relic?"고유 기술 · 유물":tk.T.keyword||tk.T.bloodUltimate?"고유 기술":"공격 기술")}
       </div>`;
-      if(q.sweep)m.ctrl.insertAdjacentHTML("afterbegin",`<div data-night-clock style="flex:1 1 100%;line-height:1.7"><b>제${Math.ceil(turn/3)}파 · ${(turn-1)%3+1}/3</b>　0${Math.floor((193+minutes)/60)}:${String((193+minutes)%60).padStart(2,"0")} / 04:34 · 돌파 성공 시 휩쓸림 −1, 패배 시 +1<br>
-        ${party.map(p=>`<span style="display:inline-block;margin-right:14px;color:${p.hp<=0?"#999":p.swept>=3?"#ff9977":p===me?"#f4cf89":"inherit"}">${p===me?"▶ ":""}${esc(p.name)} · ${p.hp<=0?(p.death==="swept"?"휩쓸림":"쓰러짐"):"체력 "+p.hp+"/"+p.max+" · 휩쓸림 "+"●".repeat(p.swept)+"○".repeat(5-p.swept)}${p.tankTurns?" · 액화통 "+p.tankTurns:""}</span>`).join("")}</div>`);
 
       if(sup.length || cover){
         m.ctrl.insertAdjacentHTML("beforeend", `<div class="fg-seg" style="flex:1 1 100%">
@@ -9532,7 +9498,6 @@ function mgCombat(ctx){
     async function resolveClash(si,option){
       const current=party[act];
       const defense=techOf(current,true);
-      const sidestep=q.sweep&&si===9;
       if((si===1&&defense)||(si===8&&!defense)) return;
       if(si===8 && AB?.enrage && !foe.enraged) si=1;
       const signBefore={hp:current.hp,max:current.max,contempt:current.contempt,requiredCard:foe.sign?battleResponseCard(turn,current):null};
@@ -9540,9 +9505,6 @@ function mgCombat(ctx){
       if((si===2 || si===8) && (!chosen || !techReady(current,chosen))) return;
       if((chosen?.signature || chosen?.relic) && current.sp-techCost(chosen)<-45) return;
       if(chosen?.hana && current.sp<-33){toast("희귀 기술을 사용하려면 전투 정신력이 필요합니다.");return;}
-      if(sidestep&&foeSkill.def){
-        nightShift(current,"evade",true);tick="공격이 뜸한 틈에 자리를 옮겼다.";return next();
-      }
       if(si===1 && foeSkill.def){ const barrier=barrierAct();const me=party[act];me.fought=true;me.guardStreak++;me.shield=Math.min(30,(me.shield||0)+8);const rec=recoverCombatSpirit(me,3);gainResolve(me,3); const signText=foeSignAction(si,me,false,0,true,signBefore); tick = `${esc(jo(party[act].name,"과"))} ${esc(foe.name)} 모두 방어 태세를 굳혔다 — 합 없음 · 정신력 +${rec}${barrier?" · "+barrier:""}${signText?" · "+signText:""}`; return next(); } // 둘 다 막으면 지나간다
       const me = party[act], gun=chosen?.bloodUltimate?null:ammoMagazine(wGear(me.f));
       const reloading=si===3, tk = chosen ? techSkill(me,chosen) : null, T = tk?.T;
@@ -9573,12 +9535,12 @@ function mgCombat(ctx){
         return next();
       }
       const bloodStrike=T?.bloodUltimate?rollBloodWeapon(me.f.grade,me.f,T.kind):null;
-      if(!sidestep&&!reloading && si!==1 && !tk?.sk.def)bloodWeaponUse(me.f,bloodStrike||wGear(me.f));
+      if(!reloading && si!==1 && !tk?.sk.def)bloodWeaponUse(me.f,bloodStrike||wGear(me.f));
       me.bloodStrike=bloodStrike?weaponSpecOf(bloodStrike):null;
       phase = "anim"; st.techAnimating = Boolean(tk); m.ctrl.innerHTML = "";
-      const guarding = (si===1&&!q.sweep)||sidestep||reloading, mode=sidestep?"evade":"guard"; if(si===1&&!q.sweep){me.guardStreak++;me.shield=Math.min(30,(me.shield||0)+8);}else me.guardStreak=0;
+      const guarding = si===1||reloading, mode="guard"; if(si===1){me.guardStreak++;me.shield=Math.min(30,(me.shield||0)+8);}else me.guardStreak=0;
       const spendsKeyword=si===7 || Boolean(T?.signature);
-      const c = isBasic(si) ? basicPick(me,si===0?0:si===6?1:2) : (guarding||si===1) ? basicDefCard(me) : tk.card, sk = mySkill(tk ? tk.sk : isBasic(si)?basicTrainingSkill(me,c):q.sweep&&si===1&&!sidestep?{n:"버티기",base:6,coins:2,cp:3,def:true}:skillOf(c), !(q.sweep&&si===1)&&!guarding && (T?.signature || !(foeSkill.def && !AB && !DF)),spendsKeyword), wNote = [], tNote = [], rNote = [];
+      const c = isBasic(si) ? basicPick(me,si===0?0:si===6?1:2) : guarding ? basicDefCard(me) : tk.card, sk = mySkill(tk ? tk.sk : isBasic(si)?basicTrainingSkill(me,c):skillOf(c), !guarding && (T?.signature || !(foeSkill.def && !AB && !DF)),spendsKeyword), wNote = [], tNote = [], rNote = [];
       const barrier=barrierAct();if(barrier)tNote.push(barrier);const charged=spendsKeyword&&keywordSpend(me,"charge");if(charged){tNote.push("충전 10 소모 — 이번 공격 코인 위력 +1");}
       const flash=!guarding&&!sk.def&&(me.signatureMarks?.flash||0)>=3;
       let flashDamage=0;
@@ -9590,7 +9552,7 @@ function mgCombat(ctx){
       }
       const primer=beginSignatureMark(T,me,foe,charged,tNote);
       if(foe.hp<=0){tick=tNote.join(" · ");return next();}
-      const stopped=stoppedTurn===turn&&(!q.sweep||foe.stopped===turn);
+      const stopped=stoppedTurn===turn;
       let fk = foeSk();
       if(stopped){fk.def=guarding;fk.coins=0;fk.cp=0;fk.base=0;}
       if(foe.gungnirBearer && !stopped && fk.id==="r_gungnir")
@@ -9646,11 +9608,11 @@ function mgCombat(ctx){
       if(!guarding && me.wsp==="ye") me.ye = Math.min(10, me.ye + 2);
 
 
-      const lines = [reloading ? `${esc(me.name)}의 재장전 — ${AMMO_BY[gun.ammoType].name} ${gun.mag}/${ammoCap(gun)}발` : sidestep ? "회피" : guarding ? `${esc(me.name)}의 ${egoHasArmor(me.f.ego)?esc(c.n):"방어"} — ${foe.name}의 ${fk.n}`
+      const lines = [reloading ? `${esc(me.name)}의 재장전 — ${AMMO_BY[gun.ammoType].name} ${gun.mag}/${ammoCap(gun)}발` : guarding ? `${esc(me.name)}의 ${egoHasArmor(me.f.ego)?esc(c.n):"방어"} — ${foe.name}의 ${fk.n}`
         : `${esc(me.name)}의 ${T ? `<b style="color:#9fd0ff">${c.n}</b>` : `기본 공격 — ${esc(c.n)}`} vs ${foe.name}의 ${fk.n}`];
       if(firstLines.length) lines.push(...firstLines);if(intimidation(me))lines.push(`위압 — 적 코인 뒷면 확률 +${intimidation(me)}%p`);
        clash = guarding || foeGuarding ? null : {mine:{sk, coins:sk.coins, broken:0, heads:[], p:sk.base}, foe:{sk:fk, coins:fk.coins, broken:0, heads:[], p:fk.base}, t: performance.now(), res:null};
-      m.info.innerHTML = `<div class="pk-text">${lines[0]} — ${reloading && fk.def?"적도 방어 중이므로 공격 없이 재장전한다":sidestep?"갈고리를 피한다":guarding?"합 없이 방어 행동을 수행한다":foeGuarding?"적이 합 없이 방어한다":"합!"}</div>`;
+      m.info.innerHTML = `<div class="pk-text">${lines[0]} — ${reloading && fk.def?"적도 방어 중이므로 공격 없이 재장전한다":guarding?"합 없이 방어 행동을 수행한다":foeGuarding?"적이 합 없이 방어한다":"합!"}</div>`;
       for(const e of R.ex){
         clash.mine.heads = e.ha; clash.mine.p = e.pa; clash.foe.heads = e.hb; clash.foe.p = e.pb; clash.flipAt = performance.now(); clash.res = null;
         st.crit = false; attack("tie", 0, c); await wait(560);
@@ -9663,14 +9625,6 @@ function mgCombat(ctx){
       if(!guarding&&!foeGuarding&&me.stagger?.clash){stagger(me).clash=false;hvNote.push("진탕 — 이번 합 기본 위력 -"+STAGGER_CLASH_CUT);}
       if(!guarding && !foeGuarding && me.cpDown){ hvNote.push(`손이 무뎌진 채 합에 나섰다(코인 위력 -${me.cpDown})`); me.cpDown = 0; }
       const won = R.win==="me", wSk = won ? R.a : fk;
-      if(q.sweep&&won&&!sidestep&&!reloading){
-        const defend=si===1||si===8;
-        nightShift(me,defend?"guard":"attack",true);
-        if(si===1){
-          clash=null;gainResolve(me,7);recoverCombatSpirit(me,7);
-          tick="버티기 성공 · 휩쓸림 유지";return next();
-        }
-      }
       if(!guarding)me.cutCoin=false;
       if(q.arayaBoss&&!won&&!guarding&&!foeGuarding){me.cutCoin=true;rNote.push("흉살성 · 다음 공격 코인 −1");}
        if(!guarding&&!foeGuarding)gainResolve(me,won?5:15); else if(foeGuarding)gainResolve(me,3); me.spBefore = me.sp; me.lastWonPrev = me.lastWon;
@@ -9684,7 +9638,7 @@ function mgCombat(ctx){
         const coins=R.ex.filter(e=>e.loser==="foe").length;
         me.sp=clamp(me.sp+4+2*coins,-45,45);
       } else if(!won && R.ex.length && !T?.def){ if(me.sp2!=="mind") me.sp = clamp(me.sp - shinDamage(me, Math.ceil((accFx(me.f,"buffer") && me.f.body && (me.f.body.nerve || me.f.body.full) ? 2 : 5)*(relicFx(me.f,"bell") ? 0.5 : 1)) - (fullBody(me.f) ? 1 : 0)), -45, 45); else me.sp = Math.max(0, me.sp);  }
-      lines.push(stopped?"시간제압 · 상대 행동 생략":reloading && fk.def ? `합을 진행하지 않았다. ${foe.name}도 방어 중이라 공격하지 않는다.` : sidestep?"회피 시도":guarding ? `합을 진행하지 않았다. ${foe.name}의 공격에 ${guardModes[mode]}로 대응한다.` : foeGuarding ? `${jo(foe.name,"이")} 합 없이 방어한다. 공격 피해가 절반으로 줄어든다.` : flash ? "일섬 — 합을 건너뛰고 공격이 적중했다." : won ? `합을 이겼다(${R.count}합). 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}` : T?.signature && fk.def ? `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 공격을 막아 냈다.` : `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}`);
+      lines.push(stopped?"시간제압 · 상대 행동 생략":reloading && fk.def ? `합을 진행하지 않았다. ${foe.name}도 방어 중이라 공격하지 않는다.` : guarding ? `합을 진행하지 않았다. ${foe.name}의 공격에 ${guardModes[mode]}로 대응한다.` : foeGuarding ? `${jo(foe.name,"이")} 합 없이 방어한다. 공격 피해가 절반으로 줄어든다.` : flash ? "일섬 — 합을 건너뛰고 공격이 적중했다." : won ? `합을 이겼다(${R.count}합). 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}` : T?.signature && fk.def ? `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 공격을 막아 냈다.` : `합에서 밀렸다(${R.count}합). ${jo(foe.name,"이")} 남은 코인 ${R.left}개로 친다. 정신력 ${me.sp>=0?"+":""}${me.sp}`);
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       // 피해: 남은 코인 재굴림의 잔존율과 앞면 비율을 무기 피해 기준에 곱한다. 합 위력과 피해는 별개다.
       const heads = flip(R.left, won ? (ignoreResolve?Math.max(0,me.sp):me.sp) : (foe.gungnirSpirit??0), won ? 0 : (wSk.headAdj||0)); const clashPower=powOf(wSk, heads);
@@ -9878,9 +9832,7 @@ function mgCombat(ctx){
         if(fairy)hvNote.push("요정 · 가드 피해 2배");
         let dmg = (armorExtra(me.f)?Math.floor:Math.round)(P*(fairy?2:1)*(relicFx(me.f,"tyr") ? 1 : clamp(Math.pow(reqC/Math.max(1,power(me.f,["str"])),0.22),0.85,1))*(1-redHP(me.f))*(wSk.def ? 0.6 : 1)*longK()*(me.f.tired && !accFx(me.f,"calm") ? TIRED_DMG : 1));
         dmg+=extra;
-        const evadeOK=sidestep&&Math.random()*100<nightEvasion(me);
-        if(sidestep&&!evadeOK)dmg=Math.ceil(dmg*1.5);
-        if(sidestep)me.nightEvaded=evadeOK;
+        const evadeOK=guarding&&!reloading&&mode==="evade"&&!(AB&&AB.enrage&&foe.enraged)&&Math.random()<clamp(0.35+(Number(me.f.stats.agi)||0)*0.005+me.sp*0.002,0.25,0.75);
         const parryOK=guarding&&!reloading&&mode==="parry"&&Math.random()<clamp(0.45+(Number(me.f.stats.tec)||0)*0.004,0.45,0.8);
         if(sk.def&&!guarding) dmg = Math.round(dmg*0.5); dmg = Math.max(1, dmg);
         if(BOSS){ const ex = BOSS.extra({me, fk}, bNote); if(ex) dmg += Math.round(ex*(sk.def ? 0.5 : 1)); }
@@ -9971,7 +9923,7 @@ function mgCombat(ctx){
         else me.hp = Math.max(0,me.hp-dmg);
         total = dmg;
         if(me.scarabNow){ me.scarabNow = false; me.hp = Math.max(me.hp, Math.round(me.max*0.74)); rNote.push("태양 스카라베 — 쓰러질 상처를 1로 버티고, 가슴의 원반이 동틀 녘처럼 데워 경상까지 되돌렸다"); } me.woundUp = woundOf(me.hp,me.max) > w0 || me.hp<=0; st.crit = false; if(dmg>0) attack("foe", dmg, fk);
-        if((si===1||sidestep)&&me.hp>0){const rec=recoverCombatSpirit(me,mode==="evade"&&evadeOK?12:mode==="parry"&&parryOK?9:7);gainResolve(me,evadeOK||parryOK?10:7);tNote.push(`방어 행동 — 정신력 +${rec} · 투지 ${me.resolve}/100`);if(mode==="counter"&&dmg>0&&!AB&&!DF&&!BOSS){let ret=Math.max(1,Math.round(equipDamage(me.f)*0.3));const ks=keywordSnapshot(foe),ex=keywordImpact(foe,ks,1,tNote);ret=foeDefenseDamage(foe,ret+ex,tNote);ret=keywordShield(foe,limitCounterDamage(me,ret,tNote),tNote);foe.hp=Math.max(0,foe.hp-ret);tNote.push(`반격 — ${ret} 피해`);}}
+        if(si===1&&me.hp>0){const rec=recoverCombatSpirit(me,mode==="evade"&&evadeOK?12:mode==="parry"&&parryOK?9:7);gainResolve(me,evadeOK||parryOK?10:7);tNote.push(`방어 행동 — 정신력 +${rec} · 투지 ${me.resolve}/100`);if(mode==="counter"&&dmg>0&&!AB&&!DF&&!BOSS){let ret=Math.max(1,Math.round(equipDamage(me.f)*0.3));const ks=keywordSnapshot(foe),ex=keywordImpact(foe,ks,1,tNote);ret=foeDefenseDamage(foe,ret+ex,tNote);ret=keywordShield(foe,limitCounterDamage(me,ret,tNote),tNote);foe.hp=Math.max(0,foe.hp-ret);tNote.push(`반격 — ${ret} 피해`);}}
         if(AB && AB.fx==="kin" && dmg > 0 && foe.hp > 0){ const h = Math.max(0, Math.round(dmg*0.4)); foe.hp = Math.min(foe.max, foe.hp + h); abNote.push(`흘린 피를 마셨다(+${h})`); } }
       if(BOSS) bNote.push(...BOSS.after({won, guarding, foeGuarding, reloading, T, fk, me}));
        await wait(900);
@@ -9994,19 +9946,6 @@ function mgCombat(ctx){
       else if(T && !T.def){const cost=techCost(T);if(!T.hana&&!Outskirts.newWeapon(T.relic?"relic-"+T.relic:null))me.sp = clamp(me.sp - cost, -45, 45); tNote.push(`기술 사용(정신력 -${cost} → ${me.sp>=0?"+":""}${me.sp})`); }
       if(tNote.length) lines.push(`<span style="color:#9fd0ff">기술</span> ${tNote.join(" · ")}`);
       {const signText=foeSignAction(si,me,won,total,!!sk.def,signBefore);if(signText)lines.push(signText);}
-      if(q.sweep&&!won&&!stopped){
-        nightShift(me,sidestep?"evade":si===1||si===8?"guard":"attack",sidestep&&me.nightEvaded);
-        if(me.swept===5)lines.unshift(esc(me.name)+" · 청소부 행렬에 휩쓸렸다.");
-      }
-      if(q.sweep&&!won&&!(sidestep&&me.nightEvaded)&&foe.hp>0&&foe.stopped!==turn){
-        if(fk.def)foe.hp=Math.min(foe.max,foe.hp+4);
-        else if(total>0){
-          if(fk.n==="쓰레기 처리")keywordAdd(me,"bleed",2);
-          if(fk.n==="연료 추출")foe.hp=Math.min(foe.max,foe.hp+5);
-          if(fk.n==="골목 청소")WingShop.hit(S,me,battleHealthDamage(me,2*R.left),lines);
-          if(fk.n==="333…1973"){foe.persist=turn+4;foe.chance=.8;}
-        }
-      }
       S2.log = lines.concat(S2.log).slice(0,4);
       m.info.innerHTML = `<div class="pk-text">${lines.join("<br>")}</div>`;
       await wait(900);
@@ -10038,7 +9977,7 @@ function mgCombat(ctx){
       }
       const lifeLines=[];party.forEach(p=>Outskirts.preserve(p,lifeLines));
       if(lifeLines.length)tick=[tick,...lifeLines].filter(Boolean).join(" · ");
-      if(!q.sweep&&foe.hp<=0){if(!revive())return finishMenu();party.forEach(p=>Outskirts.preserve(p,lifeLines));}
+      if(foe.hp<=0){if(!revive())return finishMenu();party.forEach(p=>Outskirts.preserve(p,lifeLines));}
        const suppressLines=resolveSuppress(); if(suppressLines.length){tick=[tick,...suppressLines].filter(Boolean).join("<br>"); S2.log=suppressLines.concat(S2.log).slice(0,4);}
       if(party[act].hp<=0){
         const alive = party.findIndex(p=>p.hp>0);
@@ -10124,19 +10063,6 @@ function mgCombat(ctx){
         tick = tk.concat([`<b style="color:#ff8a7a">성냥불이 터졌다. 소녀가 ${esc(jo(foe.fuseMark.name,"을"))} 끌어안고 폭발했다</b>`]).join(" · "); m.info.innerHTML = `<div class="pk-text">${tick}</div>`; return finish("fuse"); }
       party.forEach(p=>Outskirts.preserve(p,tk));
       keywordDecay(foe,heldFoe);party.forEach(p=>keywordDecay(p));hanaMarkDecay(foe);party.forEach(hanaMarkDecay);tick = tk.join(" · ");
-      if(q.sweep){
-        closeRound(tk);
-        if(party.every(p=>p.hp<=0))return finish("lost");
-        if(minutes>=81)return finish("dawn");
-        if(turn===3||turn===6){
-          if(turn===6){ac("nightTwo");achCheck();}
-          const [title,body]=nightScenes[turn/3-1];
-          phase="story";m.ctrl.innerHTML="";
-          await modal(title,body,[{t:turn===3?"두 번째 파도":"마지막 파도",primary:true}]);
-          if(done||!m.bg.isConnected)return;
-        }
-        startRound();tick=tk.join(" · ");
-      }
       if(foe.hp<=0){ if(revive()){ tick = [tick, foe.reviveNote].filter(Boolean).join(" · "); foe.reviveNote = null; } else return finishMenu(); }
       if(party.every(p=>p.hp<=0)) return finish("lost");
       if(party[act].hp<=0) act = party.findIndex(p=>p.hp>0);
@@ -10150,13 +10076,6 @@ function mgCombat(ctx){
     function finish(why){
       if(done) return; done = true;
       const saved=[];party.forEach(p=>Outskirts.preserve(p,saved));
-      if(q.sweep&&why==="dawn"){
-        ac("nightClear");
-        if(party.length===1)ac("nightAlone");
-        if(party.every(p=>!p.nightHurt&&p.hp>0))ac("nightClean");
-        achCheck();
-      }
-      if(q.sweep){resetLaevateinn();m.close();resolve({win:why==="dawn",score:minutes/81,battle:battleResults()});return;}
       if(trainingDummy){resetLaevateinn();m.close();resolve({win:false,score:0,outcome:null,battle:[]});return;}
       const rest = party.reduce((s,p)=>s+p.hp,0)/party.reduce((s,p)=>s+p.max,0), prog = 1 - foe.hp/foe.max;
       let win = false, score, text;
@@ -10185,7 +10104,7 @@ function mgCombat(ctx){
           addLog(p.name+" · K사 앰플 투여 "+p.f.ampouleUses+"/3");
         }else if(id==="T"){
           if(timeImmune||stoppedTurn===turn||!WingShop.spend(S,id))return;
-          stoppedTurn=turn;if(q.sweep)foe.stopped=turn;
+          stoppedTurn=turn;
           foeSkill={...foeSkill,n:"시간 정지",base:0,cp:0,coins:0,def:true,barrier:false};
         }else if(id==="W"){
           if(!WingShop.spend(S,id))return;
@@ -10202,7 +10121,7 @@ function mgCombat(ctx){
           if(!await Araya.pay(party[act]))return;
           phase="anim";m.ctrl.innerHTML="";foe.eraseAt=performance.now();
           m.info.textContent="천지인살(天地人殺) · 무아 소진";
-          await wait(1930);foe.hp=0;foe.shownHp=0;if(q.sweep){nightShift(party[act],"attack",true);return next();}outcome=goal;finish();
+          await wait(1930);foe.hp=0;foe.shownHp=0;outcome=goal;finish();
         }finally{confirmingAbnoTurn=false}
         return;
       }
@@ -10236,7 +10155,7 @@ function mgCombat(ctx){
         if(b.dataset.lamp==="out"){ party.splice(party.indexOf(mk), 1); act = 0; tick = `${esc(jo(mk.name,"을"))} 어둠 밖으로 빼냈다. 남은 이들이 싸운다.`; }
         else { foe.lampMark = mk; tick = `${esc(jo(mk.name,"을"))} 그대로 두었다 — 3턴 안에 쓰러뜨려야 한다.`; }
         skillMenu(); } };
-    m.quit.onclick = ()=>{ if((q.sweep)||(headProfile&&!q.headTrial)||done||confirmingAbnoTurn) return; done=true; const battle=battleResults(); resetLaevateinn(); m.close(); resolve({win:false, score:0, outcome:null, battle}); };
+    m.quit.onclick = ()=>{ if((headProfile&&!q.headTrial)||done||confirmingAbnoTurn) return; done=true; const battle=battleResults(); resetLaevateinn(); m.close(); resolve({win:false, score:0, outcome:null, battle}); };
     /* ---- 연출: 포켓몬식 구도(적은 오른쪽 위 먼 발판, 우리는 왼쪽 아래 가까운 발판) ---- */
     const W = 720, H = 380;
     const POS = { foe:{x:528, gy:182, h:headProfile?139:116, face:-1, z:0.62}, me:{x:178, gy:352, h:176, face:1, z:0.3} };
@@ -10610,7 +10529,6 @@ function mgCombat(ctx){
       raf = requestAnimationFrame(draw);
     }
     raf = requestAnimationFrame(draw);
-    if(q.sweep){startRound();if(party.every(p=>p.hp<=0))return finish("lost");if(party[act].hp<=0)act=party.findIndex(p=>p.hp>0);}
     { const fs = foeShinStep(); if(fs) AXN.push(fs); } if(q.__signNow){ const sg = foeSignSpawn(true); if(sg) AXN.push(sg); } pickFoeSkill(); renderFoeForecast(party[act]); tick = AXN.join("<br>");
     // 큰 새: 일대가 어두워지고, 체력이 가장 약한 이를 등불로 홀린다
     if(AB && AB.fx==="lamp"){ const mk = party.slice().sort((x,y)=>x.f.hpMax - y.f.hpMax)[0];
