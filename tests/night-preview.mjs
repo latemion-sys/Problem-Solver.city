@@ -19,12 +19,12 @@ test('남겨진 액화통은 교대해도 3회까지만 회복하고 쓰러진 �
   assert.ok(src.includes('해결사 교체 후에도 회복 횟수 초기화 불가'));
 });
 test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
-  const team=[{hpMax:100,hp:100},{hpMax:100,hp:90}], state={};
+  const team=[{hpMax:100,hp:100,mp:100,mpMax:100},{hpMax:100,hp:90,mp:100,mpMax:100}], state={};
   let choice=1;
   const event=vm.runInNewContext(src+';backstreetNight',{
     S:{day:21,fixers:team},Araya:{state:()=>state},ac(){},achCheck(){},
     addLog(){},teamPower:()=>10,esc:s=>s,checkCollapse:async()=>{},
-    NightShift:{play:async()=>({choice,win:true,party:team.map((f,i)=>({f,hp:i?0:80,max:100}))})}
+    NightShift:{play:async()=>({choice,win:true,party:team.map((f,i)=>({f,hp:80,mp:65,death:i?"휩쓸림 초과":null}))})}
   });
   await event({id:2},team);
   assert.deepEqual(team.map(f=>f.exhaustedOn),[22,22]);
@@ -32,48 +32,50 @@ test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
   assert.deepEqual(state,{rule:5,due:22,tabooEvent:3});
   choice=3;await event({id:4},team);
   assert.deepEqual(team.map(f=>f.liquidTank),[true,undefined]);
-});
-test('휩쓸림은 개인별로 유지되고 회피 실패로 5를 넘겨도 사망한다',()=>{
-  const {nightShift,nightVitals,nightEvasion}=vm.runInNewContext(src+';({nightShift,nightVitals,nightEvasion})');
-  const a={hp:100,f:{stats:{agi:22}}}, b={hp:100};
-  [a,b].forEach(nightVitals);
-  assert.equal(nightEvasion(a),57);
-  assert.equal(nightShift(a,'evade',false),2);
-  assert.equal(nightShift(b,'attack',true),0);
-  assert.equal(nightShift(a,'guard',true),2);
-  assert.equal(nightShift(a,'evade',true),1);
-  assert.equal(nightShift(a,'guard',false),2);
-  assert.equal(nightShift(a,'evade',false),4);
-  assert.equal(nightShift(a,'evade',false),5);
-  assert.equal(a.hp,0);
-  assert.equal(b.hp,100);
-  b.hp--; b.hp++;
-  assert.ok(b.nightHurt);
+  assert.deepEqual(team.map(f=>[f.hp,f.mp]),[[80,65],[0,65]]);
 });
 const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
-const rules=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({formation,optionsFor,resolveTurn})',{esc:s=>s});
-const unit=()=>({hp:105,max:105,swept:0,f:{stats:{str:10,agi:10,tec:10}}});
-test('공세는 세 턴 동안 중복되지 않으며 대기 시간으로 판정하지 않는다',()=>{
- for(const r of [0,.33,.99])assert.equal(new Set(rules.formation(()=>r)).size,3);
+const {formation,nightUnit,chanceFor,resolveTurn}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({formation,nightUnit,chanceFor,resolveTurn})',{esc:s=>s});
+test('세 턴마다 다른 공세가 나오며 대기 시간은 판정에 영향이 없다',()=>{
+ for(const r of [0,.33,.99])assert.equal(new Set(formation(()=>r)).size,3);
  assert.doesNotMatch(script,/mgCombat\(|windowsFor|strike\(-1\)/);
  assert.doesNotMatch(script.slice(script.indexOf('function loop(')),/advance\(|strike\(/);
 });
-test('교대 후에도 엄호와 연속 선택 보정이 표시된 확률대로 적용된다',()=>{
- const a=unit(),b=unit(),party=[a,b];
- const guard=rules.optionsFor(a,0,0,false,-1)[0];
- const {cover}=rules.resolveTurn(party,a,0,guard,0);
- assert.equal(cover,true);
- const before=rules.optionsFor(b,3,0,false,-1);
- const after=rules.optionsFor(b,3,0,cover,0);
- assert.deepEqual(Array.from(after,(v,i)=>v.chance-before[i].chance),[-20,12,12]);
- assert.equal(rules.resolveTurn(party,b,2,after[2],.99).ok,false);
- assert.equal(b.hp,105-after[2].damage);assert.equal(b.swept,2);assert.equal(a.swept,0);
- rules.resolveTurn(party,b,1,after[1],0);
- assert.equal(b.swept,1);
+test('세 행동은 등급별 확률만 쓰며 체력과 정신력은 100에서 시작한다',()=>{
+ [50,50,45,40,30,20,1,1,1,1].forEach((chance,grade)=>{
+  assert.equal(chanceFor(grade),chance);
+  for(let i=0;i<3;i++){
+   const p=nightUnit({grade});
+   assert.deepEqual([p.hp,p.mp,p.swept],[100,100,0]);
+   assert.equal(resolveTurn([p],p,i,(chance-.01)/100).ok,true);
+   assert.equal(resolveTurn([p],p,i,chance/100).ok,false);
+  }
+ });
 });
-test('세 대응 모두 상황에 따라 가장 높은 성공률을 갖는다',()=>{
- for(let wave=0;wave<3;wave++)for(let type=0;type<3;type++){
-  const values=rules.optionsFor(unit(),type,wave,false,-1).map(o=>o.chance);
-  assert.equal(values.indexOf(Math.max(...values)),type);
+test('행동별 성공·실패의 체력, 정신력, 기본 증가 포함 휩쓸림',()=>{
+ [[-10,0],[-20,10],[-10,3],[-15,10],[5,5],[-10,9]].forEach(([v,s],i)=>{
+  const p={...nightUnit({grade:1}),hp:60,mp:50,swept:21};
+  resolveTurn([p],p,i>>1,i%2);
+  assert.deepEqual([p.hp,p.mp,p.swept],[60+v,50+v,21+s]);
+ });
+});
+test('80 생존, 81 사망, 90 상한과 활력 소진은 턴 종료 회복보다 먼저 판정한다',()=>{
+ for(const [old,expected] of [[71,80],[72,81],[80,89]]){
+  const p={...nightUnit({grade:2}),swept:old};
+  resolveTurn([p],p,2,.99);
+  assert.equal(p.swept,expected);assert.equal(!!p.death,expected>80);
  }
+ const q={...nightUnit({grade:3}),swept:80};
+ resolveTurn([q],q,1,.99);assert.equal(q.swept,90);
+ for(const stat of ['hp','mp']){
+  const p={...nightUnit({grade:1,liquidTank:true}),[stat]:10};
+  resolveTurn([p],p,1,0);assert.ok(p.death);assert.equal(p[stat],0);
+ }
+});
+test('교대 시 휩쓸림과 액화통 잔여 회복 횟수를 유지한다',()=>{
+ const a=nightUnit({grade:5,liquidTank:true}),b=nightUnit({grade:6});
+ for(const p of [a,b,b,a])resolveTurn([a,b],p,1,.9);
+ assert.deepEqual([a.swept,b.swept,a.tankTurns,a.hp,a.mp],[20,20,0,85,70]);
+ resolveTurn([a,b],b,2,0);
+ assert.equal(b.hp,75);
 });

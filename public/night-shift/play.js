@@ -31,37 +31,43 @@ const style=`
 @media(max-width:650px){#ns article{width:100%}#ns header,#ns footer,#ns nav{padding:8px;gap:5px}#ns button{font-size:13px;padding:8px}#ns nav button{flex:auto}#ns small{font-size:11px}#ns canvas{height:min(60vw,350px);object-fit:cover}#ns aside{position:relative;padding:10px 14px;min-height:90px}#ns .cue{top:4%;left:3%}#ns footer button{min-width:29%}#ns header{letter-spacing:0}#ns time{font-size:16px}}
 `;
 const threats=[
- ['일제 돌진','앞줄이 어깨를 맞대고 달려든다.',[86,49,63]],
- ['갈고리 견인','늘어진 줄이 팽팽해진다. 줄을 끊을 틈이 보인다.',[58,84,52]],
- ['양쪽 포위','양옆에서 몰려온다. 왼쪽 벽에 한 사람이 빠져나갈 틈이 있다.',[51,61,88]],
- ['후열 습격','몇 놈이 일행 뒤로 돌아간다.',[75,72,66]]
+ ['일제 돌진','앞줄이 어깨를 맞대고 달려든다.'],
+ ['갈고리 견인','늘어진 줄이 팽팽해진다. 줄을 끊을 틈이 보인다.'],
+ ['양쪽 포위','양옆에서 몰려온다. 왼쪽 벽에 한 사람이 빠져나갈 틈이 있다.'],
+ ['후열 습격','몇 놈이 일행 뒤로 돌아간다.']
 ];
 function formation(random=Math.random){
  const pool=[0,1,2,3];
  return Array.from({length:3},()=>pool.splice(Math.floor(random()*pool.length),1)[0]);
 }
-function optionsFor(p,type,wave,cover,last){
- const {str,tec,agi}=p.f.stats;
- return threats[type][2].map((base,i)=>{
-  const skill=Math.min(16,Math.floor(Math.max(0,[str,tec,agi][i])/3));
-  const chance=cl(base+skill-wave*6+(cover&&i!==0?12:0)-(last===i?20:0),15,96);
-  return {chance,damage:[19,28,32][i]+wave*5};
- });
+function nightUnit(f){
+ return {f,name:f.name,hp:100,mp:100,max:100,swept:0,tankTurns:f.liquidTank?3:0};
 }
-function resolveTurn(party,p,i,option,roll){
- const ok=roll*100<option.chance;
- if(!ok)p.hp=Math.max(0,p.hp-option.damage);
- nightShift(p,['guard','attack','evade'][i],ok);
+function chanceFor(grade){
+ return [50,50,45,40,30,20][grade]??1;
+}
+// Net change after the common +10. Guard cancels the increase on success.
+const effects=[
+ [{vital:-10,sweep:0},{vital:-20,sweep:10}],
+ [{vital:-10,sweep:3},{vital:-15,sweep:10}],
+ [{vital:5,sweep:5},{vital:-10,sweep:9}]
+];
+function resolveTurn(party,p,i,roll){
+ const ok=roll<chanceFor(p.f.grade)/100;
+ const {vital,sweep}=effects[i][ok?0:1];
+ if(vital<0)p.nightHurt=true;
+ p.hp=cl(p.hp+vital,0,100);
+ p.mp=cl(p.mp+vital,0,100);
+ p.swept=cl(p.swept+sweep,0,90);
+ if(p.swept>80)p.death='휩쓸림 초과';
+ else if(!p.hp||!p.mp)p.death=!p.hp&&!p.mp?'체력·정신력 소진':!p.hp?'체력 소진':'정신력 소진';
  const log=[];
- party.forEach(v=>tickTank(v,log));
- return {ok,cover:ok&&i===0,log};
+ for(const v of party)if(!v.death)tickTank(v,log);
+ return {ok,log};
 }
 function play(team,trial){
  return new Promise(resolve=>{
- const party=team.map(f=>{
-  const max=100+statHpPlus(f),p={f,name:f.name,hp:max,shownHp:max,max};
-  equipTank(p);nightVitals(p);return p;
- });
+ const party=team.map(nightUnit);
  const root=document.createElement('div');root.id='ns';
  root.innerHTML='<style>'+style+'</style><article><header>뒷골목의 밤 <time></time><button class="right"></button><button id="hold">멈춤</button>'+(trial?'<button id="leave">시험 종료</button>':'')+'</header><section><canvas width="1080" height="540"></canvas><div class="cue"></div><aside></aside></section><nav></nav><footer></footer></article>';
  document.body.append(root);
@@ -138,14 +144,15 @@ function play(team,trial){
   const nav=$('nav');nav.replaceChildren();
   party.forEach((p,i)=>{
    const b=document.createElement('button');b.className=active===i?'on':'';
-   b.innerHTML=esc(p.name)+' · '+(p.hp>0?p.hp+' / '+p.max+'<small>휩쓸림 '+p.swept+' / 5</small>':'쓰러짐');
-   b.disabled=p.hp<=0||mode==='impact';b.onclick=()=>{if(!paused){active=i;roster();if(mode==="run")choices()}};nav.append(b);
+   b.innerHTML=esc(p.name)+' · '+(p.f.grade===0?'특색':p.f.grade+'급')+
+    (p.death?'<small>'+p.death+' · 사망</small>':'<small>체력 '+p.hp+' · 정신력 '+p.mp+'<br>휩쓸림 '+p.swept+' / 90</small>');
+   b.disabled=!!p.death||mode==='impact';b.onclick=()=>{if(!paused){active=i;roster();if(mode==="run")choices()}};nav.append(b);
   });
  }
- let plan=[],cover=false,previous=-1;
+ let plan=[];
  function ready(){
-  mode='ready';plan=formation();cover=false;previous=-1;roster();
-  say('제 '+(wave+1)+'파 · 세 턴',!wave?'앞에 설 해결사를 고르고 행동을 정하세요. 체력이 0이 되거나 휩쓸림이 5가 되면 쓰러집니다. 교대해도 수치는 남습니다.':'이번 파도는 '+plan.map(i=>threats[i][0]).join(' → ')+' 순서로 몰려옵니다.');
+  mode='ready';plan=formation();roster();
+  say('제 '+(wave+1)+'파 · 세 턴',!wave?'체력과 정신력은 각각 100으로 시작합니다. 둘 중 하나가 0이 되거나 휩쓸림이 80을 넘으면 사망합니다. 교대해도 수치는 남습니다.':'이번 파도는 '+plan.map(i=>threats[i][0]).join(' → ')+' 순서로 몰려옵니다.');
   buttons([['대응 준비',run]]);
  }
  function run(){
@@ -154,27 +161,30 @@ function play(team,trial){
  }
  function choices(){
   const p=party[active],next=plan[n%3+1];
-  const opts=optionsFor(p,type,wave,cover,previous);
   cue.innerHTML='제 '+(wave+1)+'파　'+(n%3+1)+' / 3<br><strong>'+threats[type][0]+'</strong>';
   say(threats[type][1],(next==null?'이번 파도 마지막 턴':'다음 턴 · '+threats[next][0])+
-   '<small>'+(cover?'돌파·회피 +12%p　':'')+(previous<0?'같은 행동을 연속으로 쓰면 성공률 −20%p':labels[previous]+' 연속 사용 −20%p')+' · 표시 확률에 반영</small>');
-  buttons(labels.map((label,i)=>{
-   const o=opts[i],effect=i===0?(next==null?'휩쓸림 유지':'돌파·회피 +12%p'): '휩쓸림 −1';
-   return ['<span style="color:'+colors[i]+'">'+label+'　'+o.chance+'%</span><small>성공 · '+effect+'</small><small>실패 · 피해 '+o.damage+'<br>휩쓸림 +'+(i===2?2:1)+'</small>',()=>strike(i,o)];
-  }));
+   '<small>매 턴 휩쓸림 +10 · 아래 수치는 행동 효과를 합친 변화량입니다.</small>');
+  const sign=x=>x>0?'+'+x:String(x);
+  function describe({vital,sweep}){
+   const danger=p.hp+vital<=0||p.mp+vital<=0||p.swept+sweep>80;
+   return '체력·정신력 '+sign(vital)+'<br>휩쓸림 '+(sweep?sign(sweep):'유지')+(danger?' <b>사망</b>':'');
+  }
+  buttons(labels.map((label,i)=>[
+   '<span style="color:'+colors[i]+'">'+label+'　'+chanceFor(p.f.grade)+'%</span>'+
+   '<small>성공<br>'+describe(effects[i][0])+'</small><small>실패<br>'+describe(effects[i][1])+'</small>',()=>strike(i)]));
  }
- function strike(i,option){
+ function strike(i){
   if(mode!=='run')return;
-  mode='impact';action=previous=i;start=hitAt=t;
-  const p=party[active],old=p.swept;
-  const result=resolveTurn(party,p,i,option,Math.random());
-  ok=result.ok;cover=result.cover;n++;
+  mode='impact';action=i;start=hitAt=t;
+  const p=party[active],old={...p};
+  const result=resolveTurn(party,p,i,Math.random());
+  ok=result.ok;n++;
   cue.innerHTML='<strong style="color:'+(ok?'#aff4da':'#ff775c')+'">'+labels[i]+(ok?' 성공':' 실패')+'</strong>';
-  say(esc(p.name)+' · '+(ok?'피해 없음':'피해 '+option.damage)+' · 휩쓸림 '+old+' → '+p.swept,
-   (p.hp<=0?(p.swept===5?'갈고리에 끌려갔다.':'쓰러졌다.'):cover&&n%3?'다음 턴에는 돌파와 회피 성공률이 12%p 오릅니다.':'체력 '+p.hp+' / '+p.max)+
+  say(esc(p.name)+' · 휩쓸림 '+old.swept+' → '+p.swept+(p.death?' · '+p.death+' 사망':''),
+   '체력 '+old.hp+' → '+p.hp+'　정신력 '+old.mp+' → '+p.mp+
    (result.log.length?'<small>'+result.log.join(' · ')+'</small>':''));
   scrape(.59,ok?5100:680,190,.78);tone(ok?740:145,37,.31);tone(100,24,.6);
-  if(!p.hp)active=party.findIndex(v=>v.hp>0);
+  if(p.death)active=party.findIndex(v=>!v.death);
   roster();buttons([[active<0||n===9?'결과 확인':n%3?'다음 턴':'다음 ›',advance]]);
  }
  function advance(){
@@ -185,7 +195,7 @@ function play(team,trial){
  }
  function end(win){
   mode='end';$('nav').replaceChildren();cue.textContent='';
-  say(win?'남겨진 액화통':'호위 실패',win?party.filter(p=>p.hp).map(p=>esc(p.name)).join(', ')+'<br>'+tankDescription:'마지막 한 사람까지 갈고리에 걸렸다.');
+  say(win?'남겨진 액화통':'호위 실패',win?party.filter(p=>!p.death).map(p=>esc(p.name)).join(', ')+'<br>'+tankDescription:'호위를 맡은 해결사가 모두 사망했다.');
   buttons([['돌아가기',()=>finish({win,party})]]);
  }
  // Depth bands share small, colour-graded versions of the twelve walk frames.
