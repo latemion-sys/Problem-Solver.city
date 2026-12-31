@@ -50,15 +50,30 @@ test('휩쓸림은 개인별로 유지되고 회피 실패로 5를 넘겨도 사
   b.hp--; b.hp++;
   assert.ok(b.nightHurt);
 });
-test('세 방향의 대응 구간이 겹치거나 화면을 벗어나지 않는다',()=>{
- const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
- const windows=vm.runInNewContext(src+script.slice(script.indexOf('function windowsFor'),script.indexOf('function play('))+';windowsFor');
- for(const agi of [0,25,100])for(const type of [0,1,2]){
-  let end=0;
-  for(const [l,r] of windows({f:{stats:{agi}}},type)){
-   assert.ok(l>end&&r>l&&r<=1);
-   end=r;
-  }
+const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
+const rules=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({formation,optionsFor,resolveTurn})',{esc:s=>s});
+const unit=()=>({hp:105,max:105,swept:0,f:{stats:{str:10,agi:10,tec:10}}});
+test('공세는 세 턴 동안 중복되지 않으며 대기 시간으로 판정하지 않는다',()=>{
+ for(const r of [0,.33,.99])assert.equal(new Set(rules.formation(()=>r)).size,3);
+ assert.doesNotMatch(script,/mgCombat\(|windowsFor|strike\(-1\)/);
+ assert.doesNotMatch(script.slice(script.indexOf('function loop(')),/advance\(|strike\(/);
+});
+test('교대 후에도 엄호와 연속 선택 보정이 표시된 확률대로 적용된다',()=>{
+ const a=unit(),b=unit(),party=[a,b];
+ const guard=rules.optionsFor(a,0,0,false,-1)[0];
+ const {cover}=rules.resolveTurn(party,a,0,guard,0);
+ assert.equal(cover,true);
+ const before=rules.optionsFor(b,3,0,false,-1);
+ const after=rules.optionsFor(b,3,0,cover,0);
+ assert.deepEqual(Array.from(after,(v,i)=>v.chance-before[i].chance),[-20,12,12]);
+ assert.equal(rules.resolveTurn(party,b,2,after[2],.99).ok,false);
+ assert.equal(b.hp,105-after[2].damage);assert.equal(b.swept,2);assert.equal(a.swept,0);
+ rules.resolveTurn(party,b,1,after[1],0);
+ assert.equal(b.swept,1);
+});
+test('세 대응 모두 상황에 따라 가장 높은 성공률을 갖는다',()=>{
+ for(let wave=0;wave<3;wave++)for(let type=0;type<3;type++){
+  const values=rules.optionsFor(unit(),type,wave,false,-1).map(o=>o.chance);
+  assert.equal(values.indexOf(Math.max(...values)),type);
  }
- assert.ok(!script.includes('mgCombat('));
 });
