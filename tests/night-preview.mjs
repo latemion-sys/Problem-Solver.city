@@ -53,7 +53,7 @@ test('세 행동은 등급별 확률만 쓰며 체력과 정신력은 100에서 
  });
 });
 test('행동별 성공·실패의 체력, 정신력, 기본 증가 포함 휩쓸림',()=>{
- [[-10,0],[-20,10],[-10,3],[-15,10],[5,5],[-10,9]].forEach(([v,s],i)=>{
+ [[0,0],[0,10],[-10,3],[-15,10],[5,5],[-10,9]].forEach(([v,s],i)=>{
   const p={...nightUnit({grade:1}),hp:60,mp:50,swept:21};
   resolveTurn([p],p,i>>1,i%2);
   assert.deepEqual([p.hp,p.mp,p.swept],[60+v,50+v,21+s]);
@@ -78,4 +78,13 @@ test('교대 시 휩쓸림과 액화통 잔여 회복 횟수를 유지한다',()
  assert.deepEqual([a.swept,b.swept,a.tankTurns,a.hp,a.mp],[20,20,0,85,70]);
  resolveTurn([a,b],b,2,0);
  assert.equal(b.hp,75);
+});
+test('버티기는 기존 휩쓸림과 두 자원을 보전하고 실패 시 기본 증가만 받는다',()=>{
+ const p={...nightUnit({grade:5}),hp:36,mp:8,swept:70};
+ resolveTurn([p],p,0,.19);
+ assert.deepEqual([p.hp,p.mp,p.swept,p.nightHurt],[36,8,70,undefined]);
+ resolveTurn([p],p,0,.2);
+ assert.deepEqual([p.hp,p.mp,p.swept,p.death],[36,8,80,undefined]);
+ resolveTurn([p],p,0,.99);
+ assert.equal(p.swept,90);assert.ok(p.death);
 });

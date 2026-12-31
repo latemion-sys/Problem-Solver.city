@@ -48,7 +48,7 @@ function chanceFor(grade){
 }
 // Net change after the common +10. Guard cancels the increase on success.
 const effects=[
- [{vital:-10,sweep:0},{vital:-20,sweep:10}],
+ [{vital:0,sweep:0},{vital:0,sweep:10}],
  [{vital:-10,sweep:3},{vital:-15,sweep:10}],
  [{vital:5,sweep:5},{vital:-10,sweep:9}]
 ];
@@ -167,7 +167,7 @@ function play(team,trial){
   const sign=x=>x>0?'+'+x:String(x);
   function describe({vital,sweep}){
    const danger=p.hp+vital<=0||p.mp+vital<=0||p.swept+sweep>80;
-   return '체력·정신력 '+sign(vital)+'<br>휩쓸림 '+(sweep?sign(sweep):'유지')+(danger?' <b>사망</b>':'');
+   return '체력·정신력 '+(vital?sign(vital):'유지')+'<br>휩쓸림 '+(sweep?sign(sweep):'유지')+(danger?' <b>사망</b>':'');
   }
   buttons(labels.map((label,i)=>[
    '<span style="color:'+colors[i]+'">'+label+'　'+chanceFor(p.f.grade)+'%</span>'+
