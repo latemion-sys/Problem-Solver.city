@@ -68,6 +68,19 @@ def limb(p,q,a,c,plates):
   shift=V((.014*sin(k*4),.018*cos(k*3),.01))
   shaft(p+v*t+shift,p+v*(t+.92/plates),r*1.12,iron if k%3==0 else hide,r*1.03)
   shaft(p+v*t,p+v*(t+.035),r*1.14,strap if k%2 else rub)
+def reservoir(P,D):
+  # service reservoir, bolted cage, return line and pressure valve
+  def T(h):return P(D*(.75+.073*h),.42-.085*h,1.75+h)
+  shaft(T(.07),T(1.59),.285,fuel,N=32)
+  for j in [0,.18,.86,1.46]:
+   shaft(T(j),T(j+.143),.328,iron,N=24)
+   shaft(T(j+.105),T(j+.123),.333,edge,N=24)
+   for i in range(8):rivet(T(j+.054)+V((.327*cos(i*pi/4),.327*sin(i*pi/4),0)))
+  for j in range(5):
+   v=V((.293*cos(j*1.257),.293*sin(j*1.257),0));shaft(T(.1)+v,T(1.58)+v,.023,rub)
+  shaft(T(1.59),T(1.74),.23,rub,.149,12);shaft(T(1.7),T(1.79),.11,edge)
+  return T
+
 def build(f):
  walk=f<12;phase=f*pi/6;strike=0 if walk else [0,-.35,-.53,-.3,.25,.8,1,.94,.68,.39,.14,0][f-12]
  z=.045*cos(2*phase)+.08*strike
@@ -84,16 +97,7 @@ def build(f):
   limb(P(.31*D,0,1.62),knee,.278,.22,5);ball(knee,(.245,.255,.24),rub)
   shaft(knee,knee+V((0,-.235,0)),.235,iron,.155,8);limb(knee,foot,.209,.155,4)
   ball(foot+V((0,-.129,0)),(.222,.395,.19),rub);shaft(foot+V((0,-.26,0)),foot+V((0,-.44,0)),.205,iron,.157,10,ratio=.74)
-  # service reservoir, bolted cage, return line and pressure valve
-  def T(h):return P(D*(.75+.073*h),.42-.085*h,1.75+h)
-  shaft(T(.07),T(1.59),.285,fuel,N=32)
-  for j in [0,.18,.86,1.46]:
-   shaft(T(j),T(j+.143),.328,iron,N=24)
-   shaft(T(j+.105),T(j+.123),.333,edge,N=24)
-   for i in range(8):rivet(T(j+.054)+V((.327*cos(i*pi/4),.327*sin(i*pi/4),0)))
-  for j in range(5):
-   v=V((.293*cos(j*1.257),.293*sin(j*1.257),0));shaft(T(.1)+v,T(1.58)+v,.023,rub)
-  shaft(T(1.59),T(1.74),.23,rub,.149,12);shaft(T(1.7),T(1.79),.11,edge)
+  T=reservoir(P,D)
   tube([T(1.75),T(1.9),P(D*.7,.6,3.69),P(D*.3,.55,3.2)],.04,rub)
   shoulder=P(.67*D,-.14,2.64)
   hit=strike if D==1 else -.32*strike
@@ -129,7 +133,10 @@ def aim(o,p):o.rotation_euler=(V(p)-o.location).to_track_quat('-Z','Y').to_euler
 b.ops.object.camera_add(location=(-4.6,-10,3.55));cam=b.context.object;aim(cam,(0,-.35,1.88));cam.data.type='ORTHO';cam.data.ortho_scale=4.8;s.camera=cam
 for loc,col,w,size in [((-4,-5,7),(.67,.84,1),670,4),((2.2,2,5),(1,.17,.04),1350,3),((-3,3,3),(.42,.7,1),900,2),((2,-4,1),(1,.43,.24),170,2)]:
  b.ops.object.light_add(type='AREA',location=loc);o=b.context.object;o.data.color=col;o.data.energy=w;o.data.shape='DISK';o.data.size=size;aim(o,(0,0,2))
-for f in range(24):
+if "--tank" in sys.argv:
+ aim(cam,(-.82,.35,2.67));cam.data.ortho_scale=2.23
+ reservoir(lambda x,y,z:V((x,y,z+.045)),-1);s.render.filepath=sys.argv[sys.argv.index('--tank')+1];b.ops.render.render(write_still=True)
+for f in range(0 if "--tank" in sys.argv else 24):
  if f%3==0:b.ops.outliner.orphans_purge(do_recursive=True)
  build(f);s.render.filepath=sys.argv[sys.argv.index('--')+1]+str(f)+'.png';b.ops.render.render(write_still=True)
  for o in list(s.objects):
