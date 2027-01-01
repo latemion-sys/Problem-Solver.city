@@ -99,3 +99,9 @@ test('버티기는 기존 휩쓸림과 두 자원을 보전하고 실패 시 기
  resolveAction(p,0,.99);
  assert.equal(p.swept,90);assert.ok(p.death);
 });
+test('뒷골목의 밤은 배경만 불러오고 턴 판정은 선택할 때만 진행한다',()=>{
+ assert.deepEqual([...script.matchAll(/\/night-shift\/[\w.-]+\.webp/g)].map(m=>m[0]),['/night-shift/passage.webp']);
+ const loop=script.slice(script.indexOf('function loop('));
+ assert.doesNotMatch(loop,/resolveTurn\(|resolveAction\(|strike\(|\bn\+\+/);
+ assert.match(script,/if\(mode!=='run'\)return;\s*mode='impact'/);
+});
