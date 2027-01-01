@@ -139,8 +139,8 @@ test('생존자의 휩쓸림 최대치로 장면을 선택하고 지난 경계�
 });
 test('경로 봉쇄는 그 파도에만 유지되며 예고한 변화량대로 판정한다',()=>{
  const plan=[0,1,2];
- assert.equal(route(plan,0,0,-1,true).delta,-7);
- assert.equal(route(plan,1,1,-1,true).delta,-5);
+ assert.equal(route(plan,0,0,-1,true).delta,-5);
+ assert.equal(route(plan,1,1,-1,true).delta,-3);
  assert.equal(route(plan,2,2,-1,true).closed,-1);
  assert.equal(route(plan,1,0,0,false),null);
  assert.equal(route(plan,1,2,0,true).delta,6);

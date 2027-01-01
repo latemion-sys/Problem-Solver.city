@@ -148,14 +148,14 @@ const obstacles=[
  ['난간을 무너뜨린다','철문을 닫는다','빗장을 건다']
 ];
 // Each row describes the three lanes, from left to right.
-const patterns=[[-2,6,0],[0,-2,6],[6,0,-2],[6,-2,0],[0,6,-2],[-2,0,6]];
+const patterns=[[-1,6,1],[1,-1,6],[6,1,-1],[6,-1,1],[1,6,-1],[-1,1,6]];
 function formation(random=Math.random){
  const pool=patterns.map((_,i)=>i);
  return Array.from({length:3},()=>pool.splice(Math.floor(random()*pool.length),1)[0]);
 }
 function route(plan,turn,i,closed,seal){
  if(i===closed)return null;
- const cover=seal&&closed===-1?[5,3,0][turn]:0;
+ const cover=seal&&closed===-1?[4,2,0][turn]:0;
  return {delta:patterns[plan[turn]][i]-cover,closed:cover?i:closed};
 }
 function nightUnit(f){
@@ -315,7 +315,7 @@ function play(team,trial){
  function ready(){
   mode='ready';closed=-1;seal=false;beat=null;report='';plan=formation();roster();
   if(wave)return run();
-  say('초록색 문까지 · 세 구역을 지나야 한다','한 줄에 한 턴씩, 일행이 지날 길을 고르세요. 성공 여부는 각자 판정합니다.<br>구역마다 한 번, 첫 턴에 길을 막으면 휩쓸림 증가량이 5, 둘째 턴에는 3 줄어듭니다. 막은 길은 그 구역을 벗어날 때까지 쓸 수 없습니다.<small>휩쓸림 80 초과 또는 체력·정신력 중 하나라도 0이면 사망합니다.</small>');
+  say('초록색 문까지 · 세 구역을 지나야 한다','한 줄에 한 턴씩, 일행이 지날 길을 고르세요. 성공 여부는 각자 판정합니다.<br>구역마다 한 번, 첫 턴에 길을 막으면 휩쓸림 증가량이 4, 둘째 턴에는 2 줄어듭니다. 막은 길은 그 구역을 벗어날 때까지 쓸 수 없습니다.<small>휩쓸림 80 초과 또는 체력·정신력 중 하나라도 0이면 사망합니다.</small>');
   if(trial){
    const control=document.createElement('label');
    control.innerHTML='시험 등급　<select><option value="">현재 편성</option>'+[1,2,3,4,5,6].map(g=>'<option value="'+g+'">'+g+'급 · '+chanceFor(g)+'%</option>').join('')+'</select>';
@@ -336,20 +336,20 @@ function play(team,trial){
  function choices(){
   const living=party.filter(p=>!p.death),turn=n%3,lanes=paths[wave];
   cue.innerHTML=(wave+1)+'파　'+streets[wave]+'　'+(turn+1)+' / 3<br><strong>'+lanes[type]+(type===closed?'에서 막혔다':'에 몰려든다')+'</strong>';
-  const safe=patterns[plan[turn]].indexOf(-2);
+  const safe=patterns[plan[turn]].indexOf(-1);
   say(beat?'휩쓸림 '+beat[0]+' · '+beat[1]:report||['“선배, 셔터 붙잡고 계세요. 제가 밑으로 들어갈게요.”','“차 밑에 발 보여요? 벌써 저쪽까지 갔어요.”','“저기요! 초록색 문에 불 켜진 데!”'][wave],
    '이번 파도 휩쓸림 +'+(10+waveExtra[wave])+' · '+(safe===closed?'빈 길은 막혀 있다.':lanes[safe]+' 쪽이 비었다.'));
   board.hidden=false;
   board.innerHTML='<div class="grid"><small>경로</small>'+lanes.map(l=>'<strong>'+l+'</strong>').join('')+
    plan.map((id,j)=>'<small>'+(j===turn?'▶ ':'' )+(j+1)+'턴</small>'+patterns[id].map((v,i)=>{
     const blocked=i===closed&&j>=turn;
-    return '<span class="'+(j<turn?'past ':j===turn?'now ':'')+(blocked?'shut':v>0?'hot':v<0?'clear':'')+'">'+
-     (blocked?'봉쇄':v>0?'밀집 +6':v<0?'틈 −2':'통행 0')+'</span>';
+    return '<span class="'+(j<turn?'past ':j===turn?'now ':'')+(blocked?'shut':v===6?'hot':v<0?'clear':'')+'">'+
+     (blocked?'봉쇄':v===6?'밀집 +6':v<0?'틈 −1':'통행 +1')+'</span>';
    }).join('')).join('')+'</div>';
   if(closed<0&&turn<2){
    const toggle=document.createElement('button');
    toggle.setAttribute('aria-pressed',String(seal));
-   toggle.textContent=(seal?'✓ ':'')+'통과 후 길 막기　−'+(turn?3:5)+' · 이후 이 길은 봉쇄';
+   toggle.textContent=(seal?'✓ ':'')+'통과 후 길 막기　−'+(turn?2:4)+' · 이후 이 길은 봉쇄';
    toggle.onclick=()=>{if(!paused&&mode==='run'){seal=!seal;choices();board.querySelector('button').focus({preventScroll:true})}};
    board.append(toggle);
   }else board.innerHTML+='<small>'+(closed>=0?lanes[closed]+' 봉쇄 중':'마지막 턴')+' · 아래는 경로를 반영한 최종 변화량</small>';
