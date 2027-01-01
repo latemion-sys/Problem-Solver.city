@@ -35,10 +35,10 @@ test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
   assert.deepEqual(team.map(f=>[f.hp,f.mp]),[[80,65],[0,65]]);
 });
 const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
-const {route,formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({route,formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene})',{esc:s=>s});
-test('세 턴마다 다른 공세가 나오며 대기 시간은 판정에 영향이 없다',()=>{
- for(const r of [0,.33,.99])assert.equal(new Set(formation(()=>r)).size,3);
- assert.doesNotMatch(script,/mgCombat\(|windowsFor|strike\(-1\)/);
+const {surges,tension,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({surges,tension,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene})',{esc:s=>s});
+test('세 파도의 압력은 고정되어 있고 턴을 기다려도 바뀌지 않는다',()=>{
+ assert.equal(surges.length,9);
+ assert.doesNotMatch(script,/mgCombat\(|route\(|formation\(|호위|청년|선배|반격|벽을 등지고/);
  assert.doesNotMatch(script.slice(script.indexOf('function loop(')),/advance\(|strike\(/);
 });
 test('세 행동은 등급별 확률만 쓰며 체력과 정신력은 100에서 시작한다',()=>{
@@ -130,26 +130,24 @@ test('생존자의 휩쓸림 최대치로 장면을 선택하고 지난 경계�
   assert.equal(crossing(results)[0],mark);
   assert.equal(crossing(results,mark),undefined);
  }
+ const a=nightUnit({name:'민',grade:2,isLeader:true}),b=nightUnit({name:'현',grade:1,personality:'냉소'});
  for(const [wave,marks] of [[1,[0,20]],[2,[9,20,40,60]],[3,[27,40,60,75,80]]]){
-  assert.equal(new Set(marks.map(v=>JSON.stringify(nightScene(wave,v,false)))).size,marks.length);
+  assert.equal(new Set(marks.map(v=>JSON.stringify(nightScene(wave,v,[a])))).size,marks.length);
  }
- assert.notDeepEqual(nightScene(3,80,true),nightScene(3,80,false));
- assert.ok(nightScene(2,60,false)[1][2]);
- assert.ok(!nightScene(2,39,false)[1][2]);
+ assert.match(JSON.stringify(nightScene(0,0,[a,b])),/부지런/);
+ assert.doesNotMatch(JSON.stringify(nightScene(0,0,[a])),/부지런/);
+ b.death='휩쓸림 초과';
+ assert.doesNotMatch(JSON.stringify(nightScene(2,33,[a,b])),/현/);
+ assert.match(JSON.stringify(nightScene(3,80,[a,b])),/빈 고리.*현/);
+ assert.equal(nightScene(3,80,[a,b])[2][0],'민');
 });
-test('경로 봉쇄는 그 파도에만 유지되며 예고한 변화량대로 판정한다',()=>{
- const plan=[0,1,2];
- assert.equal(route(plan,0,0,-1,true).delta,-5);
- assert.equal(route(plan,1,1,-1,true).delta,-3);
- assert.equal(route(plan,2,2,-1,true).closed,-1);
- assert.equal(route(plan,1,0,0,false),null);
- assert.equal(route(plan,1,2,0,true).delta,6);
- for(let wave=0;wave<3;wave++)for(let turn=0;turn<3;turn++)for(let i=0;i<3;i++){
-  for(const seal of [true,false])for(const ok of [true,false]){
-   const p=nightUnit({grade:5}),{delta,closed}=route(plan,turn,i,-1,seal);
-   resolveTurn([p],i,()=>ok?0:.9,wave,delta);
-   assert.equal(p.swept,outcome(i,ok,wave,delta).sweep);
-   assert.equal(closed,seal&&turn<2?i:-1);
-  }
+test('여유줄을 이월하고 0과 3을 넘길 수 없다. 표시한 효과와 판정이 일치한다',()=>{
+ assert.equal(tension(2,2,0),null);
+ assert.equal(tension(3,1,3),null);
+ for(let n=0;n<9;n++)for(let i=0;i<3;i++)for(const ok of [true,false]){
+  const p=nightUnit({grade:5}),{delta,after}=tension(n,i,1),wave=Math.floor(n/3);
+  assert.equal(after,[1,2,0][i]);
+  resolveTurn([p],i,()=>ok?0:.9,wave,delta);
+  assert.equal(p.swept,outcome(i,ok,wave,delta).sweep);
  }
 });
