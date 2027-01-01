@@ -24,7 +24,7 @@ const style=`
 #ns canvas{display:block;width:100%;height:auto}
 #ns aside{position:absolute;inset:auto 0 0;padding:55px 5% 20px;background:linear-gradient(transparent,#080a11e8 45%,#080a11);font-size:clamp(15px,1.55vw,18px);text-shadow:0 2px 2px #000}
 #ns b{color:#f49e92}#ns .status{padding-bottom:0}#ns .status>div{flex:1 1 145px;border-left:2px solid #655452;padding-left:9px;font-size:13px}#ns footer button{flex:1;padding:12px 5px}#ns .right{margin-left:auto}
-#ns .outcome{float:right;font-weight:bold}
+#ns .outcome{display:inline-block;margin-left:6px;font-weight:bold}
 #ns .meter{position:relative;height:5px;background:#33242b;margin-top:7px}
 #ns .meter i{display:block;height:100%}
 #ns .meter:after{content:"";position:absolute;left:88.89%;top:-2px;height:9px;width:2px;background:#e3d3ac}
@@ -87,7 +87,7 @@ function play(team,trial){
  return new Promise(resolve=>{
  const party=team.map(nightUnit);
  const root=document.createElement('div');root.id='ns';
- root.innerHTML='<style>'+style+'</style><article><header>뒷골목의 밤 <time></time><button class="right"></button><button id="hold">멈춤</button>'+(trial?'<button id="leave">시험 종료</button>':'')+'</header><section><canvas width="1080" height="540"></canvas><div class="cue"></div><aside></aside></section><div class="status"></div><footer></footer></article>';
+ root.innerHTML='<style>'+style+'</style><article><header>뒷골목의 밤 <time></time><button class="right"></button><button id="hold">멈춤</button>'+(trial?'<button id="leave">시험 종료</button>':'')+'</header><section><canvas width="1080" height="540"></canvas><div class="cue"></div><aside aria-live="polite"></aside></section><div class="status"></div><footer></footer></article>';
  document.body.append(root);
  const $=s=>root.querySelector(s),c=$('canvas').getContext('2d'),cue=$('.cue'),note=$('aside'),foot=$('footer');
 
@@ -185,7 +185,7 @@ function play(team,trial){
    const item=document.createElement('div'),result=results.find(r=>r.p===p);
    item.innerHTML=esc(p.name)+' · '+(p.f.grade===0?'특색':p.f.grade+'급')+
     (p.death?'<small>'+p.death+' · 사망</small>':
-     ' · '+chanceFor(p.f.grade)+'%'+(result?'<span class="outcome" style="color:'+(result.ok?'#94e0ca':'#ff9685')+'">'+(mode==='run'?'직전 ':'')+(result.ok?'성공':'실패')+'</span>':'')+
+     ' · '+chanceFor(p.f.grade)+'%'+(result?'<span class="outcome" style="color:'+(result.ok?'#94e0ca':'#ff9685')+'">'+(mode==='run'?'직전 '+labels[action]+' ':'')+(result.ok?'성공':'실패')+'</span>':'')+
      '<small>체력 '+p.hp+' · 정신력 '+p.mp+'　휩쓸림 '+p.swept+' / 90'+(result?' (+'+(p.swept-result.before)+')':'')+'</small>'+
      '<div class="meter"><i style="width:'+p.swept/90*100+'%;background:'+(p.swept>=70?'#ff443e':'#ba6860')+'"></i></div>');
    status.append(item);
