@@ -102,6 +102,8 @@ const style=`
 #ns section{position:relative;overflow:hidden;background:#090d15}
 #ns canvas{display:block;width:100%;height:auto}
 #ns aside{position:absolute;inset:auto 0 0;padding:55px 5% 20px;background:linear-gradient(transparent,#080a11e8 45%,#080a11);font-size:clamp(15px,1.55vw,18px);text-shadow:0 2px 2px #000}
+#ns aside label{display:block;margin-top:8px;font-size:13px}
+#ns aside select{background:#191e27;color:#ffe0ac;padding:5px;border:1px solid #736252;width:auto}
 #ns b{color:#f49e92}#ns .status{padding-bottom:0}#ns .status>div{flex:1 1 145px;border-left:2px solid #655452;padding-left:9px;font-size:13px}#ns footer button{flex:1;padding:12px 5px}#ns .right{margin-left:auto}
 #ns .outcome{display:inline-block;margin-left:6px;font-weight:bold}
 #ns .meter{position:relative;height:5px;background:#33242b;margin-top:7px}
@@ -113,26 +115,48 @@ const style=`
 #ns .effect span{color:#ddd6ce}
 #ns .effect em{font-style:normal;color:#ff8d80}
 #ns .effect b{display:block}
-#ns .steps{display:flex;gap:4px;margin:6px 0}
-#ns .steps i{background:#55505a;width:12px;height:3px}
-#ns .steps i:nth-child(3n){margin-right:5px}
-#ns .steps i.past{background:#c68666}
-#ns .steps i.now{background:#fff3d4;box-shadow:0 0 7px #ffc487}
+#ns .routes{padding:6px 14px;text-align:center;background:#0a0c12}
+#ns .grid{display:grid;grid-template-columns:42px repeat(3,1fr);gap:3px;align-items:center;font-size:12px}
+#ns .grid span{padding:2px;background:#202630;color:#c1cad6}
+#ns .grid .clear{color:#99edce;background:#15322e}
+#ns .grid .hot{color:#ffaca1;background:#442127}
+#ns .grid .shut{color:#999;text-decoration:line-through}
+#ns .grid .now{outline:1px solid #f4d199;font-weight:bold}
+#ns .grid .past{opacity:.35}
+#ns .routes button{margin-top:6px;width:100%;padding:5px;font-size:12px;color:#ffdb9f}
+#ns .routes button[aria-pressed=true]{background:#f5c68c;color:#17100e}
+#ns .routes>small{padding:6px 0}
+#ns article:has(.routes:not([hidden])) canvas{height:clamp(184px,calc(100dvh - 460px),470px);object-fit:cover}
+#ns article:has(.routes:not([hidden])) aside{font-size:14px;padding:30px 4% 10px}
+#ns article:has(.routes:not([hidden])) .cue strong{font-size:18px}
+@media(max-width:650px){#ns article:has(.routes:not([hidden])) canvas{height:clamp(130px,24dvh,220px)}#ns article:has(.routes:not([hidden])) aside{padding:8px;min-height:74px}#ns .routes{padding:5px}}
 @media(max-width:900px){#ns footer .effect{display:block;text-align:center;padding:0}#ns footer .effect span{display:block}}
 @media(min-width:651px){#ns footer button{padding:7px 4px}#ns .status>div{font-size:12px}}
 #ns .cue{position:absolute;left:4%;top:4%;padding:5px 12px;background:#070912bd;color:#ffe5c8;font-weight:800;text-shadow:0 2px 5px black;white-space:pre-line}
 #ns .cue strong{font-size:clamp(20px,3vw,34px)}
 @media(max-width:650px){#ns article{width:100%}#ns header,#ns footer,#ns .status{padding:8px;gap:5px}#ns button{font-size:13px;padding:8px}#ns small{font-size:11px}#ns canvas{height:min(60vw,350px);object-fit:cover}#ns aside{position:relative;padding:10px 14px;min-height:90px}#ns .cue{top:4%;left:3%}#ns footer button{min-width:29%}#ns header{letter-spacing:0}#ns time{font-size:16px}}
 `;
-const threats=[
- ['일제 돌진','앞줄이 어깨를 맞대고 달려든다.'],
- ['갈고리 견인','늘어진 줄이 팽팽해진다. 줄을 끊을 틈이 보인다.'],
- ['양쪽 포위','양옆에서 몰려온다. 왼쪽 벽에 한 사람이 빠져나갈 틈이 있다.'],
- ['후열 습격','몇 놈이 일행 뒤로 돌아간다.']
+const streets=['공방 거리','고가 밑','사무소 앞'];
+const paths=[
+ ['셔터 옆','큰길','좌판 뒤'],
+ ['교각 밑','차도','배수로'],
+ ['계단','현관 앞','쪽문']
 ];
+const obstacles=[
+ ['셔터를 내린다','손수레를 뒤엎는다','좌판을 걷어찬다'],
+ ['버팀목을 뺀다','폐차를 굴린다','덮개를 닫는다'],
+ ['난간을 무너뜨린다','철문을 닫는다','빗장을 건다']
+];
+// Each row describes the three lanes, from left to right.
+const patterns=[[-2,6,0],[0,-2,6],[6,0,-2],[6,-2,0],[0,6,-2],[-2,0,6]];
 function formation(random=Math.random){
- const pool=[0,1,2,3];
+ const pool=patterns.map((_,i)=>i);
  return Array.from({length:3},()=>pool.splice(Math.floor(random()*pool.length),1)[0]);
+}
+function route(plan,turn,i,closed,seal){
+ if(i===closed)return null;
+ const cover=seal&&closed===-1?[5,3,0][turn]:0;
+ return {delta:patterns[plan[turn]][i]-cover,closed:cover?i:closed};
 }
 function nightUnit(f){
  return {f,name:f.name,hp:100,mp:100,max:100,swept:0,tankTurns:f.liquidTank?3:0};
@@ -142,18 +166,18 @@ function chanceFor(grade){
 }
 // Wave indices are zero-based. The wave surcharge applies even on a successful guard.
 const waveExtra=[0,3,6];
-function outcome(i,ok,wave){
+function outcome(i,ok,wave,delta=0){
  const {vital,sweep}=effects[i][ok?0:1];
- return {vital,sweep:sweep+waveExtra[wave]};
+ return {vital,sweep:Math.max(0,sweep+waveExtra[wave]+delta)};
 }
 const effects=[
  [{vital:0,sweep:0},{vital:0,sweep:10}],
  [{vital:-10,sweep:3},{vital:-15,sweep:10}],
  [{vital:5,sweep:5},{vital:-10,sweep:9}]
 ];
-function resolveAction(p,i,roll,wave=0){
- const ok=roll<chanceFor(p.f.grade)/100;
- const {vital,sweep}=outcome(i,ok,wave);
+function resolveAction(p,i,roll,wave=0,delta=0){
+ const ok=roll<chanceFor((p.trialGrade??p.f.grade))/100;
+ const {vital,sweep}=outcome(i,ok,wave,delta);
  if(vital<0)p.nightHurt=true;
  p.hp=cl(p.hp+vital,0,100);
  p.mp=cl(p.mp+vital,0,100);
@@ -164,14 +188,14 @@ function resolveAction(p,i,roll,wave=0){
  if(!p.death)tickTank(p,log);
  return {ok,log};
 }
-function resolveTurn(party,i,random=Math.random,wave=0){
- return party.filter(p=>!p.death).map(p=>({p,before:p.swept,...resolveAction(p,i,random(),wave)}));
+function resolveTurn(party,i,random=Math.random,wave=0,delta=0){
+ return party.filter(p=>!p.death).map(p=>({p,before:p.swept,...resolveAction(p,i,random(),wave,delta)}));
 }
 function play(team,trial){
  return new Promise(resolve=>{
  const party=team.map(nightUnit);
  const root=document.createElement('div');root.id='ns';
- root.innerHTML='<style>'+style+'</style><article><header>뒷골목의 밤 <time></time><button class="right"></button><button id="hold">멈춤</button>'+(trial?'<button id="leave">시험 종료</button>':'')+'</header><section><canvas width="1080" height="540"></canvas><div class="cue"></div><aside aria-live="polite"></aside></section><div class="status"></div><footer></footer></article>';
+ root.innerHTML='<style>'+style+'</style><article><header>뒷골목의 밤 <time></time><button class="right"></button><button id="hold">멈춤</button>'+(trial?'<button id="leave">시험 종료</button>':'')+'</header><section><canvas width="1080" height="540"></canvas><div class="cue"></div><aside aria-live="polite"></aside></section><div class="routes" hidden></div><div class="status"></div><footer></footer></article>';
  document.body.append(root);
  const $=s=>root.querySelector(s),c=$('canvas').getContext('2d'),cue=$('.cue'),note=$('aside'),foot=$('footer');
 
@@ -228,14 +252,14 @@ function play(team,trial){
  function pause(){
   paused=!paused;if(paused)audio?.suspend();else audio?.resume();$('#hold').textContent=paused?'계속':'멈춤';
   $('section').style.filter=paused?'brightness(.38)':'';
-  foot.inert=paused;
+  foot.inert=paused;$('.routes').inert=paused;
   last=performance.now();
  }
  function hide(){if(document.hidden&&!paused)pause()}
  $('#hold').onclick=pause;
  document.addEventListener('visibilitychange',hide);
  function key(e){
-  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.target?.tagName==='SELECT'||e.ctrlKey||e.altKey||e.metaKey)return;
   if(!['1','2','3','Escape',' '].includes(e.key))return;
   e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
   if(e.key==='Escape')pause();
@@ -245,7 +269,7 @@ function play(team,trial){
  document.addEventListener('keydown',key,true);
  function buttons(items){
   foot.replaceChildren();items.forEach(([text,fn])=>{
-   const b=document.createElement('button');b.innerHTML=text;b.onclick=()=>{if(!paused)fn()};foot.append(b);
+   const b=document.createElement('button');b.innerHTML=text;b.disabled=!fn;b.onclick=()=>{if(!paused)fn()};foot.append(b);
   });
  }
  function say(who,text){
@@ -253,16 +277,23 @@ function play(team,trial){
   note.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:190});
  }
  function story(){
-  mode='story';start=t;$('.status').replaceChildren();cue.textContent='';
+  mode='story';board.hidden=true;start=t;$('.status').replaceChildren();cue.textContent='';
   const level=dangerLevel(party),scene=nightScene(wave,level,party.some(p=>p.death));
   if(wave)cue.textContent='휩쓸림 '+level+' / 90';
-  const [who,text,prompt]=scene[line];
-  say(who,text);
+  const [who,text]=scene[line];
+  if(wave){
+   // Keep the interactive rescue separate from the aftermath.
+   const stop=scene.slice(line).map(row=>!!row[2]).indexOf(true);
+   const lastLine=stop<0?scene.length-1:line+stop;
+   say(scene[line][0],scene.slice(line,lastLine+1).map(([speaker,words],index)=>
+    (index&&[rookie,senior].includes(speaker)?'<b>'+speaker+'</b>　':'')+words).join('<br>'));
+   line=lastLine;
+  }else say(who,text);
   if(!wave&&line===3){
    chatter(-.84,.42);chatter(.68,1.19);tone(112,31,.64);scrape(.42,920,85,.95);scrape(2.8,4500,900,.23);
    buttons([['아는 곳까지 죽도록 달린다<small>내일 전원 피로</small>',()=>finish({choice:1})],['아무 곳의 문을 걷어찬다<small>내일 금기 사냥꾼 출동</small>',()=>finish({choice:2})],['벽을 등지고 싸운다<small>두 사람을 호위한다</small>',ready]]);
-  }else buttons([[prompt||(line+1<scene.length?'다음 ›':wave===3?'의뢰비 받기':'앞을 막아선다'),()=>{
-   if(prompt){hitAt=t;tone(1350,85,.46)}
+  }else buttons([[scene[line][2]||(line+1<scene.length?'다음 ›':wave===3?'의뢰비 받기':'앞을 막아선다'),()=>{
+   if(scene[line][2]){hitAt=t;tone(1350,85,.46)}
    if(++line<scene.length)story();else if(wave===3)end(true);else ready();
   }]]);
  }
@@ -270,52 +301,85 @@ function play(team,trial){
   const status=$('.status');status.replaceChildren();
   for(const p of party){
    const item=document.createElement('div'),result=results.find(r=>r.p===p);
-   item.innerHTML=esc(p.name)+' · '+(p.f.grade===0?'특색':p.f.grade+'급')+
+   item.innerHTML=esc(p.name)+' · '+((p.trialGrade??p.f.grade)===0?'특색':(p.trialGrade??p.f.grade)+'급')+
     (p.death?'<small>'+p.death+' · 사망</small>':
-     ' · '+chanceFor(p.f.grade)+'%'+(result?'<span class="outcome" style="color:'+(result.ok?'#94e0ca':'#ff9685')+'">'+(mode==='run'?'직전 '+labels[action]+' ':'')+(result.ok?'성공':'실패')+'</span>':'')+
-     '<small>체력 '+p.hp+' · 정신력 '+p.mp+'　휩쓸림 '+p.swept+' / 90'+(result?' (+'+(p.swept-result.before)+')':'')+'</small>'+
+     ' · '+chanceFor((p.trialGrade??p.f.grade))+'%'+(result?'<span class="outcome" style="color:'+(result.ok?'#94e0ca':'#ff9685')+'">'+(mode==='run'?'직전 '+labels[action]+' ':'')+(result.ok?'성공':'실패')+'</span>':'')+
+     '<small>체력 '+p.hp+' · 정신력 '+p.mp+'　휩쓸림 '+p.swept+'/90'+(result?' (+'+(p.swept-result.before)+')':'')+'</small>'+
      '<div class="meter"><i style="width:'+p.swept/90*100+'%;background:'+(p.swept>=70?'#ff443e':'#ba6860')+'"></i></div>');
    status.append(item);
   }
  }
- let plan=[],lastResults=[],peak=0,beat=null;
+ const board=$('.routes');
+ let plan=[],lastResults=[],peak=0,beat=null,closed=-1,seal=false,report='';
+ const sign=x=>x>0?'+'+x:String(x);
  function ready(){
-  mode='ready';beat=null;plan=formation();roster();
+  mode='ready';closed=-1;seal=false;beat=null;report='';plan=formation();roster();
   if(wave)return run();
-  say('제 '+(wave+1)+'파 · 세 턴','매 턴 전원이 함께 할 행동을 고르세요. 성공 여부는 각자 판정합니다. 체력이나 정신력이 0이 되거나 휩쓸림이 80을 넘으면 사망합니다.');
-  buttons([['대응 준비',()=>run()]]);
+  say('초록색 문까지 · 세 구역을 지나야 한다','한 줄에 한 턴씩, 일행이 지날 길을 고르세요. 성공 여부는 각자 판정합니다.<br>구역마다 한 번, 첫 턴에 길을 막으면 휩쓸림 증가량이 5, 둘째 턴에는 3 줄어듭니다. 막은 길은 그 구역을 벗어날 때까지 쓸 수 없습니다.<small>휩쓸림 80 초과 또는 체력·정신력 중 하나라도 0이면 사망합니다.</small>');
+  if(trial){
+   const control=document.createElement('label');
+   control.innerHTML='시험 등급　<select><option value="">현재 편성</option>'+[1,2,3,4,5,6].map(g=>'<option value="'+g+'">'+g+'급 · '+chanceFor(g)+'%</option>').join('')+'</select>';
+   control.querySelector('select').onchange=e=>{
+    for(const p of party)p.trialGrade=e.target.value?Number(e.target.value):undefined;
+    roster();
+   };
+   note.append(control);
+  }
+  buttons([['호위를 시작한다',()=>run()]]);
  }
  function run(results=[]){
-  mode='run';start=t;type=plan[n%3];roster(results);choices();
-  chatter([0,.76,-.85,.9][type]);
-  if(type>=2)chatter(type===2?.82:-.87,.43);
+  mode='run';board.inert=false;start=t;type=patterns[plan[n%3]].indexOf(6);roster(results);choices();
+  chatter([-.84,0,.84][type]);
+
   scrape([.62,1.48,.78,1.12][type],[140,3400,620,260][type],type===1?800:120,.41);
  }
  function choices(){
-  const living=party.filter(p=>!p.death),next=plan[n%3+1];
-  cue.innerHTML='제 '+(wave+1)+'파　'+(n%3+1)+' / 3<br><strong>'+threats[type][0]+'</strong>';
-  cue.innerHTML+='<div aria-hidden="true" class="steps">'+Array.from({length:9},(_,k)=>'<i class="'+(k<n?'past':k===n?'now':'')+'"></i>').join('')+'</div>';
-
-  const caption=beat?'휩쓸림 '+beat[0]+' · '+beat[1]:threats[type][1];
-  say(caption,(next==null?'이번 파도 마지막 턴':'다음 턴 · '+threats[next][0])+
-   '<small>이번 파도 휩쓸림 +'+(10+waveExtra[wave])+' · 아래 수치는 행동 효과를 합친 변화량입니다.</small>');
-  const sign=x=>x>0?'+'+x:String(x);
+  const living=party.filter(p=>!p.death),turn=n%3,lanes=paths[wave];
+  cue.innerHTML=(wave+1)+'파　'+streets[wave]+'　'+(turn+1)+' / 3<br><strong>'+lanes[type]+(type===closed?'에서 막혔다':'에 몰려든다')+'</strong>';
+  const safe=patterns[plan[turn]].indexOf(-2);
+  say(beat?'휩쓸림 '+beat[0]+' · '+beat[1]:report||['“선배, 셔터 붙잡고 계세요. 제가 밑으로 들어갈게요.”','“차 밑에 발 보여요? 벌써 저쪽까지 갔어요.”','“저기요! 초록색 문에 불 켜진 데!”'][wave],
+   '이번 파도 휩쓸림 +'+(10+waveExtra[wave])+' · '+(safe===closed?'빈 길은 막혀 있다.':lanes[safe]+' 쪽이 비었다.'));
+  board.hidden=false;
+  board.innerHTML='<div class="grid"><small>경로</small>'+lanes.map(l=>'<strong>'+l+'</strong>').join('')+
+   plan.map((id,j)=>'<small>'+(j===turn?'▶ ':'' )+(j+1)+'턴</small>'+patterns[id].map((v,i)=>{
+    const blocked=i===closed&&j>=turn;
+    return '<span class="'+(j<turn?'past ':j===turn?'now ':'')+(blocked?'shut':v>0?'hot':v<0?'clear':'')+'">'+
+     (blocked?'봉쇄':v>0?'밀집 +6':v<0?'틈 −2':'통행 0')+'</span>';
+   }).join('')).join('')+'</div>';
+  if(closed<0&&turn<2){
+   const toggle=document.createElement('button');
+   toggle.setAttribute('aria-pressed',String(seal));
+   toggle.textContent=(seal?'✓ ':'')+'통과 후 길 막기　−'+(turn?3:5)+' · 이후 이 길은 봉쇄';
+   toggle.onclick=()=>{if(!paused&&mode==='run'){seal=!seal;choices();board.querySelector('button').focus({preventScroll:true})}};
+   board.append(toggle);
+  }else board.innerHTML+='<small>'+(closed>=0?lanes[closed]+' 봉쇄 중':'마지막 턴')+' · 아래는 경로를 반영한 최종 변화량</small>';
   function describe({vital,sweep},title){
    const danger=living.filter(p=>p.hp+vital<=0||p.mp+vital<=0||p.swept+sweep>80);
    const risk=danger.length?'<b>'+danger.map(p=>esc(p.name)).join(', ')+' 사망</b>':'';
    return '<small class="effect"><span>'+title+'</span><div>체력·정신력 '+(vital?sign(vital):'유지')+
     '<br>휩쓸림 '+(sweep?sign(sweep):'유지')+risk+'</div></small>';
   }
-  buttons(labels.map((label,i)=>[
-   '<span style="color:'+colors[i]+'">'+label+'</span>'+
-   describe(outcome(i,true,wave),'성공')+describe(outcome(i,false,wave),'실패'),()=>strike(i)]));
+  buttons(labels.map((label,i)=>{
+   const path=route(plan,turn,i,closed,seal);
+   if(!path)return [lanes[i]+'<small>봉쇄됨</small>',null];
+   return ['<span style="color:'+colors[i]+'">'+lanes[i]+' · '+label+'</span>'+
+    (seal?'<small>'+obstacles[wave][i]+'</small>':'')+
+    describe(outcome(i,true,wave,path.delta),'성공')+describe(outcome(i,false,wave,path.delta),'실패'),()=>strike(i)];
+  }));
  }
  function strike(i){
+  const path=route(plan,n%3,i,closed,seal);
+  if(!path)return;
   if(mode!=='run')return;
   mode='impact';action=i;start=hitAt=t;
-  const results=resolveTurn(party,i,Math.random,wave);
+  closed=path.closed;
+  report=seal?obstacles[wave][i]+'. '+paths[wave][i]+' 쪽에서 쇠 두드리는 소리가 난다.':'';
+  if(seal){tone(240,32,.72);scrape(.64,1600,78,.52)}
+  seal=false;board.inert=true;
+  const results=resolveTurn(party,i,Math.random,wave,path.delta);
   const successes=results.filter(r=>r.ok).length;
   ok=successes===results.length;n++;
+  if(!report)report=ok?['벽을 짚고 버티는 사이 두 사람이 먼저 건너갔다.','어깨로 놈을 밀어냈다. 청년이 그 틈으로 선배를 끌고 간다.','머리 위로 갈고리가 지나갔다.'][i]:'뒤처진 일행의 옷자락에 갈고리가 걸렸다.';
   cue.innerHTML='<strong>'+labels[i]+' · '+successes+'명 성공</strong>';
   const lost=results.filter(r=>r.p.death).map(r=>esc(r.p.name));
   beat=crossing(results,peak);
@@ -329,7 +393,7 @@ function play(team,trial){
   lastResults=results;roster(results);
   if(n%3&&!party.every(p=>p.death)){
    for(const b of foot.children)b.disabled=true;
-  }else buttons([[party.every(p=>p.death)||n===9?'결과 확인':'다음 ›',advance]]);
+  }else {board.hidden=true;buttons([[party.every(p=>p.death)||n===9?'결과 확인':'다음 ›',advance]])}
  }
  function advance(){
   if(party.every(p=>p.death))return end(false);
@@ -338,7 +402,7 @@ function play(team,trial){
   wave=n/3;line=0;story();
  }
  function end(win){
-  mode='end';$('.status').replaceChildren();cue.textContent='';
+  mode='end';board.hidden=true;$('.status').replaceChildren();cue.textContent='';
   say(win?'남겨진 액화통':'호위 실패',win?party.filter(p=>!p.death).map(p=>esc(p.name)).join(', ')+'<br>'+tankDescription.split(' · ').slice(0,2).join(' · '):party.some(p=>p.death==='휩쓸림 초과')?'청년이 문밖으로 손을 뻗었다. 손에 잡힌 건 갈고리에 찢겨 나간 옷자락뿐이었다.':'마지막 해결사가 문 앞에서 무릎을 꿇었다. 청년이 어깨를 흔들어도 대답이 없었다.');
   buttons([['돌아가기',()=>finish({win,party})]]);
  }
@@ -415,7 +479,7 @@ function play(team,trial){
    c.globalAlpha=1;
    if(live||impact||hooked){
     // Different silhouettes break from the crowd in each approach.
-    const anchors=[[.45],[.7],[.2,.8],[.08,.92]][hooked?1:type];
+    const anchors=[[.18],[.5],[.82]][hooked?1:type];
     for(const u of anchors){
      const recoil=impact&&ok?cl(dt*2):0;
      const depth=density+surge*.52-recoil*.52;
@@ -446,7 +510,7 @@ function play(team,trial){
   if(!root.isConnected)return finish(null);
   if(!paused){
    t+=cl((now-last)/1000,0,.1);
-   if(mode==='impact'&&n%3&&t-start>=1.12&&!party.every(p=>p.death))run(lastResults);
+   if(mode==='impact'&&n%3&&t-start>=.82&&!party.every(p=>p.death))run(lastResults);
    const m=mode==='story'&&!wave&&line<3?13:14+Math.floor((n)*80/9);
    const clock='0'+(3+Math.floor(m/60))+':'+String(m%60).padStart(2,'0');
    if($('time').textContent!==clock)$('time').textContent=clock;

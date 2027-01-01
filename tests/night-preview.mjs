@@ -35,7 +35,7 @@ test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
   assert.deepEqual(team.map(f=>[f.hp,f.mp]),[[80,65],[0,65]]);
 });
 const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
-const {formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene})',{esc:s=>s});
+const {route,formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({route,formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene})',{esc:s=>s});
 test('세 턴마다 다른 공세가 나오며 대기 시간은 판정에 영향이 없다',()=>{
  for(const r of [0,.33,.99])assert.equal(new Set(formation(()=>r)).size,3);
  assert.doesNotMatch(script,/mgCombat\(|windowsFor|strike\(-1\)/);
@@ -136,4 +136,20 @@ test('생존자의 휩쓸림 최대치로 장면을 선택하고 지난 경계�
  assert.notDeepEqual(nightScene(3,80,true),nightScene(3,80,false));
  assert.ok(nightScene(2,60,false)[1][2]);
  assert.ok(!nightScene(2,39,false)[1][2]);
+});
+test('경로 봉쇄는 그 파도에만 유지되며 예고한 변화량대로 판정한다',()=>{
+ const plan=[0,1,2];
+ assert.equal(route(plan,0,0,-1,true).delta,-7);
+ assert.equal(route(plan,1,1,-1,true).delta,-5);
+ assert.equal(route(plan,2,2,-1,true).closed,-1);
+ assert.equal(route(plan,1,0,0,false),null);
+ assert.equal(route(plan,1,2,0,true).delta,6);
+ for(let wave=0;wave<3;wave++)for(let turn=0;turn<3;turn++)for(let i=0;i<3;i++){
+  for(const seal of [true,false])for(const ok of [true,false]){
+   const p=nightUnit({grade:5}),{delta,closed}=route(plan,turn,i,-1,seal);
+   resolveTurn([p],i,()=>ok?0:.9,wave,delta);
+   assert.equal(p.swept,outcome(i,ok,wave,delta).sweep);
+   assert.equal(closed,seal&&turn<2?i:-1);
+  }
+ }
 });
