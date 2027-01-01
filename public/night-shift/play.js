@@ -5,12 +5,91 @@ function glow(c,x,y,r,rgb,a){
  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba('+rgb+','+a+')');g.addColorStop(1,'rgba('+rgb+',0)');
  c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
 }
-const scenes=[
- [['9급 해결사','“해결사님! 호위 한 건만 맡아 주십시오!”'],['골목 입구','벽에 기댄 남자의 바짓단을 타고 피가 고인다. 그 옆에 쭈그려 앉은 청년이 면허증을 꺼내 보인다.'],['9급 해결사','“선배가 다리를 다쳤어요. 오늘 받은 돈 다 드릴게요. 저기, 저 소리 들리시죠? 제발요.”'],['03:14','머리 위에서 철문이 쾅 닫혔다. 건너편 통로에서 쇠붙이가 바닥에 끌리는 소리가 난다.']],
- [['9급 해결사','“츠바이에서 호위 건이 하나 들어왔거든요. 손님은 집에 잘 모셔다드렸는데 돌아오는 길에 그만…….”'],['다친 해결사','“얘야. 호위를 맡겼으면 어디까지 모셔다 달란 얘길 해야지.”'],['9급 해결사','“아, 예! 통로 옆에 초록색 문 보이시죠? 저기가 저희 사무솝니다.”']],
- [['길 건너','지나가던 청소부의 갈고리가 코트 자락에 걸렸다. 청년이 비명을 지르며 차도로 끌려간다.'],['다친 해결사','“등에 멘 통! 버클 풀어!”'],['9급 해결사','“됐어요! 선배, 업히세요. 지금 건너면…….”'],['다친 해결사','“엎드려! 한 떼 더 온다!”']],
- [['사무소 앞','청년이 초록색 문 앞에 선배를 내려놓고 가슴팍을 더듬는다. 길 한복판에 액화통이 나뒹군다.'],['9급 해결사','“죄송합니다. 일당을 안주머니에 넣어 뒀는데…….”'],['다친 해결사','“길에 떨어진 저 통 말이야. 저걸로 의뢰비를 대신해도 되겠습니까?”'],['9급 해결사','“그래도 모자라면요?”'],['다친 해결사','“그럼 내 일당도 드려야지. 내 목숨값인데.”']]
+const intro=[['9급 해결사','“해결사님! 호위 한 건만 맡아 주십시오!”'],['골목 입구','벽에 기댄 남자의 바짓단을 타고 피가 고인다. 그 옆에 쭈그려 앉은 청년이 면허증을 꺼내 보인다.'],['9급 해결사','“선배가 다리를 다쳤어요. 오늘 받은 돈 다 드릴게요. 저기, 저 소리 들리시죠? 제발요.”'],['03:14','머리 위에서 철문이 쾅 닫혔다. 건너편 통로에서 쇠붙이가 바닥에 끌리는 소리가 난다.']];
+const rookie='9급 해결사',senior='다친 해결사';
+const thresholds=[
+ [20,'청년이 선배를 부축한 채 벽 쪽으로 붙는다. 방금 서 있던 자리를 갈고리가 훑고 간다.'],
+ [40,'“선배, 제 허리띠 잡아요. 저쪽에 손 뻗으면 손목 나가요!”'],
+ [60,'발밑에서 가죽이 뜯기는 소리가 났다. 청년이 한쪽 신발을 버리고 맨발로 뛴다.'],
+ [75,'“제 손 잡아요! 거기서 한 발만 더 가면 제가 못 닿아요!”'],
+ [80,'청년이 문고리에 한 팔을 걸고 다른 손으로 해결사의 소매를 움켜쥐었다. 실밥이 한 올씩 터진다.']
 ];
+function dangerLevel(party){
+ return Math.max(0,...party.filter(p=>!p.death).map(p=>p.swept));
+}
+function crossing(results,peak=0){
+ const level=dangerLevel(results.map(r=>r.p));
+ const before=Math.max(peak,...results.map(r=>r.before));
+ return thresholds.filter(([mark])=>before<mark&&mark<=level).at(-1);
+}
+function nightScene(wave,level,lost){
+ if(!wave)return intro;
+ if(wave===1){
+  if(level<20)return [
+   [rookie,'“저 앞에 초록색 문 보이세요? 저희 사무소예요. 여기선 간판이 안 보이죠?”'],
+   [senior,'“지난주에 떼 갔잖아. 두 달 치 밀렸다고.”'],
+   [rookie,'“아, 맞다. 그럼 문만 보고 가세요. 열쇠는 제가 갖고 있어요.”']
+  ];
+  return [
+   ['골목 모퉁이','청년이 선배의 목덜미를 잡아당겼다. 갈고리에 딸려 나간 넥타이가 배수구 틈으로 사라졌다.'],
+   [senior,'“너, 내 주머니에 열쇠부터 꺼내. 또 걸리면 코트 벗어야겠다.”'],
+   [rookie,'“받았어요. 해결사님, 초록색 문까지예요. 저기까지 좀 부탁드릴게요.”']
+  ];
+ }
+ if(wave===2){
+  if(level<20)return [
+   ['사무소 건너편','청소부 한 놈이 철제 난간에 등을 긁고 지나갔다. 떨어져 나온 액화통이 발치까지 굴러왔다.'],
+   [rookie,'“선배, 이거 팔면 간판은 다시 달겠는데요?”'],
+   [senior,'“그걸 지금 따지고 앉았냐. 굴러가서 소리 나기 전에 발로 좀 잡아.”'],
+   ['난간 아래','통이 멎자 바로 머리 위에서 쇠 긁는 소리가 났다. 난간을 타고 두 번째 갈고리가 넘어온다.']
+  ];
+  if(level<40)return [
+   ['건널목','청년이 열쇠를 떨어뜨렸다. 줍기도 전에 청소부가 열쇠를 밟고 섰다.'],
+   [senior,'“야, 그거 놔둬. 안에서 열어 달라고 하면 돼.”'],
+   [rookie,'“우리 둘 다 여기 있는데 누가 열어 줘요!”'],
+   ['건널목','발이 들리자 청년이 열쇠를 낚아챘다. 열쇠 고리에 걸린 호스가 뽑히면서 액화통이 바닥에 떨어졌다.']
+  ];
+  if(level<60)return [
+   ['차도','갈고리가 청년의 코트 밑단을 꿰었다. 청년이 단추를 풀기도 전에 몸이 차도로 끌려 나간다.'],
+   [senior,'“놈이 등 돌렸어! 통 옆에 버클 보여요?”','액화통 버클을 푼다'],
+   ['차도','통이 떨어지면서 줄이 느슨해졌다. 청년이 코트에서 팔을 빼고 선배 쪽으로 기어왔다.'],
+   [rookie,'“코트는 놔두세요! 열쇠는 바지에 있어요.”']
+  ];
+  return [
+   ['배수로','선배의 다리가 배수로에 빠졌다. 청년이 양손으로 끌어당겨도 몸이 자꾸 반대편으로 밀려간다.'],
+   [rookie,'“저 밑에 한 놈 더 있어요! 통이 격자에 걸려서…… 거기, 버클 좀!”','격자 사이로 손을 넣어 버클을 젖힌다'],
+   ['배수로','빈 갈고리가 격자를 때렸다. 통을 남기고 청소부가 미끄러져 내려갔다. 청년이 선배를 업고 한쪽 발로 겨우 일어섰다.'],
+   [senior,'“내려 줘. 나 한쪽은 디딜 수 있어. 너도 발에서 피 나잖아.”']
+  ];
+ }
+ if(lost)return [
+  ['초록색 문 앞','청년이 문을 잡고 서서 뒤따라오는 사람을 센다. 한 번 더 세더니 골목으로 고개를 내민다.'],
+  [rookie,'“잠깐만요. 아까 여기 같이 있던 분은요?”'],
+  [senior,'“……문 닫아라.”'],
+  ['사무소 안','청년은 한참 뒤에야 문을 닫았다. 의뢰서 아래에 돌아오지 못한 해결사의 이름을 받아 적었다.']
+ ];
+ if(level<40)return [
+  ['사무소 안','청년이 물 두 잔을 놓고 사무실 구석에서 액화통을 굴려 왔다.'],
+  [rookie,'“이거 공방에 가져가면 꽤 쳐 준대요. 의뢰비로 받아 주실 수 있을까요?”'],
+  [senior,'“거기에 오늘 받은 돈도 얹어 드려. 호위 두 명 값이잖아.”']
+ ];
+ if(level<60)return [
+  ['현관','문을 닫으려던 청년이 복도 끝까지 미끄러졌다. 손에 쥔 열쇠가 반으로 휘어 있었다.'],
+  [senior,'“열쇠집 부를 돈은 남았냐?”'],
+  [rookie,'“아뇨. 그거까지 다 드려도 모자라요.”'],
+  [senior,'“그럼 저 액화통도 드리자. 문은 내가 고칠게.”']
+ ];
+ if(level<75)return [
+  ['사무소 안','청년은 선배를 소파에 눕히고 나서야 제 발을 내려다봤다. 흰 타일에 맨발 자국이 길게 찍혀 있다.'],
+  [rookie,'“아까 제 구두 보셨어요? 처음 번 돈으로 산 건데.”'],
+  [senior,'“내 거 신고 병원부터 가. 가기 전에 저 통은 해결사님 드리고.”']
+ ];
+ return [
+  ['문턱','시계가 4시 34분을 가리켰다. 문틈에 끼어 있던 갈고리가 바닥을 긁으며 빠져나갔다.'],
+  [rookie,level===80?'“……이제 손 놓을게요. 소매는 제가 물어 드릴게요.”':'“손 좀 펴 봐요. 제가 너무 세게 잡았나 봐요.”'],
+  ['현관','청년의 손톱 밑에 옷감이 박혀 있었다. 그는 한 손으로 액화통을 밀어 건네고는 문에 등을 댄 채 주저앉았다.']
+ ];
+}
 const style=`
 #ns{position:fixed;inset:0;z-index:9990;background:#04060af7;color:#efe9df;display:flex;overflow:auto;font:15px/1.55 system-ui,sans-serif;word-break:keep-all;touch-action:manipulation}
 #ns *{box-sizing:border-box}#ns article{width:min(100%,1040px,max(640px,calc(200dvh - 558px)));margin:auto;background:#10131b;border:1px solid #38383e;box-shadow:0 25px 90px #000}
@@ -61,15 +140,20 @@ function nightUnit(f){
 function chanceFor(grade){
  return [50,50,45,40,30,20][grade]??1;
 }
-// Net change after the common +10. Guard cancels the increase on success.
+// Wave indices are zero-based. The wave surcharge applies even on a successful guard.
+const waveExtra=[0,3,6];
+function outcome(i,ok,wave){
+ const {vital,sweep}=effects[i][ok?0:1];
+ return {vital,sweep:sweep+waveExtra[wave]};
+}
 const effects=[
  [{vital:0,sweep:0},{vital:0,sweep:10}],
  [{vital:-10,sweep:3},{vital:-15,sweep:10}],
  [{vital:5,sweep:5},{vital:-10,sweep:9}]
 ];
-function resolveAction(p,i,roll){
+function resolveAction(p,i,roll,wave=0){
  const ok=roll<chanceFor(p.f.grade)/100;
- const {vital,sweep}=effects[i][ok?0:1];
+ const {vital,sweep}=outcome(i,ok,wave);
  if(vital<0)p.nightHurt=true;
  p.hp=cl(p.hp+vital,0,100);
  p.mp=cl(p.mp+vital,0,100);
@@ -80,8 +164,8 @@ function resolveAction(p,i,roll){
  if(!p.death)tickTank(p,log);
  return {ok,log};
 }
-function resolveTurn(party,i,random=Math.random){
- return party.filter(p=>!p.death).map(p=>({p,before:p.swept,...resolveAction(p,i,random())}));
+function resolveTurn(party,i,random=Math.random,wave=0){
+ return party.filter(p=>!p.death).map(p=>({p,before:p.swept,...resolveAction(p,i,random(),wave)}));
 }
 function play(team,trial){
  return new Promise(resolve=>{
@@ -170,13 +254,16 @@ function play(team,trial){
  }
  function story(){
   mode='story';start=t;$('.status').replaceChildren();cue.textContent='';
-  say(...scenes[wave][line]);
+  const level=dangerLevel(party),scene=nightScene(wave,level,party.some(p=>p.death));
+  if(wave)cue.textContent='휩쓸림 '+level+' / 90';
+  const [who,text,prompt]=scene[line];
+  say(who,text);
   if(!wave&&line===3){
    chatter(-.84,.42);chatter(.68,1.19);tone(112,31,.64);scrape(.42,920,85,.95);scrape(2.8,4500,900,.23);
    buttons([['아는 곳까지 죽도록 달린다<small>내일 전원 피로</small>',()=>finish({choice:1})],['아무 곳의 문을 걷어찬다<small>내일 금기 사냥꾼 출동</small>',()=>finish({choice:2})],['벽을 등지고 싸운다<small>두 사람을 호위한다</small>',ready]]);
-  }else buttons([[wave===2&&line===1?'액화통 버클을 당긴다':line+1<scenes[wave].length?'다음 ›':wave===3?'의뢰비 받기':'앞을 막아선다',()=>{
-   if(wave===2&&line===1){hitAt=t;tone(1350,85,.46)}
-   if(++line<scenes[wave].length)story();else if(wave===3)end(true);else ready();
+  }else buttons([[prompt||(line+1<scene.length?'다음 ›':wave===3?'의뢰비 받기':'앞을 막아선다'),()=>{
+   if(prompt){hitAt=t;tone(1350,85,.46)}
+   if(++line<scene.length)story();else if(wave===3)end(true);else ready();
   }]]);
  }
  function roster(results=[]){
@@ -191,9 +278,9 @@ function play(team,trial){
    status.append(item);
   }
  }
- let plan=[],lastResults=[];
+ let plan=[],lastResults=[],peak=0,beat=null;
  function ready(){
-  mode='ready';plan=formation();roster();
+  mode='ready';beat=null;plan=formation();roster();
   if(wave)return run();
   say('제 '+(wave+1)+'파 · 세 턴','매 턴 전원이 함께 할 행동을 고르세요. 성공 여부는 각자 판정합니다. 체력이나 정신력이 0이 되거나 휩쓸림이 80을 넘으면 사망합니다.');
   buttons([['대응 준비',()=>run()]]);
@@ -208,8 +295,10 @@ function play(team,trial){
   const living=party.filter(p=>!p.death),next=plan[n%3+1];
   cue.innerHTML='제 '+(wave+1)+'파　'+(n%3+1)+' / 3<br><strong>'+threats[type][0]+'</strong>';
   cue.innerHTML+='<div aria-hidden="true" class="steps">'+Array.from({length:9},(_,k)=>'<i class="'+(k<n?'past':k===n?'now':'')+'"></i>').join('')+'</div>';
-  say(threats[type][1],(next==null?'이번 파도 마지막 턴':'다음 턴 · '+threats[next][0])+
-   '<small>매 턴 휩쓸림 +10 · 아래 수치는 행동 효과를 합친 변화량입니다.</small>');
+
+  const caption=beat?'휩쓸림 '+beat[0]+' · '+beat[1]:threats[type][1];
+  say(caption,(next==null?'이번 파도 마지막 턴':'다음 턴 · '+threats[next][0])+
+   '<small>이번 파도 휩쓸림 +'+(10+waveExtra[wave])+' · 아래 수치는 행동 효과를 합친 변화량입니다.</small>');
   const sign=x=>x>0?'+'+x:String(x);
   function describe({vital,sweep},title){
    const danger=living.filter(p=>p.hp+vital<=0||p.mp+vital<=0||p.swept+sweep>80);
@@ -219,17 +308,19 @@ function play(team,trial){
   }
   buttons(labels.map((label,i)=>[
    '<span style="color:'+colors[i]+'">'+label+'</span>'+
-   describe(effects[i][0],'성공')+describe(effects[i][1],'실패'),()=>strike(i)]));
+   describe(outcome(i,true,wave),'성공')+describe(outcome(i,false,wave),'실패'),()=>strike(i)]));
  }
  function strike(i){
   if(mode!=='run')return;
   mode='impact';action=i;start=hitAt=t;
-  const results=resolveTurn(party,i);
+  const results=resolveTurn(party,i,Math.random,wave);
   const successes=results.filter(r=>r.ok).length;
   ok=successes===results.length;n++;
   cue.innerHTML='<strong>'+labels[i]+' · '+successes+'명 성공</strong>';
   const lost=results.filter(r=>r.p.death).map(r=>esc(r.p.name));
-  say(lost.length?'호위 중 사망자 발생':n===9?'04:34 · 마지막 무리가 지나갔다':ok?['밀리지 않았다.','길이 뚫렸다.','갈고리가 빗나갔다.'][i]:'청소부가 더 가까이 붙었다.',
+  beat=crossing(results,peak);
+  peak=Math.max(peak,dangerLevel(party));
+  say(beat&&!lost.length&&n%3===0?beat[1]:lost.length?'호위 중 사망자 발생':n===9?'04:34 · 마지막 무리가 지나갔다':ok?['밀리지 않았다.','길이 뚫렸다.','갈고리가 빗나갔다.'][i]:'청소부가 더 가까이 붙었다.',
    (lost.length?lost.join(', ')+' 사망':'생존 '+results.length+'명')+
    results.flatMap(r=>r.log).map(line=>'<small>'+line+'</small>').join(''));
   scrape(.48,[210,4750,910][i],ok?65:190,.73);tone(ok?91:145,37,.31);
@@ -248,7 +339,7 @@ function play(team,trial){
  }
  function end(win){
   mode='end';$('.status').replaceChildren();cue.textContent='';
-  say(win?'남겨진 액화통':'호위 실패',win?party.filter(p=>!p.death).map(p=>esc(p.name)).join(', ')+'<br>'+tankDescription.split(' · ').slice(0,2).join(' · '):'호위를 맡은 해결사가 모두 사망했다.');
+  say(win?'남겨진 액화통':'호위 실패',win?party.filter(p=>!p.death).map(p=>esc(p.name)).join(', ')+'<br>'+tankDescription.split(' · ').slice(0,2).join(' · '):party.some(p=>p.death==='휩쓸림 초과')?'청년이 문밖으로 손을 뻗었다. 손에 잡힌 건 갈고리에 찢겨 나간 옷자락뿐이었다.':'마지막 해결사가 문 앞에서 무릎을 꿇었다. 청년이 어깨를 흔들어도 대답이 없었다.');
   buttons([['돌아가기',()=>finish({win,party})]]);
  }
  // The figures are negative space, with moving points of light above the fog.
@@ -291,7 +382,7 @@ function play(team,trial){
  vignette.addColorStop(0,'#01000800');vignette.addColorStop(1,'#010009c4');
  function paint(){
   const dt=t-start,impact=mode==='impact',live=mode==='run',storyMode=mode==='story',ending=wave===3;
-  const hooked=storyMode&&wave===2&&line<2,opening=storyMode&&!wave&&line<3;
+  const hooked=storyMode&&wave===2&&dangerLevel(party)>=40&&line<2,opening=storyMode&&!wave&&line<3;
   const reveal=storyMode&&!wave&&line===3;
   const age=t-hitAt,shock=cl(1-age*3),approach=live?.32:impact?1:0;
   const focus=ending||opening||storyMode&&wave===1;
@@ -306,7 +397,7 @@ function play(team,trial){
   if(bg.naturalWidth)c.drawImage(bg,0,0,W,H);
   const flood=opening||ending?0:reveal?cl((dt-.18)/2):1;
   if(flood){
-   const pressure=cl(Math.max(...party.map(p=>p.death?0:p.swept))/80);
+   const pressure=cl(dangerLevel(party)/80);
    const surge=impact?Math.exp(-dt*3):0;
    const density=.23+wave*.16+pressure*.28;
    const red=impact&&!ok;

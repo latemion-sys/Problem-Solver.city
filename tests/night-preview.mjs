@@ -35,7 +35,7 @@ test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
   assert.deepEqual(team.map(f=>[f.hp,f.mp]),[[80,65],[0,65]]);
 });
 const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
-const {formation,nightUnit,chanceFor,resolveAction,resolveTurn}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({formation,nightUnit,chanceFor,resolveAction,resolveTurn})',{esc:s=>s});
+const {formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({formation,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene})',{esc:s=>s});
 test('세 턴마다 다른 공세가 나오며 대기 시간은 판정에 영향이 없다',()=>{
  for(const r of [0,.33,.99])assert.equal(new Set(formation(()=>r)).size,3);
  assert.doesNotMatch(script,/mgCombat\(|windowsFor|strike\(-1\)/);
@@ -104,4 +104,36 @@ test('뒷골목의 밤은 배경만 불러오고 턴 판정은 선택할 때만 
  const loop=script.slice(script.indexOf('function loop('));
  assert.doesNotMatch(loop,/resolveTurn\(|resolveAction\(|strike\(|\bn\+\+/);
  assert.match(script,/if\(mode!=='run'\)return;\s*mode='impact'/);
+});
+test('각 파도의 추가 휩쓸림은 세 행동의 성공과 실패에 한 번씩 적용된다',()=>{
+ for(let wave=0;wave<3;wave++)for(const [i,pair] of [[0,[0,10]],[1,[3,10]],[2,[5,9]]]){
+  for(const [fail,base] of pair.entries()){
+   const p=nightUnit({grade:1});
+   resolveTurn([p],i,()=>fail?.99:0,wave);
+   assert.equal(p.swept,base+wave*3);
+   assert.equal(outcome(i,!fail,wave).sweep,p.swept);
+  }
+ }
+});
+test('3파에 걸친 버티기 성공은 27, 실패는 7턴에 85로 사망',()=>{
+ for(const success of [true,false]){
+  const p=nightUnit({grade:5});
+  for(let i=0;i<9;i++)resolveTurn([p],0,()=>success?0:.99,Math.floor(i/3));
+  assert.equal(p.swept,success?27:85);
+  assert.equal(!!p.death,!success);
+ }
+});
+test('생존자의 휩쓸림 최대치로 장면을 선택하고 지난 경계의 대사는 반복하지 않는다',()=>{
+ assert.equal(dangerLevel([{swept:89,death:'휩쓸림 초과'},{swept:40},{swept:24}]),40);
+ for(const mark of [20,40,60,75,80]){
+  const results=[{before:mark-1,p:{swept:mark}}];
+  assert.equal(crossing(results)[0],mark);
+  assert.equal(crossing(results,mark),undefined);
+ }
+ for(const [wave,marks] of [[1,[0,20]],[2,[9,20,40,60]],[3,[27,40,60,75,80]]]){
+  assert.equal(new Set(marks.map(v=>JSON.stringify(nightScene(wave,v,false)))).size,marks.length);
+ }
+ assert.notDeepEqual(nightScene(3,80,true),nightScene(3,80,false));
+ assert.ok(nightScene(2,60,false)[1][2]);
+ assert.ok(!nightScene(2,39,false)[1][2]);
 });
