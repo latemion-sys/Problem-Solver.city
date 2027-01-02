@@ -35,7 +35,7 @@ test('야간 의뢰 도주, 문 파괴, 생존 전리품 분기',async()=>{
   assert.deepEqual(team.map(f=>[f.hp,f.mp]),[[80,65],[0,65]]);
 });
 const script=readFileSync(new URL('../public/night-shift/play.js',import.meta.url),'utf8');
-const {surges,tension,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({surges,tension,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene})',{esc:s=>s});
+const {surges,actions,forecast,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene}=vm.runInNewContext(src+script.slice(script.indexOf('const W='),script.indexOf('function play('))+';({surges,actions,forecast,nightUnit,chanceFor,resolveAction,resolveTurn,outcome,dangerLevel,crossing,nightScene})',{esc:s=>s});
 test('세 파도의 압력은 고정되어 있고 턴을 기다려도 바뀌지 않는다',()=>{
  assert.equal(surges.length,9);
  assert.doesNotMatch(script,/mgCombat\(|route\(|formation\(|호위|청년|선배|반격|벽을 등지고/);
@@ -138,16 +138,37 @@ test('생존자의 휩쓸림 최대치로 장면을 선택하고 지난 경계�
  assert.doesNotMatch(JSON.stringify(nightScene(0,0,[a])),/부지런/);
  b.death='휩쓸림 초과';
  assert.doesNotMatch(JSON.stringify(nightScene(2,33,[a,b])),/현/);
- assert.match(JSON.stringify(nightScene(3,80,[a,b])),/빈 고리.*현/);
+ assert.match(JSON.stringify(nightScene(3,80,[a,b])),/다시 불렀다.*현/);
  assert.equal(nightScene(3,80,[a,b])[2][0],'민');
 });
-test('여유줄을 이월하고 0과 3을 넘길 수 없다. 표시한 효과와 판정이 일치한다',()=>{
- assert.equal(tension(2,2,0),null);
- assert.equal(tension(3,1,3),null);
- for(let n=0;n<9;n++)for(let i=0;i<3;i++)for(const ok of [true,false]){
-  const p=nightUnit({grade:5}),{delta,after}=tension(n,i,1),wave=Math.floor(n/3);
-  assert.equal(after,[1,2,0][i]);
-  resolveTurn([p],i,()=>ok?0:.9,wave,delta);
-  assert.equal(p.swept,outcome(i,ok,wave,delta).sweep);
+test('아홉 턴 모두 세 가지 행동이 고정되며 장면은 수치에 영향을 주지 않는다',()=>{
+ assert.deepEqual(Array.from(actions),['버티기','돌파','회피']);
+ assert.doesNotMatch(script,/작업줄|여유줄|tension\(|slack|몸 당기기|줄 풀기|option\.delta/);
+ for(const [n,scene] of surges.entries()){
+  assert.equal(scene[3].length,3);
+  for(let i=0;i<3;i++)for(const ok of [true,false]){
+   const p={...nightUnit({grade:5}),swept:70,hp:12,mp:40};
+   const wave=Math.floor(n/3);
+   const preview=forecast(p,i,ok,wave);
+   assert.equal(p.swept,70);
+   resolveTurn([p],i,()=>ok?0:.9,wave);
+   const {hp,mp,swept,death}=p;
+   assert.deepEqual({...preview},{hp,mp,swept,death});
+  }
+ }
+});
+test('세 파도에서 가능한 모든 행동 순서를 검산한다',()=>{
+ for(let code=0;code<3**9;code++){
+  const p=nightUnit({grade:1});
+  let hp=100,swept=0,dead=false;
+  for(let n=0;n<9;n++){
+   const i=Math.floor(code/3**n)%3,ok=n%2===0,wave=Math.floor(n/3);
+   const results=resolveTurn([p],i,()=>ok?0:.99,wave);
+   if(dead){assert.equal(results.length,0);continue;}
+   hp=Math.min(100,Math.max(0,hp+(ok?[0,-10,5]:[0,-15,-10])[i]));
+   swept=Math.min(90,swept+[10,13,16][wave]-(ok?[10,7,5]:[0,0,1])[i]);
+   dead=swept>80||hp===0;
+   assert.equal(p.hp,hp);assert.equal(p.mp,hp);assert.equal(p.swept,swept);assert.equal(!!p.death,dead);
+  }
  }
 });
